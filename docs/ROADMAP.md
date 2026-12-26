@@ -8,12 +8,13 @@
 - [x] Multi-line dialogue UI and interaction prompt (first implementation).
 - [x] Central quest-state manager and objective HUD (first implementation).
 - [x] First NPC starts the "Find the old garage" objective.
-- [x] Garage destination trigger and visible objective marker added to the Crash Town scene (runtime unverified).
-- [x] Card-art-first summon cinematic scaffold.
+- [x] Garage destination trigger and visible objective marker added to the Crash Town scene.
+- [x] Garage objective marker is hidden until the quest is active and hidden again after completion.
+- [x] Godot 4.8 GitHub Actions headless validation: fresh resource import and 120-frame main-scene smoke test passed.
 
 ## Next: playable exploration slice
-- [ ] Test the project in Godot 4 and fix parse/runtime issues.
-- [ ] Verify the complete NPC → objective → garage trigger → completion loop.
+- [ ] Graphical/editor playtest of the full NPC → objective → garage trigger → completion loop.
+- [ ] Verify Area3D collision/layers, player movement, building collision, and camera behavior in-game.
 - [ ] Improve player acceleration, camera obstruction, and movement feel.
 - [ ] Add a recognizable road layout, boundaries, and town landmarks.
 - [ ] Add pause menu and basic settings.
@@ -30,3 +31,6 @@
 - [ ] Add save/load and progression.
 - [ ] Expand story locations and content in testable batches.
 - [ ] Prepare and test a Windows build.
+
+## Validation note
+The current CI is headless. It checks project import and main-scene startup stability; it does not replace a graphical playtest or prove that keyboard interactions and the quest loop work end-to-end.
