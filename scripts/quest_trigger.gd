@@ -5,10 +5,20 @@ class_name QuestTrigger
 @export var quest_id: String = "find_the_garage"
 @export var one_shot: bool = true
 
+@onready var _objective_marker: MeshInstance3D = $ObjectiveMarker
+
 var _triggered: bool = false
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
+	_update_marker_visibility()
+
+func _process(_delta: float) -> void:
+	_update_marker_visibility()
+
+func _update_marker_visibility() -> void:
+	if is_instance_valid(_objective_marker):
+		_objective_marker.visible = QuestManager.is_quest_active(quest_id)
 
 func _on_body_entered(body: Node3D) -> void:
 	if _triggered or not body is PlayerController:
