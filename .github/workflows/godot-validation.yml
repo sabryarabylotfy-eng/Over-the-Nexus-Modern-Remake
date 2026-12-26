@@ -49,3 +49,37 @@ jobs:
             echo "Godot reported errors or warnings during functional tests."
             exit 1
           fi
+
+  build-windows-demo:
+    name: Export Windows demo
+    runs-on: ubuntu-latest
+    needs: validate
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Godot 4.8 and export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.8.0
+          use-dotnet: false
+          include-templates: true
+
+      - name: Import project resources
+        run: godot --headless --editor --path . --quit
+
+      - name: Export Windows executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/windows
+          godot --headless --path . --export-release "Windows Desktop" build/windows/OverTheNexusDemo.exe
+          test -s build/windows/OverTheNexusDemo.exe
+
+      - name: Upload Windows demo artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: over-the-nexus-windows-demo
+          path: build/windows/OverTheNexusDemo.exe
+          if-no-files-found: error
+          retention-days: 14
