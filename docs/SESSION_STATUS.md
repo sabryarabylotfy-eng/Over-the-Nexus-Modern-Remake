@@ -45,3 +45,12 @@
 
 ## Resume instruction for a new chat
 Read this file first, then inspect the latest repository files before editing. Continue from the first unchecked action. Do not assume the game runs until an actual Godot test has been performed. Preserve all existing progress and only work in this repository.
+
+
+## Follow-up validation attempt — 2026-12-27
+
+- Attempted to locate a local Godot executable (Godot 4 / Godot 4.3); none is installed in the available runtime.
+- Attempted to reach the official Godot release and repository archive to provision the engine/project, but outbound DNS/network access is unavailable in this runtime.
+- Therefore, a real Godot editor/headless run could not be performed. Do not mark runtime validation as passed.
+- Static review found a dialogue input issue: the opening interaction could leave an ignore-next-input flag set, causing the first intended dialogue advance to be discarded. Removed that flag so each subsequent E press advances or closes the dialogue.
+- Re-run the project in Godot 4.3 when an engine-equipped environment is available; specifically verify dialogue advancement and the full quest trigger loop.
