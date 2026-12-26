@@ -10,6 +10,8 @@ class_name PlayerController
 
 func _physics_process(delta: float) -> void:
     var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if DialogueManager.dialogue_open:
+		input_vector = Vector2.ZERO
     var forward := -camera_pivot.global_basis.z
     var right := camera_pivot.global_basis.x
     forward.y = 0.0
