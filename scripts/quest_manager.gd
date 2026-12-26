@@ -41,6 +41,17 @@ func _build_hud() -> void:
 	_objective_label.add_theme_font_size_override("font_size", 15)
 	column.add_child(_objective_label)
 
+	var controls_hint := Label.new()
+	controls_hint.text = "WASD  MOVE     E  INTERACT     ESC  PAUSE"
+	controls_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	controls_hint.offset_left = 24
+	controls_hint.offset_top = -42
+	controls_hint.offset_right = 440
+	controls_hint.offset_bottom = -14
+	controls_hint.add_theme_font_size_override("font_size", 14)
+	controls_hint.modulate = Color(0.78, 0.84, 0.92, 0.95)
+	root.add_child(controls_hint)
+
 func start_quest(quest_id: String, title: String, objective: String) -> void:
 	if quest_id.is_empty() or completed_quest_ids.has(quest_id):
 		return
