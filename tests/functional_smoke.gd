@@ -18,13 +18,16 @@ func _run_tests() -> void:
 	if pause_menu == null:
 		_fail("PauseMenu node is missing from the main scene.")
 		return
-	pause_menu._toggle_pause()
+	var escape_event := InputEventKey.new()
+	escape_event.keycode = KEY_ESCAPE
+	escape_event.pressed = true
+	pause_menu._unhandled_input(escape_event)
 	if not paused:
-		_fail("ESC pause toggle did not pause the scene tree.")
+		_fail("ESC input did not pause the scene tree.")
 		return
-	pause_menu._resume()
+	pause_menu._unhandled_input(escape_event)
 	if paused:
-		_fail("Resume did not unpause the scene tree.")
+		_fail("ESC input did not resume the scene tree.")
 		return
 
 	var player: Variant = main_scene.get_node_or_null("Player")
