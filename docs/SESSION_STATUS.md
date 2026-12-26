@@ -26,7 +26,8 @@
 - Added quest state, objective HUD, start and completion methods.
 - Connected the first NPC to start the objective `find_the_garage` ("Find the old garage").
 - Added reusable `Area3D` destination trigger and placed it near Building_B.
-- Added `BoxShape3D` collision children to Building_A and Building_B, matching their 5×4×5 visible meshes, so the buildings block the player. This scene edit has not yet had its post-change CI result or a graphical playtest.
+- Added `BoxShape3D` collision children to Building_A and Building_B, matching their 5×4×5 visible meshes, so the buildings block the player.
+- Added four invisible perimeter collision walls at the edges of the 50×50 Crash Town test area to keep the player within the block. Both collision improvements still need post-change CI confirmation and a graphical playtest.
 - Fixed the dialogue input issue where the first intended dialogue advance could be discarded.
 - Updated `scripts/quest_trigger.gd` so the garage marker appears only while its quest is active and hides again after completion. Commit: `4b86c855de408d7c3fe1a25fb5a041642f774889`.
 
