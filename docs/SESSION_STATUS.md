@@ -54,3 +54,11 @@ Read this file first, then inspect the latest repository files before editing. C
 - Therefore, a real Godot editor/headless run could not be performed. Do not mark runtime validation as passed.
 - Static review found a dialogue input issue: the opening interaction could leave an ignore-next-input flag set, causing the first intended dialogue advance to be discarded. Removed that flag so each subsequent E press advances or closes the dialogue.
 - Re-run the project in Godot 4.3 when an engine-equipped environment is available; specifically verify dialogue advancement and the full quest trigger loop.
+
+
+## CI environment setup — 2026-12-27
+
+- Added `.github/workflows/godot-validation.yml`.
+- GitHub Actions now has a workflow configured to install Godot 4.3.0 on an Ubuntu runner, import the project headlessly, and smoke-test the main scene on pushes to main, pull requests, or manual dispatch.
+- Workflow permissions are read-only for repository contents; no secrets, personal computer access, or additional plugin are required.
+- Pending: confirm GitHub Actions is enabled for this repository and inspect the first workflow run. A successful CI run is the first available runtime validation; any errors must be fixed before marking the exploration slice verified.
