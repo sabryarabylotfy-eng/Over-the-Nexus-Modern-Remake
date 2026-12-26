@@ -27,7 +27,9 @@
 - Connected the first NPC to start the objective `find_the_garage` ("Find the old garage").
 - Added reusable `Area3D` destination trigger and placed it near Building_B.
 - Added `BoxShape3D` collision children to Building_A and Building_B, matching their 5×4×5 visible meshes, so the buildings block the player.
-- Added four invisible perimeter collision walls at the edges of the 50×50 Crash Town test area to keep the player within the block. Both collision improvements still need post-change CI confirmation and a graphical playtest.
+- Added four invisible perimeter collision walls at the edges of the 50×50 Crash Town test area to keep the player within the block.
+- Removed an accidental duplicate `CollisionShape3D` child under Building_B. The resulting scene passed Godot 4.8 fresh import and 120-frame headless smoke test in GitHub Actions Run #15: https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/actions/runs/52027294791.
+- Added `scripts/pause_menu.gd` and connected it to `scenes/main.tscn`: Escape toggles pause; Resume, Restart Demo, and Quit Game buttons are available. Main-scene validation is pending in Runs #16–#17; graphical behavior remains untested.
 - Fixed the dialogue input issue where the first intended dialogue advance could be discarded.
 - Updated `scripts/quest_trigger.gd` so the garage marker appears only while its quest is active and hides again after completion. Commit: `4b86c855de408d7c3fe1a25fb5a041642f774889`.
 
@@ -44,7 +46,7 @@
 1. Run a graphical/editor playtest of the complete loop: approach Town Resident → press E → dialogue and objective appear → reach the garage marker near Building_B → completion appears and marker disappears.
 2. Review Area3D collision/layers, player movement, building collision, and camera behavior during that playtest.
 3. Improve Crash Town geometry: roads, boundaries, recognizable garage landmark, and building collision.
-4. Add pause/settings, then a duel-scene transition.
+4. Graphically test pause/resume/restart, then add a duel-scene transition.
 5. Start the duel UI prototype after the exploration loop is stable.
 
 ## Resume instruction
