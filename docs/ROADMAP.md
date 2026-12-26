@@ -8,11 +8,12 @@
 - [x] Multi-line dialogue UI and interaction prompt (first implementation).
 - [x] Central quest-state manager and objective HUD (first implementation).
 - [x] First NPC starts the "Find the old garage" objective.
+- [x] Garage destination trigger and visible objective marker added to the Crash Town scene (runtime unverified).
 - [x] Card-art-first summon cinematic scaffold.
 
 ## Next: playable exploration slice
-- [ ] Add and connect a world trigger at the old garage to complete the first objective.
 - [ ] Test the project in Godot 4 and fix parse/runtime issues.
+- [ ] Verify the complete NPC → objective → garage trigger → completion loop.
 - [ ] Improve player acceleration, camera obstruction, and movement feel.
 - [ ] Add a recognizable road layout, boundaries, and town landmarks.
 - [ ] Add pause menu and basic settings.
