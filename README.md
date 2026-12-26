@@ -1,29 +1,51 @@
 # Over the Nexus — Modern Remake
 
-An independent fan-made remake prototype built with Godot 4.
+An independent Godot 4 prototype inspired by *Yu-Gi-Oh! 5D's: Over the Nexus*.
 
-## Current prototype
-- Third-person placeholder controller (WASD).
-- Follow camera and greybox town layout.
-- NPC proximity prompt and multi-line dialogue (press E nearby; press E to advance).
-- Card-art-first summon presentation scaffold. No 3D monster models are planned.
+## Current playable slice
 
-## Open the project
+The first exploration slice is being built around a small Crash Town block:
+
+- Third-person placeholder character with a follow camera.
+- WASD movement and collision against the town buildings and outer boundaries.
+- A marked road leading from the starting area toward the old garage.
+- A resident NPC with an interaction prompt and multi-line dialogue.
+- The first objective: **Find the old garage**.
+- A visible garage marker while the objective is active; entering the destination completes the objective.
+- Pause menu with Resume, Restart Demo, and Quit Game.
+- On-screen control hints.
+
+The project is still a prototype. The headless integration tests validate the pause/dialogue/quest flow, but a graphical playtest on a desktop is still required before calling the demo finished.
+
+## Controls
+
+- **WASD** — move
+- **E** — talk to the nearby resident and advance dialogue
+- **ESC** — pause or resume
+
+## Open the project in Godot
+
 1. Download or clone this repository.
-2. Install Godot 4.3 or newer.
-3. In Godot Project Manager choose **Import**.
+2. Install **Godot 4.8**.
+3. In Godot Project Manager, choose **Import**.
 4. Select this folder's `project.godot`.
 5. Run the project with F6/F5.
 
-## Controls
-- WASD: move
-- E: interact with the test NPC
+## Windows demo build
+
+The GitHub Actions workflow validates the project and then exports a Windows x86_64 executable. After the build job succeeds:
+
+1. Open the repository's **Actions** tab.
+2. Open the latest successful **Godot validation** run.
+3. Download the `over-the-nexus-windows-demo` artifact.
+4. Extract it and run `OverTheNexusDemo.exe`.
+
+The Windows artifact is a test build, not a final release. It is produced only after the validation job succeeds.
 
 ## Project direction
+
 See [Project Direction](docs/PROJECT_DIRECTION.md), [Development Plan](docs/DEVELOPMENT_PLAN.md), [Roadmap](docs/ROADMAP.md), and [Duel Presentation Rules](docs/DUEL_PRESENTATION.md).
 
 ## Asset policy
-This repository is independent from the existing `over-the-nexus-remake` repository. It does not modify or depend on that repository. The starter contains original placeholder geometry and code only. Do not add copyrighted game assets unless you have the right to use and redistribute them; document asset provenance.
 
-## Status
-Early greybox foundation. The first dialogue interaction has been added, but the project still needs an in-editor Godot test pass.
+This repository is independent from the existing `over-the-nexus-remake` repository. It does not modify or depend on that repository. The current prototype uses placeholder geometry and original code. Do not add copyrighted game assets unless you have the right to use and redistribute them; document asset provenance.
