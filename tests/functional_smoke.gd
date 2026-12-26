@@ -14,7 +14,7 @@ func _run_tests() -> void:
 	root.add_child(main_scene)
 	await process_frame
 
-	var pause_menu := main_scene.get_node_or_null("PauseMenu")
+	var pause_menu: Variant = main_scene.get_node_or_null("PauseMenu")
 	if pause_menu == null:
 		_fail("PauseMenu node is missing from the main scene.")
 		return
@@ -27,36 +27,38 @@ func _run_tests() -> void:
 		_fail("Resume did not unpause the scene tree.")
 		return
 
-	var player := main_scene.get_node_or_null("Player") as PlayerController
-	var npc := main_scene.get_node_or_null("CrashTownPrototype/TestNPC") as NPCInteractable
-	var trigger := main_scene.get_node_or_null("CrashTownPrototype/GarageObjective") as QuestTrigger
-	if player == null or npc == null or trigger == null:
+	var player: Variant = main_scene.get_node_or_null("Player")
+	var npc: Variant = main_scene.get_node_or_null("CrashTownPrototype/TestNPC")
+	var trigger: Variant = main_scene.get_node_or_null("CrashTownPrototype/GarageObjective")
+	var dialogue_manager: Variant = root.get_node_or_null("DialogueManager")
+	var quest_manager: Variant = root.get_node_or_null("QuestManager")
+	if player == null or npc == null or trigger == null or dialogue_manager == null or quest_manager == null:
 		_fail("Player, NPC, or garage trigger is missing.")
 		return
 
-	npc._on_body_entered(player)
+	npc.call("_on_body_entered", player)
 	Input.action_press("interact")
-	npc._process(0.016)
+	npc.call("_process", 0.016)
 	Input.action_release("interact")
-	if not DialogueManager.dialogue_open:
+	if not dialogue_manager.dialogue_open:
 		_fail("Interacting with the NPC did not open dialogue.")
 		return
-	if not QuestManager.is_quest_active("find_the_garage"):
+	if not quest_manager.is_quest_active("find_the_garage"):
 		_fail("The NPC did not start the garage quest.")
 		return
 
-	DialogueManager.advance_dialogue()
-	DialogueManager.advance_dialogue()
-	if DialogueManager.dialogue_open:
+	dialogue_manager.advance_dialogue()
+	dialogue_manager.advance_dialogue()
+	if dialogue_manager.dialogue_open:
 		_fail("Dialogue did not close after advancing through its lines.")
 		return
 
-	trigger._on_body_entered(player)
-	if not QuestManager.is_quest_completed("find_the_garage"):
+	trigger.call("_on_body_entered", player)
+	if not quest_manager.is_quest_completed("find_the_garage"):
 		_fail("Entering the garage objective did not complete the quest.")
 		return
 	await process_frame
-	var marker := trigger.get_node_or_null("ObjectiveMarker") as MeshInstance3D
+	var marker: Variant = trigger.get_node_or_null("ObjectiveMarker")
 	if marker == null or marker.visible:
 		_fail("Garage objective marker did not hide after completion.")
 		return
