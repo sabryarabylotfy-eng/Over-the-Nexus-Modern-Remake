@@ -4,7 +4,6 @@ extends CanvasLayer
 var dialogue_open: bool = false
 var _lines: Array[String] = []
 var _line_index: int = 0
-var _ignore_opening_interact: bool = false
 
 var _panel: PanelContainer
 var _speaker_label: Label
@@ -72,7 +71,6 @@ func show_dialogue(speaker: String, dialogue_lines: Array[String]) -> void:
 	_lines = dialogue_lines
 	_line_index = 0
 	dialogue_open = true
-	_ignore_opening_interact = true
 	_prompt_label.visible = false
 	_panel.visible = true
 	_speaker_label.text = speaker
@@ -84,10 +82,7 @@ func _show_current_line() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if dialogue_open and event.is_action_pressed("interact"):
-		if _ignore_opening_interact:
-			_ignore_opening_interact = false
-		else:
-			advance_dialogue()
+		advance_dialogue()
 		get_viewport().set_input_as_handled()
 
 func advance_dialogue() -> void:
