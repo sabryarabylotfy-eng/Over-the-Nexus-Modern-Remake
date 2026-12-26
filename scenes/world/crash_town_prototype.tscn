@@ -59,8 +59,6 @@ mesh = SubResource("Box_building")
 material_override = SubResource("Material_building")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Building_B"]
 shape = SubResource("Box_building_collision")
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Building_B"]
-shape = SubResource("Box_building_collision")
 [node name="WorldBounds" type="Node3D" parent="."]
 [node name="WestBoundary" type="StaticBody3D" parent="WorldBounds"]
 position = Vector3(-24.5, 2, 0)
