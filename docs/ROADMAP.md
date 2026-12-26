@@ -15,7 +15,8 @@
 - [x] Add invisible collision boundaries around the 50×50 test area to keep the player inside the playable block.
 - [x] Add a first marked asphalt main road and cross street to make the route from the player start toward the garage more readable.
 - [x] Give Building_B a dark garage door and an `OLD GARAGE` sign so the objective destination is easier to identify.
-- [x] Add a headless integration test for pause/resume, NPC dialogue, quest start/completion, and objective-marker visibility; workflow execution pending.
+- [x] Add and pass a headless integration test for pause/resume, NPC dialogue, quest start/completion, and objective-marker visibility (Run #32).
+- [x] Add an on-screen control hint for WASD movement, E interaction, and ESC pause.
 - [x] Remove an accidental duplicate Building_B collision shape; Godot 4.8 headless smoke test passed afterward (Run #15).
 - [x] Implement pause overlay with ESC, Resume, Restart Demo, and Quit Game; main-scene CI verification pending.
 
