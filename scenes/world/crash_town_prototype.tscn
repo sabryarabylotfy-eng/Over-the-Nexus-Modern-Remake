@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/world/test_npc.tscn" id="1_npc"]
 [ext_resource type="Script" path="res://scripts/quest_trigger.gd" id="2_quest_trigger"]
@@ -32,6 +32,12 @@ roughness = 1.0
 [sub_resource type="StandardMaterial3D" id="Road_line_material"]
 albedo_color = Color(0.92, 0.68, 0.18, 1)
 roughness = 1.0
+[sub_resource type="BoxMesh" id="Garage_door_mesh"]
+size = Vector3(3.2, 2.1, 0.12)
+[sub_resource type="StandardMaterial3D" id="Garage_door_material"]
+albedo_color = Color(0.035, 0.055, 0.075, 1)
+metallic = 0.25
+roughness = 0.72
 [sub_resource type="BoxShape3D" id="Bounds_side_shape"]
 size = Vector3(1, 4, 50)
 [sub_resource type="BoxShape3D" id="Bounds_end_shape"]
@@ -84,6 +90,16 @@ material_override = SubResource("Material_building")
 shape = SubResource("Box_building_collision")
 [node name="Building_B" type="StaticBody3D" parent="."]
 position = Vector3(9, 2, -10)
+[node name="GarageDoor" type="MeshInstance3D" parent="."]
+position = Vector3(9, 1.12, -7.42)
+mesh = SubResource("Garage_door_mesh")
+material_override = SubResource("Garage_door_material")
+[node name="GarageSign" type="Label3D" parent="."]
+position = Vector3(9, 3.25, -7.4)
+rotation = Vector3(0, 3.14159, 0)
+text = "OLD GARAGE"
+font_size = 48
+outline_size = 8
 [node name="Mesh" type="MeshInstance3D" parent="Building_B"]
 mesh = SubResource("Box_building")
 material_override = SubResource("Material_building")
