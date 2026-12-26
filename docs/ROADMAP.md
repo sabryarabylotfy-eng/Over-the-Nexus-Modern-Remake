@@ -13,6 +13,7 @@
 - [x] Godot 4.8 GitHub Actions headless validation: fresh resource import and 120-frame main-scene smoke test passed.
 - [x] Add matching box collision shapes to both Crash Town buildings so the player cannot walk through their walls (graphical verification still pending).
 - [x] Add invisible collision boundaries around the 50×50 test area to keep the player inside the playable block.
+- [x] Add a first marked asphalt main road and cross street to make the route from the player start toward the garage more readable.
 - [x] Remove an accidental duplicate Building_B collision shape; Godot 4.8 headless smoke test passed afterward (Run #15).
 - [x] Implement pause overlay with ESC, Resume, Restart Demo, and Quit Game; main-scene CI verification pending.
 
