@@ -14,6 +14,7 @@
 - [x] Add matching box collision shapes to both Crash Town buildings so the player cannot walk through their walls (graphical verification still pending).
 - [x] Add invisible collision boundaries around the 50×50 test area to keep the player inside the playable block.
 - [x] Add a first marked asphalt main road and cross street to make the route from the player start toward the garage more readable.
+- [x] Give Building_B a dark garage door and an `OLD GARAGE` sign so the objective destination is easier to identify (CI and graphical review pending).
 - [x] Remove an accidental duplicate Building_B collision shape; Godot 4.8 headless smoke test passed afterward (Run #15).
 - [x] Implement pause overlay with ESC, Resume, Restart Demo, and Quit Game; main-scene CI verification pending.
 
