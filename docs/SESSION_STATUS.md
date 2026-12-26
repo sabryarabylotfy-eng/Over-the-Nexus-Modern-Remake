@@ -29,7 +29,7 @@
 - Added `BoxShape3D` collision children to Building_A and Building_B, matching their 5×4×5 visible meshes, so the buildings block the player.
 - Added four invisible perimeter collision walls at the edges of the 50×50 Crash Town test area to keep the player within the block.
 - Removed an accidental duplicate `CollisionShape3D` child under Building_B. The resulting scene passed Godot 4.8 fresh import and 120-frame headless smoke test in GitHub Actions Run #15: https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/actions/runs/52027294791.
-- Added `scripts/pause_menu.gd` and connected it to `scenes/main.tscn`: Escape toggles pause; Resume, Restart Demo, and Quit Game buttons are available. Main-scene validation is pending in Runs #16–#17; graphical behavior remains untested.
+- Added `scripts/pause_menu.gd` and connected it to `scenes/main.tscn`: Escape toggles pause; Resume, Restart Demo, and Quit Game buttons are available. The pause script imported successfully in Run #16, and the updated main scene passed the full Godot 4.8 fresh-import plus 120-frame headless smoke test in Run #17: https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/actions/runs/52027329199. Graphical pause/resume/restart behavior remains untested.
 - Fixed the dialogue input issue where the first intended dialogue advance could be discarded.
 - Updated `scripts/quest_trigger.gd` so the garage marker appears only while its quest is active and hides again after completion. Commit: `4b86c855de408d7c3fe1a25fb5a041642f774889`.
 
