@@ -12,14 +12,16 @@
 - [x] Garage objective marker is hidden until the quest is active and hidden again after completion.
 - [x] Godot 4.8 GitHub Actions headless validation: fresh resource import and 120-frame main-scene smoke test passed.
 - [x] Add matching box collision shapes to both Crash Town buildings so the player cannot walk through their walls (graphical verification still pending).
-- [x] Add invisible collision boundaries around the 50×50 test area to keep the player inside the playable block (graphical verification still pending).
+- [x] Add invisible collision boundaries around the 50×50 test area to keep the player inside the playable block.
+- [x] Remove an accidental duplicate Building_B collision shape; Godot 4.8 headless smoke test passed afterward (Run #15).
+- [x] Implement pause overlay with ESC, Resume, Restart Demo, and Quit Game; main-scene CI verification pending.
 
 ## Next: playable exploration slice
 - [ ] Graphical/editor playtest of the full NPC → objective → garage trigger → completion loop.
 - [ ] Verify Area3D collision/layers, player movement, building collision, and camera behavior in-game.
 - [ ] Improve player acceleration, camera obstruction, and movement feel.
 - [ ] Add a recognizable road layout, boundaries, and town landmarks.
-- [ ] Add pause menu and basic settings.
+- [ ] Verify pause/resume/restart behavior in a graphical playtest; add basic settings if needed.
 - [ ] Add a clean transition from exploration into a duel test scene.
 
 ## Then: duel presentation prototype
