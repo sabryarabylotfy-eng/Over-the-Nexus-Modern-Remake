@@ -1,0 +1,72 @@
+extends CanvasLayer
+## Small first-slice quest state and objective HUD.
+
+var active_quest_id: String = ""
+var active_quest_title: String = ""
+var active_objective: String = ""
+var completed_quest_ids: Array[String] = []
+
+var _objective_panel: PanelContainer
+var _title_label: Label
+var _objective_label: Label
+
+func _ready() -> void:
+	layer = 15
+	_build_hud()
+
+func _build_hud() -> void:
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(root)
+
+	_objective_panel = PanelContainer.new()
+	_objective_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_objective_panel.offset_left = 24
+	_objective_panel.offset_top = 24
+	_objective_panel.offset_right = 360
+	_objective_panel.offset_bottom = 112
+	_objective_panel.visible = false
+	root.add_child(_objective_panel)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	_objective_panel.add_child(column)
+
+	_title_label = Label.new()
+	_title_label.add_theme_font_size_override("font_size", 18)
+	column.add_child(_title_label)
+
+	_objective_label = Label.new()
+	_objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_objective_label.add_theme_font_size_override("font_size", 15)
+	column.add_child(_objective_label)
+
+func start_quest(quest_id: String, title: String, objective: String) -> void:
+	if quest_id.is_empty() or completed_quest_ids.has(quest_id):
+		return
+	if active_quest_id == quest_id:
+		return
+	active_quest_id = quest_id
+	active_quest_title = title
+	active_objective = objective
+	_refresh_hud()
+
+func complete_quest(quest_id: String) -> void:
+	if active_quest_id != quest_id or quest_id.is_empty():
+		return
+	completed_quest_ids.append(quest_id)
+	active_quest_id = ""
+	active_quest_title = "Objective complete"
+	active_objective = "You found the old garage."
+	_refresh_hud()
+
+func is_quest_active(quest_id: String) -> bool:
+	return active_quest_id == quest_id
+
+func is_quest_completed(quest_id: String) -> bool:
+	return completed_quest_ids.has(quest_id)
+
+func _refresh_hud() -> void:
+	_objective_panel.visible = not active_quest_id.is_empty() or not active_quest_title.is_empty()
+	_title_label.text = active_quest_title
+	_objective_label.text = active_objective
