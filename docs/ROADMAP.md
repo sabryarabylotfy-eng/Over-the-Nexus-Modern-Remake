@@ -38,7 +38,9 @@
 - [ ] Establish original/licensed character, environment, animation, and audio pipelines.
 - [ ] Add save/load and progression.
 - [ ] Expand story locations and content in testable batches.
-- [ ] Prepare and test a Windows build.
+- [x] Add a Windows x86_64 export preset and a GitHub Actions build-artifact job (first export run pending).
+- [x] Add a Crash Town Windows playtest guide.
+- [ ] Run the exported build on a Windows desktop and complete the graphical playtest.
 
 ## Validation note
 The current CI is headless. It checks project import and main-scene startup stability; it does not replace a graphical playtest or prove that keyboard interactions and the quest loop work end-to-end.
