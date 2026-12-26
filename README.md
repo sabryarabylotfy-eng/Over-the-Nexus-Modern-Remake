@@ -42,6 +42,8 @@ The GitHub Actions workflow validates the project and then exports a Windows x86
 
 The Windows artifact is a test build, not a final release. It is produced only after the validation job succeeds.
 
+See the [Crash Town Playtest Guide](docs/PLAYTEST_GUIDE.md) for a step-by-step test checklist.
+
 ## Project direction
 
 See [Project Direction](docs/PROJECT_DIRECTION.md), [Development Plan](docs/DEVELOPMENT_PLAN.md), [Roadmap](docs/ROADMAP.md), and [Duel Presentation Rules](docs/DUEL_PRESENTATION.md).
