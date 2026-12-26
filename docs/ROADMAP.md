@@ -38,7 +38,7 @@
 - [ ] Establish original/licensed character, environment, animation, and audio pipelines.
 - [ ] Add save/load and progression.
 - [ ] Expand story locations and content in testable batches.
-- [x] Add a Windows x86_64 export preset and a GitHub Actions build-artifact job (first export run pending).
+- [x] Add a Windows x86_64 export preset and GitHub Actions build-artifact job; first Windows executable exported successfully in Run #42.
 - [x] Add a Crash Town Windows playtest guide.
 - [ ] Run the exported build on a Windows desktop and complete the graphical playtest.
 
