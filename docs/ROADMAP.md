@@ -16,7 +16,7 @@
 - [x] Add a first marked asphalt main road and cross street to make the route from the player start toward the garage more readable.
 - [x] Give Building_B a dark garage door and an `OLD GARAGE` sign so the objective destination is easier to identify.
 - [x] Add and pass a headless integration test for pause/resume, NPC dialogue, quest start/completion, and objective-marker visibility (Run #32).
-- [x] Add an on-screen control hint for WASD movement, E interaction, and ESC pause.
+- [x] Add an on-screen control hint for WASD movement, E interaction, and ESC pause; Godot 4.8 import and headless integration test passed in Run #35.
 - [x] Remove an accidental duplicate Building_B collision shape; Godot 4.8 headless smoke test passed afterward (Run #15).
 - [x] Implement pause overlay with ESC, Resume, Restart Demo, and Quit Game; main-scene CI verification pending.
 
