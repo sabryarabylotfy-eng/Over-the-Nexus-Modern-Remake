@@ -14,6 +14,8 @@ size = Vector2(50, 50)
 size = Vector3(50, 0.4, 50)
 [sub_resource type="BoxMesh" id="Box_building"]
 size = Vector3(5, 4, 5)
+[sub_resource type="BoxShape3D" id="Box_building_collision"]
+size = Vector3(5, 4, 5)
 [sub_resource type="StandardMaterial3D" id="Material_building"]
 albedo_color = Color(0.18, 0.23, 0.31, 1)
 [sub_resource type="SphereShape3D" id="Garage_trigger_shape"]
@@ -44,11 +46,15 @@ position = Vector3(-8, 2, -7)
 [node name="Mesh" type="MeshInstance3D" parent="Building_A"]
 mesh = SubResource("Box_building")
 material_override = SubResource("Material_building")
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Building_A"]
+shape = SubResource("Box_building_collision")
 [node name="Building_B" type="StaticBody3D" parent="."]
 position = Vector3(9, 2, -10)
 [node name="Mesh" type="MeshInstance3D" parent="Building_B"]
 mesh = SubResource("Box_building")
 material_override = SubResource("Material_building")
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Building_B"]
+shape = SubResource("Box_building_collision")
 [node name="TestNPC" parent="." instance=ExtResource("1_npc")]
 position = Vector3(2, 0, -3)
 [node name="GarageObjective" type="Area3D" parent="."]
