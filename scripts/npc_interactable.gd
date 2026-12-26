@@ -19,6 +19,12 @@ func _process(_delta: float) -> void:
 		DialogueManager.set_prompt(true)
 		if Input.is_action_just_pressed("interact"):
 			DialogueManager.show_dialogue(display_name, dialogue_lines)
+			if not QuestManager.is_quest_completed("find_the_garage"):
+				QuestManager.start_quest(
+					"find_the_garage",
+					"Find the old garage",
+					"Head toward the old garage in Crash Town."
+				)
 	elif not player_nearby:
 		DialogueManager.set_prompt(false)
 
