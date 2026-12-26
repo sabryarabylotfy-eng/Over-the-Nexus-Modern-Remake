@@ -12,6 +12,7 @@
 - [x] Garage objective marker is hidden until the quest is active and hidden again after completion.
 - [x] Godot 4.8 GitHub Actions headless validation: fresh resource import and 120-frame main-scene smoke test passed.
 - [x] Add matching box collision shapes to both Crash Town buildings so the player cannot walk through their walls (graphical verification still pending).
+- [x] Add invisible collision boundaries around the 50×50 test area to keep the player inside the playable block (graphical verification still pending).
 
 ## Next: playable exploration slice
 - [ ] Graphical/editor playtest of the full NPC → objective → garage trigger → completion loop.
