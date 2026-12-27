@@ -64,7 +64,7 @@ Read this file first, inspect the latest repository state, and continue from the
 - The exploration integration test passes in the current CI sequence: dialogue, quest start, garage completion, and marker visibility are all exercised.
 - A standalone card-first duel prototype is present at `scenes/duel/duel_prototype.tscn`, with a dedicated smoke test at `tests/duel_prototype_smoke.gd`.
 - CI Runs #67–#69 exposed a node-path bug in the duel UI (the generated field labels were nested under `ZoneContent`). This was corrected in commit `05ec208366b05ec18e56a4b18acdbbf24ba02450`.
-- On Run #70, Godot 4.8 import, the 120-frame main-scene smoke test, exploration functional tests, and duel prototype tests all completed successfully. The run was still finishing its job at the last status check; Windows export/artifact availability was not yet confirmed.
+- GitHub Actions Run #70 completed successfully on commit `05ec208366b05ec18e56a4b18acdbbf24ba02450`: fresh import, 120-frame main-scene smoke test, exploration functional tests, duel prototype tests, Windows x86_64 export, and artifact upload all passed. Artifact `over-the-nexus-windows-demo` is 38,488,809 bytes and expires 2027-01-10T12:30:10Z. Run: https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/actions/runs/52108642611.
 - Roadmap was rewritten to distinguish completed headless checks from unchecked graphical playtests. Do not claim visual verification from CI.
 - Current priority remains finishing the Crash Town graphical playtest and validating the duel prototype visually before expanding into full duel rules.
 - Latest roadmap: `docs/ROADMAP.md`.
