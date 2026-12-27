@@ -177,11 +177,65 @@
       .replace(/"/g,"&quot;");
   }
 
+  // --- link safety: only http(s) becomes an anchor; anything else stays plain text ---
+  function decodeEntitiesOnce(s){
+    var named = {amp:"&", lt:"<", gt:">", quot:"\"", apos:"'", colon:":", tab:"\t", newline:"\n", sol:"/", quest:"?", nbsp:"\u00a0"};
+    s = s.replace(/&#x([0-9a-fA-F]{1,6});?/g, function(m, h){
+      var n = parseInt(h, 16);
+      return (isFinite(n) && n > 0 && n <= 0x10ffff) ? String.fromCodePoint(n) : m;
+    });
+    s = s.replace(/&#([0-9]{1,7});?/g, function(m, d){
+      var n = parseInt(d, 10);
+      return (isFinite(n) && n > 0 && n <= 0x10ffff) ? String.fromCodePoint(n) : m;
+    });
+    return s.replace(/&([a-zA-Z]+);/g, function(m, name){
+      var k = name.toLowerCase();
+      return Object.prototype.hasOwnProperty.call(named, k) ? named[k] : m;
+    });
+  }
+
+  // entities can be nested, so decode to a fixed point before judging the scheme
+  function decodeEntities(s){
+    var out = String(s);
+    for(var pass = 0; pass < 3; pass++){
+      var next = decodeEntitiesOnce(out);
+      if(next === out) break;
+      out = next;
+    }
+    return out;
+  }
+
+  // characters a browser drops from a URL, plus zero-width and bidi marks
+  function visibleUrl(s){
+    return String(s).replace(/[\u0000-\u0020\u007f-\u00a0\u00ad\u1680\u180e\u2000-\u200f\u2028-\u202f\u205f-\u2064\u2066-\u206f\u3000\ufeff]/g, "");
+  }
+
+  function safeHref(raw){
+    var url = decodeEntities(raw);
+    if(/[<>"'`]/.test(url)) return null;                 // cannot be trusted as an attribute value
+    if(/[\u0000-\u001f\u007f]/.test(url)) return null;    // control characters anywhere
+    var probe = visibleUrl(url).toLowerCase();
+    if(probe.indexOf("http://") !== 0 && probe.indexOf("https://") !== 0) return null;
+    if(!/^https?:\/\/[^\s/?#]/.test(probe)) return null;  // the scheme must be followed by a host
+    return url;
+  }
+
+  function attrValue(s){
+    return String(s)
+      .replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")
+      .replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/`/g,"&#96;");
+  }
+  // --- end link safety ---
+
   function inline(s){
     s = s.replace(/`([^`]+)`/g, function(_, c){ return "<code>" + c + "</code>"; });
     s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     s = s.replace(/(^|[\s(])\*([^*\n]+)\*/g, "$1<em>$2</em>");
-    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function(match, label, rawUrl){
+      var href = safeHref(rawUrl);
+      if(href === null) return match;   // rejected links stay as text, never become an anchor
+      return '<a href="' + attrValue(href) + '" target="_blank" rel="noopener noreferrer">' + label + "</a>";
+    });
     return s;
   }
 
