@@ -168,9 +168,12 @@ def validate_package(package: Any, source: str = "<memory>", localization_keys: 
                     fail(f"{did}/{node_id}: choice must be an object")
                     continue
                 cid = choice.get("id")
-                if not isinstance(cid, str) or not cid or cid in choice_ids:
-                    fail(f"{did}/{node_id}: choice IDs must be unique non-empty strings")
-                choice_ids.add(cid if isinstance(cid, str) else "")
+                if not isinstance(cid, str) or not cid:
+                    fail(f"{did}/{node_id}: choice id must be a non-empty string")
+                elif cid in choice_ids:
+                    fail(f"{did}/{node_id}: duplicate choice id '{cid}'")
+                else:
+                    choice_ids.add(cid)
                 if not isinstance(choice.get("target_node_id"), str) or choice.get("target_node_id") not in node_map:
                     fail(f"{did}/{node_id}: choice target '{choice.get('target_node_id')}' is missing")
                 require_key(f"{did}/{node_id}", choice.get("label_key"), "choice label_key")
