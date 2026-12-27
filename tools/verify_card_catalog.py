@@ -140,7 +140,7 @@ def main() -> int:
     args = parser.parse_args()
     errors = validate_catalog(args.manifest, args.legacy_pool, args.cards_bin, args.scripts_dir, args.cdb)
     if errors:
-        print("\\n".join(errors), file=sys.stderr)
+        print("\n".join(errors), file=sys.stderr)
         return 1
     return 0
 
