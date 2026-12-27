@@ -2,7 +2,7 @@ extends Area3D
 class_name QuestTrigger
 ## Attach to an Area3D at a quest destination.
 
-@export var quest_id: String = "find_the_garage"
+@export var quest_id: String = "quest.find_the_garage"
 @export var one_shot: bool = true
 
 @onready var _objective_marker: MeshInstance3D = $ObjectiveMarker
