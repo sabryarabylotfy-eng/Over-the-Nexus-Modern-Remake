@@ -35,7 +35,8 @@ A content package is one UTF-8 JSON object:
 - `schema_version`: integer, initially 1.
 - `areas[]`: world locations and whether they are required for the main story.
 - `npcs[]`: characters anchored to an area and optionally linked to dialogue.
-- `quests[]`: main/side objectives, prerequisites, giver, area, and rewards.
+- `quests[]`: main/side objectives, prerequisites, giver, area, and reward references.
+- `rewards[]`: typed reward definitions with stable IDs and localization keys.
 - `dialogues[]`: localization-key-based dialogue graphs.
 - `unlock_edges[]`: directed area links with optional quest prerequisites.
 
@@ -50,6 +51,7 @@ Records should be split into multiple packages by story chapter/region when the 
 | Area | stable ID, display localization key, canon class, required/start flags | scene logic, quest completion code |
 | NPC | stable ID, area reference, display-name key, optional dialogue reference | hard-coded dialogue branching or quest state |
 | Quest | type, canon class, area, optional giver, prerequisite quest IDs, objective key, reward IDs | UI widgets, scene node paths |
+| Reward | stable ID, reward type, display localization key | direct inventory mutation or scene logic |
 | Dialogue | speaker reference, start node, node IDs, line localization keys, choice targets | direct scene mutations or save writes |
 | Unlock edge | source/destination area IDs and prerequisite quest IDs | teleport implementation or player movement |
 
@@ -92,8 +94,9 @@ The authoring validator in `tools/content_validate.py` checks:
 3. Missing area, NPC, dialogue, quest, node, and choice references.
 4. Invalid quest prerequisites and cycles in the prerequisite graph.
 5. Dialogue start/choice target validity and duplicate node/choice IDs.
-6. Reachability of every required area from a start area without optional edges.
-7. Optional-content isolation: main quests cannot depend on optional quests, and optional edges cannot lead into required story areas.
+6. Reward type and quest reward-reference validity.
+7. Reachability of every required area from a start area without optional edges.
+8. Optional-content isolation: main quests cannot depend on optional quests, and optional edges cannot lead into required story areas.
 
 Validation runs offline with Python's standard library. It is an authoring/build-time check, not a runtime game system.
 
