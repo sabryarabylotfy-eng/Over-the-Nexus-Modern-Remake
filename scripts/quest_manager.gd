@@ -57,15 +57,35 @@ func _build_hud() -> void:
 	controls_hint.modulate = Color(0.78, 0.84, 0.92, 0.95)
 	root.add_child(controls_hint)
 
-func start_quest(quest_id: String, title: String, objective: String) -> void:
+func can_start_quest(quest_id: String) -> bool:
 	if quest_id.is_empty() or completed_quest_ids.has(quest_id):
-		return
+		return false
+	if not active_quest_id.is_empty() and active_quest_id != quest_id:
+		return false
+
+	# Content-backed quests must wait for every declared prerequisite. Unknown
+	# IDs retain the legacy prototype behavior used by transient UI tests.
+	var quest_data: Dictionary = ContentRegistry.get_quest(quest_id)
+	if quest_data.is_empty():
+		return true
+	var prerequisites: Variant = quest_data.get("prerequisite_quest_ids", [])
+	if not prerequisites is Array:
+		return false
+	for prerequisite in prerequisites:
+		if typeof(prerequisite) != TYPE_STRING or not completed_quest_ids.has(prerequisite):
+			return false
+	return true
+
+func start_quest(quest_id: String, title: String, objective: String) -> bool:
+	if not can_start_quest(quest_id):
+		return false
 	if active_quest_id == quest_id:
-		return
+		return true
 	active_quest_id = quest_id
 	active_quest_title = title
 	active_objective = objective
 	_refresh_hud()
+	return true
 
 func complete_quest(quest_id: String) -> void:
 	if active_quest_id != quest_id or quest_id.is_empty():
