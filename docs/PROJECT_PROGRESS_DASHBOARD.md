@@ -57,7 +57,7 @@ The first major proof of the vision is not a standalone screen or a headless eng
 | Card catalog prototype | PR #12 is a presentation prototype with a 10-card starter catalog | Validate against actual pool and complete Extra Deck presentation |
 | Save test path follow-up | PR #22, #28 and #32 closed/superseded. The path-literal cleanup was dropped as nonessential after repeated CI stalls; the underlying functional flow passes on current main in PR #33 | Keep functional smoke coverage green; revisit path cleanup only if it becomes a real maintenance issue |
 | Mouse smoke save isolation | PR #33 merged at `0fd28d4`; Godot 4.8 functional flow, absent-save, valid-sentinel and corrupt-save preservation tests passed; Windows demo export passed; Pally independent QA 12/12 PASS on identical test-file blob | Extend save-isolation coverage when new save features are added |
-| Native bridge | PR #14 merged after all checks passed: pinned data sources and blob hashes, deck preflight/insertion verification, runtime missing-card fail-fast, no-op guard removal, Linux-only scope | Integrate bridge into Godot through PR #31; native bridge itself is now on main |
+| Native bridge | PR #14 merged after all checks passed: pinned data sources and blob hashes, deck preflight/insertion verification, runtime missing-card fail-fast, no-op guard removal, Linux-only scope | Integrated into Godot through PR #36, merged at `e5c3134862aada737eade8f71328a1639dcb4bcd`; the native bridge itself is on main |
 | Godot GDExtension | PR #36 merged at `e5c3134862aada737eade8f71328a1639dcb4bcd`; the extension layer is on main. On the merged content, run `52162820807` built and loaded the extension, passed wrapper validation, and played a real in-Godot duel with a winner (`messages=1114 activations=12 summons=13 attacks=13 script_misses=4`, `WIN player=0 reason=1`) | CI evidence for the phase-3 exit condition now exists; whether that closes the condition remains the coordinator's call |
 
 ## Active tasks and gates
@@ -75,7 +75,7 @@ The first major proof of the vision is not a standalone screen or a headless eng
 
 - A native headless real-duel proof is useful technical evidence, but it is not yet a complete in-game duel.
 - PR #14 is merged; its hardened Linux bridge is now on main.
-- PR #31 must load the extension in Godot 4.8 and pass wrapper/in-Godot duel tests before the engine is considered integrated.
+- PR #36 replaced PR #31 and is merged at `e5c3134862aada737eade8f71328a1639dcb4bcd`; run `52162820807` loaded the extension in Godot 4.8 and passed the wrapper and in-Godot duel tests.
 - The eventual in-game duel must cover at least draw, summon, phases, effects/chains, life points, and win/loss outcomes driven by engine state.
 - Offline opponent AI and graphical polish are later milestones; do not claim them complete without runtime evidence.
 
