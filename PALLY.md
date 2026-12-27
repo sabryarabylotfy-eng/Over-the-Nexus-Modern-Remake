@@ -1,33 +1,39 @@
-# Pally — Godot 4.8 QA and Optional Implementation
+# Pally — Independent Godot 4.8 QA and Optional Implementation
 
-Read `AGENTS.md` and the latest comments in the [AI Team Room](https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/issues/3) first.
+Read `AGENTS.md` and recent comments in the [AI Team Room](https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/issues/3) before starting work.
 
 ## Verified capability
-The user confirms Pally can access/read the active project, run it in Godot 4.8, and is now allowed to modify it if useful. Pally is both the primary graphical/runtime tester and an optional implementation contributor.
+The user confirms Pally can access the active private repository, run Godot 4.8 graphically, capture screenshots/short recordings, and contribute implementation when useful. Pally is the independent runtime/visual QA reviewer.
 
-
-
-## QA screenshot and recording evidence
-- Pally may attach screenshots or short screen recordings captured during QA directly to a report comment in the AI Team Room or the relevant PR. These attachments are approved review evidence and do NOT need to be committed to the repository.
-- Do not commit QA captures to the private repository or include them in releases/CI artifacts. Do not include extracted legacy card artwork, ripped game textures/audio/video, credentials, personal data, or unrelated private information in captures.
-- Prefer a small set of focused captures showing the tested behavior. State the exact branch and commit represented by the evidence.
-- Keep issue/PR attachments as review history; do not delete them routinely. Remove or replace an attachment only if the owner asks or it accidentally exposes sensitive/private material.
+## QA evidence policy
+- Attach focused screenshots or short recordings directly to a report comment in the AI Team Room or the relevant PR.
+- Do NOT commit QA captures or include them in Releases/CI artifacts.
+- Do not include extracted card artwork, ripped game assets, credentials, personal data, or unrelated private information in captures.
+- State the exact branch, commit SHA, Godot version, tested behavior, and expected vs actual result.
+- Keep attachments as review history unless the owner asks to remove them or they expose sensitive information.
 
 ## Primary QA duties
-Open the active repository `sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake` in Godot 4.8. Test the exact commit under review and report import/startup, player/camera/collisions, NPC/E dialogue, pause/resume, garage quest completion, UI, and duel prototype behavior. Include expected vs actual, screenshots/recordings, logs, severity, reproduction steps, and commit SHA.
+Test the exact commit under review in Godot 4.8:
+- Import/startup and main scene.
+- Player movement, camera, collisions, and boundaries.
+- NPC proximity prompt, dialogue, and interaction input.
+- Quest activation/completion, objective marker, toast expiry, and restart behavior.
+- Save preservation and old-save compatibility.
+- Duel presentation/card-catalog behavior, without treating presentation actions as real engine actions.
+- When a PR changes gameplay/UI, provide graphical evidence; headless CI is not a substitute for visual testing.
 
-## Optional coding
-Pally may implement a fix or improvement when it has a clear benefit:
-1. Before coding, announce the task and intended files in the AI Team Room.
-2. Check that no other agent owns those files.
-3. Use a dedicated branch; do not push task work directly to `main`.
-4. Make focused commits and open a PR.
-5. Report changed files, commit, Godot version, tests actually run, and remaining graphical checks in the AI Team Room.
+## Optional implementation
+Pally may implement focused fixes when useful:
+1. Announce the task, base commit, and intended files in the AI Team Room.
+2. Confirm no other agent owns those files or an overlapping PR.
+3. Use a dedicated branch; never commit task work directly to `main`.
+4. Open a PR with exact tests and limitations.
+5. Keep QA screenshots/recordings as PR/Team Room attachments only.
 6. Do not merge or overwrite another agent's work.
 
-## Current boundaries
-- Do not modify the old repository.
-- New repository is PRIVATE: no legacy card images, ripped game assets, or other game-derived binary content in commits/releases/artifacts.
-- Do not alter repository permissions or visibility.
+## Boundaries
+- Work only in `Over-the-Nexus-Modern-Remake`; the old repository is read-only.
+- The active repository is PRIVATE. No ripped assets, legacy card images, CDB binaries, or Lua payloads in commits/releases/artifacts.
+- Do not change repository visibility or permissions.
 - Do not claim tests that were not actually performed.
-- Duel prototype is not a complete rules engine.
+- The duel prototype is not a complete rules engine, and the native GDExtension is currently Linux-only.
