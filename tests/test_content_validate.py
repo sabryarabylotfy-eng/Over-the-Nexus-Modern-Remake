@@ -50,6 +50,10 @@ class ContentValidationTests(unittest.TestCase):
         errors = validate_package(package)
         self.assertTrue(any("main quest depends on optional" in e for e in errors))
         self.assertTrue(any("optional edge cannot lead into required" in e for e in errors))
+        package = copy.deepcopy(self.valid)
+        package["unlock_edges"][0]["prerequisite_quest_ids"] = ["quest.example_optional_trial"]
+        edge_errors = validate_package(package)
+        self.assertTrue(any("required story edge depends on optional quest" in e for e in edge_errors))
 
     def test_missing_sequential_dialogue_target_is_rejected(self):
         package = copy.deepcopy(self.valid)
@@ -85,6 +89,19 @@ class ContentValidationTests(unittest.TestCase):
                 encoding="utf-8",
             )
             self.assertEqual([], validate_path(root))
+
+    def test_missing_localization_key_is_rejected(self):
+        package = copy.deepcopy(self.valid)
+        package["areas"][0]["display_name_key"] = "missing.localization.key"
+        localization = json.loads((Path(__file__).parents[1] / "data/localization/en.json").read_text(encoding="utf-8"))
+        errors = validate_package(package, localization_keys=set(localization))
+        self.assertTrue(any("missing localization key" in e for e in errors))
+
+    def test_duplicate_choice_ids_are_rejected(self):
+        package = copy.deepcopy(self.valid)
+        first = copy.deepcopy(package["dialogues"][0]["nodes"][0]["choices"][0])
+        package["dialogues"][0]["nodes"][0]["choices"].append(first)
+        self.assertTrue(any("duplicate choice id" in e for e in validate_package(package)))
 
     def test_dialogue_targets_must_exist(self):
         package = copy.deepcopy(self.valid)
