@@ -5,3 +5,6 @@
 *.tmp
 .DS_Store
 Thumbs.db
+
+# Personal legacy game assets (keep out of the public repository)
+/assets/local_legacy/
