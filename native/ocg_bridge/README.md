@@ -2,7 +2,7 @@
 
 This is the layer the game talks to instead of the core's C++ API. It owns the
 duel object, the card lookup, the Lua script loading and the message buffer, and
-exposes five calls: new, free, add_deck, start, process, respond.
+exposes six calls: new, free, add_deck, start, process, respond.
 
 The core is [ygopro-core](https://github.com/edo9300/ygopro-core) at
 `e09e644dc833a73aec384355e7d2bc9187c4d329`, the revision validated on both
