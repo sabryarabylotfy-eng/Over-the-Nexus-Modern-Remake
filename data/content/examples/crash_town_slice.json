@@ -50,7 +50,8 @@
       "prerequisite_quest_ids": [],
       "reward_ids": [
         "reward.example_story_token"
-      ]
+      ],
+      "title_key": "quest.example_find_garage.title"
     },
     {
       "id": "quest.example_optional_trial",
@@ -64,7 +65,8 @@
       ],
       "reward_ids": [
         "reward.example_cosmetic"
-      ]
+      ],
+      "title_key": "quest.example_optional_trial.title"
     }
   ],
   "dialogues": [
