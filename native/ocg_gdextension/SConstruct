@@ -1,0 +1,26 @@
+#!/usr/bin/env python
+# Builds the Godot 4 GDExtension that wraps native/ocg_bridge.
+#
+# Expects godot-cpp checked out as a sibling directory called godot-cpp, and
+# the bridge already built (see native/ocg_bridge/Makefile).
+#
+#   scons platform=linux target=template_release arch=x86_64 \
+#         ocg_dir=/path/to/ygopro-core ocg_lib=/path/to/core/bin/release \
+#         bridge_dir=/path/to/native/ocg_bridge
+#
+# build_library=no reuses an already-built libgodot-cpp instead of compiling it
+# again for every flag change.
+import os
+
+env = SConscript("godot-cpp/SConstruct")
+
+ocg_dir = ARGUMENTS.get("ocg_dir", os.environ.get("OCG_DIR", "third_party/ygopro-core"))
+ocg_lib = ARGUMENTS.get("ocg_lib", os.environ.get("OCG_LIB", os.path.join(ocg_dir, "bin/release")))
+bridge_dir = ARGUMENTS.get("bridge_dir", os.environ.get("BRIDGE_DIR", "native/ocg_bridge"))
+
+env.Append(CPPPATH=["src/", os.path.abspath(bridge_dir), os.path.abspath(ocg_dir)])
+env.Append(LIBPATH=[os.path.abspath(bridge_dir), os.path.abspath(ocg_lib)])
+env.Append(LIBS=["ocgbridge", "ocgcore"])
+env.Append(RPATH=[os.path.abspath(bridge_dir), os.path.abspath(ocg_lib)])
+
+env.SharedLibrary("project/bin/ocgduel", source=Glob("src/*.cpp"))
