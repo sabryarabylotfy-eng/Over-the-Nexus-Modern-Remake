@@ -1,6 +1,6 @@
 extends Control
-## Standalone, original card-first duel presentation prototype.
-## This is a UI/flow prototype, not a complete rules engine.
+## Standalone card-first presentation prototype.
+## Card identities come from the curated manifest; rules still belong to ocgcore.
 
 var phases: Array[String] = ["DRAW", "STANDBY", "MAIN 1", "BATTLE", "MAIN 2", "END"]
 var phase_index: int = 0
@@ -9,6 +9,8 @@ var opponent_lp: int = 4000
 var normal_summon_used: bool = false
 var ace_available: bool = true
 
+var _card_catalog := CardCatalog.new()
+var _selected_card: Dictionary = {}
 var _phase_label: Label
 var _player_lp_label: Label
 var _opponent_lp_label: Label
@@ -20,6 +22,8 @@ var _ace_title: Label
 var _ace_description: Label
 
 func _ready() -> void:
+	if not _card_catalog.load_catalog():
+		push_error("Duel prototype could not load the card identity catalog.")
 	_build_ui()
 	_refresh_ui()
 
@@ -37,7 +41,7 @@ func _build_ui() -> void:
 	margin.add_child(column)
 
 	var heading := Label.new()
-	heading.text = "OVER THE NEXUS  |  DUEL PROTOTYPE"
+	heading.text = "OVER THE NEXUS  |  CARD DATA PROTOTYPE"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_font_size_override("font_size", 25)
 	column.add_child(heading)
@@ -73,22 +77,21 @@ func _build_ui() -> void:
 	_player_monster_label = player_zone.get_node("ZoneContent/MonsterSlot/MonsterText") as Label
 	_opponent_monster_label.text = "EMPTY\nMONSTER ZONE"
 	_player_monster_label.text = "EMPTY\nMONSTER ZONE"
-	_status_label.text = "A new duel begins.\nChoose a card from your hand."
+	_status_label.text = "Card identities loaded from the starter manifest.\nSelect a Main Deck candidate."
 
 	var hand_title := Label.new()
-	hand_title.text = "YOUR HAND  —  ORIGINAL PLACEHOLDER CARDS"
+	hand_title.text = "YUSEI STARTER POOL  —  MAIN DECK CANDIDATES"
 	hand_title.add_theme_font_size_override("font_size", 16)
 	column.add_child(hand_title)
 	var hand := HBoxContainer.new()
 	hand.add_theme_constant_override("separation", 10)
 	column.add_child(hand)
-	var card_names: Array[String] = ["Junk Scout", "Scrap Defender", "Roadside Tuner", "Stardust Vanguard"]
-	for card_name in card_names:
+	for entry in _card_catalog.get_cards("main"):
 		var card := Button.new()
-		card.text = card_name + "\nMONSTER"
+		card.text = str(entry.get("name", "Unknown")) + "\nID " + str(entry.get("id", ""))
 		card.custom_minimum_size = Vector2(0, 76)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.pressed.connect(_on_card_selected.bind(card_name))
+		card.pressed.connect(_on_card_selected.bind(entry))
 		hand.add_child(card)
 
 	var controls := HBoxContainer.new()
@@ -96,13 +99,13 @@ func _build_ui() -> void:
 	controls.add_theme_constant_override("separation", 12)
 	column.add_child(controls)
 	var summon_button := Button.new()
-	summon_button.text = "NORMAL SUMMON"
+	summon_button.text = "DEMO SUMMON"
 	summon_button.custom_minimum_size = Vector2(170, 46)
 	summon_button.pressed.connect(_on_normal_summon)
 	controls.add_child(summon_button)
 	var ace_button := Button.new()
-	ace_button.text = "ACE SUMMON"
-	ace_button.custom_minimum_size = Vector2(150, 46)
+	ace_button.text = "ACE PRESENTATION"
+	ace_button.custom_minimum_size = Vector2(170, 46)
 	ace_button.pressed.connect(_on_ace_summon)
 	controls.add_child(ace_button)
 	var phase_button := Button.new()
@@ -117,7 +120,7 @@ func _build_ui() -> void:
 	controls.add_child(return_button)
 
 	var note := Label.new()
-	note.text = "Prototype only: scripted phase flow and presentation; no full card rules, deck, AI, or damage resolution yet."
+	note.text = "Real card identities only. Database stats, artwork, legal actions and effects are not connected yet; this remains a presentation prototype."
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override("font_size", 13)
@@ -181,7 +184,7 @@ func _build_ace_overlay() -> void:
 	_ace_title.add_theme_font_size_override("font_size", 32)
 	content.add_child(_ace_title)
 	_ace_description = Label.new()
-	_ace_description.text = "A signature summon moment."
+	_ace_description.text = "Presentation-only signature summon moment."
 	_ace_description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ace_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_ace_description.add_theme_font_size_override("font_size", 18)
@@ -197,42 +200,49 @@ func _refresh_ui() -> void:
 	_player_lp_label.text = "YOU  |  " + str(player_lp) + " LP"
 	_opponent_lp_label.text = "RIVAL  |  " + str(opponent_lp) + " LP"
 
-func _on_card_selected(card_name: String) -> void:
-	_status_label.text = "Selected: " + card_name + "\nUse NORMAL SUMMON during MAIN 1 or MAIN 2."
+func _on_card_selected(card_entry: Dictionary) -> void:
+	_selected_card = card_entry.duplicate(true)
+	_status_label.text = "Selected: " + str(_selected_card.get("name", "Unknown")) + " (ID " + str(_selected_card.get("id", "")) + ")\nPresentation selection only; engine legality is not connected."
 
 func _on_normal_summon() -> void:
+	if _selected_card.is_empty():
+		_status_label.text = "Select a Main Deck card first."
+		return
+	if str(_selected_card.get("zone", "")) != "main":
+		_status_label.text = "Only Main Deck candidates can be selected here."
+		return
 	if phases[phase_index] not in ["MAIN 1", "MAIN 2"]:
-		_status_label.text = "Normal Summon is available during a Main Phase."
+		_status_label.text = "The demo summon button is available during a Main Phase."
 		return
 	if normal_summon_used:
-		_status_label.text = "Your Normal Summon for this turn has been used."
+		_status_label.text = "The demo summon allowance for this turn has been used."
 		return
 	normal_summon_used = true
-	_player_monster_label.text = "JUNK SCOUT\nATK 1200  /  DEF 800"
-	_status_label.text = "Junk Scout was Normal Summoned.\nThe monster is represented by a card slot, not a 3D model."
+	var card_name := str(_selected_card.get("name", "Unknown"))
+	_player_monster_label.text = card_name.to_upper() + "\nDEMO ONLY — NOT AN ENGINE SUMMON"
+	_status_label.text = card_name + " was placed in the presentation slot.\nNo core action or card effect was executed."
 
 func _on_ace_summon() -> void:
 	if not ace_available:
-		_status_label.text = "The prototype Ace presentation has already been used."
+		_status_label.text = "The Ace presentation has already been used."
 		return
 	ace_available = false
-	_ace_title.text = "ACE SUMMON  —  STARDUST VANGUARD"
-	_ace_description.text = "A card-art-led signature moment. This original placeholder presentation reserves space for approved artwork, motion graphics, and sound."
+	_ace_title.text = "ACE PRESENTATION  —  STARDUST DRAGON"
+	_ace_description.text = "Presentation-only card cut-in placeholder. No card artwork or real Synchro Summon is included."
 	_ace_overlay.visible = true
-	_player_monster_label.text = "STARDUST VANGUARD\nACE MONSTER"
-	_status_label.text = "Signature summon presentation triggered."
+	_player_monster_label.text = "STARDUST DRAGON\nPRESENTATION ONLY"
+	_status_label.text = "Stardust Dragon presentation triggered; the duel engine is not connected."
 
 func _on_next_phase() -> void:
 	phase_index += 1
 	if phase_index >= phases.size():
 		phase_index = 0
 		normal_summon_used = false
-		_status_label.text = "Turn 2 begins. The opponent phase is currently a presentation placeholder."
+		_status_label.text = "Turn 2 begins. Opponent logic remains a presentation placeholder."
 	elif phases[phase_index] == "BATTLE":
-		_status_label.text = "Battle Phase reached. Damage and combat rules are not implemented yet."
+		_status_label.text = "Battle Phase reached. Combat and damage are not implemented."
 	else:
 		_status_label.text = phases[phase_index] + " PHASE"
-
 	_refresh_ui()
 
 func _on_return_to_town() -> void:
