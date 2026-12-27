@@ -17,6 +17,8 @@ class OCGDuel : public RefCounted {
     ocg_duel *duel = nullptr;
     void *cards = nullptr;
     int card_count = 0;
+    int64_t missing_lookups = 0;
+    String err;
     static void card_lookup_static(void *user, uint32_t code, ocg_card *out);
 
 public:
@@ -24,11 +26,12 @@ public:
     ~OCGDuel();
 
     bool open(int64_t seed, const String &scripts_dir, const String &cards_bin);
-    void add_deck(int64_t team, const PackedInt32Array &deck);
+    bool add_deck(int64_t team, const PackedInt32Array &deck);
     void start();
     PackedByteArray process();
     void respond(const PackedByteArray &data);
     int64_t script_misses() const;
+    int64_t missing_cards() const;
     String last_error() const;
 
 protected:

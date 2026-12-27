@@ -28,7 +28,9 @@ void OCGDuel::card_lookup_static(void *user, uint32_t code, ocg_card *out) {
     OCGDuel *self = static_cast<OCGDuel *>(user);
     memset(out, 0, sizeof *out);
     out->code = code;
-    if (!self->cards || self->card_count <= 0) return;
+    /* Code 0 is the core's own temp card, not a card from the database. */
+    if (code == 0) return;
+    if (!self->cards || self->card_count <= 0) { self->missing_lookups++; return; }
     const rec *table = static_cast<const rec *>(self->cards);
     int lo = 0, hi = self->card_count;
     while (lo < hi) {
@@ -45,37 +47,107 @@ void OCGDuel::card_lookup_static(void *user, uint32_t code, ocg_card *out) {
             return;
         }
     }
+    self->missing_lookups++;
 }
 
 bool OCGDuel::open(int64_t seed, const String &scripts_dir, const String &cards_bin) {
-    if (duel) return false;
+    if (duel) {
+        err = "duel already open";
+        return false;
+    }
     FILE *f = fopen(cards_bin.utf8().get_data(), "rb");
-    if (!f) return false;
+    if (!f) {
+        err = "cannot open card file: " + cards_bin;
+        return false;
+    }
+    if (fseek(f, 0, SEEK_END) != 0) {
+        err = "cannot seek card file";
+        fclose(f);
+        return false;
+    }
+    long size = ftell(f);
+    if (size < 8 || fseek(f, 0, SEEK_SET) != 0) {
+        err = "card file too small to be a card table";
+        fclose(f);
+        return false;
+    }
     char magic[4];
     uint32_t count = 0;
     if (fread(magic, 1, 4, f) != 4 || memcmp(magic, "OCGD", 4) != 0 ||
         fread(&count, 4, 1, f) != 1) {
+        err = "card file has a bad header";
+        fclose(f);
+        return false;
+    }
+    const long expected = 8 + (long)count * (long)sizeof(rec);
+    if (count == 0 || count > 200000 || expected != size) {
+        err = String("card file does not match its declared count: count=") + String::num_int64((int64_t)count) +
+              " size=" + String::num_int64((int64_t)size) + " expected=" + String::num_int64((int64_t)expected);
         fclose(f);
         return false;
     }
     cards = ::malloc((size_t)count * sizeof(rec));
-    if (!cards || fread(cards, sizeof(rec), count, f) != count) {
+    if (!cards) {
+        err = "out of memory for the card table";
+        fclose(f);
+        return false;
+    }
+    if (fread(cards, sizeof(rec), count, f) != count) {
+        err = "card file truncated";
+        ::free(cards);
+        cards = nullptr;
         fclose(f);
         return false;
     }
     fclose(f);
     card_count = (int)count;
     duel = ocg_duel_new((uint64_t)seed, scripts_dir.utf8().get_data(), card_lookup_static, this);
-    return duel != nullptr;
+    if (!duel) {
+        err = "the core refused to create a duel; check that constant.lua and utility.lua exist in " + scripts_dir;
+        return false;
+    }
+    return true;
 }
 
-void OCGDuel::add_deck(int64_t team, const PackedInt32Array &deck) {
-    if (!duel) return;
-    int n = deck.size();
+bool OCGDuel::add_deck(int64_t team, const PackedInt32Array &deck) {
+    if (!duel) {
+        err = "no duel open";
+        return false;
+    }
+    if (team != 0 && team != 1) {
+        err = String("team must be 0 or 1, got ") + String::num_int64(team);
+        return false;
+    }
+    const int n = deck.size();
+    if (n <= 0) {
+        err = "deck is empty";
+        return false;
+    }
+    if (n > 200) {
+        err = String("deck is too large: ") + String::num_int64((int64_t)n);
+        return false;
+    }
     uint32_t *codes = (uint32_t *)::malloc(sizeof(uint32_t) * (size_t)n);
-    for (int i = 0; i < n; i++) codes[i] = (uint32_t)deck[i];
-    ocg_duel_add_deck(duel, (int)team, codes, n);
+    if (!codes) {
+        err = "out of memory for the deck";
+        return false;
+    }
+    for (int i = 0; i < n; i++) {
+        const int64_t code = deck[i];
+        if (code <= 0 || code > 0xFFFFFFFFLL) {
+            err = String("deck entry ") + String::num_int64((int64_t)i) + " is not a card id: " + String::num_int64(code);
+            ::free(codes);
+            return false;
+        }
+        codes[i] = (uint32_t)code;
+    }
+    const int added = ocg_duel_add_deck(duel, (int)team, codes, n);
     ::free(codes);
+    if (added != n) {
+        err = String("the core accepted only ") + String::num_int64((int64_t)added) + " of " + String::num_int64((int64_t)n) + " cards";
+        return false;
+    }
+    return true;
 }
 
 void OCGDuel::start() { if (duel) ocg_duel_start(duel); }
@@ -97,7 +169,11 @@ void OCGDuel::respond(const PackedByteArray &data) {
 }
 
 int64_t OCGDuel::script_misses() const { return duel ? ocg_duel_script_misses(duel) : -1; }
-String OCGDuel::last_error() const { return duel ? String(ocg_duel_last_error(duel)) : String("no duel"); }
+int64_t OCGDuel::missing_cards() const { return missing_lookups; }
+String OCGDuel::last_error() const {
+    if (!err.is_empty()) return err;
+    return duel ? String(ocg_duel_last_error(duel)) : String("no duel");
+}
 
 void OCGDuel::_bind_methods() {
     ClassDB::bind_method(D_METHOD("open", "seed", "scripts_dir", "cards_bin"), &OCGDuel::open);
@@ -106,5 +182,6 @@ void OCGDuel::_bind_methods() {
     ClassDB::bind_method(D_METHOD("process"), &OCGDuel::process);
     ClassDB::bind_method(D_METHOD("respond", "data"), &OCGDuel::respond);
     ClassDB::bind_method(D_METHOD("script_misses"), &OCGDuel::script_misses);
+    ClassDB::bind_method(D_METHOD("missing_cards"), &OCGDuel::missing_cards);
     ClassDB::bind_method(D_METHOD("last_error"), &OCGDuel::last_error);
 }
