@@ -50,6 +50,10 @@ class ContentValidationTests(unittest.TestCase):
         errors = validate_package(package)
         self.assertTrue(any("main quest depends on optional" in e for e in errors))
         self.assertTrue(any("optional edge cannot lead into required" in e for e in errors))
+        package = copy.deepcopy(self.valid)
+        package["unlock_edges"][0]["prerequisite_quest_ids"] = ["quest.example_optional_trial"]
+        edge_errors = validate_package(package)
+        self.assertTrue(any("required story edge depends on optional quest" in e for e in edge_errors))
 
     def test_missing_sequential_dialogue_target_is_rejected(self):
         package = copy.deepcopy(self.valid)
