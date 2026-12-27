@@ -18,6 +18,7 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	var root := Control.new()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
 
@@ -34,6 +35,7 @@ func _build_ui() -> void:
 	root.add_child(_prompt_label)
 
 	_panel = PanelContainer.new()
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_panel.anchor_top = 0.73
 	_panel.anchor_bottom = 0.97
