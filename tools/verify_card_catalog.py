@@ -15,7 +15,7 @@ RECORD_SIZE = struct.calcsize(RECORD_FORMAT)
 
 
 def git_blob_sha1(content: bytes) -> str:
-    header = f"blob {len(content)}\\0".encode("ascii")
+    header = f"blob {len(content)}\0".encode("ascii")
     return hashlib.sha1(header + content).hexdigest()
 
 
@@ -41,6 +41,7 @@ def validate_catalog(
     legacy_pool_path: Path,
     cards_bin_path: Path,
     scripts_dir: Path,
+    cdb_path: Path | None = None,
 ) -> list[str]:
     errors: list[str] = []
     manifest: Any = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -49,6 +50,16 @@ def validate_catalog(
         return ["card manifest root/format_version is invalid"]
     if not isinstance(legacy, list):
         return ["legacy card pool root must be an array"]
+    if cdb_path is not None:
+        database = manifest.get("source_projects", {}).get("database", {})
+        expected_cdb_sha = database.get("database_blob_sha") if isinstance(database, dict) else None
+        try:
+            actual_cdb_sha = git_blob_sha1(cdb_path.read_bytes())
+        except OSError as exc:
+            errors.append(f"cannot read pinned BabelCDB file: {exc}")
+        else:
+            if not isinstance(expected_cdb_sha, str) or actual_cdb_sha != expected_cdb_sha:
+                errors.append(f"BabelCDB Git blob SHA mismatch: expected={expected_cdb_sha}, actual={actual_cdb_sha}")
 
     legacy_by_id: dict[str, dict[str, Any]] = {}
     for index, entry in enumerate(legacy):
@@ -124,8 +135,9 @@ def main() -> int:
     parser.add_argument("--legacy-pool", type=Path, default=Path("data/legacy/card_pool.json"))
     parser.add_argument("--cards-bin", type=Path, required=True)
     parser.add_argument("--scripts-dir", type=Path, required=True)
+    parser.add_argument("--cdb", type=Path, required=True)
     args = parser.parse_args()
-    errors = validate_catalog(args.manifest, args.legacy_pool, args.cards_bin, args.scripts_dir)
+    errors = validate_catalog(args.manifest, args.legacy_pool, args.cards_bin, args.scripts_dir, args.cdb)
     if errors:
         print("\\n".join(errors), file=sys.stderr)
         return 1
