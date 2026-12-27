@@ -43,6 +43,7 @@ def validate_catalog(
     scripts_dir: Path,
     cdb_path: Path | None = None,
     strict_legacy_pool: bool = False,
+    strict_legacy_scripts: bool = False,
 ) -> list[str]:
     errors: list[str] = []
     manifest: Any = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -78,6 +79,30 @@ def validate_catalog(
         cdb_codes = load_card_codes(cards_bin_path)
     except (OSError, ValueError, struct.error) as exc:
         return errors + [f"cannot read CDB card export: {exc}"]
+
+    legacy_script_ids = [
+        str(entry["id"]) for entry in legacy
+        if isinstance(entry, dict) and entry.get("has_script") is True
+    ]
+    legacy_scripts_missing: list[str] = []
+    for card_id in legacy_script_ids:
+        candidates = (
+            scripts_dir / "official" / f"c{card_id}.lua",
+            scripts_dir / "pre-errata" / f"c{card_id}.lua",
+        )
+        if not any(path.is_file() for path in candidates):
+            legacy_scripts_missing.append(card_id)
+    legacy_scripts_found = len(legacy_script_ids) - len(legacy_scripts_missing)
+    print(
+        f"Legacy CardScripts coverage: {legacy_scripts_found}/{len(legacy_script_ids)} "
+        f"scripted cards ({len(legacy_scripts_missing)} missing)."
+    )
+    if legacy_scripts_missing:
+        print("First missing legacy script IDs: " + ", ".join(legacy_scripts_missing[:30]))
+        if strict_legacy_scripts:
+            errors.append(
+                f"{len(legacy_scripts_missing)} legacy cards marked has_script=true have no matching official/pre-errata Lua file"
+            )
 
     legacy_missing_in_cdb = sorted(
         card_id for card_id in legacy_by_id if int(card_id) not in cdb_codes
@@ -154,10 +179,11 @@ def main() -> int:
     parser.add_argument("--scripts-dir", type=Path, required=True)
     parser.add_argument("--cdb", type=Path, required=True)
     parser.add_argument("--strict-legacy-pool", action="store_true")
+    parser.add_argument("--strict-legacy-scripts", action="store_true")
     args = parser.parse_args()
     errors = validate_catalog(
         args.manifest, args.legacy_pool, args.cards_bin, args.scripts_dir,
-        args.cdb, args.strict_legacy_pool
+        args.cdb, args.strict_legacy_pool, args.strict_legacy_scripts
     )
     if errors:
         print("\n".join(errors), file=sys.stderr)
