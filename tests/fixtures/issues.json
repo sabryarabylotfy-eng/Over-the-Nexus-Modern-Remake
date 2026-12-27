@@ -1,0 +1,8 @@
+[
+ {"number":1,"state":"closed","labels":[{"name":"phase:1"}],"pull_request":{}},
+ {"number":2,"state":"closed","labels":[{"name":"phase:1"}],"pull_request":{}},
+ {"number":3,"state":"open","labels":[{"name":"phase:1"}],"pull_request":{}},
+ {"number":4,"state":"open","labels":[{"name":"phase:2"},{"name":"area:duel"}]},
+ {"number":5,"state":"closed","labels":[{"name":"area:duel"}],"pull_request":{}},
+ {"number":6,"state":"open","labels":[]}
+]

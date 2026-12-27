@@ -1,0 +1,44 @@
+name: Progress table
+
+# Regenerates docs/PROGRESS.generated.md from the repository's own issues and
+# pull requests. It counts recorded items and how many are closed. It never
+# estimates, and it never treats a branch, a prototype or a screenshot as done.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * *"
+  issues:
+    types: [opened, closed, reopened, labeled, unlabeled]
+
+permissions:
+  contents: write
+  issues: read
+
+concurrency:
+  group: progress-table
+  cancel-in-progress: true
+
+jobs:
+  progress:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Generate the table
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/progress.py --out docs/PROGRESS.generated.md
+
+      - name: Commit if it changed
+        run: |
+          if git diff --quiet -- docs/PROGRESS.generated.md; then
+            echo "no change"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/PROGRESS.generated.md
+          git commit -m "docs: update the generated progress table"
+          git push
