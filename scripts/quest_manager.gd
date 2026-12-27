@@ -82,7 +82,7 @@ func complete_quest(quest_id: String) -> void:
 
 func _hide_completion_notice_after_delay(notice_generation: int) -> void:
 	await get_tree().create_timer(4.0).timeout
-	if notice_generation != _completion_notice_generation or not active_quest_id.is_empty() == false:
+	if notice_generation != _completion_notice_generation or not active_quest_id.is_empty():
 		return
 	active_quest_title = ""
 	active_objective = ""
