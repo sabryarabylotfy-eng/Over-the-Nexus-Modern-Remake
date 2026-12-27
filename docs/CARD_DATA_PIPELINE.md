@@ -2,7 +2,7 @@
 
 ## Initial content slice
 
-The first curated identity manifest is `data/cards/yusei_starter_pool.json`. It lists ten real card passcodes associated with Yusei/Synchron-era play. Every ID/name pair is checked against `data/legacy/card_pool.json`. The dedicated card-data workflow downloads the pinned BabelCDB and CardScripts revisions, converts the CDB to the bridge's card table, and verifies every starter passcode, CDB Git blob SHA, Lua script path, and Lua script Git blob SHA.
+The first curated identity manifest is `data/cards/yusei_starter_pool.json`. It lists ten real card passcodes associated with Yusei/Synchron-era play. Every ID/name pair is checked against `data/legacy/card_pool.json`. The dedicated card-data workflow downloads the pinned BabelCDB and CardScripts revisions, verifies the CDB Git blob SHA, converts the CDB to the bridge's card table, and checks every starter passcode, Lua script path, and Lua script Git blob SHA.
 
 - Main Deck candidates: Junk Synchron, Speed Warrior, Nitro Synchron, Quillbolt Hedgehog, Tuningware, Turbo Booster.
 - Extra Deck candidates: Junk Warrior, Nitro Warrior, Turbo Warrior, Stardust Dragon.
@@ -38,8 +38,8 @@ Project Ignis CardScripts is distributed under AGPL-3.0-or-later; retain its not
 
 ## Current limitations
 
-- Candidate core, CardScripts and BabelCDB revisions in the manifest are not yet compatibility-validated.
+- The 4,058-card legacy pool is not yet fully reconciled against the pinned BabelCDB revision; this ten-card starter is only a curated subset.
 - No CDB or Lua script payloads are vendored by this change.
 - No card images are included.
-- No GDExtension/native runtime is connected to Godot yet.
+- The native GDExtension has a Linux x86_64 build/load and real-duel proof, but it is not yet connected to this player-facing Godot duel UI and Windows extension support is not claimed.
 - The existing duel scene remains a presentation prototype; selecting a manifest entry is not a rules-engine summon.
