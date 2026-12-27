@@ -2,7 +2,7 @@ extends SceneTree
 ## Creates deliberately invalid bytes in the isolated CI default-save slot.
 
 func _initialize() -> void:
-	var directory := ProjectSettings.globalize_path(SaveManager.SAVE_DIRECTORY)
+	var directory := ProjectSettings.globalize_path("user://saves")
 	var make_error := DirAccess.make_dir_recursive_absolute(directory)
 	if make_error != OK:
 		push_error("Could not create corrupt-save fixture directory: %s" % error_string(make_error))
@@ -10,7 +10,7 @@ func _initialize() -> void:
 		return
 
 	var expected := PackedByteArray([0x00, 0xFF, 0x43, 0x4F, 0x52, 0x52, 0x55, 0x50, 0x54])
-	var save_path := ProjectSettings.globalize_path("%s/%s.cfg" % [SaveManager.SAVE_DIRECTORY, SaveManager.DEFAULT_SLOT])
+	var save_path := ProjectSettings.globalize_path("user://saves/main.cfg")
 	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
 		push_error("Could not create corrupt-save fixture: %s" % error_string(FileAccess.get_open_error()))
