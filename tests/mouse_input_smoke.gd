@@ -177,7 +177,7 @@ func _run_tests() -> void:
 	var start_position: Vector3 = player.global_position
 	await _send_key(KEY_W, true)
 	for i in 20:
-		await physics_frame
+		await process_frame
 	await _send_key(KEY_W, false)
 	if player.global_position.distance_to(start_position) < 0.2:
 		_fail("Holding W no longer moves the player.")
