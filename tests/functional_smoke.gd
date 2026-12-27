@@ -66,8 +66,14 @@ func _run_tests() -> void:
 	if not dialogue_manager.dialogue_open:
 		_fail("A real E input event did not open NPC dialogue.")
 		return
-	if not quest_manager.is_quest_active("find_the_garage"):
+	if not quest_manager.is_quest_active("quest.find_the_garage"):
 		_fail("The NPC did not start the garage quest.")
+		return
+	if dialogue_manager._lines.size() != 2 or not dialogue_manager._lines[0].begins_with("Rough times out here."):
+		_fail("NPC dialogue was not resolved from the content package.")
+		return
+	if quest_manager.active_quest_title != "Find the old garage":
+		_fail("Quest title was not resolved from content data.")
 		return
 
 	for i in original_dialogue_count:
@@ -85,7 +91,7 @@ func _run_tests() -> void:
 	if dialogue_manager.dialogue_open:
 		_fail("Quest completion did not close the active dialogue.")
 		return
-	if not quest_manager.is_quest_completed("find_the_garage"):
+	if not quest_manager.is_quest_completed("quest.find_the_garage"):
 		_fail("Entering the garage objective did not complete the quest.")
 		return
 	if npc.dialogue_lines.size() != original_dialogue_count:
@@ -120,7 +126,7 @@ func _run_tests() -> void:
 	if dialogue_manager.dialogue_open:
 		_fail("Restart left dialogue open.")
 		return
-	if not quest_manager.is_quest_completed("find_the_garage"):
+	if not quest_manager.is_quest_completed("quest.find_the_garage"):
 		_fail("Restart incorrectly erased completed quest progress.")
 		return
 	var restarted_marker: Variant = restarted_trigger.get_node_or_null("ObjectiveMarker")

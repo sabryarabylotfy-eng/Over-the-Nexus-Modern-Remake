@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "areas": [
+    {
+      "id": "area.crash_town_prototype",
+      "content_class": "optional",
+      "display_name_key": "area.crash_town_prototype.name",
+      "is_start_area": true,
+      "required_for_main_story": false
+    }
+  ],
+  "npcs": [
+    {
+      "id": "npc.crash_town_resident",
+      "content_class": "optional",
+      "area_id": "area.crash_town_prototype",
+      "display_name_key": "npc.crash_town_resident.name",
+      "display_name_fallback": "Town Resident",
+      "dialogue_id": "dialogue.crash_town_resident.intro"
+    }
+  ],
+  "quests": [
+    {
+      "id": "quest.find_the_garage",
+      "content_class": "optional",
+      "quest_type": "side",
+      "area_id": "area.crash_town_prototype",
+      "giver_npc_id": "npc.crash_town_resident",
+      "title_key": "quest.find_the_garage.title",
+      "title_fallback": "Find the old garage",
+      "objective_key": "quest.find_the_garage.objective",
+      "objective_fallback": "Head toward the old garage in Crash Town.",
+      "prerequisite_quest_ids": [],
+      "reward_ids": []
+    }
+  ],
+  "dialogues": [
+    {
+      "id": "dialogue.crash_town_resident.intro",
+      "content_class": "optional",
+      "speaker_npc_id": "npc.crash_town_resident",
+      "start_node_id": "greeting",
+      "nodes": [
+        {
+          "id": "greeting",
+          "line_key": "dialogue.crash_town_resident.greeting",
+          "fallback_text": "Rough times out here. The roads around Crash Town are not what they used to be.",
+          "next_node_id": "garage_hint",
+          "choices": []
+        },
+        {
+          "id": "garage_hint",
+          "line_key": "dialogue.crash_town_resident.garage_hint",
+          "fallback_text": "If you are looking for trouble, you will find plenty. If you are looking for answers, try the old garage.",
+          "choices": []
+        }
+      ]
+    }
+  ],
+  "rewards": [],
+  "unlock_edges": []
+}

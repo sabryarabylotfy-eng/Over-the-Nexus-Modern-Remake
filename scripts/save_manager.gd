@@ -11,6 +11,7 @@ signal save_deleted(slot_name: String)
 const SAVE_DIRECTORY := "user://saves"
 const DEFAULT_SLOT := "main"
 const SAVE_SCHEMA_VERSION := 1
+const LEGACY_QUEST_ID_ALIASES := {"find_the_garage": "quest.find_the_garage"}
 const SLOT_PATTERN := "^[A-Za-z0-9_-]{1,32}$"
 
 var last_error: String = ""
@@ -73,7 +74,8 @@ func load_game(slot_name: String = DEFAULT_SLOT) -> Error:
 	for value in stored_ids:
 		if typeof(value) != TYPE_STRING:
 			return _set_error(ERR_FILE_CORRUPT, "A saved quest ID is not text.")
-		var quest_id := String(value).strip_edges()
+		var stored_quest_id := String(value).strip_edges()
+		var quest_id := String(LEGACY_QUEST_ID_ALIASES.get(stored_quest_id, stored_quest_id))
 		if not quest_id.is_empty() and not restored_ids.has(quest_id):
 			restored_ids.append(quest_id)
 

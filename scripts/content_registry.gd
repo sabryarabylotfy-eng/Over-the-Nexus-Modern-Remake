@@ -219,7 +219,11 @@ func _validate_references(staged: Dictionary) -> void:
 		if not node_ids.has(dialogue.get("start_node_id")):
 			last_errors.append("%s has an invalid start node" % dialogue_id)
 		for node_id in node_ids:
-			var choices: Variant = node_ids[node_id].get("choices", [])
+			var node: Dictionary = node_ids[node_id]
+			var next_node_id: Variant = node.get("next_node_id")
+			if next_node_id != null and not node_ids.has(next_node_id):
+				last_errors.append("%s/%s has an invalid next node" % [dialogue_id, node_id])
+			var choices: Variant = node.get("choices", [])
 			if not choices is Array:
 				last_errors.append("%s/%s has invalid choices" % [dialogue_id, node_id])
 				continue
