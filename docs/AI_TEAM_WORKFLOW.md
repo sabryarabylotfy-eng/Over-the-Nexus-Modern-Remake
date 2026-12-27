@@ -35,7 +35,7 @@ One implementation owner per task. Announce task, base commit, expected files, a
 1. Complete phase 1 foundation gates: stable Crash Town prototype, registry-backed content, save integrity, and tested native duel integration foundation.
 2. Finish the first real gameplay loop: Crash Town NPC/quest → real OCG duel → win/loss → return to world → save/reload.
 3. Connect the native engine prompts/responses to a player-facing duel UI; current native proof is not that UI.
-4. Reconcile the full 4,058-card legacy pool and 305 decks against a compatible local card database/scripts using evidence; the current ten-card starter subset is not the full pool.
+4. Use the verified 4,058-passcode/3,827-script legacy data in the offline deck browser and real duel flow; the current ten-card starter subset is only a UI sample, and individual effects still need execution coverage.
 5. Plan Windows x86_64 GDExtension support separately; current native extension proof is Linux-only.
 6. Continue visual improvements with graphical Godot QA and original/licensed assets.
 
