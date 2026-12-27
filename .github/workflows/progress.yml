@@ -1,0 +1,49 @@
+name: Progress table
+
+# Produces a read-only report artifact from the repository's issues and pull requests.
+# It never commits or pushes generated content to main.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * *"
+  issues:
+    types: [opened, closed, reopened, labeled, unlabeled]
+  pull_request:
+    types: [opened, closed, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: progress-table
+  cancel-in-progress: true
+
+jobs:
+  progress:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Test progress report logic
+        run: python3 -m unittest discover -s tests -p "test_progress.py"
+
+      - name: Generate the read-only report
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/progress.py --out docs/PROGRESS.generated.md
+
+      - name: Upload progress report
+        uses: actions/upload-artifact@v4
+        with:
+          name: project-progress-report
+          path: docs/PROGRESS.generated.md
+          if-no-files-found: error
+          retention-days: 7
