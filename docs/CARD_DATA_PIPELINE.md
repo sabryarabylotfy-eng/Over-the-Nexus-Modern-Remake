@@ -38,7 +38,7 @@ Project Ignis CardScripts is distributed under AGPL-3.0-or-later; retain its not
 
 ## Current limitations
 
-- The 4,058-card legacy pool is not yet fully reconciled against the pinned BabelCDB revision; this ten-card starter is only a curated subset.
+- The 4,058-card legacy pool is not yet fully reconciled against the pinned BabelCDB revision; this ten-card starter is only a curated subset. CI reports the full-pool passcode overlap for investigation, while the merge gate currently requires the ten curated starter entries to resolve.
 - No CDB or Lua script payloads are vendored by this change.
 - No card images are included.
 - The native GDExtension has a Linux x86_64 build/load and real-duel proof, but it is not yet connected to this player-facing Godot duel UI and Windows extension support is not claimed.
