@@ -47,6 +47,30 @@ func _run_tests() -> void:
 		_fail("Area did not unlock after its prerequisite was completed.")
 		return
 
+	var quest_manager: Node = root.get_node_or_null("QuestManager")
+	if quest_manager == null:
+		_fail("QuestManager autoload is missing.")
+		return
+	var saved_completed: Array = quest_manager.completed_quest_ids.duplicate()
+	var saved_active_id: String = quest_manager.active_quest_id
+	quest_manager.completed_quest_ids.clear()
+	quest_manager.active_quest_id = ""
+	if quest_manager.can_start_quest("quest.example_optional_trial"):
+		_fail("A quest started before its declared prerequisite was completed.")
+		return
+	quest_manager.completed_quest_ids.append("quest.example_find_garage")
+	if not quest_manager.can_start_quest("quest.example_optional_trial"):
+		_fail("A quest remained blocked after its prerequisite was completed.")
+		return
+	quest_manager.active_quest_id = "quest.example_find_garage"
+	if quest_manager.can_start_quest("quest.example_optional_trial"):
+		_fail("A second quest started while another quest is active.")
+		return
+	quest_manager.completed_quest_ids.clear()
+	for completed_id in saved_completed:
+		quest_manager.completed_quest_ids.append(String(completed_id))
+	quest_manager.active_quest_id = saved_active_id
+
 	# Returned records must be defensive copies, never mutable registry storage.
 	quest["quest_type"] = "corrupted"
 	if registry.get_quest("quest.example_find_garage").get("quest_type") != "main":
