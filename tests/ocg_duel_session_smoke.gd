@@ -113,6 +113,12 @@ func _run() -> void:
 	_expect(not session.encode_battle_choice(battle_actions, 3).ok, "unoffered battle end phase is rejected")
 	_expect(not session.encode_battle_choice(idle_actions, 1, 0).ok, "idle prompt cannot be used for battle response")
 
+	_expect(not session.encode_idle_choice({"kind": "idle", "lists": "not-an-array"}, 0, 0).ok, "malformed idle list container is rejected without a type error")
+	_expect(not session.encode_idle_choice({"kind": "idle", "lists": [[], [], [], [], []], "to_battle": 1}, 6).ok, "non-boolean idle phase flag is not treated as an offered action")
+	_expect(not session.encode_idle_choice({"kind": "idle", "lists": [[], [], [], [], []], "to_battle": "true"}, 6).ok, "string idle phase flag is rejected safely")
+	_expect(not session.encode_idle_choice({"kind": "idle", "chains": "not-an-array"}, 5, 0).ok, "malformed idle chain list is rejected safely")
+	_expect(not session.encode_battle_choice({"kind": "battle", "attacks": "not-an-array"}, 1, 0).ok, "malformed battle attack list is rejected safely")
+
 	var invalid: Dictionary = session.poll(RefCounted.new())
 	_expect(not invalid.ok and not invalid.error.is_empty(), "invalid duel object fails explicitly")
 
