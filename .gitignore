@@ -11,3 +11,8 @@ Thumbs.db
 
 # Godot 4.8 writes these when the extension project is opened; this directory is a build fixture, not game content
 native/ocg_gdextension/project/*.uid
+
+# Native bridge build output
+native/ocg_bridge/*.so
+native/ocg_bridge/*.o
+native/ocg_bridge/test_bridge
