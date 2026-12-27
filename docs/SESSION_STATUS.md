@@ -59,3 +59,13 @@ Read this file first, inspect the latest repository state, and continue from the
 ## Handoff for future conversations
 - Read `docs/PROJECT_HANDOFF.md` first when continuing in a new conversation. It contains the complete project vision, mandatory repository boundary, art-direction correction (current humanoids are temporary and not representative of Yu-Gi-Oh! 5D's), recent changes, CI caveats, and ordered next steps.
 - The current generic primitive humanoid models are explicitly NOT approved final character art. Do not extend this art style as the production target; agree on a 5D's-appropriate visual direction with the user first.
+
+## Current verified status — 2026-12-27
+- The exploration integration test passes in the current CI sequence: dialogue, quest start, garage completion, and marker visibility are all exercised.
+- A standalone card-first duel prototype is present at `scenes/duel/duel_prototype.tscn`, with a dedicated smoke test at `tests/duel_prototype_smoke.gd`.
+- CI Runs #67–#69 exposed a node-path bug in the duel UI (the generated field labels were nested under `ZoneContent`). This was corrected in commit `05ec208366b05ec18e56a4b18acdbbf24ba02450`.
+- On Run #70, Godot 4.8 import, the 120-frame main-scene smoke test, exploration functional tests, and duel prototype tests all completed successfully. The run was still finishing its job at the last status check; Windows export/artifact availability was not yet confirmed.
+- Roadmap was rewritten to distinguish completed headless checks from unchecked graphical playtests. Do not claim visual verification from CI.
+- Current priority remains finishing the Crash Town graphical playtest and validating the duel prototype visually before expanding into full duel rules.
+- Latest roadmap: `docs/ROADMAP.md`.
+- Duel prototype notes: `docs/DUEL_PROTOTYPE.md`.
