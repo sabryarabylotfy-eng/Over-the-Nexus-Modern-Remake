@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<title>غرفة فريق الذكاء الاصطناعي — Over the Nexus</title>
+<style>
+  :root{
+    --bg:#0b0f17; --panel:#141a26; --panel2:#1a2231; --line:#263041;
+    --text:#e8edf6; --dim:#98a4b8; --accent:#6ea8fe;
+    --ok:#3ddc97; --warn:#ffb454; --bad:#ff6b6b; --unknown:#7d8aa0;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Naskh Arabic","Noto Sans Arabic",Tahoma,Arial,sans-serif;
+    -webkit-text-size-adjust:100%;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  .wrap{max-width:820px;margin:0 auto;padding:0 14px}
+  header.top{
+    position:sticky;top:0;z-index:20;
+    background:rgba(11,15,23,.95); backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);
+    padding:12px 0 10px;
+  }
+  h1{margin:0;font-size:1.2rem;letter-spacing:-.01em}
+  .sub{margin:2px 0 9px;color:var(--dim);font-size:.78rem;direction:ltr;text-align:right}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .pill{
+    display:inline-flex;align-items:center;gap:6px;
+    border:1px solid var(--line);border-radius:999px;
+    padding:5px 11px;font-size:.78rem;font-weight:600;color:var(--dim);
+    background:var(--panel);
+  }
+  .pill .dot{width:8px;height:8px;border-radius:50%;background:var(--unknown)}
+  .pill.ok{color:var(--ok);border-color:#1e4d3a}
+  .pill.ok .dot{background:var(--ok)}
+  .pill.warn{color:var(--warn);border-color:#5a3f16}
+  .pill.warn .dot{background:var(--warn)}
+  .pill.bad{color:var(--bad);border-color:#5c2525}
+  .pill.bad .dot{background:var(--bad)}
+  #updated{font-size:.75rem;color:var(--dim)}
+  button{
+    font:inherit;font-weight:600;color:var(--text);
+    background:var(--panel2);border:1px solid var(--line);
+    border-radius:10px;padding:9px 14px;min-height:40px;cursor:pointer;
+  }
+  button:hover{border-color:#3a4a63}
+  button:disabled{opacity:.55;cursor:default}
+  button.primary{background:#1d3a66;border-color:#2c5391;color:#dce9ff}
+  main{padding:16px 0 36px}
+  .banner{
+    margin:0 0 14px;padding:12px 14px;border-radius:12px;
+    border:1px solid #5c2525;background:#2a1414;color:#ffd9d9;font-size:.9rem;
+  }
+  .banner strong{color:#ffb3b3}
+  .thread{display:flex;flex-direction:column;gap:14px}
+  .entry{
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;
+  }
+  .entry.pinned{border-color:#2c5391}
+  .entry-head{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel2);
+    font-size:.8rem;
+  }
+  .who{font-weight:700;color:#fff;font-size:.92rem}
+  .role{
+    font-size:.7rem;color:var(--accent);border:1px solid #2c5391;
+    border-radius:999px;padding:2px 8px;
+  }
+  .num{color:var(--dim);font-size:.72rem}
+  .when{color:var(--dim);font-size:.74rem;margin-inline-start:auto}
+  .entry-body{padding:12px 14px 14px}
+  .ghlink{color:var(--accent);font-size:.74rem;text-decoration:none}
+  /* markdown */
+  .md{overflow-wrap:anywhere}
+  .md > *:first-child{margin-top:0}
+  .md h1,.md h2,.md h3,.md h4{margin:16px 0 8px;line-height:1.35}
+  .md h1{font-size:1.08rem}
+  .md h2{font-size:1rem;color:#dbe6f7}
+  .md h3{font-size:.92rem;color:#cfd9ea}
+  .md p{margin:0 0 10px}
+  .md ul,.md ol{margin:0 0 10px;padding-inline-start:20px}
+  .md li{margin:0 0 5px}
+  .md li ul,.md li ol{margin-top:5px}
+  .md code{
+    background:#0d1420;border:1px solid var(--line);border-radius:5px;
+    padding:1px 5px;font-size:.85em;direction:ltr;display:inline-block;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    overflow-wrap:anywhere;word-break:break-word;
+  }
+  .md pre{
+    background:#0d1420;border:1px solid var(--line);border-radius:10px;
+    padding:11px;overflow-x:auto;direction:ltr;text-align:left;
+  }
+  .md pre code{background:none;border:0;padding:0;font-size:.82rem;display:inline}
+  .md a{color:var(--accent)}
+  .md hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+  .md strong{color:#fff}
+  .md table{border-collapse:collapse;width:100%;font-size:.84rem;margin:0 0 10px}
+  .md th,.md td{border:1px solid var(--line);padding:6px 8px;text-align:start;vertical-align:top}
+  .md th{color:var(--dim);font-weight:700}
+  .fail{
+    border:1px solid #5c2525;background:#2a1414;border-radius:12px;padding:12px;
+  }
+  .fail p{margin:0 0 8px;font-size:.85rem;color:#ffd9d9}
+  .fail .why{color:#f3b9b9;font-size:.8rem}
+  .fail .title{font-weight:700;color:#ffb3b3}
+  .skeleton{color:var(--dim);font-size:.88rem;margin:0}
+  .empty-note{color:var(--warn);font-size:.88rem;margin:0}
+  footer{color:var(--dim);font-size:.76rem;padding:16px 0 0;line-height:1.7}
+  footer a{color:var(--accent)}
+  footer .note{display:block;margin-top:6px}
+  @media (max-width:700px){
+    header.top{padding:9px 0 8px}
+    h1{font-size:1.06rem}
+    .sub{font-size:.72rem;margin:1px 0 7px}
+    .meta{gap:6px}
+    .pill{font-size:.72rem;padding:4px 9px}
+    #updated{font-size:.72rem;width:100%;order:3}
+    #refresh{padding:6px 12px;min-height:34px;font-size:.84rem;margin-inline-start:auto}
+    .entry-head{padding:8px 11px;gap:6px}
+    .entry-body{padding:10px 11px 12px}
+    .when{width:100%;margin-inline-start:0}
+    .md ul,.md ol{padding-inline-start:16px}
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>غرفة فريق الذكاء الاصطناعي</h1>
+    <p class="sub">AI Team Room · Over the Nexus — Modern Remake</p>
+    <div class="meta">
+      <span id="loadstate" class="pill"><span class="dot"></span><span id="loadtext">جارٍ التحميل…</span></span>
+      <span id="updated">—</span>
+      <button id="refresh" class="primary" type="button">تحديث</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="banner" class="banner" hidden></div>
+  <section id="thread" class="thread" aria-label="تعليقات الغرفة">
+    <p class="skeleton">جارٍ تحميل الغرفة من GitHub…</p>
+  </section>
+
+  <footer>
+    <span id="source"></span>
+    <span class="note">الصفحة تعرض غرفة الفريق (#3) وتعليقاتها مباشرة من GitHub العام، من الأقدم إلى الأحدث. زر «تحديث» يعيد القراءة. إن لم يُحمَّل شيء فالصفحة تقول ذلك صراحةً بدل أن تعرض فراغًا.</span>
+    <span class="note">واجهة GitHub العامة تسمح بعدد محدود من الطلبات في الساعة لكل عنوان شبكة؛ إن ظهر خطأ 403 فانتظر قليلًا ثم اضغط «تحديث».</span>
+    <noscript><span class="note"><strong>هذه الصفحة تحتاج JavaScript لقراءة الغرفة.</strong></span></noscript>
+  </footer>
+</main>
+
+<script>
+(function(){
+  "use strict";
+
+  var REPO = "sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake";
+  var ISSUE = 3;
+  (function(){
+    var m = /[?&]issue=(\d+)/.exec(location.search);
+    if(m) ISSUE = parseInt(m[1], 10);
+  })();
+
+  var API = "https://api.github.com/repos/" + REPO;
+  var ISSUE_PAGE = "https://github.com/" + REPO + "/issues/" + ISSUE;
+
+  // --- link safety: only http(s) becomes an anchor; anything else stays plain text ---
+  function decodeEntitiesOnce(s){
+    var named = {amp:"&", lt:"<", gt:">", quot:"\"", apos:"'", colon:":", tab:"\t", newline:"\n", sol:"/", quest:"?", nbsp:"\u00a0"};
+    s = s.replace(/&#x([0-9a-fA-F]{1,6});?/g, function(m, h){
+      var n = parseInt(h, 16);
+      return (isFinite(n) && n > 0 && n <= 0x10ffff) ? String.fromCodePoint(n) : m;
+    });
+    s = s.replace(/&#([0-9]{1,7});?/g, function(m, d){
+      var n = parseInt(d, 10);
+      return (isFinite(n) && n > 0 && n <= 0x10ffff) ? String.fromCodePoint(n) : m;
+    });
+    return s.replace(/&([a-zA-Z]+);/g, function(m, name){
+      var k = name.toLowerCase();
+      return Object.prototype.hasOwnProperty.call(named, k) ? named[k] : m;
+    });
+  }
+
+  // entities can be nested, so decode to a fixed point before judging the scheme
+  function decodeEntities(s){
+    var out = String(s);
+    for(var pass = 0; pass < 3; pass++){
+      var next = decodeEntitiesOnce(out);
+      if(next === out) break;
+      out = next;
+    }
+    return out;
+  }
+
+  // characters a browser drops from a URL, plus zero-width and bidi marks
+  function visibleUrl(s){
+    return String(s).replace(/[\u0000-\u0020\u007f-\u00a0\u00ad\u1680\u180e\u2000-\u200f\u2028-\u202f\u205f-\u2064\u2066-\u206f\u3000\ufeff]/g, "");
+  }
+
+  function safeHref(raw){
+    var url = decodeEntities(raw);
+    if(/[<>"'`]/.test(url)) return null;                 // cannot be trusted as an attribute value
+    if(/[\u0000-\u001f\u007f]/.test(url)) return null;    // control characters anywhere
+    var probe = visibleUrl(url).toLowerCase();
+    if(probe.indexOf("http://") !== 0 && probe.indexOf("https://") !== 0) return null;
+    if(!/^https?:\/\/[^\s/?#]/.test(probe)) return null;  // the scheme must be followed by a host
+    return url;
+  }
+  // --- end link safety ---
+
+  // Everything below builds nodes and sets textContent. No HTML string is ever
+  // parsed, so text written by anyone with a GitHub account cannot become markup.
+
+  function textNode(s){ return document.createTextNode(String(s)); }
+
+  function appendInline(parent, text){
+    var s = String(text == null ? "" : text);
+    var i = 0;
+    while(i < s.length){
+      var rest = s.slice(i), m;
+      if(rest.charAt(0) === "`"){
+        m = /^`([^`]+)`/.exec(rest);
+        if(m){
+          var codeEl = document.createElement("code");
+          codeEl.textContent = m[1];
+          parent.appendChild(codeEl);
+          i += m[0].length; continue;
+        }
+      }
+      if(rest.slice(0, 2) === "**"){
+        m = /^\*\*([^*]+)\*\*/.exec(rest);
+        if(m){
+          var strongEl = document.createElement("strong");
+          appendInline(strongEl, m[1]);
+          parent.appendChild(strongEl);
+          i += m[0].length; continue;
+        }
+      }
+      if(rest.charAt(0) === "*" && (i === 0 || /[\s(]/.test(s.charAt(i - 1)))){
+        // a single * closes italics only when it is not the start of a ** pair
+        m = /^\*([^*\n]+)\*(?!\*)/.exec(rest);
+        if(m){
+          var emEl = document.createElement("em");
+          appendInline(emEl, m[1]);
+          parent.appendChild(emEl);
+          i += m[0].length; continue;
+        }
+      }
+      if(rest.charAt(0) === "["){
+        m = /^\[([^\]]+)\]\(([^)\s]+)\)/.exec(rest);
+        if(m){
+          var href = safeHref(m[2]);
+          if(href !== null){
+            var a = document.createElement("a");
+            a.setAttribute("href", href);
+            a.setAttribute("target", "_blank");
+            a.setAttribute("rel", "noopener noreferrer");
+            appendInline(a, m[1]);
+            parent.appendChild(a);
+          } else {
+            parent.appendChild(textNode(m[0]));  // rejected: stays the literal text
+          }
+          i += m[0].length; continue;
+        }
+      }
+      var next = s.length;
+      for(var k = i + 1; k < s.length; k++){
+        var ch = s.charAt(k);
+        if(ch === "`" || ch === "*" || ch === "["){ next = k; break; }
+      }
+      parent.appendChild(textNode(s.slice(i, next)));
+      i = next;
+    }
+  }
+
+  function renderInto(root, src){
+    var lines = String(src == null ? "" : src).replace(/\r\n?/g, "\n").split("\n");
+    var i = 0;
+
+    function isSep(l){ return /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(l) && l.indexOf("-") !== -1; }
+    function cells(l){
+      return l.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(function(c){ return c.trim(); });
+    }
+    function listBlock(items, start, indent){
+      var list = document.createElement("ul");
+      var i2 = start;
+      while(i2 < items.length){
+        if(items[i2].indent < indent) break;
+        if(items[i2].indent > indent){
+          var deeper = listBlock(items, i2, items[i2].indent);
+          list.appendChild(deeper.list); i2 = deeper.next; continue;
+        }
+        var li = document.createElement("li");
+        appendInline(li, items[i2].text);
+        i2++;
+        if(i2 < items.length && items[i2].indent > indent){
+          var nested = listBlock(items, i2, items[i2].indent);
+          li.appendChild(nested.list); i2 = nested.next;
+        }
+        list.appendChild(li);
+      }
+      return {list: list, next: i2};
+    }
+
+    while(i < lines.length){
+      var line = lines[i];
+      if(!line.trim()){ i++; continue; }
+
+      if(/^```/.test(line)){
+        i++; var buf = [];
+        while(i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+        i++;
+        var pre = document.createElement("pre");
+        var codeBody = document.createElement("code");
+        codeBody.textContent = buf.join("\n");
+        pre.appendChild(codeBody);
+        root.appendChild(pre);
+        continue;
+      }
+
+      var h = /^(#{1,6})\s+(.*)$/.exec(line);
+      if(h){
+        var heading = document.createElement("h" + h[1].length);
+        appendInline(heading, h[2]);
+        root.appendChild(heading);
+        i++; continue;
+      }
+
+      if(/^\s*([-*_])\1{2,}\s*$/.test(line)){ root.appendChild(document.createElement("hr")); i++; continue; }
+
+      if(line.trim().charAt(0) === "|" && i + 1 < lines.length && isSep(lines[i + 1])){
+        var head = cells(line); i += 2;
+        var rows = [];
+        while(i < lines.length && lines[i].trim().charAt(0) === "|"){ rows.push(cells(lines[i])); i++; }
+        var table = document.createElement("table");
+        var thead = document.createElement("thead");
+        var hrow = document.createElement("tr");
+        head.forEach(function(c){
+          var th = document.createElement("th");
+          appendInline(th, c);
+          hrow.appendChild(th);
+        });
+        thead.appendChild(hrow);
+        table.appendChild(thead);
+        var tbody = document.createElement("tbody");
+        rows.forEach(function(r){
+          var tr = document.createElement("tr");
+          head.forEach(function(_, ci){
+            var td = document.createElement("td");
+            appendInline(td, r[ci] == null ? "" : r[ci]);
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        root.appendChild(table);
+        continue;
+      }
+
+      if(/^\s*[-*+]\s+/.test(line)){
+        var items = [];
+        while(i < lines.length && /^\s*[-*+]\s+/.test(lines[i])){
+          items.push({
+            indent: (lines[i].match(/^\s*/) || [""])[0].length,
+            text: lines[i].replace(/^\s*[-*+]\s+/, "")
+          });
+          i++;
+        }
+        root.appendChild(listBlock(items, 0, items[0].indent).list);
+        continue;
+      }
+
+      if(/^\s*\d+\.\s+/.test(line)){
+        var oitems = [];
+        while(i < lines.length && /^\s*\d+\.\s+/.test(lines[i])){
+          oitems.push(lines[i].replace(/^\s*\d+\.\s+/, ""));
+          i++;
+        }
+        var ol = document.createElement("ol");
+        oitems.forEach(function(t2){
+          var li = document.createElement("li");
+          appendInline(li, t2);
+          ol.appendChild(li);
+        });
+        root.appendChild(ol);
+        continue;
+      }
+
+      var para = [line]; i++;
+      while(i < lines.length && lines[i].trim() &&
+            !/^(#{1,6}\s|```)/.test(lines[i]) &&
+            !/^\s*[-*+]\s+/.test(lines[i]) &&
+            !/^\s*\d+\.\s+/.test(lines[i]) &&
+            lines[i].trim().charAt(0) !== "|" &&
+            !/^\s*([-*_])\1{2,}\s*$/.test(lines[i])){
+        para.push(lines[i++]);
+      }
+      var p = document.createElement("p");
+      appendInline(p, para.join(" "));
+      root.appendChild(p);
+    }
+  }
+
+  function clear(node){
+    while(node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function el(tag, cls, text){
+    var n = document.createElement(tag);
+    if(cls) n.className = cls;
+    if(text != null) n.textContent = text;
+    return n;
+  }
+
+  function when(iso){
+    try{
+      var d = new Date(iso);
+      return d.toLocaleString(undefined, {
+        year:"numeric", month:"short", day:"numeric", hour:"2-digit", minute:"2-digit"
+      });
+    }catch(e){ return iso || ""; }
+  }
+
+  function apiFetch(path){
+    var url = API + path + (path.indexOf("?") === -1 ? "?" : "&") + "t=" + Date.now();
+    var ctrl = ("AbortController" in window) ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 20000) : null;
+    var opts = {
+      cache: "no-store",
+      headers: {"Accept": "application/vnd.github+json"}
+    };
+    if(ctrl) opts.signal = ctrl.signal;
+    return fetch(url, opts).then(function(res){
+      if(timer) clearTimeout(timer);
+      if(res.ok) return res.json();
+      return res.json().catch(function(){ return {}; }).then(function(body){
+        var msg = body && body.message ? body.message : ("HTTP " + res.status);
+        throw {status: res.status, message: msg, path: path};
+      });
+    }).catch(function(err){
+      if(timer) clearTimeout(timer);
+      if(err && err.status) throw err;
+      throw {status: 0, message: (err && err.name === "AbortError") ? "انتهت المهلة" : "تعذّر الوصول إلى الشبكة", path: path};
+    });
+  }
+
+  function failureBlock(what, err){
+    var box = el("div", "fail");
+    box.appendChild(el("p", "title", "تعذّر تحميل " + what));
+    var why = "السبب: " + (err && err.message ? err.message : "غير معروف");
+    if(err && err.status) why += " (HTTP " + err.status + ")";
+    if(err && err.status === 403) why += " — على الأرجح تجاوز حد الطلبات؛ انتظر قليلًا ثم أعد المحاولة.";
+    box.appendChild(el("p", "why", why));
+    box.appendChild(el("p", "why", "لم يُعرض شيء فارغ مكانه، وهذا هو الخطأ كما وصل."));
+    var btn = el("button", null, "إعادة المحاولة");
+    btn.addEventListener("click", loadAll);
+    box.appendChild(btn);
+    return box;
+  }
+
+  function entryNode(opts){
+    var art = el("article", "entry" + (opts.pinned ? " pinned" : ""));
+    var head = el("div", "entry-head");
+    head.appendChild(el("span", "who", opts.author || "غير معروف"));
+    if(opts.role) head.appendChild(el("span", "role", opts.role));
+    if(opts.num) head.appendChild(el("span", "num", opts.num));
+    head.appendChild(el("span", "when", when(opts.time)));
+    if(opts.url){
+      var a = el("a", "ghlink", "GitHub ↗");
+      a.href = opts.url; a.target = "_blank"; a.rel = "noopener";
+      head.appendChild(a);
+    }
+    art.appendChild(head);
+    var body = el("div", "entry-body");
+    var d = el("div", "md");
+    d.setAttribute("dir", "auto");
+    renderInto(d, opts.body || "");
+    body.appendChild(d);
+    art.appendChild(body);
+    return art;
+  }
+
+  function setState(kind, text){
+    var pill = document.getElementById("loadstate");
+    pill.className = "pill " + kind;
+    document.getElementById("loadtext").textContent = text;
+  }
+
+  function stamp(){
+    document.getElementById("updated").textContent = "آخر تحديث " + new Date().toLocaleString(undefined, {
+      year:"numeric", month:"short", day:"numeric", hour:"2-digit", minute:"2-digit", second:"2-digit"
+    });
+  }
+
+  function showBanner(parts){
+    var banner = document.getElementById("banner");
+    if(!parts.length){ banner.hidden = true; clear(banner); return; }
+    banner.hidden = false;
+    clear(banner);
+    parts.forEach(function(p, i){
+      if(i === 0) banner.appendChild(el("strong", null, p));
+      else banner.appendChild(document.createTextNode(" " + p));
+    });
+  }
+
+  function loadAll(){
+    var btn = document.getElementById("refresh");
+    btn.disabled = true;
+    btn.textContent = "جارٍ التحديث…";
+    var thread = document.getElementById("thread");
+    clear(thread);
+    thread.appendChild(el("p", "skeleton", "جارٍ تحميل الغرفة من GitHub…"));
+    showBanner([]);
+
+    var issueP = apiFetch("/issues/" + ISSUE);
+    var commentsP = apiFetch("/issues/" + ISSUE + "/comments?per_page=100");
+
+    return Promise.allSettled([issueP, commentsP]).then(function(results){
+      var issueRes = results[0], commentsRes = results[1];
+      var problems = [];
+      clear(thread);
+
+      if(issueRes.status === "fulfilled" && issueRes.value){
+        var issue = issueRes.value;
+        clear(document.getElementById("source"));
+        var link = el("a", null, "الغرفة على GitHub: " + ISSUE_PAGE);
+        link.href = ISSUE_PAGE; link.target = "_blank"; link.rel = "noopener";
+        document.getElementById("source").appendChild(link);
+        document.getElementById("source").appendChild(document.createTextNode(
+          " · " + (issue.state === "open" ? "مفتوحة" : "مغلقة") + " · " + (issue.comments || 0) + " تعليقًا"));
+
+        thread.appendChild(entryNode({
+          author: (issue.user && issue.user.login) || "غير معروف",
+          role: "تعريف الغرفة والقواعد",
+          time: issue.created_at,
+          body: issue.body,
+          url: issue.html_url,
+          pinned: true
+        }));
+      } else if(issueRes.status === "rejected"){
+        var e1 = issueRes.reason || {};
+        problems.push("تعذّر تحميل الغرفة نفسها (" + (e1.message || "خطأ") + (e1.status ? " / HTTP " + e1.status : "") + ").");
+        thread.appendChild(failureBlock("الغرفة (#" + ISSUE + ")", e1));
+      }
+
+      if(commentsRes.status === "fulfilled" && Array.isArray(commentsRes.value)){
+        var list = commentsRes.value.slice().sort(function(a, b){
+          return new Date(a.created_at) - new Date(b.created_at);
+        });
+        if(!list.length){
+          thread.appendChild(el("p", "empty-note", "الغرفة موجودة لكن لا تعليقات فيها بعد."));
+        }
+        list.forEach(function(c, idx){
+          thread.appendChild(entryNode({
+            author: (c.user && c.user.login) || "غير معروف",
+            num: "#" + (idx + 1),
+            time: c.created_at,
+            body: c.body,
+            url: c.html_url
+          }));
+        });
+      } else if(commentsRes.status === "rejected"){
+        var e2 = commentsRes.reason || {};
+        problems.push("تعذّر تحميل التعليقات (" + (e2.message || "خطأ") + (e2.status ? " / HTTP " + e2.status : "") + ").");
+        thread.appendChild(failureBlock("تعليقات الغرفة", e2));
+      }
+
+      if(problems.length){
+        setState(issueRes.status === "fulfilled" ? "warn" : "bad",
+          issueRes.status === "fulfilled" ? "الغرفة ظهرت، التعليقات لا" : "تعذّر تحميل الغرفة");
+        showBanner(problems.concat(["التفاصيل في المكان الذي فشل تحميله أدناه."]));
+      } else {
+        setState("ok", "الغرفة والتعليقات محمّلة");
+      }
+      stamp();
+      btn.disabled = false;
+      btn.textContent = "تحديث";
+    });
+  }
+
+  document.getElementById("refresh").addEventListener("click", loadAll);
+  loadAll();
+})();
+</script>
+</body>
+</html>

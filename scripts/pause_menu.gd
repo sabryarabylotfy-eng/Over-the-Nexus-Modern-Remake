@@ -78,7 +78,10 @@ func _resume() -> void:
 	get_tree().paused = false
 
 func _restart() -> void:
+	# Autoloads survive scene reloads, so story/quest progress is retained.
+	# Only transient scene state is reset by rebuilding the current scene.
 	get_tree().paused = false
+	DialogueManager.close_dialogue()
 	get_tree().reload_current_scene()
 
 func _quit() -> void:
