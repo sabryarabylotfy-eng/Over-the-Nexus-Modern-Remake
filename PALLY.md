@@ -9,7 +9,7 @@ The user confirms Pally can access/read the active project, run it in Godot 4.8,
 
 ## QA screenshot and recording evidence
 - Pally may attach screenshots or short screen recordings captured during QA directly to a report comment in the AI Team Room or the relevant PR. These attachments are approved review evidence and do NOT need to be committed to the repository.
-- Do not commit QA captures to the public repository or include them in releases/CI artifacts. Do not include extracted legacy card artwork, ripped game textures/audio/video, credentials, personal data, or unrelated private information in captures.
+- Do not commit QA captures to the private repository or include them in releases/CI artifacts. Do not include extracted legacy card artwork, ripped game textures/audio/video, credentials, personal data, or unrelated private information in captures.
 - Prefer a small set of focused captures showing the tested behavior. State the exact branch and commit represented by the evidence.
 - Keep issue/PR attachments as review history; do not delete them routinely. Remove or replace an attachment only if the owner asks or it accidentally exposes sensitive/private material.
 
@@ -27,7 +27,7 @@ Pally may implement a fix or improvement when it has a clear benefit:
 
 ## Current boundaries
 - Do not modify the old repository.
-- New repository is PUBLIC: no legacy card images, ripped game assets, or other game-derived binary content in commits/releases/artifacts.
+- New repository is PRIVATE: no legacy card images, ripped game assets, or other game-derived binary content in commits/releases/artifacts.
 - Do not alter repository permissions or visibility.
 - Do not claim tests that were not actually performed.
 - Duel prototype is not a complete rules engine.

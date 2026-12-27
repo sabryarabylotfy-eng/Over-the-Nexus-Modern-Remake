@@ -17,7 +17,7 @@
 ## Non-negotiable repository boundaries
 1. Work only in this repository. Never change the old `over-the-nexus-remake` repository.
 2. The old repository is read-only source. Selected copying is allowed only when public-repository restrictions permit it; never modify/delete/rename/move its contents.
-3. This repository is PUBLIC. Do not commit legacy card scans, ripped game textures/audio/video, legacy card art, or other game-derived binary assets. Keep `/assets/local_legacy/` ignored. Do not put these files in releases or CI artifacts.
+3. This repository is PRIVATE. Do not commit legacy card scans, ripped game textures/audio/video, legacy card art, or other game-derived binary assets. Keep `/assets/local_legacy/` ignored. Do not put these files in releases or CI artifacts.
 4. Do not change repository visibility or permissions.
 5. Never commit credentials, tokens, API keys, personal data, or local machine paths.
 6. Do not overwrite another agent's work. Use dedicated branches and coordinate shared files.
@@ -25,7 +25,7 @@
 ## Current project state
 - Crash Town greybox, third-person controller/camera, NPC dialogue, `find_the_garage` quest, marker/trigger, HUD, and pause menu exist.
 - Separate card-first duel presentation prototype exists; it is not a complete rules engine.
-- Project Ignis `ocgcore` is the leading offline rules-engine candidate, but core/scripts/database revisions are NOT yet compatibility-validated or integrated.
+- Pinned core, BabelCDB, CardScripts, and godot-cpp revisions have been used in native bridge/GDExtension CI proofs. PR #14 (native bridge) remains open with review gates; PR #16 (Godot GDExtension) currently aborts during Godot import. No complete duel UI integration or in-game engine flow has been demonstrated.
 - ocgcore is a rules engine, not an AI opponent; offline decision logic is separate.
 - Prior Godot 4.8 headless validation and Windows export passed; always check the current CI run.
 
@@ -33,7 +33,7 @@
 
 ## QA screenshot and recording evidence
 - Pally may attach screenshots or short screen recordings captured during QA directly to a report comment in the AI Team Room or the relevant PR. These attachments are approved review evidence and do NOT need to be committed to the repository.
-- Do not commit QA captures to the public repository or include them in releases/CI artifacts. Do not include extracted legacy card artwork, ripped game textures/audio/video, credentials, personal data, or unrelated private information in captures.
+- Do not commit QA captures to the private repository or include them in releases/CI artifacts. Do not include extracted legacy card artwork, ripped game textures/audio/video, credentials, personal data, or unrelated private information in captures.
 - Prefer a small set of focused captures showing the tested behavior. State the exact branch and commit represented by the evidence.
 - Keep issue/PR attachments as review history; do not delete them routinely. Remove or replace an attachment only if the owner asks or it accidentally exposes sensitive/private material.
 
