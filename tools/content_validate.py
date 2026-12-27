@@ -188,15 +188,33 @@ def validate_path(root: Path) -> list[str]:
     files = sorted(root.rglob("*.json")) if root.is_dir() else [root]
     if not files:
         return [f"{root}: no JSON content packages found"]
+
+    # Merge packages before validation so stable-ID references can cross files.
+    merged: dict[str, Any] = {"schema_version": 1}
+    for kind in KINDS:
+        merged[kind] = []
+    loaded_any = False
     for path in files:
         try:
             package = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
             errors.append(f"{path}: cannot read JSON: {exc}")
             continue
-        errors.extend(validate_package(package, str(path)))
+        if not isinstance(package, dict):
+            errors.append(f"{path}: package root must be an object")
+            continue
+        loaded_any = True
+        if type(package.get("schema_version")) is not int or package.get("schema_version") != 1:
+            errors.append(f"{path}: schema_version must be integer 1")
+        for kind in KINDS:
+            values = package.get(kind, [])
+            if not isinstance(values, list):
+                errors.append(f"{path}: {kind} must be an array")
+                continue
+            merged[kind].extend(values)
+    if loaded_any:
+        errors.extend(validate_package(merged, str(root)))
     return errors
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
