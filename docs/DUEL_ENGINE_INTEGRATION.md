@@ -10,12 +10,13 @@ Upstream:
 - Canonical scripts: https://github.com/ProjectIgnis/CardScripts
 - Card database project: https://github.com/ProjectIgnis/BabelCDB
 
-Pin exact commit hashes for the core, scripts, and database before implementation. A first candidate snapshot was recorded on 2026-12-27 (not yet compiled or compatibility-validated):
-- ocgcore: `e7f3e9b461c09c1aca63a291883bb33ac21d6f58`
+Pin exact commit hashes for the core, scripts, and database before implementation. Validated CI pins recorded on 2026-12-27:
+- ocgcore (`edo9300/ygopro-core`): `e09e644dc833a73aec384355e7d2bc9187c4d329`
 - CardScripts: `247f3ba97eb1e163a64d8cb7c45262254b7db6a2`
 - BabelCDB: `9dca79decba18fb0cdd1fa036867945b6a5c915e`
+- godot-cpp: `27d9dd23c83871e0619fca5dc2cddfbfd69e926a`
 
-Do not treat these moving-branch snapshots as a proven compatible release. Before implementation, check the core API version, card-script syntax/API expectations, database schema, and build/test the three together. Keep the hashes fixed once that validation passes.
+The pinned set has passed a Linux x86_64 native build, GDExtension load, wrapper validation, and a deterministic in-Godot duel. The full legacy card pool also resolves against the pinned BabelCDB (4,058/4,058), and every legacy card marked as scripted has a corresponding file in the pinned CardScripts revision (3,827/3,827). These are data/file compatibility checks, not exhaustive effect-coverage tests.
 
 ## Target architecture
 
@@ -73,15 +74,22 @@ No network service or online duel server is part of the target.
 - Build an adapter for the historical card pool and anime/game-exclusive cards. Where an old card is absent from the chosen database, add a separately tested local compatibility script/data entry.
 - The existing four-card duel prototype is presentation-only and must remain clearly labelled as such until real core state drives it.
 
-## Implementation gates
+## Implementation status and remaining gates
 
-1. Pin and audit core/submodule versions and license notices.
-2. Build the core as a Windows x86_64 shared library in CI.
-3. Create a minimal GDExtension that loads the library and reports API version.
-4. Create/destroy a duel headlessly with local data/script callbacks.
-5. Run a deterministic test duel and decode at least draw, phase, summon, and LP messages.
-6. Drive the Godot duel UI from core events.
-7. Add local AI and campaign challenge integration.
+Completed:
+1. Pin and audit the native core, CardScripts, BabelCDB, and godot-cpp revisions and retain license/provenance notes.
+2. Build the core, C bridge, and GDExtension as Linux x86_64 shared libraries in CI.
+3. Load the GDExtension in Godot 4.8 and validate the wrapper.
+4. Create and destroy duels headlessly using local card/script callbacks.
+5. Run a deterministic real duel; the current proof reports 1,114 messages, 12 activations, 13 summons, 13 attacks, 4 script misses, and `WIN player=0 reason=1`.
+
+Remaining:
+1. Build and test the native core/bridge/GDExtension for Windows x86_64, the first PC target. Linux proof does not imply Windows compatibility.
+2. Add a local setup/build pipeline that places the pinned CDB export and CardScripts under ignored local data paths; do not commit the CDB or Lua payloads.
+3. Add a Godot `DuelController` that drives the existing player-facing duel UI from native engine prompts, responses, messages, field state, and legal actions.
+4. Replace the presentation-only summon/phase simulation with actual engine-driven actions.
+5. Exercise legacy deck imports, real card effects/chains, and deterministic offline opponent responses.
+6. Integrate the real duel into the Crash Town quest loop and prove win/loss → return → save/reload.
 
 ## Licensing note
 
