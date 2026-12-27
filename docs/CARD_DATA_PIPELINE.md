@@ -11,7 +11,7 @@ This is a **starter pool**, not a complete reconstruction of the Over the Nexus 
 
 ## Source of truth at runtime
 
-The selected compatible Project Ignis card database is the source of truth for each passcode's official metadata. The matching CardScripts revision supplies executable Lua behavior for effect cards. The core, scripts and database must be pinned and tested together before the manifest's candidate revisions can be marked validated.
+The pinned Project Ignis BabelCDB is the engine's card-data source and the matching CardScripts revision supplies Lua behavior. CI has verified all 4,058 legacy passcodes against BabelCDB and found all 3,827 expected legacy Lua script files in the pinned CardScripts revision. The native core/GDExtension has also passed a deterministic duel proof against these pins. These results establish data/file compatibility and a working engine path, but not exhaustive effect correctness for every legacy card.
 
 - Database project: https://github.com/ProjectIgnis/BabelCDB
 - Script project: https://github.com/ProjectIgnis/CardScripts
@@ -38,7 +38,7 @@ Project Ignis CardScripts is distributed under AGPL-3.0-or-later; retain its not
 
 ## Current limitations
 
-- The 4,058-card legacy pool is not yet fully reconciled against the pinned BabelCDB revision; this ten-card starter is only a curated subset. CI reports the full-pool passcode overlap for investigation, while the merge gate currently requires the ten curated starter entries to resolve.
+- The full 4,058-passcode legacy pool resolves in pinned BabelCDB, and all 3,827 entries marked as scripted have a matching official/pre-errata Lua file. The 231 entries without scripts are the legacy Normal Monsters. Individual card effects have not all been exercised in automated duels; the ten-card starter manifest is still only a presentation subset.
 - No CDB or Lua script payloads are vendored by this change.
 - No card images are included.
 - The native GDExtension has a Linux x86_64 build/load and real-duel proof, but it is not yet connected to this player-facing Godot duel UI and Windows extension support is not claimed.
