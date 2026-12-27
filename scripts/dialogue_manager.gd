@@ -69,7 +69,8 @@ func set_prompt(is_visible: bool) -> void:
 func show_dialogue(speaker: String, dialogue_lines: Array[String]) -> void:
 	if dialogue_lines.is_empty():
 		return
-	_lines = dialogue_lines
+	# Copy, so close_dialogue() never clears the NPC's own lines.
+	_lines = dialogue_lines.duplicate()
 	_line_index = 0
 	dialogue_open = true
 	_prompt_label.visible = false
