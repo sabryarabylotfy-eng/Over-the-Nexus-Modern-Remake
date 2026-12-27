@@ -19,6 +19,15 @@ func _run_tests() -> void:
 		_fail("Main/Extra Deck starter pool split is incorrect.")
 		return
 
+	var junk_synchron := catalog.get_card("63977008")
+	if junk_synchron.get("name") != "Junk Synchron":
+		_fail("Starter identity does not match the legacy pool name.")
+		return
+	junk_synchron["name"] = "Corrupted caller copy"
+	if catalog.get_card("63977008").get("name") != "Junk Synchron":
+		_fail("Caller mutation leaked into the card catalog.")
+		return
+
 	var packed_scene := load("res://scenes/duel/duel_prototype.tscn") as PackedScene
 	if packed_scene == null:
 		_fail("Could not load the duel prototype scene.")
