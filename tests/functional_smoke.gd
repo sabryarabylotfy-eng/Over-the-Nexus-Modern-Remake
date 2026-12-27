@@ -17,7 +17,7 @@ func _run_tests() -> void:
 	# This test intentionally exercises a fresh quest flow regardless of the
 	# developer's real progress. Never checkpoint its synthetic completion to
 	# the player's default slot, and prove the existing file remains byte-identical.
-	var default_save_path := ProjectSettings.globalize_path("user://saves/main.cfg")
+	var default_save_path := ProjectSettings.globalize_path("%s/%s.cfg" % [SaveManager.SAVE_DIRECTORY, SaveManager.DEFAULT_SLOT])
 	var had_default_save := FileAccess.file_exists(default_save_path)
 	var default_save_before: PackedByteArray = FileAccess.get_file_as_bytes(default_save_path) if had_default_save else PackedByteArray()
 	save_manager.automatic_saves_enabled = false
