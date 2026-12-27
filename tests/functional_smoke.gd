@@ -1,10 +1,27 @@
 extends SceneTree
 ## Headless integration checks for the first playable exploration slice.
 
+var _finished := false
+var _current_stage := "initializing"
+
 func _initialize() -> void:
+	var watchdog := create_timer(180.0)
+	watchdog.timeout.connect(_on_watchdog_timeout)
 	call_deferred("_run_tests")
 
+func _set_stage(stage: String) -> void:
+	_current_stage = stage
+	print("FUNCTIONAL TEST STAGE: " + stage)
+
+func _on_watchdog_timeout() -> void:
+	if _finished:
+		return
+	push_error("FUNCTIONAL TEST TIMEOUT after 180 seconds; last stage: " + _current_stage)
+	_finished = true
+	quit(1)
+
 func _run_tests() -> void:
+	_set_stage("autoload startup")
 	# Let autoload _ready/deferred startup work (including loading the user's
 	# save) finish before taking the snapshot and resetting test-only state.
 	await process_frame
@@ -14,6 +31,7 @@ func _run_tests() -> void:
 		_fail("SaveManager or QuestManager autoload is missing.")
 		return
 
+	_set_stage("save isolation snapshot")
 	# This test intentionally exercises a fresh quest flow regardless of the
 	# developer's real progress. Never checkpoint its synthetic completion to
 	# the player's default slot, and prove the existing file remains byte-identical.
@@ -23,6 +41,7 @@ func _run_tests() -> void:
 	save_manager.automatic_saves_enabled = false
 	quest_manager.reset()
 
+	_set_stage("load main scene")
 	var packed_scene := load("res://scenes/main.tscn") as PackedScene
 	if packed_scene == null:
 		_fail("Could not load the main scene.")
@@ -37,6 +56,7 @@ func _run_tests() -> void:
 	if pause_menu == null:
 		_fail("PauseMenu node is missing from the main scene.")
 		return
+	_set_stage("pause and resume input")
 	await _send_key(KEY_ESCAPE, true)
 	await _send_key(KEY_ESCAPE, false)
 	if not paused:
@@ -48,6 +68,7 @@ func _run_tests() -> void:
 		_fail("A real ESC input event did not resume the scene tree.")
 		return
 
+	_set_stage("NPC and quest prerequisites")
 	var player: Variant = main_scene.get_node_or_null("Player")
 	var npc: Variant = main_scene.get_node_or_null("CrashTownPrototype/TestNPC")
 	var trigger: Variant = main_scene.get_node_or_null("CrashTownPrototype/GarageObjective")
@@ -70,6 +91,7 @@ func _run_tests() -> void:
 		_fail("The NPC did not start the garage quest.")
 		return
 
+	_set_stage("advance NPC dialogue")
 	for i in original_dialogue_count:
 		await _send_key(KEY_E, true)
 		await _send_key(KEY_E, false)
@@ -97,6 +119,7 @@ func _run_tests() -> void:
 		_fail("Garage objective marker did not hide after completion.")
 		return
 
+	_set_stage("restart scene and retain quest state")
 	# Restart must reload this scene while preserving in-memory quest progress.
 	pause_menu.call("_restart")
 	await process_frame
@@ -128,6 +151,7 @@ func _run_tests() -> void:
 		_fail("Completed objective marker reappeared after restart.")
 		return
 
+	_set_stage("verify default save unchanged")
 	var has_default_save_after := FileAccess.file_exists(default_save_path)
 	if had_default_save != has_default_save_after:
 		_fail("Functional test created or removed the player's default save slot.")
@@ -136,6 +160,8 @@ func _run_tests() -> void:
 		_fail("Functional test modified the player's existing default save slot.")
 		return
 
+	_finished = true
+	_set_stage("passed")
 	print("FUNCTIONAL TESTS PASSED: isolated user save, real ESC/E input routing, NPC dialogue, quest start/completion, marker visibility, and restart with retained progress.")
 	quit(0)
 
@@ -148,5 +174,6 @@ func _send_key(keycode: Key, pressed: bool) -> void:
 	await process_frame
 
 func _fail(message: String) -> void:
+	_finished = true
 	push_error("FUNCTIONAL TEST FAILED: " + message)
 	quit(1)
