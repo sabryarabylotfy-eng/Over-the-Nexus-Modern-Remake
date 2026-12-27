@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<title>AI team board — Over the Nexus</title>
+<style>
+  :root{
+    --bg:#0b0f17; --panel:#141a26; --panel2:#1a2231; --line:#263041;
+    --text:#e8edf6; --dim:#98a4b8; --accent:#6ea8fe;
+    --ok:#3ddc97; --warn:#ffb454; --bad:#ff6b6b; --unknown:#7d8aa0;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    -webkit-text-size-adjust:100%;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+  header.top{
+    position:sticky;top:0;z-index:20;
+    background:rgba(11,15,23,.94); backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);
+    padding:14px 0 12px;
+  }
+  h1{margin:0;font-size:1.28rem;letter-spacing:-.01em}
+  .sub{margin:2px 0 10px;color:var(--dim);font-size:.86rem}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .pill{
+    display:inline-flex;align-items:center;gap:6px;
+    border:1px solid var(--line);border-radius:999px;
+    padding:5px 11px;font-size:.78rem;font-weight:600;color:var(--dim);
+    background:var(--panel);
+  }
+  .pill .dot{width:8px;height:8px;border-radius:50%;background:var(--unknown)}
+  .pill.ok{color:var(--ok);border-color:#1e4d3a}
+  .pill.ok .dot{background:var(--ok)}
+  .pill.warn{color:var(--warn);border-color:#5a3f16}
+  .pill.warn .dot{background:var(--warn)}
+  .pill.bad{color:var(--bad);border-color:#5c2525}
+  .pill.bad .dot{background:var(--bad)}
+  #updated{font-size:.78rem;color:var(--dim)}
+  button{
+    font:inherit;font-weight:600;color:var(--text);
+    background:var(--panel2);border:1px solid var(--line);
+    border-radius:10px;padding:9px 14px;min-height:40px;cursor:pointer;
+  }
+  button:hover{border-color:#3a4a63}
+  button:disabled{opacity:.55;cursor:default}
+  button.primary{background:#1d3a66;border-color:#2c5391;color:#dce9ff}
+  main{padding:18px 0 40px}
+  .banner{
+    margin:0 0 16px;padding:12px 14px;border-radius:12px;
+    border:1px solid #5c2525;background:#2a1414;color:#ffd9d9;font-size:.9rem;
+  }
+  .banner strong{color:#ffb3b3}
+  .panel{
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:14px 14px 6px;margin-bottom:18px;
+  }
+  .panel h2{
+    font-size:.82rem;text-transform:uppercase;letter-spacing:.08em;
+    color:var(--dim);margin:2px 0 10px;font-weight:700;
+  }
+  .hint{font-size:.75rem;color:var(--dim);margin:0 0 8px}
+  .table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px 10px;padding:0 4px 6px}
+  table{border-collapse:collapse;width:100%;min-width:720px;font-size:.85rem}
+  th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+  th{color:var(--dim);font-weight:700;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+  tbody tr:first-child td{background:transparent}
+  td:first-child,th:first-child{position:sticky;left:0;background:var(--panel);z-index:1;white-space:nowrap}
+  .grid{display:grid;grid-template-columns:1fr;gap:16px}
+  @media (min-width:820px){ .grid{grid-template-columns:1fr 1fr} }
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:0;overflow:hidden;display:flex;flex-direction:column;
+  }
+  .card-head{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    padding:12px 14px;border-bottom:1px solid var(--line);background:var(--panel2);
+  }
+  .card-head h3{margin:0;font-size:1.02rem;letter-spacing:-.01em}
+  .tag{font-size:.74rem;color:var(--dim)}
+  .card-head .pill{margin-left:auto;font-size:.72rem;padding:4px 9px}
+  .card-body{padding:12px 14px 16px}
+  .card-foot{
+    padding:8px 14px;border-top:1px solid var(--line);
+    font-size:.72rem;color:var(--dim);display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+  }
+  .card-foot .ref{color:var(--accent)}
+  /* markdown */
+  .md > *:first-child{margin-top:0}
+  .md h1,.md h2,.md h3,.md h4{margin:18px 0 8px;line-height:1.3}
+  .md h1{font-size:1.12rem}
+  .md h2{font-size:.98rem}
+  .md h3{font-size:.9rem;color:#cfd9ea}
+  .md p{margin:0 0 10px}
+  .md ul,.md ol{margin:0 0 10px;padding-left:20px}
+  .md li{margin:0 0 5px}
+  .md li ul,.md li ol{margin-top:5px}
+  .md code{
+    background:#0d1420;border:1px solid var(--line);border-radius:5px;
+    padding:1px 5px;font-size:.85em;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  .md pre{background:#0d1420;border:1px solid var(--line);border-radius:10px;padding:11px;overflow-x:auto}
+  .md pre code{background:none;border:0;padding:0;font-size:.82rem}
+  .md a{color:var(--accent)}
+  .md hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+  .md strong{color:#fff}
+  .md table{min-width:0;font-size:.82rem}
+  .fail{
+    border:1px solid #5c2525;background:#2a1414;border-radius:12px;padding:12px;
+  }
+  .fail strong{color:#ffb3b3}
+  .fail p{margin:0 0 8px;font-size:.85rem;color:#ffd9d9}
+  .fail .why{color:#f3b9b9;font-size:.8rem}
+  .empty-note{color:var(--warn);font-size:.85rem;margin:0}
+  .skeleton{color:var(--dim);font-size:.85rem}
+  footer{color:var(--dim);font-size:.76rem;padding:10px 0 0;line-height:1.6}
+  footer a{color:var(--accent)}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>AI team board</h1>
+    <p class="sub">Over the Nexus — Modern Remake · five agents, one page</p>
+    <div class="meta">
+      <span id="loadstate" class="pill"><span class="dot"></span><span id="loadtext">Loading…</span></span>
+      <span id="updated">—</span>
+      <button id="refresh" class="primary" type="button">Refresh</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="banner" class="banner" hidden></div>
+
+  <section class="panel" aria-labelledby="board-h">
+    <h2 id="board-h">Board</h2>
+    <p class="hint">One line per agent. Swipe the table sideways on a phone.</p>
+    <div id="board-body" class="md"><p class="skeleton">Loading .team/BOARD.md…</p></div>
+  </section>
+
+  <section class="grid" id="cards" aria-label="Agent files"></section>
+
+  <footer>
+    Files are read live from
+    <a href="https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/tree/main/.team" target="_blank" rel="noopener">github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/.team</a>.
+    Nothing on this page is stored or edited here: it shows what the repository says right now, and a card that cannot load says so instead of showing an empty box.
+    <noscript><br><strong>This page needs JavaScript to fetch the markdown files.</strong></noscript>
+  </footer>
+</main>
+
+<script>
+(function(){
+  "use strict";
+
+  var REPO = "sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake";
+  var REFS = ["main", "instinct/team-board"]; // main wins once merged; the branch is the fallback while in review
+  var AGENTS = [
+    {key:"chatgpt",  name:"ChatGPT",  tag:"Coordination"},
+    {key:"claude",   name:"Claude",   tag:"Implementation"},
+    {key:"gemini",   name:"Gemini",   tag:"Research / review"},
+    {key:"pally",    name:"Pally",    tag:"Runtime QA"},
+    {key:"instinct", name:"Instinct", tag:"Implementation / review"}
+  ];
+  var FILES = [{key:"board", name:"Board", path:".team/BOARD.md"}].concat(
+    AGENTS.map(function(a){ return {key:a.key, name:a.name, path:".team/" + a.key + ".md", tag:a.tag}; })
+  );
+
+  function rawUrl(ref, path){
+    return "https://raw.githubusercontent.com/" + REPO + "/" + ref + "/" + path;
+  }
+
+  function esc(s){
+    return String(s)
+      .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+      .replace(/"/g,"&quot;");
+  }
+
+  function inline(s){
+    s = s.replace(/`([^`]+)`/g, function(_, c){ return "<code>" + c + "</code>"; });
+    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    s = s.replace(/(^|[\s(])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    return s;
+  }
+
+  function listBlock(items, i, indent){
+    var html = "<ul>";
+    while(i < items.length){
+      if(items[i].indent < indent) break;
+      if(items[i].indent > indent){
+        var sub = listBlock(items, i, items[i].indent);
+        html += sub.html; i = sub.next; continue;
+      }
+      html += "<li>" + inline(esc(items[i].text));
+      i++;
+      if(i < items.length && items[i].indent > indent){
+        var sub2 = listBlock(items, i, items[i].indent);
+        html += sub2.html; i = sub2.next;
+      }
+      html += "</li>";
+    }
+    return {html: html + "</ul>", next: i};
+  }
+
+  function md(src){
+    var lines = String(src).replace(/\r\n?/g,"\n").split("\n");
+    var out = [], i = 0;
+    function isSep(l){ return /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(l) && l.indexOf("-") !== -1; }
+    function cells(l){
+      return l.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(function(c){ return c.trim(); });
+    }
+    while(i < lines.length){
+      var line = lines[i];
+      if(!line.trim()){ i++; continue; }
+
+      if(/^```/.test(line)){
+        i++; var buf = [];
+        while(i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+        i++;
+        out.push("<pre><code>" + esc(buf.join("\n")) + "</code></pre>");
+        continue;
+      }
+      var h = /^(#{1,6})\s+(.*)$/.exec(line);
+      if(h){
+        var lvl = h[1].length;
+        out.push("<h" + lvl + ">" + inline(esc(h[2])) + "</h" + lvl + ">");
+        i++; continue;
+      }
+      if(/^\s*([-*_])\1{2,}\s*$/.test(line)){ out.push("<hr>"); i++; continue; }
+
+      if(line.trim().charAt(0) === "|" && i + 1 < lines.length && isSep(lines[i+1])){
+        var head = cells(line); i += 2;
+        var rows = [];
+        while(i < lines.length && lines[i].trim().charAt(0) === "|"){ rows.push(cells(lines[i])); i++; }
+        var t = '<div class="table-scroll"><table><thead><tr>';
+        t += head.map(function(c){ return "<th>" + inline(esc(c)) + "</th>"; }).join("");
+        t += "</tr></thead><tbody>";
+        t += rows.map(function(r){
+          return "<tr>" + head.map(function(_, ci){
+            return "<td>" + inline(esc(r[ci] == null ? "" : r[ci])) + "</td>";
+          }).join("") + "</tr>";
+        }).join("");
+        t += "</tbody></table></div>";
+        out.push(t); continue;
+      }
+
+      if(/^\s*[-*+]\s+/.test(line)){
+        var items = [];
+        while(i < lines.length && /^\s*[-*+]\s+/.test(lines[i])){
+          items.push({
+            indent: (lines[i].match(/^\s*/) || [""])[0].length,
+            text: lines[i].replace(/^\s*[-*+]\s+/, "")
+          });
+          i++;
+        }
+        out.push(listBlock(items, 0, items[0].indent).html);
+        continue;
+      }
+
+      if(/^\s*\d+\.\s+/.test(line)){
+        var oitems = [];
+        while(i < lines.length && /^\s*\d+\.\s+/.test(lines[i])){
+          oitems.push(lines[i].replace(/^\s*\d+\.\s+/, ""));
+          i++;
+        }
+        out.push("<ol>" + oitems.map(function(t2){ return "<li>" + inline(esc(t2)) + "</li>"; }).join("") + "</ol>");
+        continue;
+      }
+
+      var para = [line]; i++;
+      while(i < lines.length && lines[i].trim() &&
+            !/^(#{1,6}\s|```)/.test(lines[i]) &&
+            !/^\s*[-*+]\s+/.test(lines[i]) &&
+            !/^\s*\d+\.\s+/.test(lines[i]) &&
+            lines[i].trim().charAt(0) !== "|" &&
+            !/^\s*([-*_])\1{2,}\s*$/.test(lines[i])){
+        para.push(lines[i++]);
+      }
+      out.push("<p>" + inline(esc(para.join(" "))) + "</p>");
+    }
+    return out.join("\n");
+  }
+
+  function field(src, name){
+    var re = new RegExp("^-\\s*" + name + "\\s*:\\s*(.*)$", "im");
+    var m = re.exec(src || "");
+    return m ? m[1].trim() : "";
+  }
+
+  function statusClass(s){
+    if(!s || /nothing recorded/i.test(s)) return "unknown";
+    if(/not merged|open|draft|in progress|blocked|pending/i.test(s)) return "open";
+    if(/merged|complete|done|passed/i.test(s)) return "done";
+    return "neutral";
+  }
+
+  function el(tag, cls, text){
+    var n = document.createElement(tag);
+    if(cls) n.className = cls;
+    if(text != null) n.textContent = text;
+    return n;
+  }
+
+  function fetchOne(path){
+    var tried = [];
+    var idx = 0;
+    function attempt(){
+      if(idx >= REFS.length){
+        return Promise.resolve({ok:false, path:path, tried:tried});
+      }
+      var ref = REFS[idx++];
+      var url = rawUrl(ref, path) + "?t=" + Date.now();
+      var ctrl = ("AbortController" in window) ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 20000) : null;
+      var opts = {cache:"no-store"};
+      if(ctrl) opts.signal = ctrl.signal;
+      return fetch(url, opts).then(function(res){
+        if(timer) clearTimeout(timer);
+        if(res.ok){
+          return res.text().then(function(text){
+            return {ok:true, path:path, text:text, ref:ref, url:rawUrl(ref, path)};
+          });
+        }
+        tried.push({ref:ref, status:"HTTP " + res.status, url:rawUrl(ref, path)});
+        return attempt();
+      }).catch(function(err){
+        if(timer) clearTimeout(timer);
+        tried.push({ref:ref, status:(err && err.name === "AbortError") ? "timed out" : "network error", url:rawUrl(ref, path)});
+        return attempt();
+      });
+    }
+    return attempt();
+  }
+
+  function failureBlock(path, tried){
+    var box = el("div", "fail");
+    var title = el("p", null, "Could not load " + path);
+    title.style.fontWeight = "700";
+    box.appendChild(title);
+    var ul = el("p", "why");
+    ul.textContent = "Tried " + tried.map(function(t){ return t.ref + " → " + t.status; }).join(", ") + ". Nothing is shown here because nothing loaded.";
+    box.appendChild(ul);
+    var btn = el("button", null, "Try again");
+    btn.addEventListener("click", function(){
+      box.parentNode.replaceChild(el("p", "skeleton", "Reloading " + path + "…"), box);
+      loadCardBody(path, box.parentNode, true);
+    });
+    box.appendChild(btn);
+    return box;
+  }
+
+  function renderCard(card, file, res){
+    var body = card.querySelector(".card-body");
+    body.innerHTML = "";
+    if(!res.ok){
+      body.appendChild(failureBlock(file.path, res.tried));
+      return false;
+    }
+    if(!res.text.trim()){
+      body.appendChild(el("p", "empty-note", "The file loaded from " + res.ref + " but is empty."));
+      return false;
+    }
+    var d = el("div", "md");
+    d.innerHTML = md(res.text);
+    body.appendChild(d);
+
+    var status = field(res.text, "Status");
+    var pill = card.querySelector(".card-head .pill");
+    if(pill){
+      pill.className = "pill " + (statusClass(status) === "open" ? "warn" : statusClass(status));
+      pill.textContent = status || "status not recorded";
+      pill.title = status;
+    }
+    var foot = card.querySelector(".card-foot .ref");
+    if(foot) foot.textContent = "source: " + res.ref + (res.ref === "main" ? "" : " (not yet merged)");
+    return true;
+  }
+
+  function loadCardBody(path, body, single){
+    body.innerHTML = "";
+    body.appendChild(el("p", "skeleton", "Loading " + path + "…"));
+    return fetchOne(path).then(function(res){
+      var card = body.closest ? body.closest(".card") : null;
+      if(card) renderCard(card, {path:path}, res);
+      return res;
+    });
+  }
+
+  function buildCards(){
+    var wrap = document.getElementById("cards");
+    wrap.innerHTML = "";
+    AGENTS.forEach(function(a){
+      var card = el("article", "card");
+      card.id = "card-" + a.key;
+      var head = el("div", "card-head");
+      head.appendChild(el("h3", null, a.name));
+      head.appendChild(el("span", "tag", a.tag));
+      var pill = el("span", "pill");
+      pill.appendChild(el("span", "dot"));
+      pill.appendChild(el("span", null, "loading"));
+      head.appendChild(pill);
+      card.appendChild(head);
+      card.appendChild(el("div", "card-body"));
+      var foot = el("div", "card-foot");
+      var ref = el("span", "ref", "");
+      foot.appendChild(ref);
+      foot.appendChild(el("span", null, "· " + a.key + ".md"));
+      card.appendChild(foot);
+      wrap.appendChild(card);
+    });
+  }
+
+  function setState(loaded, total, failed){
+    var pill = document.getElementById("loadstate");
+    var txt = document.getElementById("loadtext");
+    pill.className = "pill " + (failed.length ? (loaded ? "warn" : "bad") : "ok");
+    txt.textContent = loaded + "/" + total + " files loaded";
+    var banner = document.getElementById("banner");
+    if(failed.length){
+      banner.hidden = false;
+      banner.innerHTML = "";
+      banner.appendChild(el("strong", null, failed.length + " of " + total + " files did not load. "));
+      banner.appendChild(document.createTextNode("The cards below say which file and what went wrong: " +
+        failed.map(function(f){ return f.path; }).join(", ") + "."));
+    } else {
+      banner.hidden = true;
+      banner.innerHTML = "";
+    }
+  }
+
+  function stamp(){
+    var d = new Date();
+    var el2 = document.getElementById("updated");
+    el2.textContent = "last updated " + d.toLocaleString(undefined, {
+      year:"numeric", month:"short", day:"numeric", hour:"2-digit", minute:"2-digit", second:"2-digit"
+    });
+  }
+
+  function loadAll(){
+    var btn = document.getElementById("refresh");
+    btn.disabled = true;
+    btn.textContent = "Refreshing…";
+    var boardBody = document.getElementById("board-body");
+    boardBody.innerHTML = "";
+    boardBody.appendChild(el("p", "skeleton", "Loading .team/BOARD.md…"));
+
+    return Promise.all(FILES.map(fetchOne)).then(function(results){
+      var failed = [];
+      results.forEach(function(res){
+        if(!res.ok) failed.push(res);
+        if(res.path === ".team/BOARD.md"){
+          boardBody.innerHTML = "";
+          if(res.ok && res.text.trim()){
+            var d = el("div", "md");
+            d.innerHTML = md(res.text);
+            boardBody.appendChild(d);
+            var p = el("p", "hint", "source: " + res.ref + (res.ref === "main" ? "" : " (not yet merged)"));
+            boardBody.appendChild(p);
+          } else if(res.ok){
+            boardBody.appendChild(el("p", "empty-note", "BOARD.md loaded from " + res.ref + " but is empty."));
+          } else {
+            boardBody.appendChild(failureBlock(res.path, res.tried));
+          }
+          return;
+        }
+        var key = res.path.replace(".team/", "").replace(".md", "");
+        var card = document.getElementById("card-" + key);
+        if(card) renderCard(card, {path:res.path}, res);
+      });
+      setState(results.length - failed.length, results.length, failed);
+      stamp();
+      btn.disabled = false;
+      btn.textContent = "Refresh";
+    }).catch(function(err){
+      setState(0, FILES.length, FILES.map(function(f){ return {path:f.path}; }));
+      var banner = document.getElementById("banner");
+      banner.hidden = false;
+      banner.textContent = "The page could not load the team files: " + (err && err.message ? err.message : "unknown error");
+      btn.disabled = false;
+      btn.textContent = "Refresh";
+    });
+  }
+
+  buildCards();
+  document.getElementById("refresh").addEventListener("click", loadAll);
+  loadAll();
+})();
+</script>
+</body>
+</html>
