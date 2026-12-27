@@ -35,7 +35,7 @@
 - Crash Town greybox, third-person controller/camera, registry-backed prototype NPC dialogue/garage side quest, quest marker/trigger, HUD, pause menu, and offline save foundation exist.
 - Content architecture (#38), runtime ContentRegistry (#39), Crash Town data migration (#41), quest completion toast (#43), and quest prerequisite gate (#47) are merged.
 - Pinned native OCG core/bridge/GDExtension has a successful Linux x86_64 Godot 4.8 build/load, wrapper-validation, and real-duel CI proof. This is not the player-facing duel UI, and Windows GDExtension support is not claimed.
-- The duel presentation sandbox remains presentation-only. The curated ten-card identity subset and pinned CDB/CardScripts validation are being added separately; the full 4,058-card pool is not yet reconciled with the pinned CDB.
+- The duel presentation sandbox remains presentation-only. CI has verified all 4,058 legacy passcodes against the pinned BabelCDB and all 3,827 legacy entries marked as scripted against the pinned CardScripts file set; 231 no-script entries are Normal Monsters. This proves data/file availability, not exhaustive effect execution or player-facing UI integration.
 - ocgcore is a rules engine, not an AI opponent; offline decision logic is a separate later workstream.
 - Check live GitHub Actions and the progress dashboard for current status; never infer success from an older run.
 
