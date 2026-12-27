@@ -1,9 +1,10 @@
 import copy
 import json
 import unittest
+import tempfile
 from pathlib import Path
 
-from tools.content_validate import validate_package
+from tools.content_validate import validate_package, validate_path
 
 FIXTURE = Path(__file__).parents[1] / "data/content/examples/crash_town_slice.json"
 
@@ -54,6 +55,31 @@ class ContentValidationTests(unittest.TestCase):
         package = copy.deepcopy(self.valid)
         package["quests"][0]["reward_ids"] = ["reward.missing"]
         self.assertTrue(any("missing reward_id" in e for e in validate_package(package)))
+
+    def test_malformed_reference_types_are_reported_not_crashed(self):
+        package = copy.deepcopy(self.valid)
+        package["npcs"][0]["area_id"] = []
+        package["quests"][0]["quest_type"] = []
+        package["unlock_edges"][0]["to_area_id"] = {}
+        errors = validate_package(package)
+        self.assertTrue(any("missing area_id" in e for e in errors))
+        self.assertTrue(any("quest_type" in e for e in errors))
+        self.assertTrue(any("missing to_area_id" in e for e in errors))
+
+    def test_cross_file_references_are_resolved_as_one_content_library(self):
+        package = copy.deepcopy(self.valid)
+        areas = package.pop("areas")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "areas.json").write_text(
+                json.dumps({"schema_version": 1, "areas": areas}),
+                encoding="utf-8",
+            )
+            (root / "story.json").write_text(
+                json.dumps(package),
+                encoding="utf-8",
+            )
+            self.assertEqual([], validate_path(root))
 
     def test_dialogue_targets_must_exist(self):
         package = copy.deepcopy(self.valid)
