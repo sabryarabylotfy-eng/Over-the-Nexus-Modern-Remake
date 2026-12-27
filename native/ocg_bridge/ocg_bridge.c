@@ -15,7 +15,7 @@ struct ocg_duel {
     void *user;
     uint16_t setcodes[8];
     int script_misses;
-    char last_error[256];
+    char last_error[1200];
 };
 
 static int read_file(const char *path, char **out, long *out_len) {
