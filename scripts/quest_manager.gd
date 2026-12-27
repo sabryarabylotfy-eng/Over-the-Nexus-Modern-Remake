@@ -1,6 +1,8 @@
 extends CanvasLayer
 ## Small first-slice quest state and objective HUD.
 
+signal quest_completed(quest_id: String)
+
 var active_quest_id: String = ""
 var active_quest_title: String = ""
 var active_objective: String = ""
@@ -70,6 +72,7 @@ func complete_quest(quest_id: String) -> void:
 	active_quest_title = "Objective complete"
 	active_objective = "You found the old garage."
 	_refresh_hud()
+	quest_completed.emit(quest_id)
 
 func is_quest_active(quest_id: String) -> bool:
 	return active_quest_id == quest_id
