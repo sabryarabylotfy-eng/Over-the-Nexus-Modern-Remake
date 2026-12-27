@@ -31,7 +31,7 @@ func load_from_directory(directory_path: String = CONTENT_DIRECTORY) -> bool:
 	last_errors.clear()
 	var root_dir := DirAccess.open(directory_path)
 	if root_dir == null:
-		return _fail(["Cannot open content directory: %s" % directory_path])
+		return _fail(PackedStringArray(["Cannot open content directory: %s" % directory_path]))
 
 	var files := PackedStringArray()
 	_collect_json_files(directory_path, files)
@@ -238,7 +238,7 @@ func _validate_references(staged: Dictionary) -> void:
 			if not quests.has(quest_id):
 				last_errors.append("%s references missing quest '%s'" % [edge_id, quest_id])
 
-func _fail(errors: Array) -> bool:
+func _fail(errors: PackedStringArray) -> bool:
 	last_errors.clear()
 	for error in errors:
 		last_errors.append(String(error))
