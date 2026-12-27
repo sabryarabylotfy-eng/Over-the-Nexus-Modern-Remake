@@ -190,6 +190,8 @@ def validate_package(package: Any, source: str = "<memory>", localization_keys: 
         for dep in prereqs:
             if not isinstance(dep, str) or dep not in quests:
                 fail(f"{eid}: missing prerequisite quest '{dep}'")
+            elif isinstance(dst, str) and dst in required and edge.get("content_class") != "optional" and quests[dep].get("content_class") == "optional":
+                fail(f"{eid}: required story edge depends on optional quest '{dep}'")
         if isinstance(src, str) and src in areas and isinstance(dst, str) and dst in areas and edge.get("content_class") != "optional":
             adjacency[src].append(dst)
         if isinstance(dst, str) and dst in required and edge.get("content_class") == "optional":
