@@ -1,0 +1,22 @@
+{
+  "area.crash_town_prototype.name": "Crash Town",
+  "npc.crash_town_resident.name": "Town Resident",
+  "quest.find_the_garage.title": "Find the old garage",
+  "quest.find_the_garage.objective": "Head toward the old garage in Crash Town.",
+  "quest.find_the_garage.completion_title": "Objective complete",
+  "quest.find_the_garage.completion_text": "You found the old garage.",
+  "dialogue.crash_town_resident.greeting": "Rough times out here. The roads around Crash Town are not what they used to be.",
+  "dialogue.crash_town_resident.garage_hint": "If you are looking for trouble, you will find plenty. If you are looking for answers, try the old garage.",
+  "area.example_start.name": "Example Start Area",
+  "area.example_garage.name": "Example Garage",
+  "area.example_expansion_hub.name": "Example Expansion Hub",
+  "area.example_optional_arena.name": "Example Optional Arena",
+  "npc.example_mechanic.name": "Example Mechanic",
+  "quest.example_find_garage.objective": "Find the example garage.",
+  "quest.example_optional_trial.objective": "Complete the optional example trial.",
+  "reward.example_story_token.name": "Example Story Token",
+  "reward.example_cosmetic.name": "Example Cosmetic",
+  "dialogue.example_mechanic.greeting": "Welcome to the example area.",
+  "dialogue.example_mechanic.ask_about_garage": "Ask about the garage",
+  "dialogue.example_mechanic.garage_hint": "The example garage is to the east."
+}
