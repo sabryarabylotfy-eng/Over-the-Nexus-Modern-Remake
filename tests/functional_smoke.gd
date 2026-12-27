@@ -129,6 +129,9 @@ func _run_tests() -> void:
 	if not quest_manager.is_quest_completed("quest.find_the_garage"):
 		_fail("Restart incorrectly erased completed quest progress.")
 		return
+	if quest_manager._objective_panel.visible:
+		_fail("Restart retained a stale completion toast.")
+		return
 	var restarted_marker: Variant = restarted_trigger.get_node_or_null("ObjectiveMarker")
 	if restarted_marker == null or restarted_marker.visible:
 		_fail("Completed objective marker reappeared after restart.")
@@ -142,7 +145,31 @@ func _run_tests() -> void:
 		_fail("Functional test modified the player's existing default save slot.")
 		return
 
-	print("FUNCTIONAL TESTS PASSED: isolated user save, real ESC/E input routing, NPC dialogue, quest start/completion, marker visibility, and restart with retained progress.")
+	# The completion notice must expire independently of scene restart.
+	quest_manager.start_quest("toast_timer_test", "Toast timer test", "Temporary objective.")
+	quest_manager.complete_quest("toast_timer_test")
+	if not quest_manager._objective_panel.visible:
+		_fail("Quest completion toast did not appear.")
+		return
+	await create_timer(4.2).timeout
+	if quest_manager._objective_panel.visible:
+		_fail("Completion toast did not hide automatically after four seconds.")
+		return
+
+	# An old timer must not hide a newer active objective.
+	quest_manager.start_quest("toast_timer_old", "Old objective", "Old objective text.")
+	quest_manager.complete_quest("toast_timer_old")
+	await create_timer(1.0).timeout
+	quest_manager.start_quest("toast_timer_new", "New objective", "Keep this objective visible.")
+	await create_timer(3.2).timeout
+	if not quest_manager.is_quest_active("toast_timer_new") or not quest_manager._objective_panel.visible:
+		_fail("An old completion timer hid a newer active quest objective.")
+		return
+	if quest_manager._objective_label.text != "Keep this objective visible.":
+		_fail("A stale completion timer changed the newer objective text.")
+		return
+
+	print("FUNCTIONAL TESTS PASSED: isolated user save, NPC dialogue, quest completion, temporary toast, stale-timer isolation, and restart with retained progress.")
 	quit(0)
 
 func _send_key(keycode: Key, pressed: bool) -> void:

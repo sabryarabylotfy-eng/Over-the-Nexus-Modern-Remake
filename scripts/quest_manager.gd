@@ -11,6 +11,7 @@ var completed_quest_ids: Array[String] = []
 var _objective_panel: PanelContainer
 var _title_label: Label
 var _objective_label: Label
+var _completion_notice_generation: int = 0
 
 func _ready() -> void:
 	layer = 15
@@ -73,10 +74,30 @@ func complete_quest(quest_id: String) -> void:
 	active_quest_id = ""
 	active_quest_title = "Objective complete"
 	active_objective = "You found the old garage."
+	_completion_notice_generation += 1
+	var notice_generation := _completion_notice_generation
 	_refresh_hud()
 	quest_completed.emit(quest_id)
+	_hide_completion_notice_after_delay(notice_generation)
+
+func _hide_completion_notice_after_delay(notice_generation: int) -> void:
+	await get_tree().create_timer(4.0).timeout
+	if notice_generation != _completion_notice_generation or not active_quest_id.is_empty():
+		return
+	active_quest_title = ""
+	active_objective = ""
+	_refresh_hud()
+
+func dismiss_completion_notice() -> void:
+	# Invalidate the pending timer and clear only the transient completion toast.
+	_completion_notice_generation += 1
+	if active_quest_id.is_empty():
+		active_quest_title = ""
+		active_objective = ""
+		_refresh_hud()
 
 func reset() -> void:
+	_completion_notice_generation += 1
 	active_quest_id = ""
 	active_quest_title = ""
 	active_objective = ""
