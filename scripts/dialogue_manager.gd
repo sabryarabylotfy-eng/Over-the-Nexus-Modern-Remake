@@ -14,6 +14,7 @@ var _prompt_label: Label
 func _ready() -> void:
 	layer = 20
 	_build_ui()
+	QuestManager.quest_completed.connect(_on_quest_completed)
 
 func _build_ui() -> void:
 	var root := Control.new()
@@ -75,6 +76,16 @@ func show_dialogue(speaker: String, dialogue_lines: Array[String]) -> void:
 	_panel.visible = true
 	_speaker_label.text = speaker
 	_show_current_line()
+
+func _on_quest_completed(_quest_id: String) -> void:
+	close_dialogue()
+
+func close_dialogue() -> void:
+	dialogue_open = false
+	_lines.clear()
+	_line_index = 0
+	_panel.visible = false
+	_prompt_label.visible = false
 
 func _show_current_line() -> void:
 	_body_label.text = _lines[_line_index]
