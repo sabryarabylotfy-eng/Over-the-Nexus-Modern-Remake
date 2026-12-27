@@ -17,7 +17,9 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: progress-table
+  # Keep separate PRs/issues from cancelling one another's report checks.
+  # New commits on the same PR still replace that PR's older run.
+  group: progress-table-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
