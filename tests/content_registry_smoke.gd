@@ -54,7 +54,7 @@ func _run_tests() -> void:
 		_fail("Area did not unlock after its prerequisite was completed.")
 		return
 
-	var expected_count := registry.record_count()
+	var expected_count: int = registry.record_count()
 	var empty_dir := "user://content_registry_empty"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(empty_dir))
 	if registry.load_from_directory(empty_dir):
