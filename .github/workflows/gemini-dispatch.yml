@@ -1,0 +1,96 @@
+name: 'Gemini dispatch'
+
+# Routes two things to the one workflow that runs Gemini:
+#   1. a comment that starts with @gemini-cli on an issue or a pull request
+#   2. a pull request that was just opened
+#
+# Modelled on Google's own dispatch workflow for run-gemini-cli:
+# https://github.com/google-github-actions/run-gemini-cli/blob/main/.github/workflows/gemini-dispatch.yml
+#
+# Nothing else is wired up: no triage, no schedule, no automatic fix.
+
+on:
+  issue_comment:
+    types: ['created']
+  pull_request:
+    types: ['opened']
+
+# Read-only at the top level. Each job asks for exactly what it needs below.
+permissions:
+  contents: 'read'
+
+defaults:
+  run:
+    shell: 'bash'
+
+concurrency:
+  group: 'gemini-${{ github.event.issue.number || github.event.pull_request.number }}'
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    # Two guards, both required:
+    #   - a comment only counts if it starts with @gemini-cli and comes from the
+    #     owner, a member or a collaborator (a stranger on a fork PR is NONE)
+    #   - a pull request only counts if it was not opened from a fork
+    if: |
+      (
+        github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.fork == false
+      ) || (
+        github.event_name == 'issue_comment' &&
+        github.event.sender.type == 'User' &&
+        startsWith(github.event.comment.body, '@gemini-cli') &&
+        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+      )
+    runs-on: 'ubuntu-latest'
+    permissions:
+      contents: 'read'
+      issues: 'write'
+      pull-requests: 'write'
+    outputs:
+      request: '${{ steps.route.outputs.request }}'
+    steps:
+      - name: 'Work out what was asked'
+        id: 'route'
+        env:
+          EVENT: '${{ github.event_name }}'
+          COMMENT: '${{ github.event.comment.body }}'
+        run: |
+          set -euo pipefail
+          if [ "${EVENT}" = 'pull_request' ]; then
+            request='A pull request was just opened. Read the diff and reply with a short review comment: what it changes, whether it looks correct, and any risk you see. Keep it under 200 words.'
+          else
+            # drop the mention itself and keep the request that follows it
+            request="$(printf '%s' "${COMMENT}" | sed -e 's/^@gemini-cli[[:space:]]*//')"
+          fi
+          if [ -z "${request}" ]; then
+            request='Say hello and explain briefly what you can be asked to do in this repository.'
+          fi
+          {
+            echo 'request<<GEMINI_REQUEST_END'
+            printf '%s\n' "${request}"
+            echo 'GEMINI_REQUEST_END'
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: 'Acknowledge the request'
+        env:
+          GH_TOKEN: '${{ github.token }}'
+          ISSUE_NUMBER: '${{ github.event.issue.number || github.event.pull_request.number }}'
+          REPOSITORY: '${{ github.repository }}'
+          ACTOR: '${{ github.actor }}'
+          RUN_URL: '${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}'
+        run: |
+          gh issue comment "${ISSUE_NUMBER}" --repo "${REPOSITORY}" \
+            --body "🤖 Hi @${ACTOR}, I have the request and I am working on it. Progress: ${RUN_URL}"
+
+  invoke:
+    needs: 'dispatch'
+    uses: './.github/workflows/gemini-invoke.yml'
+    permissions:
+      contents: 'read'
+      issues: 'write'
+      pull-requests: 'write'
+    with:
+      request: '${{ needs.dispatch.outputs.request }}'
+    secrets: 'inherit'

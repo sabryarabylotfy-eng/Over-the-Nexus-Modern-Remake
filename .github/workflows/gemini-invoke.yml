@@ -1,0 +1,99 @@
+name: 'Gemini reply'
+
+# Called by gemini-dispatch.yml. Runs Gemini CLI against the request and lets it
+# answer in the issue or pull request thread itself.
+#
+# Modelled on Google's own invoke workflow for run-gemini-cli:
+# https://github.com/google-github-actions/run-gemini-cli/blob/main/.github/workflows/gemini-invoke.yml
+
+on:
+  workflow_call:
+    inputs:
+      request:
+        type: 'string'
+        description: 'What was asked, with the @gemini-cli mention removed'
+        required: true
+
+permissions:
+  contents: 'read'
+
+defaults:
+  run:
+    shell: 'bash'
+
+concurrency:
+  group: 'gemini-invoke-${{ github.event.issue.number || github.event.pull_request.number }}'
+  cancel-in-progress: false
+
+jobs:
+  invoke:
+    runs-on: 'ubuntu-latest'
+    # contents: read is the hard stop on this job: pushing a commit or merging a
+    # pull request needs contents: write, so Gemini cannot do either. It can only
+    # read the repository and write a comment.
+    permissions:
+      contents: 'read'
+      issues: 'write'
+      pull-requests: 'write'
+    steps:
+      - name: 'Check out the repository'
+        uses: 'actions/checkout@11d5960a326750d5838078e36cf38b85af677262' # v4
+        with:
+          persist-credentials: false
+
+      - name: 'Ask Gemini'
+        uses: 'google-github-actions/run-gemini-cli@f77273f4c914e4bf38440cf36a0369cb64a37489' # v0
+        env:
+          GEMINI_CLI_TRUST_WORKSPACE: 'true'
+          GITHUB_TOKEN: '${{ github.token }}'
+          TITLE: '${{ github.event.pull_request.title || github.event.issue.title }}'
+          DESCRIPTION: '${{ github.event.pull_request.body || github.event.issue.body }}'
+          EVENT_NAME: '${{ github.event_name }}'
+          IS_PULL_REQUEST: '${{ !!github.event.pull_request }}'
+          ISSUE_NUMBER: '${{ github.event.issue.number || github.event.pull_request.number }}'
+          REPOSITORY: '${{ github.repository }}'
+          ADDITIONAL_CONTEXT: '${{ inputs.request }}'
+        with:
+          gemini_api_key: '${{ secrets.GEMINI_API_KEY }}'
+          # Deliberately not the CLI's default model: every mention is a paid
+          # call on the owner's key, and the default is a Pro-class model. This
+          # one is $0.25 per million input tokens and $1.50 per million output
+          # tokens, with a free tier, which puts a typical reply well under a
+          # cent. Override it with a repository variable GEMINI_MODEL instead of
+          # editing this file.
+          gemini_model: "${{ vars.GEMINI_MODEL || 'gemini-3.1-flash-lite' }}"
+          prompt: '/gemini-invoke'
+          settings: |
+            {
+              "model": {
+                "maxSessionTurns": 20
+              },
+              "mcpServers": {
+                "github": {
+                  "command": "docker",
+                  "args": [
+                    "run",
+                    "-i",
+                    "--rm",
+                    "-e",
+                    "GITHUB_PERSONAL_ACCESS_TOKEN",
+                    "ghcr.io/github/github-mcp-server:v0.27.0"
+                  ],
+                  "includeTools": [
+                    "add_issue_comment",
+                    "issue_read",
+                    "pull_request_read",
+                    "get_file_contents",
+                    "get_commit",
+                    "list_commits",
+                    "search_code"
+                  ],
+                  "env": {
+                    "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
+                  }
+                }
+              },
+              "tools": {
+                "core": []
+              }
+            }
