@@ -115,6 +115,12 @@ jobs:
           chmod +x "Godot_v${GODOT_VERSION}_linux.x86_64"
           ./"Godot_v${GODOT_VERSION}_linux.x86_64" --version
 
+      - name: Install native crash diagnostics
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gdb binutils
+
       - name: Load the extension and run the wrapper checks
         run: |
           set -euo pipefail
@@ -123,3 +129,37 @@ jobs:
           "$GODOT" --headless --path "$PROJECT" --import
           "$GODOT" --headless --path "$PROJECT" --script test_validation.gd
           "$GODOT" --headless --path "$PROJECT" --script test_duel.gd
+
+      - name: Diagnose extension import crash
+        if: failure()
+        run: |
+          set +e
+          GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
+          PROJECT=native/ocg_gdextension/project
+          EXT="$PROJECT/bin/libocgduel.so"
+          echo "=== extension ELF dynamic section ==="
+          if test -f "$EXT"; then
+            readelf -d "$EXT"
+            echo "=== extension dependency resolution ==="
+            ldd "$EXT"
+          else
+            echo "Extension library was not produced: $EXT"
+          fi
+          echo "=== native dependency files ==="
+          find native/ocg_bridge core/bin/release -maxdepth 2 -type f \\( -name '*.so' -o -name '*.so.*' \\) -print
+          echo "=== Godot import under gdb ==="
+          if test -x "$GODOT"; then
+            ulimit -c unlimited
+            timeout 120s gdb --batch \\
+              -ex "set pagination off" \\
+              -ex run \\
+              -ex "thread apply all bt full" \\
+              --args "$GODOT" --headless --path "$PROJECT" --import
+            echo "=== dynamic loader trace (last 300 lines) ==="
+            LD_DEBUG=libs timeout 60s "$GODOT" --headless --path "$PROJECT" --import \\
+              > "$RUNNER_TEMP/godot-loader.log" 2>&1
+            tail -n 300 "$RUNNER_TEMP/godot-loader.log"
+          else
+            echo "Godot binary not available for native diagnostics."
+          fi
+          exit 0
