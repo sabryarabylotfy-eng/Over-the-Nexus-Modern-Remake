@@ -92,7 +92,7 @@ func _run_tests() -> void:
 		_fail("Quest title was not resolved from content data.")
 		return
 
-	for i in original_dialogue_count:
+	for i in range(2):
 		await _send_key(KEY_E, true)
 		await _send_key(KEY_E, false)
 	if dialogue_manager.dialogue_open:
