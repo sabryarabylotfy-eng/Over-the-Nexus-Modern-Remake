@@ -29,7 +29,7 @@ class CardCatalogVerificationTests(unittest.TestCase):
                 "script_blob_sha": git_blob_sha1(script_bytes),
             }],
         }
-        legacy = [{"id": 123, "name": "Test Card"}]
+        legacy = [{"id": 123, "name": "Test Card", "has_script": True}]
         (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
         (root / "legacy.json").write_text(json.dumps(legacy), encoding="utf-8")
         record = struct.pack(RECORD_FORMAT, 123, 0, 1, 4, 1, 1, 100, 100, 0, 0, 0, 0)
@@ -66,6 +66,15 @@ class CardCatalogVerificationTests(unittest.TestCase):
             manifest["cards"][0]["script_blob_sha"] = "0" * 40
             args[0].write_text(json.dumps(manifest))
             self.assertTrue(any("blob mismatch" in e for e in validate_catalog(*args)))
+
+    def test_missing_legacy_script_is_reported_and_can_be_strict(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            args = list(self._fixture(Path(tmp)))
+            (args[3] / "official/c123.lua").unlink()
+            errors = validate_catalog(*args)
+            self.assertEqual([], errors)
+            strict_errors = validate_catalog(*args, strict_legacy_scripts=True)
+            self.assertTrue(any("legacy cards marked has_script=true" in e for e in strict_errors))
 
     def test_database_blob_mismatch_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
