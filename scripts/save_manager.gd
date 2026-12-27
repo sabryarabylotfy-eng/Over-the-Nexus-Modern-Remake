@@ -14,6 +14,9 @@ const SAVE_SCHEMA_VERSION := 1
 const SLOT_PATTERN := "^[A-Za-z0-9_-]{1,32}$"
 
 var last_error: String = ""
+## Integration tests can disable automatic checkpoints without disabling
+## explicit save_game() calls to isolated test slots.
+var automatic_saves_enabled: bool = true
 
 func _ready() -> void:
 	if not QuestManager.quest_completed.is_connected(_on_quest_completed):
@@ -112,7 +115,8 @@ func get_save_slots() -> PackedStringArray:
 
 func _on_quest_completed(_quest_id: String) -> void:
 	# Quest completion is the first durable progression checkpoint.
-	save_game(DEFAULT_SLOT)
+	if automatic_saves_enabled:
+		save_game(DEFAULT_SLOT)
 
 func _is_valid_slot(slot_name: String) -> bool:
 	if slot_name.is_empty() or slot_name.length() > 32:
