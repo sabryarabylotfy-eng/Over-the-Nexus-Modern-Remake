@@ -56,7 +56,12 @@ func _run_tests() -> void:
 		_fail("Dialogue did not close after advancing through its lines.")
 		return
 
+	# Reopen the NPC dialogue to verify quest completion dismisses stale dialogue UI.
+	dialogue_manager.show_dialogue("Town Resident", ["The old garage is just ahead."])
 	trigger.call("_on_body_entered", player)
+	if dialogue_manager.dialogue_open:
+		_fail("Quest completion did not close the active dialogue.")
+		return
 	if not quest_manager.is_quest_completed("find_the_garage"):
 		_fail("Entering the garage objective did not complete the quest.")
 		return
