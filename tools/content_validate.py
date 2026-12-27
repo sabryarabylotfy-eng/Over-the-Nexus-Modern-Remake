@@ -170,13 +170,19 @@ def validate_package(package: Any, source: str = "<memory>", localization_keys: 
                 cid = choice.get("id")
                 if not isinstance(cid, str) or not cid:
                     fail(f"{did}/{node_id}: choice id must be a non-empty string")
-                elif cid in choice_ids:
-                    fail(f"{did}/{node_id}: duplicate choice id '{cid}'")
                 else:
+                    if cid in choice_ids:
+                        fail(f"{did}/{node_id}: duplicate choice id '{cid}'")
                     choice_ids.add(cid)
                 if not isinstance(choice.get("target_node_id"), str) or choice.get("target_node_id") not in node_map:
                     fail(f"{did}/{node_id}: choice target '{choice.get('target_node_id')}' is missing")
                 require_key(f"{did}/{node_id}", choice.get("label_key"), "choice label_key")
+            valid_choice_ids = [
+                choice.get("id") for choice in choices
+                if isinstance(choice, dict) and isinstance(choice.get("id"), str) and choice.get("id")
+            ]
+            if len(valid_choice_ids) != len(set(valid_choice_ids)):
+                fail(f"{did}/{node_id}: duplicate choice id")
 
     adjacency: dict[str, list[str]] = defaultdict(list)
     for edge in records["unlock_edges"]:
