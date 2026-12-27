@@ -57,7 +57,8 @@ func _run_tests() -> void:
 		return
 
 	# Reopen the NPC dialogue to verify quest completion dismisses stale dialogue UI.
-	dialogue_manager.show_dialogue("Town Resident", ["The old garage is just ahead."])
+	var lines: Array[String] = ["The old garage is just ahead."]
+	dialogue_manager.show_dialogue("Town Resident", lines)
 	trigger.call("_on_body_entered", player)
 	if dialogue_manager.dialogue_open:
 		_fail("Quest completion did not close the active dialogue.")
