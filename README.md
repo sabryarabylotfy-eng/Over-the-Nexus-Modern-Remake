@@ -44,6 +44,12 @@ The Windows artifact is a test build, not a final release. It is produced only a
 
 See the [Crash Town Playtest Guide](docs/PLAYTEST_GUIDE.md) for a step-by-step test checklist.
 
+## Duel presentation prototype
+
+A separate card-first duel UI prototype is now available at `scenes/duel/duel_prototype.tscn`. Open that scene in Godot 4.8 and press **F6** to run it. It demonstrates placeholder cards, Life Points, phase navigation, a once-per-turn Normal Summon, and a separate Ace Summon presentation overlay. It is not yet a complete duel rules engine.
+
+See [Duel Prototype Notes](docs/DUEL_PROTOTYPE.md) for its scope and current limitations.
+
 ## Project direction
 
 See [Project Direction](docs/PROJECT_DIRECTION.md), [Development Plan](docs/DEVELOPMENT_PLAN.md), [Roadmap](docs/ROADMAP.md), and [Duel Presentation Rules](docs/DUEL_PRESENTATION.md).
