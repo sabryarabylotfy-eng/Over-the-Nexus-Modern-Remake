@@ -20,6 +20,13 @@
 - [x] Remove an accidental duplicate Building_B collision shape; Godot 4.8 headless smoke test passed afterward (Run #15).
 - [x] Implement pause overlay with ESC, Resume, Restart Demo, and Quit Game; main-scene CI verification pending.
 
+## Duel presentation prototype
+- [x] Add an isolated card-first duel UI scene with original placeholder cards, Life Points, phase navigation, a once-per-turn Normal Summon demonstration, and a distinct Ace Summon presentation overlay.
+- [x] Add a headless test for duel scene loading, phase flow, Normal Summon allowance, and Ace presentation availability.
+- [ ] Review duel prototype layout in Godot at 1280×720 and a smaller window.
+- [ ] Replace placeholder card frames with approved original/licensed visual assets after art direction review.
+- [ ] Design and validate the duel rules-engine boundary before implementing card effects or combat.
+
 ## Next: playable exploration slice
 - [ ] Graphical/editor playtest of the full NPC → objective → garage trigger → completion loop.
 - [ ] Verify Area3D collision/layers, player movement, building collision, and camera behavior in-game.
