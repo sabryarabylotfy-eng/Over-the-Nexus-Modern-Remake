@@ -5,6 +5,9 @@ func _initialize() -> void:
 	call_deferred("_run_tests")
 
 func _run_tests() -> void:
+	# Let autoload _ready/deferred startup work (including loading the user's
+	# save) finish before taking the snapshot and resetting test-only state.
+	await process_frame
 	var save_manager: Node = root.get_node_or_null("SaveManager")
 	var quest_manager: Node = root.get_node_or_null("QuestManager")
 	if save_manager == null or quest_manager == null:
