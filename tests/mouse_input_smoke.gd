@@ -52,16 +52,16 @@ func _run_tests() -> void:
 
 	await _click_canvas(ace_btn.get_global_rect().get_center())
 	var ace_overlay: ColorRect = duel.get("_ace_overlay")
-	if ace_overlay == null or not ace_overlay.get_parent().visible:
+	if ace_overlay == null or not ace_overlay.visible:
 		_fail("A real mouse click on ACE SUMMON did not open the Ace overlay.")
 		return
 
-	var continue_btn := _find_button(duel, "CONTINUE")
+	var continue_btn := _find_button(duel, "CONTINUE DUEL")
 	if continue_btn == null:
 		_fail("CONTINUE button was not found in the Ace overlay.")
 		return
 	await _click_canvas(continue_btn.get_global_rect().get_center())
-	if ace_overlay.get_parent().visible:
+	if ace_overlay.visible:
 		_fail("A real mouse click on CONTINUE did not close the Ace overlay.")
 		return
 
