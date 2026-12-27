@@ -10,7 +10,12 @@ Upstream:
 - Canonical scripts: https://github.com/ProjectIgnis/CardScripts
 - Card database project: https://github.com/ProjectIgnis/BabelCDB
 
-Pin exact commit hashes for the core, scripts, and database before implementation. Do not track a moving branch in a reproducible build.
+Pin exact commit hashes for the core, scripts, and database before implementation. A first candidate snapshot was recorded on 2026-12-27 (not yet compiled or compatibility-validated):
+- ocgcore: `e7f3e9b461c09c1aca63a291883bb33ac21d6f58`
+- CardScripts: `247f3ba97eb1e163a64d8cb7c45262254b7db6a2`
+- BabelCDB: `9dca79decba18fb0cdd1fa036867945b6a5c915e`
+
+Do not treat these moving-branch snapshots as a proven compatible release. Before implementation, check the core API version, card-script syntax/API expectations, database schema, and build/test the three together. Keep the hashes fixed once that validation passes.
 
 ## Target architecture
 
