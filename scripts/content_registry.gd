@@ -46,7 +46,8 @@ func load_from_directory(directory_path: String = CONTENT_DIRECTORY) -> bool:
 		if not parsed is Dictionary:
 			last_errors.append("%s: package root must be an object" % file_path)
 			continue
-		if typeof(parsed.get("schema_version")) != TYPE_INT or parsed.get("schema_version") != 1:
+		var schema_version: Variant = parsed.get("schema_version")
+		if (typeof(schema_version) != TYPE_INT and typeof(schema_version) != TYPE_FLOAT) or int(schema_version) != 1:
 			last_errors.append("%s: unsupported schema_version" % file_path)
 			continue
 		for kind in RECORD_KINDS:
