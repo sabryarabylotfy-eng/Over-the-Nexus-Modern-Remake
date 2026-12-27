@@ -2,7 +2,7 @@
 
 ## Initial content slice
 
-The first curated identity manifest is `data/cards/yusei_starter_pool.json`. It lists ten real card passcodes associated with Yusei/Synchron-era play:
+The first curated identity manifest is `data/cards/yusei_starter_pool.json`. It lists ten real card passcodes associated with Yusei/Synchron-era play. At the candidate CardScripts revision, all ten files were verified under `official/c<ID>.lua`; their Git blob SHAs are recorded in the manifest. At the candidate BabelCDB revision, `cards.cdb` exists and its Git blob SHA is recorded. These checks prove repository/file identity only, not that every passcode row resolves or that the scripts execute with the selected core.
 
 - Main Deck candidates: Junk Synchron, Speed Warrior, Nitro Synchron, Quillbolt Hedgehog, Tuningware, Turbo Booster.
 - Extra Deck candidates: Junk Warrior, Nitro Warrior, Turbo Warrior, Stardust Dragon.
