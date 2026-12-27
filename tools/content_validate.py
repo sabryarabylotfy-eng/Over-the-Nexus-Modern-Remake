@@ -12,7 +12,7 @@ from typing import Any
 
 CLASSES = {"original_canon", "expanded_canon", "optional"}
 ID_RE = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$")
-KINDS = ("areas", "npcs", "quests", "dialogues", "unlock_edges")
+KINDS = ("areas", "npcs", "quests", "dialogues", "rewards", "unlock_edges")
 
 
 def validate_package(package: Any, source: str = "<memory>") -> list[str]:
@@ -51,6 +51,12 @@ def validate_package(package: Any, source: str = "<memory>") -> list[str]:
     npcs = {r.get("id"): r for r in records["npcs"] if isinstance(r.get("id"), str)}
     quests = {r.get("id"): r for r in records["quests"] if isinstance(r.get("id"), str)}
     dialogues = {r.get("id"): r for r in records["dialogues"] if isinstance(r.get("id"), str)}
+    rewards = {r.get("id"): r for r in records["rewards"] if isinstance(r.get("id"), str)}
+    for rid, reward in rewards.items():
+        if reward.get("reward_type") not in {"story_flag", "item", "currency", "cosmetic", "deck"}:
+            fail(f"{rid}: unsupported reward_type")
+        if not isinstance(reward.get("label_key"), str) or not reward["label_key"]:
+            fail(f"{rid}: label_key is required")
 
     starts = {aid for aid, a in areas.items() if a.get("is_start_area") is True}
     required = {aid for aid, a in areas.items() if a.get("required_for_main_story") is True}
@@ -76,6 +82,13 @@ def validate_package(package: Any, source: str = "<memory>") -> list[str]:
             fail(f"{qid}: missing giver_npc_id '{giver}'")
         if not isinstance(quest.get("objective_key"), str) or not quest["objective_key"]:
             fail(f"{qid}: objective_key is required")
+        reward_ids = quest.get("reward_ids", [])
+        if not isinstance(reward_ids, list):
+            fail(f"{qid}: reward_ids must be an array")
+            reward_ids = []
+        for reward_id in reward_ids:
+            if reward_id not in rewards:
+                fail(f"{qid}: missing reward_id '{reward_id}'")
         prereqs = quest.get("prerequisite_quest_ids", [])
         if not isinstance(prereqs, list):
             fail(f"{qid}: prerequisite_quest_ids must be an array")
