@@ -1,0 +1,57 @@
+name: Card data validation
+
+on:
+  pull_request:
+    paths:
+      - "data/cards/**"
+      - "data/legacy/card_pool.json"
+      - "native/ocg_bridge/cards_bin.py"
+      - "tools/verify_card_catalog.py"
+      - "tests/test_verify_card_catalog.py"
+      - ".github/workflows/card-data-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  BABELCDB_COMMIT: 9dca79decba18fb0cdd1fa036867945b6a5c915e
+  CARDSCRIPTS_COMMIT: 247f3ba97eb1e163a64d8cb7c45262254b7db6a2
+
+jobs:
+  verify-starter-pool:
+    name: Verify legacy starter identities against pinned OCG data
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Fetch pinned BabelCDB
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            "https://raw.githubusercontent.com/ProjectIgnis/BabelCDB/$BABELCDB_COMMIT/cards.cdb" \
+            --output cards.cdb
+
+      - name: Convert CDB to the bridge card table
+        run: python3 native/ocg_bridge/cards_bin.py --cdb cards.cdb --out cards.bin
+
+      - name: Fetch pinned CardScripts
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            "https://codeload.github.com/ProjectIgnis/CardScripts/tar.gz/$CARDSCRIPTS_COMMIT" \
+            --output cardscripts.tar.gz
+          mkdir -p "$RUNNER_TEMP/cardscripts"
+          tar xzf cardscripts.tar.gz -C "$RUNNER_TEMP/cardscripts" --strip-components=1
+          test -f "$RUNNER_TEMP/cardscripts/constant.lua"
+          test -f "$RUNNER_TEMP/cardscripts/utility.lua"
+
+      - name: Verify legacy identity, CDB rows and Lua blob hashes
+        run: |
+          python3 tools/verify_card_catalog.py \
+            --cdb cards.cdb \
+            --cards-bin cards.bin \
+            --scripts-dir "$RUNNER_TEMP/cardscripts"
+
+      - name: Test catalog verifier failure cases
+        run: python3 -m unittest tests.test_verify_card_catalog -v

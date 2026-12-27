@@ -42,9 +42,9 @@ func _run_tests() -> void:
 	await process_frame
 
 	var next_btn := _find_button(duel, "NEXT PHASE")
-	var summon_btn := _find_button(duel, "NORMAL SUMMON")
-	var ace_btn := _find_button(duel, "ACE SUMMON")
-	var card_btn := _find_button(duel, "Junk Scout")
+	var summon_btn := _find_button(duel, "DEMO SUMMON")
+	var ace_btn := _find_button(duel, "ACE PRESENTATION")
+	var card_btn := _find_button(duel, "Junk Synchron")
 	if next_btn == null or summon_btn == null or ace_btn == null or card_btn == null:
 		_fail("Duel prototype buttons were not found.")
 		return
@@ -57,20 +57,20 @@ func _run_tests() -> void:
 
 	await _click_canvas(card_btn.get_global_rect().get_center())
 	var status: Label = duel.get("_status_label")
-	if status == null or not status.text.begins_with("Selected: Junk Scout"):
+	if status == null or not status.text.begins_with("Selected: Junk Synchron"):
 		_fail("A real mouse click on a hand card did not select it.")
 		return
 
 	await _click_canvas(summon_btn.get_global_rect().get_center())
 	var player_monster: Label = duel.get("_player_monster_label")
-	if not duel.get("normal_summon_used") or player_monster == null or not player_monster.text.contains("JUNK SCOUT"):
-		_fail("A real mouse click on NORMAL SUMMON did not summon the monster.")
+	if not duel.get("normal_summon_used") or player_monster == null or not player_monster.text.contains("JUNK SYNCHRON"):
+		_fail("A real mouse click on DEMO SUMMON did not place the selected card in the presentation slot.")
 		return
 
 	await _click_canvas(ace_btn.get_global_rect().get_center())
 	var ace_overlay: ColorRect = duel.get("_ace_overlay")
 	if ace_overlay == null or not ace_overlay.visible:
-		_fail("A real mouse click on ACE SUMMON did not open the Ace overlay.")
+		_fail("A real mouse click on ACE PRESENTATION did not open the Ace overlay.")
 		return
 
 	var continue_btn := _find_button(duel, "CONTINUE DUEL")
