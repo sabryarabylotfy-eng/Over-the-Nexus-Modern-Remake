@@ -127,7 +127,8 @@ func _run_tests() -> void:
 	quit(0)
 
 func _load_example_package() -> Dictionary:
-	return JSON.parse_string(FileAccess.get_file_as_string("res://data/content/examples/crash_town_slice.json"))
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/examples/crash_town_slice.json"))
+	return parsed if parsed is Dictionary else {}
 
 func _assert_package_rejected(registry: Node, package: Dictionary, test_name: String, expected_error: String, expected_count: int) -> bool:
 	var directory_uri := "user://content_registry_" + test_name
