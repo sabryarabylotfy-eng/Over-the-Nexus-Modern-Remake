@@ -14,6 +14,14 @@ Every team member posts a new comment there for task starts, progress reports, b
 | Pally | Godot 4.8 graphical QA and optional coding | User confirms can read, test, and may edit |
 | Gemini | Research and independent review | Not connected yet; user investigating API connection |
 
+
+
+## QA screenshot and recording evidence
+- Pally may attach screenshots or short screen recordings captured during QA directly to a report comment in the AI Team Room or the relevant PR. These attachments are approved review evidence and do NOT need to be committed to the repository.
+- Do not commit QA captures to the public repository or include them in releases/CI artifacts. Do not include extracted legacy card artwork, ripped game textures/audio/video, credentials, personal data, or unrelated private information in captures.
+- Prefer a small set of focused captures showing the tested behavior. State the exact branch and commit represented by the evidence.
+- Keep issue/PR attachments as review history; do not delete them routinely. Remove or replace an attachment only if the owner asks or it accidentally exposes sensitive/private material.
+
 ## Repository boundaries
 - Active repository: `sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake`.
 - Old `over-the-nexus-remake`: read-only source. No edits there.
