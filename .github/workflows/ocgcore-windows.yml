@@ -1,0 +1,84 @@
+name: ocgcore windows ABI
+
+# Builds the pinned ocgcore revision as ocgcore.dll on Windows and proves the
+# library answers at runtime. Linux already builds and plays a full duel; this
+# job exists because the game ships on Windows and Godot must load a DLL.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - instinct/ocgcore-smoke
+    paths:
+      - '.github/workflows/ocgcore-windows.yml'
+      - 'tools/ocgcore-abi-smoke.cpp'
+
+permissions:
+  contents: read
+
+jobs:
+  windows-abi:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Check out the pinned ocgcore revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: edo9300/ygopro-core
+          ref: e09e644dc833a73aec384355e7d2bc9187c4d329
+          path: ocgcore
+          submodules: recursive
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3
+
+      - name: Install premake5
+        shell: bash
+        working-directory: ocgcore
+        env:
+          TRAVIS_OS_NAME: windows
+        run: ./scripts/install-premake5.sh
+
+      - name: Build ocgcore.dll, x64 release
+        shell: bash
+        working-directory: ocgcore
+        env:
+          VISUAL_STUDIO_VERSION: vs2022
+          VISUAL_STUDIO_ARCH: x64
+          BUILD_CONFIG: release
+          PREMAKE_FLAGS: ""
+        run: ./scripts/build-premake5-msvc.sh
+
+      - name: Collect the DLL
+        shell: bash
+        run: |
+          set -euo pipefail
+          dll="$(find ocgcore -name ocgcore.dll -type f | head -n 1)"
+          if [ -z "$dll" ]; then
+            echo "ocgcore.dll was not produced" >&2
+            exit 1
+          fi
+          echo "built: $dll"
+          cp "$dll" ocgcore.dll
+          ls -l ocgcore.dll
+
+      - name: ABI smoke test
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /EHsc /std:c++17 /W4 /Fe:abi_smoke.exe /Fo:abi_smoke.obj tools\ocgcore-abi-smoke.cpp
+          abi_smoke.exe ocgcore.dll
+
+      - name: Upload ocgcore.dll
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ocgcore-windows-x64
+          path: ocgcore.dll
+          if-no-files-found: error
+          retention-days: 30
