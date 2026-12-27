@@ -117,7 +117,15 @@ func _run_tests() -> void:
 		_fail("Completed objective marker reappeared after restart.")
 		return
 
-	print("FUNCTIONAL TESTS PASSED: real ESC/E input routing, NPC dialogue, quest start/completion, temporary completion toast, and restart with retained progress.")
+	# Verify the completion toast also expires on its own, independently of Restart.
+	quest_manager.start_quest("toast_timer_test", "Toast timer test", "Temporary objective.")
+	quest_manager.complete_quest("toast_timer_test")
+	await create_timer(4.2).timeout
+	if quest_manager._objective_panel.visible:
+		_fail("Completion toast did not hide automatically after four seconds.")
+		return
+
+	print("FUNCTIONAL TESTS PASSED: real ESC/E input routing, NPC dialogue, quest start/completion, toast timeout/dismissal, and restart with retained progress.")
 	quit(0)
 
 func _send_key(keycode: Key, pressed: bool) -> void:
