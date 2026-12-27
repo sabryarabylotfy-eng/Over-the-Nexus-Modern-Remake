@@ -17,8 +17,12 @@ permissions:
 env:
   OCG_REPO: https://github.com/edo9300/ygopro-core
   OCG_COMMIT: e09e644dc833a73aec384355e7d2bc9187c4d329
-  CARDS_CDB: https://raw.githubusercontent.com/ProjectIgnis/BabelCDB/master/cards.cdb
-  SCRIPTS_TARBALL: https://codeload.github.com/ProjectIgnis/CardScripts/tar.gz/refs/heads/master
+  BABELCDB_COMMIT: 16eb696437fafa64de5c35b9149ca74fa2f6a4ad
+  CARDS_CDB: https://raw.githubusercontent.com/ProjectIgnis/BabelCDB/16eb696437fafa64de5c35b9149ca74fa2f6a4ad/cards.cdb
+  CARDS_CDB_GIT_BLOB_SHA1: f6e9430b95bc3efc6fef521c29d6159ca5f18004
+  CARDSCRIPTS_COMMIT: ca76cb2d7c7cffb886d6dea1548a34129e9cb8c4
+  SCRIPTS_TARBALL: https://codeload.github.com/ProjectIgnis/CardScripts/tar.gz/ca76cb2d7c7cffb886d6dea1548a34129e9cb8c4
+  CONSTANT_LUA_GIT_BLOB_SHA1: 1f6662ee7d2eec393c2610b2fce5faa66e6dc5e0
 
 jobs:
   duel-proof:
@@ -53,11 +57,13 @@ jobs:
         run: |
           set -euo pipefail
           curl -sSL -o cards.cdb "$CARDS_CDB"
+          test "$(git hash-object cards.cdb)" = "$CARDS_CDB_GIT_BLOB_SHA1"
           python3 native/ocg_bridge/cards_bin.py --cdb cards.cdb --out cards.bin
           curl -sSL -o scripts.tar.gz "$SCRIPTS_TARBALL"
           mkdir -p scripts
           tar xzf scripts.tar.gz -C scripts --strip-components=1
           test -f scripts/constant.lua
+          test "$(git hash-object scripts/constant.lua)" = "$CONSTANT_LUA_GIT_BLOB_SHA1"
           test -f scripts/utility.lua
 
       - name: Build the bridge
