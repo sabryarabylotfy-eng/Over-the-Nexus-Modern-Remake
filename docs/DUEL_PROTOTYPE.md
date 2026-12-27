@@ -1,7 +1,7 @@
 # Duel presentation prototype
 
 ## Purpose
-This is the first isolated prototype for the game's card-first duel presentation. It is deliberately separate from the Crash Town exploration scene while the two foundations are evaluated independently.
+This isolated scene is the card-first presentation sandbox. It now reads a small, curated set of real card identities from `data/cards/yusei_starter_pool.json` through `scripts/card_catalog.gd`.
 
 ## Open it
 1. Open the project in Godot 4.8.
@@ -9,21 +9,29 @@ This is the first isolated prototype for the game's card-first duel presentation
 3. Press F6 (Run Current Scene).
 
 ## Included
-- Original placeholder card names and card-slot presentation.
+- Ten real card identities in the initial Yusei starter pool manifest (six Main Deck candidates and four Extra Deck candidates).
+- Card passcodes displayed in the selection UI.
 - Player and rival Life Point readouts.
 - Draw, Standby, Main 1, Battle, Main 2, and End phase navigation.
-- A one-per-turn Normal Summon demonstration.
-- A separate Ace Summon presentation overlay designed to be replaced with approved original/licensed card art, effects, and audio.
+- A clearly labelled presentation-only summon slot and Stardust Dragon Ace presentation placeholder.
 - Return-to-Crash-Town scene navigation.
 
-## Explicitly not implemented
-- Official card text, card database, deck construction, hand/deck/graveyard rules.
-- Tribute, Synchro, effect resolution, chain/response windows, battle damage, or win conditions.
-- Opponent AI, networking, save data, or production-quality animation/audio.
-- Any ripped Yu-Gi-Oh! card art, models, sound, or other proprietary game assets.
+## Not yet implemented
+- Loading live card stats/text from a local CDB database.
+- Matching Lua scripts loaded by the native engine script reader.
+- Real deck, hand, graveyard, Extra Deck, summon legality, Synchro materials, effects, chains, combat damage, or win conditions.
+- Card artwork. No image files are bundled in this initial slice.
+- Offline opponent AI or production-quality animation/audio.
+
+Selecting a card and placing its name in the presentation slot is **not** an engine summon. The UI must eventually display state and legal actions returned by ocgcore.
+
+## Validation
+- `tests/card_catalog_smoke.gd` checks manifest parsing, passcode uniqueness, the Main/Extra split, selection and presentation flow.
+- Run it with `godot --headless --path . --script res://tests/card_catalog_smoke.gd`.
+- The existing duel prototype smoke test remains separate.
 
 ## Next acceptance checks
-- Verify the layout at 1280×720 and a smaller window.
-- Verify phase navigation and one Normal Summon per turn.
-- Verify Ace overlay opens once and can be dismissed.
-- Decide the rules-engine architecture only after a separate licensing and compatibility audit.
+- Confirm all ten passcodes resolve in the exact pinned local database.
+- Confirm matching scripts exist and load with the selected ocgcore build.
+- Demonstrate a real effect/chain message through a reproducible harness.
+- Verify the UI at 1280×720 and a smaller window once a graphical Godot runtime is available.
