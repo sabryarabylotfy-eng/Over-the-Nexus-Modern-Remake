@@ -91,9 +91,14 @@ func complete_quest(quest_id: String) -> void:
 	if active_quest_id != quest_id or quest_id.is_empty():
 		return
 	completed_quest_ids.append(quest_id)
+	var quest_data: Dictionary = ContentRegistry.get_quest(quest_id)
+	var completion_title_key := String(quest_data.get("completion_title_key", ""))
+	var completion_text_key := String(quest_data.get("completion_text_key", ""))
+	var completion_title := ContentRegistry.get_localized_text(completion_title_key) if not completion_title_key.is_empty() else ""
+	var completion_text := ContentRegistry.get_localized_text(completion_text_key) if not completion_text_key.is_empty() else ""
 	active_quest_id = ""
-	active_quest_title = "Objective complete"
-	active_objective = "You found the old garage."
+	active_quest_title = completion_title if not completion_title.is_empty() else "Objective complete"
+	active_objective = completion_text if not completion_text.is_empty() else "Quest completed."
 	_completion_notice_generation += 1
 	var notice_generation := _completion_notice_generation
 	_refresh_hud()
