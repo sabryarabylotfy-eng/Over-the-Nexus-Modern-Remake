@@ -66,7 +66,7 @@ func _run_tests() -> void:
 	if not dialogue_manager.dialogue_open:
 		_fail("A real E input event did not open NPC dialogue.")
 		return
-	if not quest_manager.is_quest_active("find_the_garage"):
+	if not quest_manager.is_quest_active("quest.find_the_garage"):
 		_fail("The NPC did not start the garage quest.")
 		return
 
