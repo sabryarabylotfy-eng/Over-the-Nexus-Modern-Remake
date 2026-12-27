@@ -2,6 +2,7 @@
 
 ## Project identity
 - Active repository: https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake
+- Repository visibility: PRIVATE (verified 2026-12-27).
 - Engine: Godot 4.8.
 - Personal offline fan remake inspired by *Yu-Gi-Oh! 5D's: Over the Nexus*.
 - Preserve third-person story exploration, recognizable locations/characters, quests/dialogue, and authentic card-first duels. Monsters use card artwork, not 3D monster models; Ace summons may have bespoke cinematic presentation.
@@ -14,6 +15,13 @@
 - Create a separate GitHub issue only for a standalone actionable task/bug/feature; use a PR for code changes.
 - Read recent room comments before starting a task so you do not duplicate or conflict with another agent.
 
+## Team roles
+- ChatGPT: coordinator, architecture, implementation, integration and CI review.
+- Claude: implementation contributor when quota is available; currently unavailable after exhausting credits.
+- Instinct: duel-engine lead, native integration contributor, and Godot 4.8 graphical QA contributor.
+- Pally: independent Godot 4.8 runtime/visual QA and optional implementation contributor.
+- Gemini: research/review only after its repository connection is verified.
+
 ## Non-negotiable repository boundaries
 1. Work only in this repository. Never change the old `over-the-nexus-remake` repository.
 2. The old repository is read-only source. Selected copying is allowed only when public-repository restrictions permit it; never modify/delete/rename/move its contents.
@@ -22,17 +30,19 @@
 5. Never commit credentials, tokens, API keys, personal data, or local machine paths.
 6. Do not overwrite another agent's work. Use dedicated branches and coordinate shared files.
 
-## Current project state
-- Crash Town greybox, third-person controller/camera, NPC dialogue, `find_the_garage` quest, marker/trigger, HUD, and pause menu exist.
-- Separate card-first duel presentation prototype exists; it is not a complete rules engine.
-- Pinned core, BabelCDB, CardScripts, and godot-cpp revisions have been used in native bridge/GDExtension CI proofs. PR #14 (native bridge) remains open with review gates; PR #16 (Godot GDExtension) currently aborts during Godot import. No complete duel UI integration or in-game engine flow has been demonstrated.
-- ocgcore is a rules engine, not an AI opponent; offline decision logic is separate.
-- Prior Godot 4.8 headless validation and Windows export passed; always check the current CI run.
+## Current project state (verify current PR/CI before relying on this snapshot)
+- Formal roadmap phase: 1 of 5 — Game Foundation.
+- Crash Town greybox, third-person controller/camera, registry-backed prototype NPC dialogue/garage side quest, quest marker/trigger, HUD, pause menu, and offline save foundation exist.
+- Content architecture (#38), runtime ContentRegistry (#39), Crash Town data migration (#41), quest completion toast (#43), and quest prerequisite gate (#47) are merged.
+- Pinned native OCG core/bridge/GDExtension has a successful Linux x86_64 Godot 4.8 build/load, wrapper-validation, and real-duel CI proof. This is not the player-facing duel UI, and Windows GDExtension support is not claimed.
+- The duel presentation sandbox remains presentation-only. The curated ten-card identity subset and pinned CDB/CardScripts validation are being added separately; the full 4,058-card pool is not yet reconciled with the pinned CDB.
+- ocgcore is a rules engine, not an AI opponent; offline decision logic is a separate later workstream.
+- Check live GitHub Actions and the progress dashboard for current status; never infer success from an older run.
 
 
 
 ## QA screenshot and recording evidence
-- Pally may attach screenshots or short screen recordings captured during QA directly to a report comment in the AI Team Room or the relevant PR. These attachments are approved review evidence and do NOT need to be committed to the repository.
+- Pally and Instinct may attach screenshots or short screen recordings captured during QA directly to a report comment in the AI Team Room or the relevant PR. These attachments are approved review evidence and do NOT need to be committed to the repository.
 - Do not commit QA captures to the private repository or include them in releases/CI artifacts. Do not include extracted legacy card artwork, ripped game textures/audio/video, credentials, personal data, or unrelated private information in captures.
 - Prefer a small set of focused captures showing the tested behavior. State the exact branch and commit represented by the evidence.
 - Keep issue/PR attachments as review history; do not delete them routinely. Remove or replace an attachment only if the owner asks or it accidentally exposes sensitive/private material.
