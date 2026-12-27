@@ -22,7 +22,7 @@ defaults:
     shell: 'bash'
 
 concurrency:
-  group: 'gemini-invoke-${{ github.event.issue.number || github.event.pull_request.number }}'
+  group: 'gemini-invoke-${{ github.event.issue.number }}'
   cancel-in-progress: false
 
 jobs:
@@ -46,11 +46,11 @@ jobs:
         env:
           GEMINI_CLI_TRUST_WORKSPACE: 'true'
           GITHUB_TOKEN: '${{ github.token }}'
-          TITLE: '${{ github.event.pull_request.title || github.event.issue.title }}'
-          DESCRIPTION: '${{ github.event.pull_request.body || github.event.issue.body }}'
+          TITLE: '${{ github.event.issue.title }}'
+          DESCRIPTION: '${{ github.event.issue.body }}'
           EVENT_NAME: '${{ github.event_name }}'
-          IS_PULL_REQUEST: '${{ !!github.event.pull_request }}'
-          ISSUE_NUMBER: '${{ github.event.issue.number || github.event.pull_request.number }}'
+          IS_PULL_REQUEST: '${{ !!github.event.issue.pull_request }}'
+          ISSUE_NUMBER: '${{ github.event.issue.number }}'
           REPOSITORY: '${{ github.repository }}'
           ADDITIONAL_CONTEXT: '${{ inputs.request }}'
         with:
