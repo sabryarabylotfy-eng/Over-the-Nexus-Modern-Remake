@@ -50,6 +50,16 @@ jobs:
             exit 1
           fi
 
+      - name: Offline save system tests
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/save_manager_smoke.gd 2>&1 | tee godot-save-test.log
+          if grep -E '(ERROR|WARNING):' godot-save-test.log; then
+            echo "Godot reported errors or warnings during save system tests."
+            exit 1
+          fi
+
       - name: Duel presentation prototype tests
         shell: bash
         run: |
