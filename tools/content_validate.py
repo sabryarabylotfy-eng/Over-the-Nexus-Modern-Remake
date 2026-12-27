@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""Offline validator for data-driven story content packages (Python stdlib only)."""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from collections import defaultdict, deque
+from pathlib import Path
+from typing import Any
+
+CLASSES = {"original_canon", "expanded_canon", "optional"}
+ID_RE = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$")
+KINDS = ("areas", "npcs", "quests", "dialogues", "unlock_edges")
+
+
+def validate_package(package: Any, source: str = "<memory>") -> list[str]:
+    errors: list[str] = []
+
+    def fail(message: str) -> None:
+        errors.append(f"{source}: {message}")
+
+    if not isinstance(package, dict):
+        return [f"{source}: package root must be an object"]
+    if package.get("schema_version") != 1:
+        fail("schema_version must be integer 1")
+    records: dict[str, list[dict[str, Any]]] = {}
+    ids: dict[str, str] = {}
+    for kind in KINDS:
+        values = package.get(kind, [])
+        if not isinstance(values, list):
+            fail(f"{kind} must be an array")
+            values = []
+        records[kind] = [v for v in values if isinstance(v, dict)]
+        if len(records[kind]) != len(values):
+            fail(f"{kind} entries must be objects")
+        for index, record in enumerate(records[kind]):
+            rid = record.get("id")
+            if not isinstance(rid, str) or not ID_RE.fullmatch(rid):
+                fail(f"{kind}[{index}] has invalid namespaced id")
+                continue
+            if rid in ids:
+                fail(f"duplicate id '{rid}' in {kind}; already declared in {ids[rid]}")
+            else:
+                ids[rid] = kind
+            if record.get("content_class") not in CLASSES:
+                fail(f"{rid}: content_class must be one of {sorted(CLASSES)}")
+
+    areas = {r.get("id"): r for r in records["areas"] if isinstance(r.get("id"), str)}
+    npcs = {r.get("id"): r for r in records["npcs"] if isinstance(r.get("id"), str)}
+    quests = {r.get("id"): r for r in records["quests"] if isinstance(r.get("id"), str)}
+    dialogues = {r.get("id"): r for r in records["dialogues"] if isinstance(r.get("id"), str)}
+
+    starts = {aid for aid, a in areas.items() if a.get("is_start_area") is True}
+    required = {aid for aid, a in areas.items() if a.get("required_for_main_story") is True}
+    for aid, area in areas.items():
+        if not isinstance(area.get("display_name_key"), str) or not area["display_name_key"]:
+            fail(f"{aid}: display_name_key is required")
+
+    for nid, npc in npcs.items():
+        if npc.get("area_id") not in areas:
+            fail(f"{nid}: missing area_id '{npc.get('area_id')}'")
+        did = npc.get("dialogue_id")
+        if did is not None and did not in dialogues:
+            fail(f"{nid}: missing dialogue_id '{did}'")
+
+    quest_graph: dict[str, list[str]] = defaultdict(list)
+    for qid, quest in quests.items():
+        if quest.get("quest_type") not in {"main", "side"}:
+            fail(f"{qid}: quest_type must be main or side")
+        if quest.get("area_id") not in areas:
+            fail(f"{qid}: missing area_id '{quest.get('area_id')}'")
+        giver = quest.get("giver_npc_id")
+        if giver is not None and giver not in npcs:
+            fail(f"{qid}: missing giver_npc_id '{giver}'")
+        if not isinstance(quest.get("objective_key"), str) or not quest["objective_key"]:
+            fail(f"{qid}: objective_key is required")
+        prereqs = quest.get("prerequisite_quest_ids", [])
+        if not isinstance(prereqs, list):
+            fail(f"{qid}: prerequisite_quest_ids must be an array")
+            prereqs = []
+        for dep in prereqs:
+            if dep not in quests:
+                fail(f"{qid}: missing prerequisite quest '{dep}'")
+            else:
+                quest_graph[qid].append(dep)
+                if quest.get("quest_type") == "main" and quests[dep].get("content_class") == "optional":
+                    fail(f"{qid}: main quest depends on optional quest '{dep}'")
+
+    # Detect prerequisite cycles with a depth-first traversal.
+    visiting: set[str] = set()
+    visited: set[str] = set()
+
+    def visit(qid: str) -> None:
+        if qid in visiting:
+            fail(f"quest prerequisite cycle includes '{qid}'")
+            return
+        if qid in visited:
+            return
+        visiting.add(qid)
+        for dep in quest_graph.get(qid, []):
+            visit(dep)
+        visiting.remove(qid)
+        visited.add(qid)
+
+    for qid in quests:
+        visit(qid)
+
+    for did, dialogue in dialogues.items():
+        speaker = dialogue.get("speaker_npc_id")
+        if speaker not in npcs:
+            fail(f"{did}: missing speaker_npc_id '{speaker}'")
+        nodes = dialogue.get("nodes", [])
+        if not isinstance(nodes, list):
+            fail(f"{did}: nodes must be an array")
+            nodes = []
+        node_map: dict[str, dict[str, Any]] = {}
+        for node in nodes:
+            if not isinstance(node, dict) or not isinstance(node.get("id"), str):
+                fail(f"{did}: each node needs a string id")
+                continue
+            node_id = node["id"]
+            if node_id in node_map:
+                fail(f"{did}: duplicate node id '{node_id}'")
+            node_map[node_id] = node
+        if dialogue.get("start_node_id") not in node_map:
+            fail(f"{did}: start_node_id does not reference a node")
+        for node_id, node in node_map.items():
+            if not isinstance(node.get("line_key"), str) or not node["line_key"]:
+                fail(f"{did}/{node_id}: line_key is required")
+            choices = node.get("choices", [])
+            if not isinstance(choices, list):
+                fail(f"{did}/{node_id}: choices must be an array")
+                continue
+            choice_ids: set[str] = set()
+            for choice in choices:
+                if not isinstance(choice, dict):
+                    fail(f"{did}/{node_id}: choice must be an object")
+                    continue
+                cid = choice.get("id")
+                if not isinstance(cid, str) or not cid or cid in choice_ids:
+                    fail(f"{did}/{node_id}: choice IDs must be unique non-empty strings")
+                choice_ids.add(cid if isinstance(cid, str) else "")
+                if choice.get("target_node_id") not in node_map:
+                    fail(f"{did}/{node_id}: choice target '{choice.get('target_node_id')}' is missing")
+                if not isinstance(choice.get("label_key"), str) or not choice["label_key"]:
+                    fail(f"{did}/{node_id}: choice label_key is required")
+
+    adjacency: dict[str, list[str]] = defaultdict(list)
+    for edge in records["unlock_edges"]:
+        eid = edge.get("id", "<edge>")
+        src, dst = edge.get("from_area_id"), edge.get("to_area_id")
+        if src not in areas:
+            fail(f"{eid}: missing from_area_id '{src}'")
+        if dst not in areas:
+            fail(f"{eid}: missing to_area_id '{dst}'")
+        prereqs = edge.get("prerequisite_quest_ids", [])
+        if not isinstance(prereqs, list):
+            fail(f"{eid}: prerequisite_quest_ids must be an array")
+            prereqs = []
+        for dep in prereqs:
+            if dep not in quests:
+                fail(f"{eid}: missing prerequisite quest '{dep}'")
+        if src in areas and dst in areas and edge.get("content_class") != "optional":
+            adjacency[src].append(dst)
+        if dst in required and edge.get("content_class") == "optional":
+            fail(f"{eid}: optional edge cannot lead into required story area '{dst}'")
+
+    reachable = set(starts)
+    queue = deque(starts)
+    while queue:
+        current = queue.popleft()
+        for target in adjacency.get(current, []):
+            if target not in reachable:
+                reachable.add(target)
+                queue.append(target)
+    if required and not starts:
+        fail("required story areas exist but no start area is declared")
+    for aid in sorted(required - reachable):
+        fail(f"required story area '{aid}' is unreachable from every start area without optional content")
+
+    return errors
+
+
+def validate_path(root: Path) -> list[str]:
+    errors: list[str] = []
+    files = sorted(root.rglob("*.json")) if root.is_dir() else [root]
+    if not files:
+        return [f"{root}: no JSON content packages found"]
+    for path in files:
+        try:
+            package = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            errors.append(f"{path}: cannot read JSON: {exc}")
+            continue
+        errors.extend(validate_package(package, str(path)))
+    return errors
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("path", nargs="?", type=Path, default=Path("data/content"))
+    args = parser.parse_args()
+    errors = validate_path(args.path)
+    if errors:
+        print("\n".join(errors), file=sys.stderr)
+        return 1
+    print(f"Content validation passed: {args.path}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
