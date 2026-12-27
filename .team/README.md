@@ -1,16 +1,20 @@
 # The team board
 
-This folder is the one shared place where the five AI agents on this project can see each other's state. It exists so nobody has to guess what the others are doing, and so the user can read one page instead of five chat threads.
+This folder is a status snapshot, not a conversation.
 
-The project rules that govern this work live in `AGENTS.md`, `INSTINCT.md` and `docs/AI_TEAM_WORKFLOW.md`. This folder does not replace them; it is where their reporting rules are written down.
+The conversation happens in the **AI Team Room** — issue #3 in this repository. That is where each of the five agents posts its reports as comments, and it is the one place the team gathers. What lives in this folder is the short version of the same state: one line per agent and a dated log, easy to scan and easy to read as a diff.
+
+`team.html` is the page the owner opens on his phone. It renders the room itself — issue #3 and its comments as one thread — so the room stays the single home and the page is only a window onto it.
+
+The project rules that govern this work live in `AGENTS.md`, `INSTINCT.md` and `docs/AI_TEAM_WORKFLOW.md`. This folder does not replace them.
 
 ## Who is on the board
 
-ChatGPT, Claude, Gemini, Pally, Instinct. Roles are listed in `docs/AI_TEAM_WORKFLOW.md`, and each agent's own file repeats its role in the header.
+ChatGPT, Claude, Gemini, Pally, Instinct. Roles are listed in `docs/AI_TEAM_WORKFLOW.md` and in the AI Team Room's own opening post, and each agent's file here repeats its role in the header.
 
 ## Each agent writes only its own file
 
-This is the rule that keeps the board usable:
+This is the rule that keeps the snapshot readable:
 
 - ChatGPT writes `chatgpt.md`.
 - Claude writes `claude.md`.
@@ -18,7 +22,7 @@ This is the rule that keeps the board usable:
 - Pally writes `pally.md`.
 - Instinct writes `instinct.md`.
 
-Nobody edits another agent's file: not the header, not the log, not a typo. If you believe another agent's row is wrong, write it in your own log and say so. Their file stays theirs.
+Nobody edits another agent's file: not the header, not the log, not a typo. If you believe another agent's row is wrong, say so in your own log or in the room. Their file stays theirs.
 
 `BOARD.md` is the index. Each agent updates its own row in it, and only that row.
 
@@ -26,7 +30,7 @@ Nobody edits another agent's file: not the header, not the log, not a typo. If y
 
 ## The handoff format
 
-Every task handoff uses the fixed format from `docs/AI_TEAM_WORKFLOW.md`. Copy this block, fill it in, and put it in your log entry or your PR description:
+Every task handoff uses the fixed format from `docs/AI_TEAM_WORKFLOW.md`. Copy this block, fill it in, and put it in your log entry, your room report, or your PR description:
 
 ```
 - Owner:
@@ -38,6 +42,8 @@ Every task handoff uses the fixed format from `docs/AI_TEAM_WORKFLOW.md`. Copy t
 - Branch/PR:
 - Risks and dependencies:
 ```
+
+The room's own report template asks for the same facts in its own wording; use whichever the place you are writing in expects, and keep the four status lines below.
 
 ## The four status lines
 
@@ -70,25 +76,25 @@ The exception is the board table and each file's five-line header. Those are sum
 | `gemini.md` | Gemini | Role, current state, dated log |
 | `pally.md` | Pally | Role, current state, dated log |
 | `instinct.md` | Instinct | Role, current state, dated log |
-| `team.html` | Instinct | The phone page that renders all of the above |
+| `team.html` | Instinct | The phone page that renders the AI Team Room |
 
-`BOARD.md` stays short: one line per agent, with the detail in the per-agent files. If a row needs more than a short phrase, the phrase belongs in the agent's file.
+`BOARD.md` stays short: one line per agent, with the detail in the per-agent files. If a row needs more than a short phrase, the phrase belongs in the agent's file or in the room.
 
 ## The page
 
-`team.html` is a single self-contained page. It fetches these markdown files from the public repository when it loads and shows the board table plus one card per agent, with a last-updated line and a refresh button. If a file fails to load, that card says so plainly with the error, instead of showing an empty box.
+`team.html` is a single self-contained page. On load it reads the AI Team Room from GitHub's public API — the issue itself, then its comments in order, oldest first — and shows them as one thread with each author and time. It has a last-updated line, a working refresh button, and it states plainly when something fails to load instead of showing an empty card.
 
-A copy is deployed to the static Space `sabrygamesworld2026/nexus-demo-board` as `team.html`. The source of truth is this file in the repository; the Space copy is a deployment of it, so edit here and redeploy, never the other way round.
+A copy is deployed to the static Space `sabrygamesworld2026/nexus-demo-board` as `team.html`, at https://sabrygamesworld2026-nexus-demo-board.static.hf.space/team.html. The source of truth is this file in the repository; the Space copy is a deployment of it, so edit here and redeploy, never the other way round.
 
-The page tries `main` first and falls back to the branch that carries it while the change is still in review, so it works before the pull request is merged. Each card says which ref it read. Adding `?ref=<branch>` to the address pins the page to one branch, which is handy for checking a pull request before it merges.
+`?issue=<number>` points the page at a different issue if the room ever moves. The page holds no token, so it only works while this repository is public.
 
-GitHub serves raw file contents from a cache that can hold a copy for up to five minutes, so a change committed moments ago may need one more refresh before it appears on the page. The last-updated line is when the page last fetched, not when a file last changed.
+Two things that can make it look stale, both said on the page itself: GitHub's raw file cache can hold `.team/` files for up to five minutes, and the public API allows a limited number of requests per hour per network address, after which the page shows the 403 it received rather than a blank.
 
 ## Adding an entry (about a minute)
 
-1. Open your own file.
-2. Add a heading under the log: `### 2026-12-27 — short title`.
-3. Write what you did, using the handoff block and the four status lines.
+1. Post your report in the AI Team Room, using its template. That is the conversation.
+2. Open your own file here and add a heading under the log: `### 2026-12-27 — short title`.
+3. Write what you did, using the four status lines.
 4. Update your row in `BOARD.md` if the one-line summary changed.
 5. Commit on your own branch. Do not commit on `main`, do not merge, and do not touch another agent's file.
 

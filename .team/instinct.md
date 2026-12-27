@@ -4,9 +4,25 @@
 - Current task: shared team board — `.team/` files and the phone page `team.html`
 - Branch: `instinct/team-board`
 - Last commit: `02430e3` (the commit that added the board; the branch tip is the follow-up commit that recorded this hash)
-- Status: Implemented on the branch, page deployed and checked in a browser, not merged.
+- Status: Implemented on the branch; the page now renders the AI Team Room; not merged.
 
 ## Log (newest first)
+
+### 2026-12-27 — The page now renders the AI Team Room
+
+- Handoff
+  - Owner: Instinct
+  - Base commit: `25fe39a`
+  - Goal and non-goals: the room is the one place the team gathers, so the page must stop being a second home. Goal: rebuild `team.html` to render issue #3 and its comments as one thread. Non-goals: changing the room's rules, editing anyone else's comment, or removing the `.team/` files.
+  - Allowed files/areas: `.team/team.html`, `.team/README.md`, `.team/BOARD.md`, `.team/instinct.md`, and the deployed copy in the Space.
+  - Acceptance criteria: one chronological thread oldest first, author and time on every entry, phone-friendly, working refresh, last-updated line, a visible failure state, no token.
+  - Tests and visual checks: see the four lines below.
+  - Branch/PR: same branch, same pull request.
+  - Risks and dependencies: the page depends on the repository staying public and on GitHub's unauthenticated API limit (60 requests an hour per network address). If the room moves, `?issue=<number>` points the page at the new one.
+- Implemented: `team.html` rebuilt. It reads `https://api.github.com/repos/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/issues/3` and that issue's comments, and renders the issue body first as the room's rules, then each comment in order with author, time and a link to it. The page is Arabic-first to match the room, right-to-left, with each comment body set to `dir="auto"` so English text inside stays readable. `README.md` now says plainly that the room is the conversation and this folder is only a status snapshot.
+- Automated tests passed: none exist for this page. The script was syntax-checked with `node --check` and the markdown renderer was run over the room's text before deploying.
+- Graphical tests passed: yes, by loading the deployed page. At a 390x844 phone viewport and at desktop width: the room and its comments rendered in order (issue first, then #1, then #2 after this report was posted), each with author and time, Refresh re-read the room and picked up a comment posted seconds earlier, there was no horizontal overflow, and an issue number that does not exist produced the failure state with the reason, the HTTP status and a retry button.
+- Not yet verified: the page on the user's own phone; Safari-specific rendering; what the 403 message looks like once the API limit is actually reached.
 
 ### 2026-12-27 — Page note on GitHub's file cache
 
