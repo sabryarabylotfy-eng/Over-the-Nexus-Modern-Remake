@@ -239,8 +239,9 @@ func _validate_references(staged: Dictionary) -> void:
 				last_errors.append("%s references missing quest '%s'" % [edge_id, quest_id])
 
 func _fail(errors: PackedStringArray) -> bool:
+	var error_copy := errors.duplicate()
 	last_errors.clear()
-	for error in errors:
+	for error in error_copy:
 		last_errors.append(String(error))
 	content_load_failed.emit(last_errors)
 	return false
