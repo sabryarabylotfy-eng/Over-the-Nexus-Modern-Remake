@@ -13,6 +13,12 @@ func _run_tests() -> void:
 	if save_manager == null or quest_manager == null:
 		_fail("SaveManager or QuestManager autoload is missing.")
 		return
+	if not ContentRegistry.has_record("npcs", "npc.crash_town_resident"):
+		_fail("Runtime content package did not register the Crash Town NPC.")
+		return
+	if ContentRegistry.get_localized_text("dialogue.crash_town_resident.greeting").is_empty():
+		_fail("Runtime localization catalog did not resolve the NPC greeting.")
+		return
 
 	# This test intentionally exercises a fresh quest flow regardless of the
 	# developer's real progress. Never checkpoint its synthetic completion to
@@ -56,7 +62,6 @@ func _run_tests() -> void:
 		_fail("Player, NPC, or garage trigger is missing.")
 		return
 	var initial_player_position: Vector3 = player.global_position
-	var original_dialogue_count: int = npc.dialogue_lines.size()
 
 	# Put the player in interaction range, then inject a physical E key event
 	# through Godot's input pipeline instead of calling _unhandled_input.
@@ -69,10 +74,21 @@ func _run_tests() -> void:
 	if not quest_manager.is_quest_active("quest.find_the_garage"):
 		_fail("The NPC did not start the garage quest.")
 		return
-	if dialogue_manager._lines.size() != 2 or not dialogue_manager._lines[0].begins_with("Rough times out here."):
-		_fail("NPC dialogue was not resolved from the content package.")
+	var npc_data: Dictionary = ContentRegistry.get_npc("npc.crash_town_resident")
+	var dialogue_data: Dictionary = ContentRegistry.get_dialogue(String(npc_data.get("dialogue_id", "")))
+	var first_node: Dictionary = dialogue_data.get("nodes", [])[0]
+	var expected_first_line := ContentRegistry.get_localized_text(String(first_node.get("line_key", "")))
+	var name_tag := npc.get_node("NameTag") as Label3D
+	if dialogue_manager._lines.size() != 2 or dialogue_manager._lines[0] != expected_first_line:
+		_fail("NPC dialogue did not match the localized content record.")
 		return
-	if quest_manager.active_quest_title != "Find the old garage":
+	if dialogue_manager._speaker_label.text != ContentRegistry.get_localized_text(String(npc_data.get("display_name_key", ""))):
+		_fail("NPC speaker name did not come from the localization catalog.")
+		return
+	if name_tag == null or name_tag.text != dialogue_manager._speaker_label.text:
+		_fail("NPC world name tag did not come from the localization catalog.")
+		return
+	if quest_manager.active_quest_title != ContentRegistry.get_localized_text("quest.find_the_garage.title"):
 		_fail("Quest title was not resolved from content data.")
 		return
 
@@ -94,8 +110,12 @@ func _run_tests() -> void:
 	if not quest_manager.is_quest_completed("quest.find_the_garage"):
 		_fail("Entering the garage objective did not complete the quest.")
 		return
-	if npc.dialogue_lines.size() != original_dialogue_count:
-		_fail("Closing dialogue erased the NPC's lines.")
+	var garage_quest: Dictionary = ContentRegistry.get_quest("quest.find_the_garage")
+	if quest_manager.active_quest_title != ContentRegistry.get_localized_text(String(garage_quest.get("completion_title_key", ""))):
+		_fail("Quest completion title did not come from its content record.")
+		return
+	if quest_manager.active_objective != ContentRegistry.get_localized_text(String(garage_quest.get("completion_text_key", ""))):
+		_fail("Quest completion text did not come from its content record.")
 		return
 	await process_frame
 	var marker: Variant = trigger.get_node_or_null("ObjectiveMarker")
@@ -150,6 +170,9 @@ func _run_tests() -> void:
 	quest_manager.complete_quest("toast_timer_test")
 	if not quest_manager._objective_panel.visible:
 		_fail("Quest completion toast did not appear.")
+		return
+	if quest_manager._objective_label.text != "Quest completed.":
+		_fail("A quest without completion content did not use the generic completion message.")
 		return
 	await create_timer(4.2).timeout
 	if quest_manager._objective_panel.visible:
