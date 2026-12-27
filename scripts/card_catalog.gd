@@ -1,8 +1,7 @@
 extends RefCounted
 class_name CardCatalog
-## Loads the project's curated card identity manifest.
-## Rules text, stats, legality and effects must come from the matching local CDB/ocgcore,
-## not from this presentation manifest.
+## Loads the curated card identity manifest. Card rules and stats must come from
+## the matching local CDB/ocgcore, never from this presentation-only index.
 
 const DEFAULT_CATALOG_PATH := "res://data/cards/yusei_starter_pool.json"
 const SUPPORTED_FORMAT_VERSION := 1
@@ -14,31 +13,25 @@ var _entries_by_id: Dictionary = {}
 func load_catalog(path: String = DEFAULT_CATALOG_PATH) -> bool:
 	_entries.clear()
 	_entries_by_id.clear()
-
 	if not FileAccess.file_exists(path):
 		push_error("CardCatalog: manifest not found: " + path)
 		return false
-
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		push_error("CardCatalog: could not open manifest: " + path)
 		return false
-
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
 	if not parsed is Dictionary:
 		push_error("CardCatalog: manifest root must be a JSON object.")
 		return false
-
 	var document: Dictionary = parsed
 	if int(document.get("format_version", -1)) != SUPPORTED_FORMAT_VERSION:
 		push_error("CardCatalog: unsupported manifest format version.")
 		return false
-
 	var raw_cards: Variant = document.get("cards", null)
 	if not raw_cards is Array or raw_cards.is_empty():
 		push_error("CardCatalog: cards must be a non-empty array.")
 		return false
-
 	for raw_entry in raw_cards:
 		if not raw_entry is Dictionary:
 			return _reject("CardCatalog: every card entry must be an object.")
@@ -56,13 +49,11 @@ func load_catalog(path: String = DEFAULT_CATALOG_PATH) -> bool:
 			return _reject("CardCatalog: duplicate card ID " + id)
 		if bool(entry.get("script_expected", false)) and str(entry.get("script_path", "")).is_empty():
 			return _reject("CardCatalog: expected script path missing for card ID " + id)
-
-		var normalized := entry.duplicate(true)
+		var normalized: Dictionary = entry.duplicate(true)
 		normalized["id"] = id
 		normalized["name"] = card_name
 		_entries.append(normalized)
 		_entries_by_id[id] = normalized
-
 	return true
 
 func get_cards(zone: String = "") -> Array[Dictionary]:
@@ -75,7 +66,8 @@ func get_cards(zone: String = "") -> Array[Dictionary]:
 func get_card(card_id: String) -> Dictionary:
 	if not _entries_by_id.has(card_id):
 		return {}
-	return (_entries_by_id[card_id] as Dictionary).duplicate(true)
+	var entry: Dictionary = _entries_by_id[card_id]
+	return entry.duplicate(true)
 
 func contains_card(card_id: String) -> bool:
 	return _entries_by_id.has(card_id)
