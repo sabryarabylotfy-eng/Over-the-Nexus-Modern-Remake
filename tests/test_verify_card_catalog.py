@@ -46,7 +46,10 @@ class CardCatalogVerificationTests(unittest.TestCase):
             args = list(self._fixture(Path(tmp)))
             record = struct.pack(RECORD_FORMAT, 124, 0, 1, 4, 1, 1, 100, 100, 0, 0, 0, 0)
             args[2].write_bytes(b"OCGD" + struct.pack("<I", 1) + record)
-            self.assertTrue(any("does not resolve" in e for e in validate_catalog(*args)))
+            errors = validate_catalog(*args)
+            self.assertTrue(any("does not resolve" in e for e in errors))
+            strict_errors = validate_catalog(*args, strict_legacy_pool=True)
+            self.assertTrue(any("legacy passcodes do not resolve" in e for e in strict_errors))
 
     def test_name_mismatch_with_legacy_pool_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
