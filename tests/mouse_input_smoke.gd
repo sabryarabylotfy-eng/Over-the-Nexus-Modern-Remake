@@ -137,7 +137,7 @@ func _run_tests() -> void:
 	if not dialogue_manager.dialogue_open:
 		_fail("A real E input event did not open NPC dialogue.")
 		return
-	if not quest_manager.is_quest_active("find_the_garage"):
+	if not quest_manager.is_quest_active("quest.find_the_garage"):
 		_fail("The NPC did not start the garage quest.")
 		return
 
@@ -165,7 +165,7 @@ func _run_tests() -> void:
 	if dialogue_manager.dialogue_open:
 		_fail("Quest completion did not close the active dialogue.")
 		return
-	if not quest_manager.is_quest_completed("find_the_garage"):
+	if not quest_manager.is_quest_completed("quest.find_the_garage"):
 		_fail("Entering the garage did not complete the quest.")
 		return
 	var marker: Variant = trigger.get_node_or_null("ObjectiveMarker")
