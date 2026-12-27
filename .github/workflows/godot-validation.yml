@@ -138,9 +138,13 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          godot --headless --path . --script res://tests/mouse_input_smoke.gd 2>&1 | tee godot-mouse-input-test.log
+          timeout 60s godot --headless --path . --script res://tests/mouse_input_smoke.gd 2>&1 | tee godot-mouse-input-test.log
           if grep -E '(ERROR|WARNING):' godot-mouse-input-test.log; then
             echo "Godot reported errors or warnings during mouse input tests."
+            exit 1
+          fi
+          if ! grep -F "MOUSE INPUT TESTS PASSED:" godot-mouse-input-test.log; then
+            echo "Mouse input test did not reach its success marker."
             exit 1
           fi
 
