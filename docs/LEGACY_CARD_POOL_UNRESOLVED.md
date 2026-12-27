@@ -1,5 +1,16 @@
 # Open decisions on the legacy card pool
 
+## Compatibility status update (2026-12-27)
+
+The separate modern engine data has now been checked against the entire legacy
+manifest: all 4,058 passcodes resolve in the pinned BabelCDB export, and all
+3,827 entries marked as scripted have a corresponding file in the pinned
+CardScripts revision; 231 entries are the legacy no-script Normal Monsters.
+This closes the question of whether the modern database/scripts contain the
+legacy passcodes/files. It does **not** resolve the three source-data questions
+below (zero slots, alias identity, and original ROM CID conversion), nor does
+file presence prove every effect has been exercised in a duel.
+
 Read at legacy commit `626f1587dc81e4d8e3e035c576cb94c56b7fa1fc` (main of `sabryarabylotfy-eng/over-the-nexus-remake`). Three questions cannot be answered from the legacy repository. Each is written here as a decision for the owner or the team, with what is unknown, why it is unknown, and what the manifest does until it is settled. The manifest does not settle any of them.
 
 ## 1. The 761 zero slots in the deck lists
