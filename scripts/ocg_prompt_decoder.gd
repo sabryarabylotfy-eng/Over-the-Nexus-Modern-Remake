@@ -13,6 +13,9 @@ func decode(message: Dictionary) -> Dictionary:
 	if body.is_empty():
 		return _failure("Prompt body is missing its player byte.")
 
+	if int(body[0]) > 1:
+		return _failure("Prompt player id must be 0 or 1.")
+
 	var cursor := 1
 	var result := {
 		"player": int(body[0]),
@@ -28,32 +31,36 @@ func decode(message: Dictionary) -> Dictionary:
 				return _failure(parsed.error)
 			lists.append(parsed.items)
 			cursor = parsed.next
-		var chains := _read_entries(body, cursor, 18)
+		var chains := _read_entries(body, cursor, 19)
 		if not chains.ok:
 			return _failure(chains.error)
 		cursor = chains.next
 		if cursor + 3 != body.size():
 			return _failure("Idle prompt has an invalid trailing flag section.")
+		if not _flags_are_binary(body, cursor, 3):
+			return _failure("Idle prompt flags must be 0 or 1.")
 		result["lists"] = lists
 		result["chains"] = chains.items
-		result["to_battle"] = body[cursor] != 0
-		result["to_end"] = body[cursor + 1] != 0
-		result["can_shuffle"] = body[cursor + 2] != 0
+		result["to_battle"] = body[cursor] == 1
+		result["to_end"] = body[cursor + 1] == 1
+		result["can_shuffle"] = body[cursor + 2] == 1
 	else:
-		var chains := _read_entries(body, cursor, 18)
+		var chains := _read_entries(body, cursor, 19)
 		if not chains.ok:
 			return _failure(chains.error)
 		cursor = chains.next
-		var attacks := _read_entries(body, cursor, 11)
+		var attacks := _read_entries(body, cursor, 8)
 		if not attacks.ok:
 			return _failure(attacks.error)
 		cursor = attacks.next
 		if cursor + 2 != body.size():
 			return _failure("Battle prompt has an invalid trailing flag section.")
+		if not _flags_are_binary(body, cursor, 2):
+			return _failure("Battle prompt flags must be 0 or 1.")
 		result["chains"] = chains.items
 		result["attacks"] = attacks.items
-		result["to_main2"] = body[cursor] != 0
-		result["to_end"] = body[cursor + 1] != 0
+		result["to_main2"] = body[cursor] == 1
+		result["to_end"] = body[cursor + 1] == 1
 
 	return {"ok": true, "prompt": result, "error": ""}
 
@@ -72,6 +79,12 @@ func _read_entries(body: PackedByteArray, cursor: int, entry_size: int) -> Dicti
 		var start := cursor + index * entry_size
 		items.append(body.slice(start, start + entry_size))
 	return {"ok": true, "items": items, "next": cursor + byte_count}
+
+func _flags_are_binary(body: PackedByteArray, cursor: int, count: int) -> bool:
+	for index in range(count):
+		if body[cursor + index] > 1:
+			return false
+	return true
 
 func _failure(reason: String) -> Dictionary:
 	return {"ok": false, "prompt": {}, "error": reason}

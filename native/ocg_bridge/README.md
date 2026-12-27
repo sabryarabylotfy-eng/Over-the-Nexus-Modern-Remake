@@ -56,8 +56,8 @@ leaves an empty card table behind and `initial_effect` is never a function.
 
 | message | body after the type byte |
 | --- | --- |
-| SELECT_IDLECMD | player; five lists with entry sizes 10, 10, 7, 10, 10; chains 18 each; then to_bp, to_ep, can_shuffle bytes |
-| SELECT_BATTLECMD | player; chains 18 each; attackable 11 each; then to_m2, to_ep bytes |
+| SELECT_IDLECMD | player; five lists with entry sizes 10, 10, 7, 10, 10; chains 19 each; then to_bp, to_ep, can_shuffle bytes |
+| SELECT_BATTLECMD | player; chains 19 each; attackable 8 each; then to_m2, to_ep bytes |
 | SELECT_CARD / SELECT_TRIBUTE | player, cancelable, min, max, count; entries 14 (card) / 11 (tribute) |
 | SELECT_CHAIN | player, spe_count, forced, two hint words, count; entries 14 |
 | SELECT_PLACE | player, count, flag word |
