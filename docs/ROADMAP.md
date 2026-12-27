@@ -12,7 +12,7 @@ The formal roadmap remains **Phase 1 of 5 — Game Foundation** until the first 
 - [x] NPC interaction, dialogue presentation, garage quest trigger, objective HUD, and pause menu prototype.
 - [x] Offline SaveManager foundation with first-run, valid-save-preservation, corrupt-save-preservation, and functional-flow tests.
 - [x] Data-driven content architecture, stable IDs, runtime registry prototype, legacy quest-ID migration, and quest prerequisite gate.
-- [x] Authoring/runtime content validation foundations for references, prerequisite cycles, dialogue choice IDs, required-area reachability, and optional-content isolation. The latest runtime localization/source-of-truth hardening is tracked separately until its PR merges.
+- [x] Authoring/runtime content validation foundations for references, prerequisite cycles, dialogue choice IDs, required-area reachability, optional-content isolation, and localized runtime source-of-truth loading (PR #55).
 - [ ] Complete the Crash Town mission-to-duel-to-return-and-save loop with the native engine driving actual player actions.
 - [ ] Refine Crash Town lighting, materials, landmarks, atmosphere, and navigation after graphical QA.
 - [ ] Approve and implement the 5D's-inspired character/environment art direction with original or properly licensed assets.
