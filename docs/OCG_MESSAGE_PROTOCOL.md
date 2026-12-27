@@ -24,10 +24,14 @@ explicitly built and loaded there.
 ## Verified menu prompt decoding
 
 `OCGPromptDecoder` decodes only message types 11 (SELECT_IDLECMD) and 10
-(SELECT_BATTLECMD), using the entry widths recorded in the native bridge
-reference and exercised by the isolated duel harness. Each choice entry is
+(SELECT_BATTLECMD), using layouts checked against the pinned `ygopro-core` revision
+`e09e644dc833a73aec384355e7d2bc9187c4d329`. Each activation (chain) entry
+is 19 bytes (`code`, controller, location, sequence, 64-bit description,
+client-mode byte), and each attack entry is 8 bytes (code, controller,
+location, sequence, direct-attackable byte). The five idle lists before chains
+have widths 10, 10, 7, 10, and 10 bytes respectively. Each choice entry is
 preserved as opaque bytes; this layer does not invent card identities or legal
-actions. Unknown types, truncated lists, excessive counts, and malformed
-trailing flags are rejected. Other prompt types still require their own
+actions. Player ids outside 0/1, truncated lists, excessive counts, and
+non-binary or malformed trailing flags are rejected. Other prompt types still require their own
 verified layouts and response encoders before a player-facing controller can
 use them.
