@@ -14,8 +14,12 @@ class CardCatalogVerificationTests(unittest.TestCase):
         script_bytes = b"-- deterministic test script\\n"
         (scripts / "official").mkdir()
         (scripts / "official/c123.lua").write_bytes(script_bytes)
+        cdb = root / "cards.cdb"
+        cdb_bytes = b"test-cdb-database"
+        cdb.write_bytes(cdb_bytes)
         manifest = {
             "format_version": 1,
+            "source_projects": {"database": {"database_blob_sha": git_blob_sha1(cdb_bytes)}},
             "cards": [{
                 "id": "123",
                 "name": "Test Card",
@@ -30,7 +34,7 @@ class CardCatalogVerificationTests(unittest.TestCase):
         (root / "legacy.json").write_text(json.dumps(legacy), encoding="utf-8")
         record = struct.pack(RECORD_FORMAT, 123, 0, 1, 4, 1, 1, 100, 100, 0, 0, 0, 0)
         (root / "cards.bin").write_bytes(b"OCGD" + struct.pack("<I", 1) + record)
-        return root / "manifest.json", root / "legacy.json", root / "cards.bin", scripts
+        return root / "manifest.json", root / "legacy.json", root / "cards.bin", scripts, cdb
 
     def test_valid_catalog_matches_all_sources(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -59,6 +63,12 @@ class CardCatalogVerificationTests(unittest.TestCase):
             manifest["cards"][0]["script_blob_sha"] = "0" * 40
             args[0].write_text(json.dumps(manifest))
             self.assertTrue(any("blob mismatch" in e for e in validate_catalog(*args)))
+
+    def test_database_blob_mismatch_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            args = list(self._fixture(Path(tmp)))
+            args[4].write_bytes(b"different-cdb")
+            self.assertTrue(any("BabelCDB Git blob SHA mismatch" in e for e in validate_catalog(*args)))
 
     def test_duplicate_manifest_passcodes_are_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
