@@ -165,7 +165,27 @@ void ocg_duel_free(ocg_duel *d) {
 }
 
 int ocg_duel_add_deck(ocg_duel *d, int team, const uint32_t *cards, int count) {
-    if (!d || !cards || team < 0 || team > 1) return 0;
+    if (!d || !d->duel || !cards || team < 0 || team > 1 || count <= 0) {
+        if (d) snprintf(d->last_error, sizeof d->last_error, "invalid deck arguments");
+        return 0;
+    }
+
+    /* Validate the complete deck before mutating the duel. The core's card
+       reader callback cannot return an error, so catch missing/invalid deck
+       entries at this boundary instead of silently passing zeroed card data. */
+    for (int i = 0; i < count; i++) {
+        ocg_card card;
+        memset(&card, 0, sizeof card);
+        d->lookup(d->user, cards[i], &card);
+        if (cards[i] == 0 || card.code != cards[i] || card.type == 0) {
+            snprintf(d->last_error, sizeof d->last_error,
+                     "deck card lookup failed: team=%d index=%d code=%u",
+                     team, i, cards[i]);
+            return 0;
+        }
+    }
+
+    uint32_t initial_count = OCG_DuelQueryCount(d->duel, (uint8_t)team, LOCATION_DECK);
     for (int i = 0; i < count; i++) {
         OCG_NewCardInfo info;
         memset(&info, 0, sizeof info);
@@ -174,9 +194,20 @@ int ocg_duel_add_deck(ocg_duel *d, int team, const uint32_t *cards, int count) {
         info.code = cards[i];
         info.con = (uint8_t)team;
         info.loc = LOCATION_DECK;
-        info.seq = (uint32_t)i;
+        info.seq = initial_count + (uint32_t)i;
         info.pos = POS_FACEDOWN_DEFENSE;
         OCG_DuelNewCard(d->duel, &info);
+
+        /* OCG_DuelNewCard is void in the pinned OCG API. Verify the observable
+           result through the deck count rather than pretending it returns status. */
+        uint32_t expected = initial_count + (uint32_t)i + 1u;
+        uint32_t actual = OCG_DuelQueryCount(d->duel, (uint8_t)team, LOCATION_DECK);
+        if (actual != expected) {
+            snprintf(d->last_error, sizeof d->last_error,
+                     "deck insertion verification failed: team=%d index=%d expected=%u actual=%u",
+                     team, i, expected, actual);
+            return -1;
+        }
     }
     return count;
 }
