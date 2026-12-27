@@ -9,6 +9,14 @@ on:
       - "tools/verify_card_catalog.py"
       - "tests/test_verify_card_catalog.py"
       - ".github/workflows/card-data-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "data/cards/**"
+      - "data/legacy/card_pool.json"
+      - "native/ocg_bridge/cards_bin.py"
+      - "tools/verify_card_catalog.py"
+      - ".github/workflows/card-data-validation.yml"
   workflow_dispatch:
 
 permissions:
