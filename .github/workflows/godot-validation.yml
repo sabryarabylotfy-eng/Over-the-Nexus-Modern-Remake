@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, chatgpt/offline-save-foundation]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
