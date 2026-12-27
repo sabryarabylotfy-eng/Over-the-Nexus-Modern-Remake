@@ -81,7 +81,7 @@ Completed:
 2. Build the core, C bridge, and GDExtension as Linux x86_64 shared libraries in CI.
 3. Load the GDExtension in Godot 4.8 and validate the wrapper.
 4. Create and destroy duels headlessly using local card/script callbacks.
-5. Run a deterministic real duel; the current proof reports 1,114 messages, 12 activations, 13 summons, 13 attacks, 4 script misses, and `WIN player=0 reason=1`.
+5. Run a deterministic real duel in the Godot GDExtension proof; it reports 1,114 messages, 12 activations, 13 summons, 13 attacks, four script-miss lookups, and `WIN player=0 reason=1`. The native-bridge workflow additionally runs three deterministic seeds (11, 22, 33); all three finish with a winner (player 0, player 1, player 0), with 1,122–1,318 messages and 10–13 activations per run. The proof decks include Dark Magician and Blue-Eyes White Dragon, both no-script Normal Monsters in the legacy pool; these lookups are not missing effect files. Full-pool verification separately confirms zero missing files for all 3,827 scripted legacy cards.
 
 Remaining:
 1. Build and test the native core/bridge/GDExtension for Windows x86_64, the first PC target. Linux proof does not imply Windows compatibility.
