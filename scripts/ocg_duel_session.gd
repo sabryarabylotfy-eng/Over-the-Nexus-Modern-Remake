@@ -52,8 +52,8 @@ func encode_idle_choice(prompt: Dictionary, action_type: int, index: int = 0) ->
 	if action_type < 0 or action_type > 8:
 		return _response_failure("Idle action type must be between 0 and 8.")
 	if action_type <= 4:
-		var lists: Array = prompt.get("lists", [])
-		if lists.size() != 5:
+		var lists: Variant = prompt.get("lists", [])
+		if typeof(lists) != TYPE_ARRAY or lists.size() != 5:
 			return _response_failure("Idle prompt does not contain the five verified action lists.")
 		return _encode_indexed_choice(action_type, index, lists[action_type])
 	if action_type == 5:
@@ -61,7 +61,7 @@ func encode_idle_choice(prompt: Dictionary, action_type: int, index: int = 0) ->
 	if index != 0:
 		return _response_failure("Phase/end/shuffle choices do not take an entry index.")
 	var flag_name := "to_battle" if action_type == 6 else ("to_end" if action_type == 7 else "can_shuffle")
-	if not bool(prompt.get(flag_name, false)):
+	if prompt.get(flag_name, false) != true:
 		return _response_failure("The requested idle action is not offered by this prompt.")
 	return _encode_command(action_type, 0)
 
