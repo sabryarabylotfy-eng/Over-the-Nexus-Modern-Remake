@@ -31,3 +31,13 @@ actions. Unknown types, truncated lists, excessive counts, and malformed
 trailing flags are rejected. Other prompt types still require their own
 verified layouts and response encoders before a player-facing controller can
 use them.
+
+## Process-buffer lifetime
+
+The pinned core revision `e09e644dc833a73aec384355e7d2bc9187c4d329` clears its
+message buffer at the start of each `OCG_DuelProcess()`, then serializes the
+messages queued during that processing step. `OCG_DuelGetMessage()` returns
+that current buffer. Therefore each non-empty `OCGDuel.process()` result is a
+fresh batch, not a cumulative history; feed each returned batch once into
+`OCGMessageStream`. The native wrapper copies the bytes before the next core
+call invalidates the buffer.
