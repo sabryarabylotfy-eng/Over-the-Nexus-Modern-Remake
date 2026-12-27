@@ -1,7 +1,7 @@
 # Project Progress Dashboard
 
 > Tracking-only document. It does not change game code, repository settings, visibility, or permissions.
-> Latest planning snapshot: 2026-12-27. Update only from merged work, reproducible tests, and review evidence.
+> Latest planning snapshot: 2026-12-28. Update only from merged work, reproducible tests, and review evidence.
 
 ## Approved project vision
 
@@ -53,12 +53,14 @@ The first major proof of the vision is not a standalone screen or a headless eng
 | Offline save foundation | PR #20 merged; completed quest IDs persist; tests cover absent-save and existing-sentinel preservation | Expand persistence only when game-state requirements are defined; player position/dialogue are not yet persisted |
 | Legacy card pool | PR #18 merged; 4,058 passcodes and 305 decks represented as data | Resolve documented zero-slot, alias identity, and ROM-ID conversion questions only with evidence |
 | Legacy deck library | PR #23 merged; offline/read-only library and Godot tests integrated | Connect validated deck data to later deck-building/duel workflows |
-| Main exploration slice | NPC dialogue, quest completion, restart, and objective marker tests pass in Godot 4.8 | Complete and polish the Crash Town end-to-end mission |
+| Main exploration slice | NPC dialogue, quest completion, restart, and objective marker tests pass in Godot 4.8; garage sign orientation fix merged via PR #60 | Complete and polish the Crash Town end-to-end mission |
 | Card catalog prototype | PR #12 is a presentation prototype with a 10-card starter catalog | Validate against actual pool and complete Extra Deck presentation |
 | Save test path follow-up | PR #22, #28 and #32 closed/superseded. The path-literal cleanup was dropped as nonessential after repeated CI stalls; the underlying functional flow passes on current main in PR #33 | Keep functional smoke coverage green; revisit path cleanup only if it becomes a real maintenance issue |
 | Mouse smoke save isolation | PR #33 merged at `0fd28d4`; Godot 4.8 functional flow, absent-save, valid-sentinel and corrupt-save preservation tests passed; Windows demo export passed; Pally independent QA 12/12 PASS on identical test-file blob | Extend save-isolation coverage when new save features are added |
-| Native bridge | PR #14 merged after all checks passed: pinned data sources and blob hashes, deck preflight/insertion verification, runtime missing-card fail-fast, no-op guard removal, Linux-only scope | Integrate bridge into Godot through PR #31; native bridge itself is now on main |
-| Godot GDExtension | PR #36 merged; pinned OCG core, bridge, card data/scripts, godot-cpp and extension build/load passed. Wrapper validation and real in-Godot duel proof completed with a winner. Linux-only extension scope. | Integrate engine prompts/responses into the player-facing duel UI; add Windows extension support only when deliberately scheduled |\n| Content architecture and registry | PRs #38 and #39 merged; offline content validator, stable-ID schema, read-only Godot ContentRegistry, defensive lookups and prerequisite-gated area-edge API are tested in Godot 4.8 | Add area traversal/quest prerequisites and migrate further content without duplicating managers |\n| Crash Town content migration | PR #41 merged; existing prototype NPC, two dialogue lines and garage side-quest are registry-backed. Old save ID migrates to the stable ID; unknown saved IDs preserved; schema remains v1. Prototype remains optional, not claimed as original canon. | Expand into a complete playable mission and connect the first real duel to the world loop |
+| Native bridge | PR #14 merged after all checks passed: pinned data sources and blob hashes, deck preflight/insertion verification, runtime missing-card fail-fast, no-op guard removal, Linux-only scope | The native bridge and GDExtension are integrated through PR #36; remaining work is player-facing engine-driven UI and Windows support |
+| Godot GDExtension | PR #36 merged; pinned OCG core, bridge, card data/scripts, godot-cpp and extension build/load passed. Wrapper validation and real in-Godot duel proof completed with a winner. Linux-only extension scope. | Integrate engine prompts/responses into the player-facing duel UI; add Windows extension support only when deliberately scheduled |
+| Content architecture and registry | PRs #38 and #39 merged; offline content validator, stable-ID schema, read-only Godot ContentRegistry, defensive lookups and prerequisite-gated area-edge API are tested in Godot 4.8 | Add area traversal/quest prerequisites and migrate further content without duplicating managers |
+| Crash Town content migration | PR #41 merged; existing prototype NPC, two dialogue lines and garage side-quest are registry-backed. Old save ID migrates to the stable ID; unknown saved IDs preserved; schema remains v1. Prototype remains optional, not claimed as original canon. | Expand into a complete playable mission and connect the first real duel to the world loop |
 
 ## Active tasks and gates
 
@@ -67,7 +69,8 @@ The first major proof of the vision is not a standalone screen or a headless eng
 | P0 | Mouse smoke save isolation | ChatGPT implementation; Pally independent QA | Merged via PR #33 at `0fd28d4`. CI covers absent, valid sentinel, corrupt save; Windows export passed. Pally verified 4 profiles × 3 repetitions (12/12 PASS) on identical test-file blob. |
 
 | P0 | PR #14 native bridge | ChatGPT implementation/review | Merged at `0b997cec00a958601573e827bcad548446251b35` after Native bridge, Godot validation, Workflow lint, Team Room and Progress checks all passed. |
-| P0 | PR #36 Godot GDExtension integration | ChatGPT integration; Instinct native QA | Merged after pinned native builds, extension build/load, wrapper validation, and a real in-Godot duel proof with a winner all passed. Linux-only scope. |\n| P0 | Content architecture, runtime registry, and Crash Town data migration | ChatGPT | PRs #38, #39, and #41 merged. Authoring validation, Godot registry, existing NPC/quest migration, stable IDs, and legacy save-ID compatibility are covered by CI. |
+| P0 | PR #36 Godot GDExtension integration | ChatGPT integration; Instinct native QA | Merged after pinned native builds, extension build/load, wrapper validation, and a real in-Godot duel proof with a winner all passed. Linux-only scope. |
+| P0 | Content architecture, runtime registry, and Crash Town data migration | ChatGPT | PRs #38, #39, and #41 merged. Authoring validation, Godot registry, existing NPC/quest migration, stable IDs, and legacy save-ID compatibility are covered by CI. |
 | P1 | Crash Town complete playable loop | Instinct + ChatGPT; Pally QA | Not complete. Define and deliver one end-to-end mission with a real duel and save/restore. |
 | P1 | Duel UI and engine integration | Instinct + ChatGPT | Early groundwork only. Do not label a headless proof or presentation mock as completed in-game dueling. |
 | P2 | Card/deck data tooling and expansion planning | Claude when assigned/available; ChatGPT integration | Foundation merged; next work should connect validated data to game systems, not duplicate the manifest/library. |
@@ -76,7 +79,7 @@ The first major proof of the vision is not a standalone screen or a headless eng
 
 - A native headless real-duel proof is useful technical evidence, but it is not yet a complete in-game duel.
 - PR #14 is merged; its hardened Linux bridge is now on main.
-- PR #31 must load the extension in Godot 4.8 and pass wrapper/in-Godot duel tests before the engine is considered integrated.
+- PR #36 loaded the extension in Godot 4.8; wrapper validation and a real in-Godot duel with a winner passed. The remaining work is engine-driven player UI and Windows support.
 - The eventual in-game duel must cover at least draw, summon, phases, effects/chains, life points, and win/loss outcomes driven by engine state.
 - Offline opponent AI and graphical polish are later milestones; do not claim them complete without runtime evidence.
 
@@ -113,8 +116,10 @@ Do not publish an impression-based overall percentage.
 - 2026-12-27: Merged PR #14 (`0b997cec00a958601573e827bcad548446251b35`) after native bridge and Godot validation passed. Superseded stale PR #16 with fresh-base GDExtension PR #31; superseded PR #28 with #32 and PR #30 with #33 to avoid stale bases. Independent three-profile save QA remains open.
 - 2026-12-27: Merged PR #35 to scope progress-report workflow concurrency per PR/ref, preventing unrelated PRs from cancelling each other's report checks. Closed PR #32 after its path-only cleanup repeatedly stalled CI; retained the functional-flow coverage verified by PR #33 instead.
 - 2026-12-27: Merged PR #33 (`0fd28d4a630387d7b01c8fc6174b73fc41dfcbb7`) after Godot 4.8 tests, absent/valid/corrupt save CI profiles, Windows export, and Pally's 12/12 independent QA all passed.
-- 2026-12-27: Merged PR #36 (`e5c3134862aada737eade8f71328a1639dcb4bcd`) after pinned core/bridge/card data/scripts/godot-cpp builds, GDExtension build/load, wrapper validation, and real in-Godot duel proof with a winner passed. Linux-only scope.\n- 2026-12-27: Replaced the uncompleted Claude content-architecture assignment with PR #38 (merged), then merged PR #39 (Godot ContentRegistry) and PR #41 (Crash Town prototype content migration and legacy quest-ID save compatibility). Issue #27 closed as completed. All Godot 4.8 checks and Windows demo export passed.
+- 2026-12-27: Merged PR #36 (`e5c3134862aada737eade8f71328a1639dcb4bcd`) after pinned core/bridge/card data/scripts/godot-cpp builds, GDExtension build/load, wrapper validation, and real in-Godot duel proof with a winner passed. Linux-only scope.
+- 2026-12-27: Replaced the uncompleted Claude content-architecture assignment with PR #38 (merged), then merged PR #39 (Godot ContentRegistry) and PR #41 (Crash Town prototype content migration and legacy quest-ID save compatibility). Issue #27 closed as completed. All Godot 4.8 checks and Windows demo export passed.
 - 2026-12-27: Recorded merged mouse-input fix (#17), offline save foundation (#20), legacy card pool (#18), and legacy deck library (#23).
+- 2026-12-28: Merged PR #59 after seven CI workflows passed; refreshed and merged the garage sign orientation fix as PR #60 after Godot validation, workflow lint, progress report, and Team Room checks passed.
 - 2026-12-27: Approved owner vision: Expanded fidelity, Hybrid world, Hybrid duel presentation with full OCG target, PC first.
 - 2026-12-27: Added first complete playable milestone and active gates for PRs #22, #24, #14, and #16. Overall numeric completion remains withheld pending an approved weighted task inventory.
 - 2026-12-27: Approved vision/roadmap documentation merged via PR #25 after all four checks passed. PR #24 CI and Windows export passed; independent profile QA remains pending. PR #22 Godot validation is stalled at functional exploration tests. PR #16 latest GDExtension workflow failed; #14 review gates remain open.
