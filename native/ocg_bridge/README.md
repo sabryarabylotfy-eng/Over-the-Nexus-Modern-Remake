@@ -1,0 +1,78 @@
+# ocg_bridge — a small C surface over the duel core
+
+This is the layer the game talks to instead of the core's C++ API. It owns the
+duel object, the card lookup, the Lua script loading and the message buffer, and
+exposes five calls: new, free, add_deck, start, process, respond.
+
+The core is [ygopro-core](https://github.com/edo9300/ygopro-core) at
+`e09e644dc833a73aec384355e7d2bc9187c4d329`, the revision validated on both
+Linux and Windows (ABI 11.0, all entry points present, `ocgcore.dll` built by
+the project's own premake scripts on `windows-2022`).
+
+## Why this exists
+
+Calling the core directly from GDScript is impossible and calling it from a
+GDExtension class directly spreads the same five hard-won details through every
+caller. This file is where they live once.
+
+## Build
+
+```
+make OCG_DIR=/path/to/ygopro-core OCG_LIB=/path/to/lib
+```
+
+Produces `libocgbridge.so` and a `test_bridge` that plays complete duels with
+real cards and real scripts. The test reads `OCG_CARDS_BIN` (default
+`/tmp/cards/cards.bin`) and `OCG_SCRIPTS_DIR` (default
+`/tmp/scripts/CardScripts-master`).
+
+## The five things that will cost you a day if you rediscover them
+
+1. **The core does not load `utility.lua` itself.** Without it every card script
+   dies at `local s,id=GetID()` with *attempt to index a nil value*, and the card
+   silently has no effect. `ocg_duel_new` loads `constant.lua` and `utility.lua`
+   through `OCG_LoadScript` before anything else, and refuses to create the duel
+   if either is missing.
+2. **`OCG_NewCardInfo.duelist` is the original owner inside the team, not the
+   team.** Setting it to the team index for team 1 puts the cards in a slot that
+   does not exist and the duel ends instantly on a deck-out. It must be 0.
+3. **Message offsets count from the type byte.** `m[0]` is the message type;
+   the player id of a prompt is `m[1]`. Reading `m[0]` as the player silently
+   gives you garbage counts.
+4. **Card-selection responses are not a bare count.** The shape is
+   `int32 type, uint32 count, uint32 indices...` where type 0 means uint32
+   indices, -1 means cancel. A bare count as the first int32 is rejected and the
+   core answers `MSG_RETRY` forever, with no other symptom.
+5. **`MSG_SELECT_PLACE` wants three bytes per place** — player, location,
+   sequence — not two. Zone 0x04 is a monster zone, 0x08 a spell/trap zone.
+
+Also useful: the script reader must load the script itself through
+`OCG_LoadScript` and return its result. Returning a length without loading
+leaves an empty card table behind and `initial_effect` is never a function.
+
+## Prompt layout reference (verified against the source, not guessed)
+
+| message | body after the type byte |
+| --- | --- |
+| SELECT_IDLECMD | player; five lists with entry sizes 10, 10, 7, 10, 10; chains 18 each; then to_bp, to_ep, can_shuffle bytes |
+| SELECT_BATTLECMD | player; chains 18 each; attackable 11 each; then to_m2, to_ep bytes |
+| SELECT_CARD / SELECT_TRIBUTE | player, cancelable, min, max, count; entries 14 (card) / 11 (tribute) |
+| SELECT_CHAIN | player, spe_count, forced, two hint words, count; entries 14 |
+| SELECT_PLACE | player, count, flag word |
+| SELECT_POSITION | player, code, positions byte |
+
+## Proof
+
+Twelve seeds, real card database (14,808 cards) and 13,600 Project Ignis
+scripts: every duel reached a winner, 13 to 28 turns, 6 to 19 activations, 11 to
+22 attacks, zero unrecovered states. The only script misses are the expected
+ones: `c0.lua` (the temp card), the vanilla monsters in the deck that have no
+script, and `proc_unofficial.lua`.
+
+## Wrapping it as a GDExtension
+
+The extension class is a thin shell: hold an `ocg_duel *`, expose `start`,
+`process` (returning `PackedByteArray`), `respond(PackedByteArray)` and a
+`card_lookup` callback that reads from the project's own card catalog. The card
+catalog in `scripts/` already owns identity and provenance, so the lookup should
+be fed from there rather than from a second copy of the database.
