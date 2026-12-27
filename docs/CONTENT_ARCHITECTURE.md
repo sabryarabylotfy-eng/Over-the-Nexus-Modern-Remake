@@ -34,8 +34,8 @@ A content class is metadata, not a substitute for story review. Unknown or unver
 A content package is one UTF-8 JSON object:
 - `schema_version`: integer, initially 1.
 - `areas[]`: world locations and whether they are required for the main story.
-- `npcs[]`: characters anchored to an area and optionally linked to dialogue.
-- `quests[]`: main/side objectives, prerequisites, giver, area, and reward references.
+- `npcs[]`: characters anchored to an area and linked to a dialogue, with an optional quest reference.
+- `quests[]`: main/side title and objective localization keys, prerequisites, giver, area, completion-message keys, and reward references.
 - `rewards[]`: typed reward definitions with stable IDs and localization keys.
 - `dialogues[]`: localization-key-based dialogue graphs.
 - `unlock_edges[]`: directed area links with optional quest prerequisites.
@@ -49,8 +49,8 @@ Records should be split into multiple packages by story chapter/region when the 
 | Record | Owns | Must not own |
 |---|---|---|
 | Area | stable ID, display localization key, canon class, required/start flags | scene logic, quest completion code |
-| NPC | stable ID, area reference, display-name key, optional dialogue reference | hard-coded dialogue branching or quest state |
-| Quest | type, canon class, area, optional giver, prerequisite quest IDs, objective key, reward IDs | UI widgets, scene node paths |
+| NPC | stable ID, area reference, display-name key, required dialogue reference, optional quest reference | hard-coded dialogue branching or quest state |
+| Quest | type, canon class, area, optional giver, prerequisite quest IDs, title/objective keys, optional completion-message keys, reward IDs | UI widgets, scene node paths |
 | Reward | stable ID, reward type, display localization key | direct inventory mutation or scene logic |
 | Dialogue | speaker reference, start node, node IDs, line localization keys, choice targets | direct scene mutations or save writes |
 | Unlock edge | source/destination area IDs and prerequisite quest IDs | teleport implementation or player movement |
