@@ -50,6 +50,45 @@ jobs:
             exit 1
           fi
 
+      - name: Clear isolated default-save fixture
+        run: godot --headless --path . --script res://tests/cleanup_save_fixture.gd
+
+      - name: Functional exploration flow (first-run save absent)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/functional_smoke.gd 2>&1 | tee godot-functional-no-save.log
+          if grep -E '(ERROR|WARNING):' godot-functional-no-save.log; then
+            echo "Godot reported errors or warnings during the no-save functional test."
+            exit 1
+          fi
+
+      - name: Create isolated sentinel default save
+        run: godot --headless --path . --script res://tests/create_save_fixture.gd
+
+      - name: Functional exploration flow (existing save preserved)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/functional_smoke.gd 2>&1 | tee godot-functional-existing-save.log
+          if grep -E '(ERROR|WARNING):' godot-functional-existing-save.log; then
+            echo "Godot reported errors or warnings during the existing-save functional test."
+            exit 1
+          fi
+
+      - name: Remove isolated sentinel default save
+        run: godot --headless --path . --script res://tests/cleanup_save_fixture.gd
+
+      - name: Offline save system tests
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/save_manager_smoke.gd 2>&1 | tee godot-save-test.log
+          if grep -E '(ERROR|WARNING):' godot-save-test.log; then
+            echo "Godot reported errors or warnings during save system tests."
+            exit 1
+          fi
+
       - name: Duel presentation prototype tests
         shell: bash
         run: |
