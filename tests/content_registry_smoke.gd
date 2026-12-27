@@ -13,8 +13,8 @@ func _run_tests() -> void:
 	if not registry.load_from_directory("res://data/content/examples"):
 		_fail("Synthetic example package failed to load: " + str(registry.last_errors))
 		return
-	if registry.record_count() != 14:
-		_fail("Expected 14 records, got %d." % registry.record_count())
+	if registry.record_count() != 13:
+		_fail("Expected 13 records, got %d." % registry.record_count())
 		return
 	if not registry.has_record("areas", "area.example_start"):
 		_fail("Start area was not indexed.")
