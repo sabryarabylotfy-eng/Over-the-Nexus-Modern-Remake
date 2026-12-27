@@ -48,7 +48,9 @@
       "giver_npc_id": "npc.example_mechanic",
       "objective_key": "quest.example_find_garage.objective",
       "prerequisite_quest_ids": [],
-      "reward_ids": ["reward.example_story_token"]
+      "reward_ids": [
+        "reward.example_story_token"
+      ]
     },
     {
       "id": "quest.example_optional_trial",
@@ -57,8 +59,12 @@
       "area_id": "area.example_optional_arena",
       "giver_npc_id": null,
       "objective_key": "quest.example_optional_trial.objective",
-      "prerequisite_quest_ids": ["quest.example_find_garage"],
-      "reward_ids": ["reward.example_cosmetic"]
+      "prerequisite_quest_ids": [
+        "quest.example_find_garage"
+      ],
+      "reward_ids": [
+        "reward.example_cosmetic"
+      ]
     }
   ],
   "dialogues": [
@@ -93,7 +99,9 @@
       "content_class": "original_canon",
       "from_area_id": "area.example_start",
       "to_area_id": "area.example_garage",
-      "prerequisite_quest_ids": ["quest.example_find_garage"]
+      "prerequisite_quest_ids": [
+        "quest.example_find_garage"
+      ]
     },
     {
       "id": "edge.example_start_to_expansion",
@@ -107,7 +115,23 @@
       "content_class": "optional",
       "from_area_id": "area.example_start",
       "to_area_id": "area.example_optional_arena",
-      "prerequisite_quest_ids": ["quest.example_find_garage"]
+      "prerequisite_quest_ids": [
+        "quest.example_find_garage"
+      ]
+    }
+  ],
+  "rewards": [
+    {
+      "id": "reward.example_story_token",
+      "content_class": "original_canon",
+      "reward_type": "story_flag",
+      "label_key": "reward.example_story_token.name"
+    },
+    {
+      "id": "reward.example_cosmetic",
+      "content_class": "optional",
+      "reward_type": "cosmetic",
+      "label_key": "reward.example_cosmetic.name"
     }
   ]
 }
