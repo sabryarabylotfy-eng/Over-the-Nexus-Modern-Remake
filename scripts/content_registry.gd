@@ -1,18 +1,20 @@
 extends Node
 ## Read-only runtime index for validated story-content packages.
-##
-## Authoring validation remains in tools/content_validate.py. This runtime layer
-## loads package JSON deterministically and rejects duplicate IDs or broken
-## references before publishing any records to callers.
+## Runtime validation mirrors tools/content_validate.py and localization is
+## resolved from data/localization/en.json; scenes contain no story prose.
 
 signal content_loaded(record_count: int)
 signal content_load_failed(errors: PackedStringArray)
 
 const CONTENT_DIRECTORY := "res://data/content/runtime"
+const LOCALIZATION_PATH := "res://data/localization/en.json"
 const CONTENT_CLASSES := ["original_canon", "expanded_canon", "optional"]
+const QUEST_TYPES := ["main", "side"]
+const REWARD_TYPES := ["story_flag", "item", "currency", "cosmetic", "deck"]
 const RECORD_KINDS := ["areas", "npcs", "quests", "dialogues", "rewards", "unlock_edges"]
 
 var last_errors: PackedStringArray = []
+var _localization: Dictionary = {}
 var _records: Dictionary = {
 	"areas": {},
 	"npcs": {},
@@ -23,33 +25,43 @@ var _records: Dictionary = {
 }
 
 func _ready() -> void:
-	load_from_directory(CONTENT_DIRECTORY)
+	if not load_from_directory(CONTENT_DIRECTORY):
+		push_error("ContentRegistry failed to load runtime content: " + "; ".join(last_errors))
 
-## Load all JSON packages recursively. Records become visible atomically only
-## after every package has parsed and all cross-package references are valid.
+## Load localization and all JSON packages atomically. Empty or invalid
+## directories fail loudly; previously loaded records remain untouched.
 func load_from_directory(directory_path: String = CONTENT_DIRECTORY) -> bool:
 	last_errors.clear()
-	var root_dir := DirAccess.open(directory_path)
-	if root_dir == null:
+	if not _load_localization(LOCALIZATION_PATH):
+		return _fail(last_errors)
+
+	if DirAccess.open(directory_path) == null:
 		return _fail(PackedStringArray(["Cannot open content directory: %s" % directory_path]))
 
 	var files := PackedStringArray()
 	_collect_json_files(directory_path, files)
 	files.sort()
+	if files.is_empty():
+		return _fail(PackedStringArray(["No content packages found in directory: %s" % directory_path]))
 
 	var staged: Dictionary = {}
 	for kind in RECORD_KINDS:
 		staged[kind] = {}
 
 	for file_path in files:
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(file_path))
+		var file := FileAccess.open(file_path, FileAccess.READ)
+		if file == null:
+			last_errors.append("%s: could not open package" % file_path)
+			continue
+		var parsed: Variant = JSON.parse_string(file.get_as_text())
 		if not parsed is Dictionary:
 			last_errors.append("%s: package root must be an object" % file_path)
 			continue
 		var schema_version: Variant = parsed.get("schema_version")
-		if (typeof(schema_version) != TYPE_INT and typeof(schema_version) != TYPE_FLOAT) or int(schema_version) != 1:
-			last_errors.append("%s: unsupported schema_version" % file_path)
+		if typeof(schema_version) != TYPE_INT or schema_version != 1:
+			last_errors.append("%s: schema_version must be integer 1" % file_path)
 			continue
+
 		for kind in RECORD_KINDS:
 			var values: Variant = parsed.get(kind, [])
 			if not values is Array:
@@ -67,9 +79,11 @@ func load_from_directory(directory_path: String = CONTENT_DIRECTORY) -> bool:
 				if not _valid_id(id):
 					last_errors.append("%s: invalid namespaced id '%s'" % [file_path, id])
 					continue
-				if not CONTENT_CLASSES.has(record.get("content_class")):
+				var content_class: Variant = record.get("content_class")
+				if typeof(content_class) != TYPE_STRING or not CONTENT_CLASSES.has(content_class):
 					last_errors.append("%s: %s has invalid content_class" % [file_path, id])
 					continue
+
 				var already_exists := false
 				for existing_kind in RECORD_KINDS:
 					if staged[existing_kind].has(id):
@@ -91,6 +105,12 @@ func load_from_directory(directory_path: String = CONTENT_DIRECTORY) -> bool:
 		count += _records[kind].size()
 	content_loaded.emit(count)
 	return true
+
+func get_localized_text(localization_key: String) -> String:
+	return String(_localization.get(localization_key, ""))
+
+func has_localization_key(localization_key: String) -> bool:
+	return _localization.has(localization_key)
 
 func get_area(area_id: String) -> Dictionary:
 	return _get_record("areas", area_id)
@@ -126,7 +146,7 @@ func is_unlock_available(edge_id: String, completed_quest_ids: Array) -> bool:
 	if not prerequisites is Array:
 		return false
 	for quest_id in prerequisites:
-		if not completed_quest_ids.has(quest_id):
+		if typeof(quest_id) != TYPE_STRING or not completed_quest_ids.has(quest_id):
 			return false
 	return true
 
@@ -144,6 +164,25 @@ func _get_record(kind: String, record_id: String) -> Dictionary:
 		return {}
 	return _records[kind][record_id].duplicate(true)
 
+func _load_localization(path: String) -> bool:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		last_errors.append("Cannot open localization catalog: %s" % path)
+		return false
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if not parsed is Dictionary or parsed.is_empty():
+		last_errors.append("%s: localization root must be a non-empty object" % path)
+		return false
+	var staged: Dictionary = {}
+	for key in parsed:
+		var value: Variant = parsed[key]
+		if typeof(key) != TYPE_STRING or String(key).is_empty() or typeof(value) != TYPE_STRING or String(value).is_empty():
+			last_errors.append("%s: localization entries require non-empty string keys and values" % path)
+			return false
+		staged[String(key)] = String(value)
+	_localization = staged
+	return true
+
 func _collect_json_files(directory_path: String, output: PackedStringArray) -> void:
 	var directory := DirAccess.open(directory_path)
 	if directory == null:
@@ -160,48 +199,90 @@ func _valid_id(value: String) -> bool:
 		return false
 	return expression.search(value) != null
 
+func _require_localization(owner_id: String, key: Variant, field_name: String) -> void:
+	if typeof(key) != TYPE_STRING or String(key).is_empty():
+		last_errors.append("%s is missing %s" % [owner_id, field_name])
+	elif not _localization.has(String(key)):
+		last_errors.append("%s references missing localization key '%s'" % [owner_id, key])
+
 func _validate_references(staged: Dictionary) -> void:
 	var areas: Dictionary = staged["areas"]
 	var npcs: Dictionary = staged["npcs"]
 	var quests: Dictionary = staged["quests"]
 	var dialogues: Dictionary = staged["dialogues"]
 	var rewards: Dictionary = staged["rewards"]
+	var quest_graph: Dictionary = {}
+	var adjacency: Dictionary = {}
+
+	for area_id in areas:
+		var area: Dictionary = areas[area_id]
+		_require_localization(area_id, area.get("display_name_key"), "display_name_key")
+		for flag in ["is_start_area", "required_for_main_story"]:
+			if area.has(flag) and typeof(area[flag]) != TYPE_BOOL:
+				last_errors.append("%s has invalid boolean %s" % [area_id, flag])
 
 	for npc_id in npcs:
 		var npc: Dictionary = npcs[npc_id]
-		if not areas.has(npc.get("area_id")):
+		var area_id: Variant = npc.get("area_id")
+		if typeof(area_id) != TYPE_STRING or not areas.has(area_id):
 			last_errors.append("%s references a missing area" % npc_id)
+		_require_localization(npc_id, npc.get("display_name_key"), "display_name_key")
 		var dialogue_id: Variant = npc.get("dialogue_id")
-		if dialogue_id != null and not dialogues.has(dialogue_id):
+		if typeof(dialogue_id) != TYPE_STRING or not dialogues.has(dialogue_id):
 			last_errors.append("%s references a missing dialogue" % npc_id)
+		var quest_id: Variant = npc.get("quest_id")
+		if quest_id != null and (typeof(quest_id) != TYPE_STRING or not quests.has(quest_id)):
+			last_errors.append("%s references a missing quest" % npc_id)
+
+	for reward_id in rewards:
+		var reward: Dictionary = rewards[reward_id]
+		var reward_type: Variant = reward.get("reward_type")
+		if typeof(reward_type) != TYPE_STRING or not REWARD_TYPES.has(reward_type):
+			last_errors.append("%s has invalid reward_type" % reward_id)
+		_require_localization(reward_id, reward.get("label_key"), "label_key")
 
 	for quest_id in quests:
 		var quest: Dictionary = quests[quest_id]
-		if not areas.has(quest.get("area_id")):
+		var quest_type: Variant = quest.get("quest_type")
+		if typeof(quest_type) != TYPE_STRING or not QUEST_TYPES.has(quest_type):
+			last_errors.append("%s has invalid quest_type" % quest_id)
+		var area_id: Variant = quest.get("area_id")
+		if typeof(area_id) != TYPE_STRING or not areas.has(area_id):
 			last_errors.append("%s references a missing area" % quest_id)
 		var giver: Variant = quest.get("giver_npc_id")
-		if giver != null and not npcs.has(giver):
+		if giver != null and (typeof(giver) != TYPE_STRING or not npcs.has(giver)):
 			last_errors.append("%s references a missing NPC" % quest_id)
+		_require_localization(quest_id, quest.get("title_key"), "title_key")
+		_require_localization(quest_id, quest.get("objective_key"), "objective_key")
+		for optional_key in ["completion_title_key", "completion_text_key"]:
+			if quest.has(optional_key):
+				_require_localization(quest_id, quest.get(optional_key), optional_key)
+
 		var prerequisites: Variant = quest.get("prerequisite_quest_ids", [])
 		if not prerequisites is Array:
 			last_errors.append("%s has invalid prerequisite list" % quest_id)
-			continue
+			prerequisites = []
+		quest_graph[quest_id] = []
 		for dependency in prerequisites:
-			if not quests.has(dependency):
+			if typeof(dependency) != TYPE_STRING or not quests.has(dependency):
 				last_errors.append("%s references missing quest '%s'" % [quest_id, dependency])
-			elif quest.get("quest_type") == "main" and quests[dependency].get("content_class") == "optional":
+				continue
+			quest_graph[quest_id].append(dependency)
+			if quest_type == "main" and quests[dependency].get("content_class") == "optional":
 				last_errors.append("%s main quest depends on optional quest '%s'" % [quest_id, dependency])
+
 		var reward_ids: Variant = quest.get("reward_ids", [])
 		if not reward_ids is Array:
 			last_errors.append("%s has invalid reward list" % quest_id)
-			continue
+			reward_ids = []
 		for reward_id in reward_ids:
-			if not rewards.has(reward_id):
+			if typeof(reward_id) != TYPE_STRING or not rewards.has(reward_id):
 				last_errors.append("%s references missing reward '%s'" % [quest_id, reward_id])
 
 	for dialogue_id in dialogues:
 		var dialogue: Dictionary = dialogues[dialogue_id]
-		if not npcs.has(dialogue.get("speaker_npc_id")):
+		var speaker: Variant = dialogue.get("speaker_npc_id")
+		if typeof(speaker) != TYPE_STRING or not npcs.has(speaker):
 			last_errors.append("%s references a missing speaker NPC" % dialogue_id)
 		var nodes: Variant = dialogue.get("nodes", [])
 		if not nodes is Array:
@@ -209,39 +290,107 @@ func _validate_references(staged: Dictionary) -> void:
 			continue
 		var node_ids: Dictionary = {}
 		for node in nodes:
-			if not node is Dictionary or typeof(node.get("id")) != TYPE_STRING:
+			if not node is Dictionary or typeof(node.get("id")) != TYPE_STRING or String(node.get("id", "")).is_empty():
 				last_errors.append("%s contains an invalid dialogue node" % dialogue_id)
 				continue
 			var node_id := String(node["id"])
 			if node_ids.has(node_id):
 				last_errors.append("%s contains duplicate node '%s'" % [dialogue_id, node_id])
+				continue
 			node_ids[node_id] = node
-		if not node_ids.has(dialogue.get("start_node_id")):
+		var start_node: Variant = dialogue.get("start_node_id")
+		if typeof(start_node) != TYPE_STRING or not node_ids.has(start_node):
 			last_errors.append("%s has an invalid start node" % dialogue_id)
 		for node_id in node_ids:
 			var node: Dictionary = node_ids[node_id]
+			_require_localization("%s/%s" % [dialogue_id, node_id], node.get("line_key"), "line_key")
 			var next_node_id: Variant = node.get("next_node_id")
-			if next_node_id != null and not node_ids.has(next_node_id):
+			if next_node_id != null and (typeof(next_node_id) != TYPE_STRING or not node_ids.has(next_node_id)):
 				last_errors.append("%s/%s has an invalid next node" % [dialogue_id, node_id])
 			var choices: Variant = node.get("choices", [])
 			if not choices is Array:
 				last_errors.append("%s/%s has invalid choices" % [dialogue_id, node_id])
 				continue
+			var choice_ids: Dictionary = {}
 			for choice in choices:
-				if not choice is Dictionary or not node_ids.has(choice.get("target_node_id")):
+				if not choice is Dictionary:
+					last_errors.append("%s/%s contains a non-object choice" % [dialogue_id, node_id])
+					continue
+				var choice_id: Variant = choice.get("id")
+				if typeof(choice_id) != TYPE_STRING or String(choice_id).is_empty():
+					last_errors.append("%s/%s contains a choice without a string id" % [dialogue_id, node_id])
+				elif choice_ids.has(choice_id):
+					last_errors.append("%s/%s contains duplicate choice id '%s'" % [dialogue_id, node_id, choice_id])
+				else:
+					choice_ids[choice_id] = true
+				var target: Variant = choice.get("target_node_id")
+				if typeof(target) != TYPE_STRING or not node_ids.has(target):
 					last_errors.append("%s/%s has an invalid choice target" % [dialogue_id, node_id])
+				_require_localization("%s/%s" % [dialogue_id, node_id], choice.get("label_key"), "choice label_key")
 
 	for edge_id in staged["unlock_edges"]:
 		var edge: Dictionary = staged["unlock_edges"][edge_id]
-		if not areas.has(edge.get("from_area_id")) or not areas.has(edge.get("to_area_id")):
-			last_errors.append("%s references a missing area" % edge_id)
+		var source_area: Variant = edge.get("from_area_id")
+		var target_area: Variant = edge.get("to_area_id")
+		if typeof(source_area) != TYPE_STRING or not areas.has(source_area):
+			last_errors.append("%s references a missing source area" % edge_id)
+		if typeof(target_area) != TYPE_STRING or not areas.has(target_area):
+			last_errors.append("%s references a missing destination area" % edge_id)
 		var requirements: Variant = edge.get("prerequisite_quest_ids", [])
 		if not requirements is Array:
 			last_errors.append("%s has invalid prerequisite list" % edge_id)
-			continue
+			requirements = []
 		for quest_id in requirements:
-			if not quests.has(quest_id):
+			if typeof(quest_id) != TYPE_STRING or not quests.has(quest_id):
 				last_errors.append("%s references missing quest '%s'" % [edge_id, quest_id])
+		if typeof(target_area) == TYPE_STRING and areas.has(target_area):
+			if areas[target_area].get("required_for_main_story", false) and edge.get("content_class") == "optional":
+				last_errors.append("%s optional edge cannot lead into required story area '%s'" % [edge_id, target_area])
+		if typeof(source_area) == TYPE_STRING and areas.has(source_area) and typeof(target_area) == TYPE_STRING and areas.has(target_area) and edge.get("content_class") != "optional":
+			if not adjacency.has(source_area):
+				adjacency[source_area] = []
+			adjacency[source_area].append(target_area)
+
+	var visiting: Dictionary = {}
+	var visited: Dictionary = {}
+	for quest_id in quests:
+		_visit_quest(quest_id, quest_graph, quests, visiting, visited)
+
+	var start_areas: Array[String] = []
+	var required_areas: Array[String] = []
+	for area_id in areas:
+		if areas[area_id].get("is_start_area", false):
+			start_areas.append(area_id)
+		if areas[area_id].get("required_for_main_story", false):
+			required_areas.append(area_id)
+	if not required_areas.is_empty() and start_areas.is_empty():
+		last_errors.append("required story areas exist but no start area is declared")
+	var reachable: Dictionary = {}
+	var queue: Array = start_areas.duplicate()
+	for area_id in start_areas:
+		reachable[area_id] = true
+	while not queue.is_empty():
+		var current_area := String(queue.pop_front())
+		for next_area in adjacency.get(current_area, []):
+			if not reachable.has(next_area):
+				reachable[next_area] = true
+				queue.append(next_area)
+	for area_id in required_areas:
+		if not reachable.has(area_id):
+			last_errors.append("required story area '%s' is unreachable without optional content" % area_id)
+
+func _visit_quest(quest_id: String, quest_graph: Dictionary, quests: Dictionary, visiting: Dictionary, visited: Dictionary) -> void:
+	if visiting.has(quest_id):
+		last_errors.append("quest prerequisite cycle includes '%s'" % quest_id)
+		return
+	if visited.has(quest_id):
+		return
+	visiting[quest_id] = true
+	for dependency in quest_graph.get(quest_id, []):
+		if quests.has(dependency):
+			_visit_quest(String(dependency), quest_graph, quests, visiting, visited)
+	visiting.erase(quest_id)
+	visited[quest_id] = true
 
 func _fail(errors: PackedStringArray) -> bool:
 	var error_copy := errors.duplicate()
