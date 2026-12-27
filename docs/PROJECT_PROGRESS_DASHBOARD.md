@@ -111,6 +111,7 @@ Do not publish an impression-based overall percentage.
 
 - 2026-12-27: Established five-phase baseline; phase 1 recorded as current.
 - 2026-12-27: Merged PR #14 (`0b997cec00a958601573e827bcad548446251b35`) after native bridge and Godot validation passed. Superseded stale PR #16 with fresh-base GDExtension PR #31; superseded PR #28 with #32 and PR #30 with #33 to avoid stale bases. Independent three-profile save QA remains open.
+- 2026-12-27: Merged PR #35 to scope progress-report workflow concurrency per PR/ref, preventing unrelated PRs from cancelling each other's report checks.
 - 2026-12-27: Recorded merged mouse-input fix (#17), offline save foundation (#20), legacy card pool (#18), and legacy deck library (#23).
 - 2026-12-27: Approved owner vision: Expanded fidelity, Hybrid world, Hybrid duel presentation with full OCG target, PC first.
 - 2026-12-27: Added first complete playable milestone and active gates for PRs #22, #24, #14, and #16. Overall numeric completion remains withheld pending an approved weighted task inventory.
