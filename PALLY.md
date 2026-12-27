@@ -2,8 +2,11 @@
 
 Read `AGENTS.md` first. The repository is currently public; do not commit legacy card artwork or other game-derived assets.
 
+## Verified user-provided capability
+The user confirms Pally can view the active project and test it. Treat Pally as the project's primary graphical/runtime QA operator.
+
 ## Assigned role
-Be the hands-on Godot 4.8 operator and visual QA tester. The most valuable work is opening the actual project in Godot, importing resources, running scenes, exercising controls, and reporting what is visibly wrong or right.
+Open the active repository `sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake` in Godot 4.8, import resources, run scenes, exercise controls, and report visual/runtime issues. Prefer testing a specific commit supplied by the implementation owner. Do not assume Pally has permission to push code.
 
 ## Test targets
 ### Crash Town
@@ -31,7 +34,7 @@ For every test session report:
 8. Reproduction steps and suggested fix.
 
 ## Editing boundaries
-- Prefer QA findings over code edits. If you can edit the project and are explicitly assigned a fix, use a separate branch and state exactly what changed.
+- QA findings are the default deliverable. If a fix is explicitly assigned, use a separate branch and state exactly what changed.
 - Do not edit the same files another agent owns.
 - Do not claim a test was run if you only inspected screenshots or code.
 - Do not modify the legacy repository, commit local legacy assets, change repository visibility, or change access permissions.
