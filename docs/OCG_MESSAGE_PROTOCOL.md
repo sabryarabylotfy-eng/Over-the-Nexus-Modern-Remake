@@ -20,3 +20,14 @@ pinned OCG protocol definitions and covered by dedicated fixtures before the
 player-facing UI sends `OCGDuel.respond()` data. The isolated native
 proof project remains separate from the main game until the extension is
 explicitly built and loaded there.
+
+## Verified menu prompt decoding
+
+`OCGPromptDecoder` decodes only message types 11 (SELECT_IDLECMD) and 10
+(SELECT_BATTLECMD), using the entry widths recorded in the native bridge
+reference and exercised by the isolated duel harness. Each choice entry is
+preserved as opaque bytes; this layer does not invent card identities or legal
+actions. Unknown types, truncated lists, excessive counts, and malformed
+trailing flags are rejected. Other prompt types still require their own
+verified layouts and response encoders before a player-facing controller can
+use them.

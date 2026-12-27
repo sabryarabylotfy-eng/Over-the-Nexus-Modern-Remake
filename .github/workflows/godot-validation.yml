@@ -138,6 +138,20 @@ jobs:
             exit 1
           fi
 
+      - name: OCG prompt decoder tests
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/ocg_prompt_decoder_smoke.gd 2>&1 | tee godot-ocg-prompt-decoder-test.log
+          if grep -E '(ERROR|WARNING):' godot-ocg-prompt-decoder-test.log; then
+            echo "Godot reported errors or warnings during OCG prompt decoder tests."
+            exit 1
+          fi
+          if ! grep -F "OCG PROMPT DECODER TESTS PASSED" godot-ocg-prompt-decoder-test.log; then
+            echo "OCG prompt decoder tests did not reach their success marker."
+            exit 1
+          fi
+
       - name: Card catalog smoke tests
         shell: bash
         run: |
