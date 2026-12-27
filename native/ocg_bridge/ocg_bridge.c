@@ -62,7 +62,6 @@ static int script_reader(void *payload, OCG_Duel duel, const char *name) {
         snprintf(d->last_error, sizeof d->last_error, "script failed to load: %s", name);
         return 0;
     }
-    if (join_path(path, sizeof path, d->scripts_dir, "official") && join_path(path, sizeof path, d->scripts_dir, "")) { /* no-op guard */ }
     {
         char sub[1400];
         if (snprintf(sub, sizeof sub, "%s/official/%s", d->scripts_dir, name) > 0 &&
