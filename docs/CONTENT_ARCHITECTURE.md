@@ -14,7 +14,7 @@ This design does not claim that any illustrative records below are original-game
 The current project already has:
 - `DialogueManager` autoload in `scripts/dialogue_manager.gd`, currently a shared UI that accepts a speaker and an array of plain strings.
 - `QuestManager` autoload in `scripts/quest_manager.gd`, currently tracks one active quest, its title/objective, and completed quest IDs.
-- `NPCInteractable` in `scripts/npc_interactable.gd`, currently owns exported display name and dialogue lines and starts the first quest.
+- `NPCInteractable` in `scripts/npc_interactable.gd`, now references only a stable NPC ID and resolves its name, dialogue, and quest through `ContentRegistry` and the localization catalog.
 - `QuestTrigger` in `scripts/quest_trigger.gd`, currently completes a quest when the player enters its area.
 - `SaveManager` in `scripts/save_manager.gd`, currently persists completed quest IDs only (save schema version 1).
 
@@ -34,8 +34,8 @@ A content class is metadata, not a substitute for story review. Unknown or unver
 A content package is one UTF-8 JSON object:
 - `schema_version`: integer, initially 1.
 - `areas[]`: world locations and whether they are required for the main story.
-- `npcs[]`: characters anchored to an area and optionally linked to dialogue.
-- `quests[]`: main/side objectives, prerequisites, giver, area, and reward references.
+- `npcs[]`: characters anchored to an area and linked to a dialogue, with an optional quest reference.
+- `quests[]`: main/side title and objective localization keys, prerequisites, giver, area, completion-message keys, and reward references.
 - `rewards[]`: typed reward definitions with stable IDs and localization keys.
 - `dialogues[]`: localization-key-based dialogue graphs.
 - `unlock_edges[]`: directed area links with optional quest prerequisites.
@@ -49,15 +49,15 @@ Records should be split into multiple packages by story chapter/region when the 
 | Record | Owns | Must not own |
 |---|---|---|
 | Area | stable ID, display localization key, canon class, required/start flags | scene logic, quest completion code |
-| NPC | stable ID, area reference, display-name key, optional dialogue reference | hard-coded dialogue branching or quest state |
-| Quest | type, canon class, area, optional giver, prerequisite quest IDs, objective key, reward IDs | UI widgets, scene node paths |
+| NPC | stable ID, area reference, display-name key, required dialogue reference, optional quest reference | hard-coded dialogue branching or quest state |
+| Quest | type, canon class, area, optional giver, prerequisite quest IDs, title/objective keys, optional completion-message keys, reward IDs | UI widgets, scene node paths |
 | Reward | stable ID, reward type, display localization key | direct inventory mutation or scene logic |
 | Dialogue | speaker reference, start node, node IDs, line localization keys, choice targets | direct scene mutations or save writes |
 | Unlock edge | source/destination area IDs and prerequisite quest IDs | teleport implementation or player movement |
 
 Runtime responsibilities remain separated:
-1. **Content registry (implemented):** load package files atomically, validate cross-record references, and expose defensive ID lookups plus prerequisite-gated area-edge queries.
-2. **Quest manager (existing, incrementally migrated):** own active/completed quest state, reject content-backed quests until all prerequisites are complete, prevent a second simultaneous active quest, and emit existing completion signals.
+1. **Content registry (implemented):** load package files atomically, require a localization catalog, reject empty/missing packages, validate references, prerequisite cycles, dialogue choice IDs, required-area reachability, and optional-content isolation, and expose defensive ID lookups.
+2. **Quest manager (incrementally migrated):** own active/completed quest state, reject content-backed quests until prerequisites are complete, prevent a second simultaneous active quest, and resolve completion-toast text from quest localization keys.
 3. **Dialogue manager (existing):** render sequential localized lines and close on quest completion; branching choices remain a later migration.
 4. **World/area loader (future):** consume the registry's available edges, then load the target scene. No area-travel system is claimed yet.
 5. **Save manager (existing):** persist stable progression IDs and schema version; the Crash Town migration maps the old garage quest ID to its stable ID while preserving unknown IDs.
@@ -66,7 +66,7 @@ Scenes reference IDs through exported fields or small adapters. They do not embe
 
 ## Dialogue and localization
 
-Store localization keys, not player-facing prose, in content records. Use a translation catalog (Godot `. translation` resources or an equivalent imported table) keyed by stable values such as `dialogue.example_mechanic.greeting`. A dialogue node has one line key and zero or more choices. Each choice has a stable choice ID, a label key, and a target node ID. Conditions/actions should later be represented as typed declarative operations with validation; never store executable GDScript/Lua snippets in JSON.
+Store localization keys, not player-facing prose, in content records. The current offline English catalog is `data/localization/en.json`; `ContentRegistry.get_localized_text()` resolves keys and returns an empty string for missing entries. Runtime and authoring validators reject missing keys. Future languages can add parallel catalogs keyed by the same stable values such as `dialogue.example_mechanic.greeting`. A dialogue node has one line key and zero or more choices. Each choice has a stable choice ID, a label key, and a target node ID. Conditions/actions should later be represented as typed declarative operations with validation; never store executable GDScript/Lua snippets in JSON.
 
 ## Prerequisites, unlocks, and reachability
 
@@ -88,9 +88,9 @@ Keep the current save schema version 1 behavior intact during the design phase. 
 
 ## Validation contract
 
-The authoring validator in `tools/content_validate.py` checks:
-1. JSON/package shape and supported schema version.
-2. Duplicate IDs across all record types.
+The authoring validator in `tools/content_validate.py` checks the same package/reference/localization contract as the runtime registry:
+1. JSON/package shape and supported schema version and localization catalog.
+2. Duplicate IDs across all record types and missing localization keys.
 3. Missing area, NPC, dialogue, quest, node, and choice references.
 4. Invalid quest prerequisites and cycles in the prerequisite graph.
 5. Dialogue start/choice target validity and duplicate node/choice IDs.
@@ -105,7 +105,7 @@ Validation runs offline with Python's standard library. It is an authoring/build
 1. **Architecture and authoring validation (PR #38):** complete; synthetic packages, offline validator, and automated tests are merged.
 2. **Registry adapter (PR #39):** complete; read-only Godot registry, defensive lookups, and runtime smoke tests are merged.
 3. **Crash Town data migration (PR #41):** complete for the existing prototype NPC, sequential dialogue, and garage side quest; old-save ID compatibility is tested.
-4. **Area graph and quest prerequisites:** in progress; content-backed quest start now checks prerequisites and prevents concurrent active quests. World transition/area loading and end-to-end optional-path tests remain open.
+4. **Area graph and quest prerequisites:** runtime and authoring validators now share cycle, required-area reachability, optional-edge isolation, and choice-ID checks. Content-backed quest start checks prerequisites and prevents concurrent active quests. World transition/area loading and player-facing unlock UI remain open.
 5. **Progression/save migration:** add only the state required by implemented gameplay, with versioned migration tests and old-save fixtures.
 6. **Content expansion:** add verified original areas/story first, then explicitly approved expanded and optional packages.
 
@@ -118,4 +118,5 @@ Validation runs offline with Python's standard library. It is an authoring/build
 - [x] Offline validator and automated tests included.
 - [x] Runtime registry and Crash Town prototype migration are implemented in separate reviewed PRs.
 - [x] Godot 4.8 runtime integration has dedicated registry and functional-flow tests.
+- [x] Runtime content is now source-of-truth for Crash Town NPC names, dialogue lines, quest title/objective, and quest completion text; missing packages/keys fail rather than falling back to script prose.
 - [ ] Area traversal, quest unlock UI, branching dialogue choices, and a complete mission-to-duel loop remain future work.
