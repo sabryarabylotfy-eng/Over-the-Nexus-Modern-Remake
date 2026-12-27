@@ -1,0 +1,91 @@
+import copy
+import json
+import unittest
+import tempfile
+from pathlib import Path
+
+from tools.content_validate import validate_package, validate_path
+
+FIXTURE = Path(__file__).parents[1] / "data/content/examples/crash_town_slice.json"
+
+
+class ContentValidationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.valid = json.loads(FIXTURE.read_text(encoding="utf-8"))
+
+    def test_example_package_is_valid(self):
+        self.assertEqual([], validate_package(self.valid))
+
+    def test_duplicate_ids_are_rejected(self):
+        package = copy.deepcopy(self.valid)
+        package["areas"].append(copy.deepcopy(package["areas"][0]))
+        self.assertTrue(any("duplicate id" in e for e in validate_package(package)))
+
+    def test_missing_references_are_rejected(self):
+        package = copy.deepcopy(self.valid)
+        package["npcs"][0]["area_id"] = "area.missing"
+        self.assertTrue(any("missing area_id" in e for e in validate_package(package)))
+
+    def test_invalid_prerequisite_and_cycle_are_rejected(self):
+        package = copy.deepcopy(self.valid)
+        package["quests"][0]["prerequisite_quest_ids"] = ["quest.missing"]
+        package["quests"][1]["prerequisite_quest_ids"] = ["quest.example_optional_trial"]
+        errors = validate_package(package)
+        self.assertTrue(any("missing prerequisite" in e for e in errors))
+        self.assertTrue(any("cycle" in e for e in errors))
+
+    def test_required_area_must_be_reachable_without_optional_edges(self):
+        package = copy.deepcopy(self.valid)
+        package["unlock_edges"] = [
+            e for e in package["unlock_edges"]
+            if e["to_area_id"] != "area.example_garage"
+        ]
+        self.assertTrue(any("unreachable" in e for e in validate_package(package)))
+
+    def test_optional_content_cannot_block_main_story(self):
+        package = copy.deepcopy(self.valid)
+        package["quests"][0]["prerequisite_quest_ids"] = ["quest.example_optional_trial"]
+        package["unlock_edges"][0]["content_class"] = "optional"
+        errors = validate_package(package)
+        self.assertTrue(any("main quest depends on optional" in e for e in errors))
+        self.assertTrue(any("optional edge cannot lead into required" in e for e in errors))
+
+    def test_missing_reward_reference_is_rejected(self):
+        package = copy.deepcopy(self.valid)
+        package["quests"][0]["reward_ids"] = ["reward.missing"]
+        self.assertTrue(any("missing reward_id" in e for e in validate_package(package)))
+
+    def test_malformed_reference_types_are_reported_not_crashed(self):
+        package = copy.deepcopy(self.valid)
+        package["npcs"][0]["area_id"] = []
+        package["quests"][0]["quest_type"] = []
+        package["unlock_edges"][0]["to_area_id"] = {}
+        errors = validate_package(package)
+        self.assertTrue(any("missing area_id" in e for e in errors))
+        self.assertTrue(any("quest_type" in e for e in errors))
+        self.assertTrue(any("missing to_area_id" in e for e in errors))
+
+    def test_cross_file_references_are_resolved_as_one_content_library(self):
+        package = copy.deepcopy(self.valid)
+        areas = package.pop("areas")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "areas.json").write_text(
+                json.dumps({"schema_version": 1, "areas": areas}),
+                encoding="utf-8",
+            )
+            (root / "story.json").write_text(
+                json.dumps(package),
+                encoding="utf-8",
+            )
+            self.assertEqual([], validate_path(root))
+
+    def test_dialogue_targets_must_exist(self):
+        package = copy.deepcopy(self.valid)
+        package["dialogues"][0]["nodes"][0]["choices"][0]["target_node_id"] = "missing"
+        self.assertTrue(any("choice target" in e for e in validate_package(package)))
+
+
+if __name__ == "__main__":
+    unittest.main()
