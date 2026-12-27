@@ -2,9 +2,9 @@ name: Godot validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, chatgpt/isolate-functional-save-tests]
   pull_request:
-    branches: [main]
+    branches: [main, chatgpt/offline-save-foundation]
   workflow_dispatch:
 
 permissions:
