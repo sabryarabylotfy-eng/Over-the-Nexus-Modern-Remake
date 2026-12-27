@@ -123,6 +123,17 @@ jobs:
             exit 1
           fi
 
+
+      - name: Content registry runtime tests
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/content_registry_smoke.gd 2>&1 | tee godot-content-registry-test.log
+          if grep -E '(ERROR|WARNING):' godot-content-registry-test.log; then
+            echo "Godot reported errors or warnings during content registry tests."
+            exit 1
+          fi
+
       - name: Mouse input routing tests
         shell: bash
         run: |
