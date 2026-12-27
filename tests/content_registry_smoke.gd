@@ -88,6 +88,11 @@ func _run_tests() -> void:
 	if not _assert_package_rejected(registry, optional_main_path, "optional_required_edge", "optional edge cannot lead into required story area", expected_count):
 		return
 
+	var optional_edge_prerequisite := _load_example_package()
+	optional_edge_prerequisite["unlock_edges"][0]["prerequisite_quest_ids"] = ["quest.example_optional_trial"]
+	if not _assert_package_rejected(registry, optional_edge_prerequisite, "optional_edge_prerequisite", "required story edge depends on optional quest", expected_count):
+		return
+
 	var missing_translation := _load_example_package()
 	missing_translation["areas"][0]["display_name_key"] = "missing.localization.key"
 	if not _assert_package_rejected(registry, missing_translation, "missing_translation", "missing localization key", expected_count):
