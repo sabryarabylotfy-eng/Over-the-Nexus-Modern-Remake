@@ -79,6 +79,30 @@ jobs:
       - name: Remove isolated sentinel default save
         run: godot --headless --path . --script res://tests/cleanup_save_fixture.gd
 
+      - name: Create isolated corrupt default save
+        run: godot --headless --path . --script res://tests/create_corrupt_save_fixture.gd
+
+      - name: Functional exploration flow (corrupt save preserved)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/functional_smoke.gd 2>&1 | tee godot-functional-corrupt-save.log
+          if ! grep -F "Unsupported save schema version." godot-functional-corrupt-save.log; then
+            echo "Expected corrupt-save warning was not observed."
+            exit 1
+          fi
+          if grep -E 'ERROR:' godot-functional-corrupt-save.log; then
+            echo "Godot reported an error during the corrupt-save functional test."
+            exit 1
+          fi
+          if ! grep -F "FUNCTIONAL TESTS PASSED:" godot-functional-corrupt-save.log; then
+            echo "Functional test did not confirm corrupt-save preservation."
+            exit 1
+          fi
+
+      - name: Remove isolated corrupt default save
+        run: godot --headless --path . --script res://tests/cleanup_save_fixture.gd
+
       - name: Offline save system tests
         shell: bash
         run: |
