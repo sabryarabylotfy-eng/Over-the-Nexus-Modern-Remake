@@ -127,11 +127,19 @@ jobs:
           set -uo pipefail
           GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
           PROJECT=native/ocg_gdextension/project
+          EXT="$PROJECT/bin/libocgduel.so"
 
-          # Godot 4.8 segfaults at the end of an import pass whenever a
-          # GDExtension class is registered, so no import is run here. The only
-          # thing the import produced that these checks need is the extension
-          # list, and that file is written directly instead.
+          test -s "$EXT"
+          echo "=== extension dependency resolution ==="
+          ldd "$EXT"
+          if ldd "$EXT" | grep -q "not found"; then
+            echo "GDExtension has unresolved shared-library dependencies."
+            exit 1
+          fi
+
+          # Godot 4.8's import pass aborts in this Linux CI environment after
+          # GDExtension registration. Recreate only the generated extension
+          # registry file; the subsequent script runs still load the real .so.
           rm -rf "$PROJECT/.godot"
           mkdir -p "$PROJECT/.godot"
           printf 'res://ocgduel.gdextension\n' > "$PROJECT/.godot/extension_list.cfg"
@@ -139,10 +147,10 @@ jobs:
           cat "$PROJECT/.godot/extension_list.cfg"
 
           set +e
-          "$GODOT" --headless --path "$PROJECT" --script test_validation.gd
+          "$GODOT" --headless --path "$PROJECT" --verbose --script test_validation.gd
           VALIDATION_EXIT=$?
           echo "TEST_VALIDATION EXIT=$VALIDATION_EXIT"
-          "$GODOT" --headless --path "$PROJECT" --script test_duel.gd
+          "$GODOT" --headless --path "$PROJECT" --verbose --script test_duel.gd
           DUEL_EXIT=$?
           echo "TEST_DUEL EXIT=$DUEL_EXIT"
           set -e
@@ -150,7 +158,6 @@ jobs:
           if [ "$VALIDATION_EXIT" -ne 0 ] || [ "$DUEL_EXIT" -ne 0 ]; then
             exit 1
           fi
-
       - name: Diagnose extension import crash
         if: failure()
         run: |

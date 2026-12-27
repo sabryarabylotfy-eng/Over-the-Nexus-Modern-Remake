@@ -19,8 +19,14 @@ func _init() -> void:
         quit(1)
         return
     var deck := PackedInt32Array(DECK)
-    duel.add_deck(0, deck)
-    duel.add_deck(1, deck)
+    if not duel.add_deck(0, deck):
+        print("player 0 deck rejected: ", duel.last_error())
+        quit(1)
+        return
+    if not duel.add_deck(1, deck):
+        print("player 1 deck rejected: ", duel.last_error())
+        quit(1)
+        return
     duel.start()
 
     var msgs := 0

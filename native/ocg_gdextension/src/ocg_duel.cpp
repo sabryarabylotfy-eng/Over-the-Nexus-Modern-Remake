@@ -165,7 +165,7 @@ PackedByteArray OCGDuel::process() {
            uses it to stop processing after a failed runtime card lookup.
            Preserve that diagnostic for GDScript instead of hiding it. */
         const char *native_error = ocg_duel_last_error(duel);
-        if (native_error && native_error[0] != '\\0') {
+        if (native_error && native_error[0] != '\0') {
             err = String(native_error);
         }
     }
