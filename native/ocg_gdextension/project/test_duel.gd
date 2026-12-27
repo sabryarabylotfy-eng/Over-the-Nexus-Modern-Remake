@@ -1,0 +1,203 @@
+extends SceneTree
+
+const DECK := [46986414,46986414,46986414,46986414,46986414, 55144522,55144522,55144522, 83764718,83764718, 26202165,26202165,26202165, 54652250,54652250, 89631139,89631139,89631139,89631139,89631139, 46986414,46986414,46986414,46986414,46986414, 55144522,55144522, 26202165,26202165,26202165, 54652250,54652250,54652250, 89631139,89631139,89631139, 46986414,46986414,46986414, 55144522,55144522,55144522]
+
+func u32(b: PackedByteArray, o: int) -> int:
+    return b.decode_u32(o)
+
+func i32v(v: int) -> PackedByteArray:
+    var b := PackedByteArray()
+    b.resize(4)
+    b.encode_s32(0, v)
+    return b
+
+func _init() -> void:
+    var duel := OCGDuel.new()
+    var ok := duel.open(11, ProjectSettings.globalize_path("res://scripts"), ProjectSettings.globalize_path("res://cards.bin"))
+    if not ok:
+        print("open failed: ", duel.last_error())
+        quit(1)
+        return
+    var deck := PackedInt32Array(DECK)
+    duel.add_deck(0, deck)
+    duel.add_deck(1, deck)
+    duel.start()
+
+    var msgs := 0
+    var acts := 0
+    var summons := 0
+    var attacks := 0
+    var ended := false
+    var force_ep := false
+    var last_prompt := 0
+    var winner := -1
+    var reason := -1
+
+    for step in range(200000):
+        if ended:
+            break
+        var buf: PackedByteArray = duel.process()
+        if buf.size() == 0:
+            var process_error := duel.last_error()
+            if not process_error.is_empty():
+                push_error("duel process failed: " + process_error)
+                quit(3)
+                return
+            continue
+        var off := 0
+        while off + 4 <= buf.size():
+            var ml := u32(buf, off)
+            off += 4
+            if ml == 0 or off + ml > buf.size():
+                break
+            var t := buf[off]
+            msgs += 1
+            if t == 5:
+                ended = true
+                winner = buf[off + 1]
+                reason = buf[off + 2]
+            elif t == 1:
+                force_ep = true
+                if last_prompt == 11:
+                    duel.respond(i32v(7))
+                elif last_prompt == 10:
+                    duel.respond(i32v(3))
+                elif last_prompt == 16:
+                    duel.respond(i32v(-1))
+                elif last_prompt == 15 or last_prompt == 20:
+                    var r0 := PackedByteArray(); r0.resize(8); r0.encode_s32(0,0); r0.encode_s32(4,0); duel.respond(r0)
+            elif t == 11:
+                last_prompt = t
+                var o := 2
+                var cnt := [0,0,0,0,0]
+                for k in range(5):
+                    cnt[k] = u32(buf, off + o)
+                    o += 4 + cnt[k] * (7 if k == 2 else 10)
+                var act := u32(buf, off + o)
+                o += 4 + act * 18
+                var to_bp := buf[off + o] if off + o < buf.size() else 0
+                var v := 7
+                if force_ep:
+                    v = 7
+                    force_ep = false
+                elif act > 0:
+                    v = 5
+                    acts += 1
+                elif cnt[0] > 0:
+                    v = 0
+                    summons += 1
+                elif cnt[4] > 0:
+                    v = 4
+                elif cnt[2] > 0:
+                    v = 3
+                elif to_bp == 1:
+                    v = 6
+                duel.respond(i32v(v))
+            elif t == 10:
+                last_prompt = t
+                var o2 := 2
+                var act2 := u32(buf, off + o2)
+                o2 += 4 + act2 * 18
+                var atk := u32(buf, off + o2) if off + o2 < buf.size() else 0
+                var v2 := 3
+                if force_ep:
+                    v2 = 3
+                    force_ep = false
+                elif act2 > 0:
+                    v2 = 5
+                elif atk > 0:
+                    v2 = 1
+                    attacks += 1
+                duel.respond(i32v(v2))
+            elif t == 15 or t == 20:
+                last_prompt = t
+                var mn := u32(buf, off + 3)
+                var mx := u32(buf, off + 7)
+                var cntc := u32(buf, off + 11)
+                var k2 := mn if mn > 0 else (1 if mx > 0 else 0)
+                if k2 > cntc:
+                    k2 = cntc
+                var r := PackedByteArray()
+                r.resize(8 + 4 * k2)
+                r.encode_s32(0, 0)
+                r.encode_s32(4, k2)
+                for i in range(k2):
+                    r.encode_s32(8 + 4 * i, i)
+                duel.respond(r)
+            elif t == 16:
+                last_prompt = t
+                var forced := buf[off + 3]
+                var c := u32(buf, off + 12)
+                duel.respond(i32v(0 if (forced == 1 and c > 0) else -1))
+            elif t == 18:
+                var pl := buf[off + 1]
+                var cntp := buf[off + 2]
+                var flag := u32(buf, off + 3)
+                var r2 := PackedByteArray()
+                for k3 in range(cntp):
+                    var found := false
+                    for sq in range(8):
+                        var bit := (1 << sq) << 8
+                        if (flag & bit) == 0:
+                            r2.append(pl); r2.append(8); r2.append(sq)
+                            flag |= bit
+                            found = true
+                            break
+                    if not found:
+                        for sq2 in range(7):
+                            var bit2 := 1 << sq2
+                            if (flag & bit2) == 0:
+                                r2.append(pl); r2.append(4); r2.append(sq2)
+                                flag |= bit2
+                                break
+                duel.respond(r2)
+            elif t == 19:
+                var positions := buf[off + 6]
+                var v3 := 1
+                if positions & 1:
+                    v3 = 1
+                elif positions & 4:
+                    v3 = 4
+                elif positions & 8:
+                    v3 = 8
+                else:
+                    v3 = 2
+                duel.respond(i32v(v3))
+            elif t == 13 or t == 12:
+                duel.respond(i32v(0))
+            elif t == 14:
+                var r3 := PackedByteArray(); r3.append(0); duel.respond(r3)
+            elif t == 23:
+                var nmust := u32(buf, off + 15)
+                var o3 := 19 + nmust * 14
+                var nsel := u32(buf, off + o3)
+                var k4 := 1 if nsel > 0 else 0
+                var r4 := PackedByteArray(); r4.resize(8 + 4 * k4)
+                r4.encode_s32(0, 0); r4.encode_s32(4, k4)
+                if k4 == 1:
+                    r4.encode_s32(8, 0)
+                duel.respond(r4)
+            elif t == 25:
+                var c4 := u32(buf, off + 2)
+                var r5 := PackedByteArray(); r5.resize(4 * c4)
+                for i2 in range(c4):
+                    r5.encode_s32(4 * i2, i2)
+                duel.respond(r5)
+            elif t == 22:
+                var r6 := PackedByteArray(); r6.resize(16)
+                r6.encode_s32(0,0); r6.encode_s32(4,1); r6.encode_s32(8,0); r6.encode_s32(12,0)
+                duel.respond(r6)
+            elif t == 140 or t == 141:
+                var r7 := PackedByteArray(); r7.resize(8)
+                r7.encode_s32(0,1); r7.encode_s32(4,1)
+                duel.respond(r7)
+            elif t == 142 or t == 143:
+                duel.respond(i32v(0))
+            off += ml
+
+    print("messages=%d activations=%d summons=%d attacks=%d script_misses=%d" % [msgs, acts, summons, attacks, duel.script_misses()])
+    if ended:
+        print("WIN player=%d reason=%d" % [winner, reason])
+    else:
+        print("no winner")
+    quit(0 if ended else 2)
