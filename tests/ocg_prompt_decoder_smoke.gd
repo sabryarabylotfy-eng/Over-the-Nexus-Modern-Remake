@@ -65,6 +65,12 @@ func _run() -> void:
 	invalid_idle_flags.append_array(PackedByteArray([2, 0, 1]))
 	var invalid_flags: Dictionary = decoder.decode({"type": 11, "body": invalid_idle_flags})
 	_expect(not invalid_flags.get("ok", true), "non-binary idle flags are rejected")
+	var invalid_battle_flags := PackedByteArray([0])
+	_append_entries(invalid_battle_flags, 19, 0)
+	_append_entries(invalid_battle_flags, 8, 0)
+	invalid_battle_flags.append_array(PackedByteArray([0, 2]))
+	var invalid_battle: Dictionary = decoder.decode({"type": 10, "body": invalid_battle_flags})
+	_expect(not invalid_battle.get("ok", true), "non-binary battle flags are rejected")
 
 	if failures == 0:
 		print("OCG PROMPT DECODER TESTS PASSED")
