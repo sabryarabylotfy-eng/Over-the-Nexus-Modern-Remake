@@ -58,7 +58,7 @@ func load_from_directory(directory_path: String = CONTENT_DIRECTORY) -> bool:
 			last_errors.append("%s: package root must be an object" % file_path)
 			continue
 		var schema_version: Variant = parsed.get("schema_version")
-		if typeof(schema_version) != TYPE_INT or schema_version != 1:
+		if typeof(schema_version) not in [TYPE_INT, TYPE_FLOAT] or float(schema_version) != 1.0:
 			last_errors.append("%s: schema_version must be integer 1" % file_path)
 			continue
 
