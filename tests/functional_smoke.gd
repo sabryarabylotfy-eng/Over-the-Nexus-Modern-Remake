@@ -77,11 +77,14 @@ func _run_tests() -> void:
 		return
 	var npc_data: Dictionary = content_registry.get_npc("npc.crash_town_resident")
 	var dialogue_data: Dictionary = content_registry.get_dialogue(String(npc_data.get("dialogue_id", "")))
-	var first_node: Dictionary = dialogue_data.get("nodes", [])[0]
+	var dialogue_nodes: Array = dialogue_data.get("nodes", [])
+	var first_node: Dictionary = dialogue_nodes[0]
+	var second_node: Dictionary = dialogue_nodes[1]
 	var expected_first_line: String = content_registry.get_localized_text(String(first_node.get("line_key", "")))
+	var expected_second_line: String = content_registry.get_localized_text(String(second_node.get("line_key", "")))
 	var name_tag := npc.get_node("NameTag") as Label3D
-	if dialogue_manager._lines.size() != 2 or dialogue_manager._lines[0] != expected_first_line:
-		_fail("NPC dialogue did not match the localized content record.")
+	if dialogue_manager._lines.size() != 2 or dialogue_manager._lines[0] != expected_first_line or dialogue_manager._lines[1] != expected_second_line:
+		_fail("NPC dialogue did not match both localized content nodes.")
 		return
 	if dialogue_manager._speaker_label.text != content_registry.get_localized_text(String(npc_data.get("display_name_key", ""))):
 		_fail("NPC speaker name did not come from the localization catalog.")
@@ -91,6 +94,9 @@ func _run_tests() -> void:
 		return
 	if quest_manager.active_quest_title != content_registry.get_localized_text("quest.find_the_garage.title"):
 		_fail("Quest title was not resolved from content data.")
+		return
+	if quest_manager.active_objective != content_registry.get_localized_text("quest.find_the_garage.objective"):
+		_fail("Quest objective was not resolved from content data.")
 		return
 
 	for i in range(2):
