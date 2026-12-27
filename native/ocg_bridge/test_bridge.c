@@ -60,7 +60,10 @@ int main(int argc, char **argv) {
     for (int step = 0; step < 200000 && !ended; step++) {
         uint32_t len = 0;
         const uint8_t *buf = ocg_duel_process(d, &len);
-        if (!buf || !len) continue;
+        if (!buf || !len) {
+            if (ocg_duel_last_error(d)[0]) break;
+            continue;
+        }
         uint32_t off = 0;
         while (off + 4 <= len) {
             uint32_t ml = rd32(buf, off); off += 4;
