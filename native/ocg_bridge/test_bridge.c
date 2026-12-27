@@ -81,7 +81,7 @@ int main(int argc, char **argv) {
             else if (t == MSG_SELECT_IDLECMD) {
                 last_prompt = t; uint32_t o = 2, cnt[5];
                 for (int k = 0; k < 5; k++) { cnt[k] = rd32(m, o); o += 4 + cnt[k] * ((k == 2) ? 7u : 10u); }
-                uint32_t act = rd32(m, o); o += 4 + act * 18u;
+                uint32_t act = rd32(m, o); o += 4 + act * 19u;
                 uint8_t to_bp = (o < ml) ? m[o] : 0; uint32_t v;
                 if (force_ep) { v = 7u; force_ep = 0; }
                 else if (act > 0) { v = 5u; acts++; }
@@ -94,8 +94,8 @@ int main(int argc, char **argv) {
             }
             else if (t == MSG_SELECT_BATTLECMD) {
                 last_prompt = t; uint32_t o = 2;
-                uint32_t act = rd32(m, o); o += 4 + act * 18u;
-                uint32_t atk = rd32(m, o); o += 4 + atk * 11u;
+                uint32_t act = rd32(m, o); o += 4 + act * 19u;
+                uint32_t atk = rd32(m, o); o += 4 + atk * 8u;
                 uint8_t to_m2 = (o < ml) ? m[o] : 0; uint32_t v;
                 if (force_ep) { v = 3u; force_ep = 0; }
                 else if (act > 0) { v = 5u; }
