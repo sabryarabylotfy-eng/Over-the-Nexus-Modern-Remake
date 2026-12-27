@@ -36,6 +36,17 @@ non-binary or malformed trailing flags are rejected. Other prompt types still re
 verified layouts and response encoders before a player-facing controller can
 use them.
 
+## Verified idle/battle menu response contract
+
+For the same pinned core revision, `field::process(SelectIdleCmd)` and `field::process(SelectBattleCmd)` read `returns.at<int32_t>(0)`. The low 16 bits select the command kind and the high 16 bits carry the selected entry index:
+
+- Idle command kinds 0–5 select an entry from summon, special-summon, reposition, monster-set, spell/trap-set, and activation lists respectively.
+- Idle kinds 6, 7, and 8 request Battle Phase, End Phase, and shuffle; each is accepted only when the corresponding prompt flag permits it.
+- Battle command kinds 0 and 1 select an activation or attack entry.
+- Battle kinds 2 and 3 request Main Phase 2 or End Phase; each is accepted only when its prompt flag permits it.
+
+`OCGDuelSession` packs this as a little-endian signed 32-bit value `kind | (index << 16)`. It checks the decoded prompt kind, list bounds, and phase/end/shuffle flags before returning four response bytes. It does not submit the response automatically; the caller must bind a real user choice to a currently displayed prompt. These menu responses do not cover chain selection, card selection, yes/no, option, place, or other prompt types; those remain unsupported until separately decoded and tested.
+
 ## Process-buffer lifetime
 
 The pinned core revision `e09e644dc833a73aec384355e7d2bc9187c4d329` clears its

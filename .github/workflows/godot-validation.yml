@@ -152,6 +152,20 @@ jobs:
             exit 1
           fi
 
+      - name: OCG duel session adapter tests
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/ocg_duel_session_smoke.gd 2>&1 | tee godot-ocg-duel-session-test.log
+          if grep -E '(ERROR|WARNING):' godot-ocg-duel-session-test.log; then
+            echo "Godot reported errors or warnings during OCG duel session tests."
+            exit 1
+          fi
+          if ! grep -F "OCG DUEL SESSION TESTS PASSED" godot-ocg-duel-session-test.log; then
+            echo "OCG duel session tests did not reach their success marker."
+            exit 1
+          fi
+
       - name: Card catalog smoke tests
         shell: bash
         run: |
