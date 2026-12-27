@@ -146,17 +146,18 @@ jobs:
             echo "Extension library was not produced: $EXT"
           fi
           echo "=== native dependency files ==="
-          find native/ocg_bridge core/bin/release -maxdepth 2 -type f \\( -name '*.so' -o -name '*.so.*' \\) -print
+          find native/ocg_bridge core/bin/release -maxdepth 2 -type f -name '*.so' -print
+          find native/ocg_bridge core/bin/release -maxdepth 2 -type f -name '*.so.*' -print
           echo "=== Godot import under gdb ==="
           if test -x "$GODOT"; then
             ulimit -c unlimited
-            timeout 120s gdb --batch \\
-              -ex "set pagination off" \\
-              -ex run \\
-              -ex "thread apply all bt full" \\
+            timeout 120s gdb --batch \
+              -ex "set pagination off" \
+              -ex run \
+              -ex "thread apply all bt full" \
               --args "$GODOT" --headless --path "$PROJECT" --import
             echo "=== dynamic loader trace (last 300 lines) ==="
-            LD_DEBUG=libs timeout 60s "$GODOT" --headless --path "$PROJECT" --import \\
+            LD_DEBUG=libs timeout 60s "$GODOT" --headless --path "$PROJECT" --import \
               > "$RUNNER_TEMP/godot-loader.log" 2>&1
             tail -n 300 "$RUNNER_TEMP/godot-loader.log"
           else
