@@ -58,16 +58,15 @@ The first major proof of the vision is not a standalone screen or a headless eng
 | Save test path follow-up | PR #22, #28 and #32 closed/superseded. The path-literal cleanup was dropped as nonessential after repeated CI stalls; the underlying functional flow passes on current main in PR #33 | Keep functional smoke coverage green; revisit path cleanup only if it becomes a real maintenance issue |
 | Mouse smoke save isolation | PR #33 merged at `0fd28d4`; Godot 4.8 functional flow, absent-save, valid-sentinel and corrupt-save preservation tests passed; Windows demo export passed; Pally independent QA 12/12 PASS on identical test-file blob | Extend save-isolation coverage when new save features are added |
 | Native bridge | PR #14 merged after all checks passed: pinned data sources and blob hashes, deck preflight/insertion verification, runtime missing-card fail-fast, no-op guard removal, Linux-only scope | Integrate bridge into Godot through PR #31; native bridge itself is now on main |
-| Godot GDExtension | PR #16 and #31 superseded; fresh-base PR #36 ports only the GDExtension layer onto latest main. Build/load, wrapper and in-Godot duel checks are running | Pass Godot 4.8 import, wrapper validation and real in-Godot duel with a winner before merge |
+| Godot GDExtension | PR #36 merged at `e5c3134862aada737eade8f71328a1639dcb4bcd`; the extension layer is on main. On the merged content, run `52162820807` built and loaded the extension, passed wrapper validation, and played a real in-Godot duel with a winner (`messages=1114 activations=12 summons=13 attacks=13 script_misses=4`, `WIN player=0 reason=1`) | CI evidence for the phase-3 exit condition now exists; whether that closes the condition remains the coordinator's call |
 
 ## Active tasks and gates
 
 | Priority | Task | Owner | Status / acceptance gate |
 |---|---|---|---|
 | P0 | Mouse smoke save isolation | ChatGPT implementation; Pally independent QA | Merged via PR #33 at `0fd28d4`. CI covers absent, valid sentinel, corrupt save; Windows export passed. Pally verified 4 profiles × 3 repetitions (12/12 PASS) on identical test-file blob. |
-
 | P0 | PR #14 native bridge | ChatGPT implementation/review | Merged at `0b997cec00a958601573e827bcad548446251b35` after Native bridge, Godot validation, Workflow lint, Team Room and Progress checks all passed. |
-| P0 | PR #36 Godot GDExtension integration | ChatGPT integration; Instinct native QA | Fresh-base replacement for #16/#31 after #33 merged. Require GDExtension build/load, Godot 4.8 validation, wrapper tests and a real in-Godot duel. Current checks are running. |
+| P0 | PR #36 Godot GDExtension integration | ChatGPT integration; Instinct native QA | Merged at `e5c3134862aada737eade8f71328a1639dcb4bcd`, squash of `841e922`. All seven checks passed on that head, including "Build and load the extension" in run `52162820807`. |
 | P1 | Crash Town complete playable loop | Instinct + ChatGPT; Pally QA | Not complete. Define and deliver one end-to-end mission with a real duel and save/restore. |
 | P1 | Duel UI and engine integration | Instinct + ChatGPT | Early groundwork only. Do not label a headless proof or presentation mock as completed in-game dueling. |
 | P2 | Card/deck data tooling and expansion planning | Claude when assigned/available; ChatGPT integration | Foundation merged; next work should connect validated data to game systems, not duplicate the manifest/library. |
