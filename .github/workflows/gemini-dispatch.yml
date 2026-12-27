@@ -1,0 +1,82 @@
+name: 'Gemini dispatch'
+
+# Runs Gemini only when it is called by name: a comment that starts with
+# @gemini-cli on an issue or a pull request. There is deliberately no trigger
+# that fires on its own - opening a pull request does not start a run - because
+# every run is a paid call on the owner's key and he asked for Gemini to answer
+# when mentioned, not to spend money on every pull request.
+#
+# Modelled on Google's dispatch workflow for run-gemini-cli:
+# https://github.com/google-github-actions/run-gemini-cli/blob/main/.github/workflows/gemini-dispatch.yml
+
+on:
+  issue_comment:
+    types: ['created']
+
+# Read-only at the top level. Each job asks for exactly what it needs below.
+permissions:
+  contents: 'read'
+
+defaults:
+  run:
+    shell: 'bash'
+
+concurrency:
+  group: 'gemini-${{ github.event.issue.number }}'
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    # All three must hold: a person wrote it, it starts with @gemini-cli, and
+    # they are the owner, a member or a collaborator. A stranger on a fork pull
+    # request has NONE and is ignored.
+    if: |
+      github.event.sender.type == 'User' &&
+      startsWith(github.event.comment.body, '@gemini-cli') &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: 'ubuntu-latest'
+    permissions:
+      contents: 'read'
+      issues: 'write'
+      pull-requests: 'write'
+    outputs:
+      request: '${{ steps.route.outputs.request }}'
+    steps:
+      - name: 'Work out what was asked'
+        id: 'route'
+        env:
+          COMMENT: '${{ github.event.comment.body }}'
+        run: |
+          set -euo pipefail
+          # drop the mention itself and keep the request that follows it
+          request="$(printf '%s' "${COMMENT}" | sed -e 's/^@gemini-cli[[:space:]]*//')"
+          if [ -z "${request}" ]; then
+            request='Say hello and explain briefly what you can be asked to do in this repository.'
+          fi
+          {
+            echo 'request<<GEMINI_REQUEST_END'
+            printf '%s\n' "${request}"
+            echo 'GEMINI_REQUEST_END'
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: 'Acknowledge the request'
+        env:
+          GH_TOKEN: '${{ github.token }}'
+          ISSUE_NUMBER: '${{ github.event.issue.number }}'
+          REPOSITORY: '${{ github.repository }}'
+          ACTOR: '${{ github.actor }}'
+          RUN_URL: '${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}'
+        run: |
+          gh issue comment "${ISSUE_NUMBER}" --repo "${REPOSITORY}" \
+            --body "🤖 Hi @${ACTOR}, I have the request and I am working on it. Progress: ${RUN_URL}"
+
+  invoke:
+    needs: 'dispatch'
+    uses: './.github/workflows/gemini-invoke.yml'
+    permissions:
+      contents: 'read'
+      issues: 'write'
+      pull-requests: 'write'
+    with:
+      request: '${{ needs.dispatch.outputs.request }}'
+    secrets: 'inherit'

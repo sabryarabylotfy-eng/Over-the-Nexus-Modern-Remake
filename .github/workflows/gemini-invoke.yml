@@ -1,0 +1,106 @@
+name: 'Gemini reply'
+
+# Called by gemini-dispatch.yml. Runs Gemini CLI against the request and lets it
+# answer in the issue or pull request thread itself.
+#
+# Modelled on Google's own invoke workflow for run-gemini-cli:
+# https://github.com/google-github-actions/run-gemini-cli/blob/main/.github/workflows/gemini-invoke.yml
+
+on:
+  workflow_call:
+    inputs:
+      request:
+        type: 'string'
+        description: 'What was asked, with the @gemini-cli mention removed'
+        required: true
+
+permissions:
+  contents: 'read'
+
+defaults:
+  run:
+    shell: 'bash'
+
+concurrency:
+  group: 'gemini-invoke-${{ github.event.issue.number }}'
+  cancel-in-progress: false
+
+jobs:
+  invoke:
+    runs-on: 'ubuntu-latest'
+    # contents: read is the hard stop on this job: pushing a commit or merging a
+    # pull request needs contents: write, so Gemini cannot do either. It can only
+    # read the repository and write a comment.
+    permissions:
+      contents: 'read'
+      issues: 'write'
+      pull-requests: 'write'
+    steps:
+      - name: 'Check out the repository'
+        uses: 'actions/checkout@11d5960a326750d5838078e36cf38b85af677262' # v4
+        with:
+          persist-credentials: false
+
+      - name: 'Ask Gemini'
+        uses: 'google-github-actions/run-gemini-cli@f77273f4c914e4bf38440cf36a0369cb64a37489' # v0
+        env:
+          GEMINI_CLI_TRUST_WORKSPACE: 'true'
+          GITHUB_TOKEN: '${{ github.token }}'
+          TITLE: '${{ github.event.issue.title }}'
+          DESCRIPTION: '${{ github.event.issue.body }}'
+          EVENT_NAME: '${{ github.event_name }}'
+          IS_PULL_REQUEST: '${{ !!github.event.issue.pull_request }}'
+          ISSUE_NUMBER: '${{ github.event.issue.number }}'
+          REPOSITORY: '${{ github.repository }}'
+          ADDITIONAL_CONTEXT: '${{ inputs.request }}'
+        with:
+          gemini_api_key: '${{ secrets.GEMINI_API_KEY }}'
+          # The github MCP server image is pinned by digest, not by the v0.27.0
+          # tag: a tag can be moved, a digest cannot. This digest is the
+          # multi-arch index for that tag, so it still resolves per platform.
+          # The owner asked for Helium, and it is the stronger reviewer: a
+          # unified 1M-token context and five thinking levels. From Google's
+          # pricing page: free of charge on the free tier for both input and
+          # output, and $1.50 per million input / $7.50 per million output on the
+          # paid tier - against $0.30 / $2.50 for gemini-3.5-flash-lite. On the
+          # free tier the two cost the same; with billing attached Helium is 5x
+          # on input and 3x on output. Google Search grounding is not available
+          # on the free tier, so a review works from this repository only.
+          # Override with a repository variable GEMINI_MODEL instead of editing
+          # this file.
+          gemini_model: "${{ vars.GEMINI_MODEL || 'gemini-helium' }}"
+          prompt: '/gemini-invoke'
+          settings: |
+            {
+              "model": {
+                "maxSessionTurns": 20
+              },
+              "mcpServers": {
+                "github": {
+                  "command": "docker",
+                  "args": [
+                    "run",
+                    "-i",
+                    "--rm",
+                    "-e",
+                    "GITHUB_PERSONAL_ACCESS_TOKEN",
+                    "ghcr.io/github/github-mcp-server@sha256:a1d43076a36638ee24520fd6e83c3905ae41bc9850179081df1de2ba3a7afae0"
+                  ],
+                  "includeTools": [
+                    "add_issue_comment",
+                    "issue_read",
+                    "pull_request_read",
+                    "get_file_contents",
+                    "get_commit",
+                    "list_commits",
+                    "search_code"
+                  ],
+                  "env": {
+                    "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
+                  }
+                }
+              },
+              "tools": {
+                "core": []
+              }
+            }
