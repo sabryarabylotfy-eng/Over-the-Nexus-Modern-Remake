@@ -24,9 +24,9 @@ func _run() -> void:
 
 	var decoded: Array[Dictionary] = stream.feed(combined)
 	_expect(decoded.size() == 2, "two concatenated frames decode")
-	_expect(decoded.size() == 2 and decoded[0].type == 11, "first message type is preserved")
-	_expect(decoded.size() == 2 and decoded[0].body == PackedByteArray([0, 1, 2]), "first message body is preserved")
-	_expect(decoded.size() == 2 and decoded[1].type == 5, "second message type is preserved")
+	_expect(decoded.size() == 2 and int(decoded[0].get("type", -1)) == 11, "first message type is preserved")
+	_expect(decoded.size() == 2 and decoded[0].get("body", PackedByteArray()) == PackedByteArray([0, 1, 2]), "first message body is preserved")
+	_expect(decoded.size() == 2 and int(decoded[1].get("type", -1)) == 5, "second message type is preserved")
 	_expect(stream.pending_byte_count() == 0, "complete batch leaves no pending bytes")
 
 	stream.reset()
@@ -37,7 +37,7 @@ func _run() -> void:
 	_expect(partial.is_empty(), "incomplete frame is not emitted")
 	_expect(stream.pending_byte_count() == 6, "incomplete bytes are retained")
 	var completed := stream.feed(tail)
-	_expect(completed.size() == 1 and completed[0].type == 19, "frame completes across chunks")
+	_expect(completed.size() == 1 and int(completed[0].get("type", -1)) == 19, "frame completes across chunks")
 	_expect(stream.pending_byte_count() == 0, "completed split frame clears pending bytes")
 
 	stream.reset()
@@ -47,7 +47,7 @@ func _run() -> void:
 	_expect(stream.pending_byte_count() == 0, "invalid frame clears pending bytes")
 
 	stream.reset()
-	var oversized := PackedByteArray([0, 0, 0, 1])
+	var oversized := PackedByteArray([1, 0, 0, 1])
 	var rejected_large := stream.feed(oversized)
 	_expect(rejected_large.is_empty() and not stream.last_error.is_empty(), "oversized frame is rejected")
 
