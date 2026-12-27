@@ -54,3 +54,8 @@
 
 ## Resume instruction
 Read this file first, inspect the latest repository state, and continue from the first unchecked action. Preserve existing progress and work only in the active repository.
+
+
+## Handoff for future conversations
+- Read `docs/PROJECT_HANDOFF.md` first when continuing in a new conversation. It contains the complete project vision, mandatory repository boundary, art-direction correction (current humanoids are temporary and not representative of Yu-Gi-Oh! 5D's), recent changes, CI caveats, and ordered next steps.
+- The current generic primitive humanoid models are explicitly NOT approved final character art. Do not extend this art style as the production target; agree on a 5D's-appropriate visual direction with the user first.
