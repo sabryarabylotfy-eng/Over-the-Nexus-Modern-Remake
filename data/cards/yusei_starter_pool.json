@@ -9,18 +9,18 @@
       "repository": "https://github.com/ProjectIgnis/BabelCDB",
       "database_file": "cards.cdb",
       "commit_candidate": "9dca79decba18fb0cdd1fa036867945b6a5c915e",
-      "commit_validation": "pending",
+      "commit_validation": "validated_for_manifest_passcodes",
       "database_blob_sha": "f6e9430b95bc3efc6fef521c29d6159ca5f18004",
       "database_file_verified_at_revision": true,
-      "database_verification_scope": "CDB file exists at the candidate repository revision; passcode row resolution not yet verified"
+      "database_verification_scope": "CDB Git blob SHA and all ten passcode rows verified by the card-data-validation workflow; this does not claim full card-effect compatibility."
     },
     "scripts": {
       "name": "Project Ignis CardScripts",
       "repository": "https://github.com/ProjectIgnis/CardScripts",
       "commit_candidate": "247f3ba97eb1e163a64d8cb7c45262254b7db6a2",
-      "commit_validation": "pending",
+      "commit_validation": "validated_file_identity",
       "script_files_verified_at_revision": true,
-      "script_file_verification_scope": "Git blob existence and SHA only; not yet loaded/executed by ocgcore"
+      "script_file_verification_scope": "All ten expected official Lua script files and Git blob SHAs verified; this does not claim that every effect path has been exercised in a duel."
     }
   },
   "artwork_policy": "No card artwork is bundled. Resolve artwork only from separately approved/licensed local assets.",
