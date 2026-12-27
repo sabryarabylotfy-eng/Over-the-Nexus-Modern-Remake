@@ -51,7 +51,8 @@ def validate_catalog(
     if not isinstance(legacy, list):
         return ["legacy card pool root must be an array"]
     if cdb_path is not None:
-        database = manifest.get("source_projects", {}).get("database", {})
+        source_projects = manifest.get("source_projects", {})
+        database = source_projects.get("database", {}) if isinstance(source_projects, dict) else {}
         expected_cdb_sha = database.get("database_blob_sha") if isinstance(database, dict) else None
         try:
             actual_cdb_sha = git_blob_sha1(cdb_path.read_bytes())
