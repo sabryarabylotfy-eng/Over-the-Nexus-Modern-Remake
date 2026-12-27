@@ -50,6 +50,16 @@ jobs:
             exit 1
           fi
 
+      - name: Duel presentation prototype tests
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/duel_prototype_smoke.gd 2>&1 | tee godot-duel-test.log
+          if grep -E '(ERROR|WARNING):' godot-duel-test.log; then
+            echo "Godot reported errors or warnings during duel prototype tests."
+            exit 1
+          fi
+
   build-windows-demo:
     name: Export Windows demo
     runs-on: ubuntu-latest
