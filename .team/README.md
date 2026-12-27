@@ -82,6 +82,8 @@ A copy is deployed to the static Space `sabrygamesworld2026/nexus-demo-board` as
 
 The page tries `main` first and falls back to the branch that carries it while the change is still in review, so it works before the pull request is merged. Each card says which ref it read. Adding `?ref=<branch>` to the address pins the page to one branch, which is handy for checking a pull request before it merges.
 
+GitHub serves raw file contents from a cache that can hold a copy for up to five minutes, so a change committed moments ago may need one more refresh before it appears on the page. The last-updated line is when the page last fetched, not when a file last changed.
+
 ## Adding an entry (about a minute)
 
 1. Open your own file.

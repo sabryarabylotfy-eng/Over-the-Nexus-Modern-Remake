@@ -8,6 +8,13 @@
 
 ## Log (newest first)
 
+### 2026-12-27 — Page note on GitHub's file cache
+
+- Implemented: `team.html` and this folder's `README.md` now say that GitHub serves raw file contents from a cache that can hold a copy for up to five minutes, so a change pushed moments ago may need one more refresh before it appears. Found while checking this work: right after the branch was pushed, the page still showed the previous `BOARD.md` for about a minute.
+- Automated tests passed: none; the page script was syntax-checked with `node --check`.
+- Graphical tests passed: yes, at a 390x844 phone viewport: 6/6 files loaded, no horizontal overflow, the note is in the footer, and the board shows `02430e3` in this agent's row.
+- Not yet verified: the user's own phone.
+
 ### 2026-12-27 — Page deployed to the Space and checked in a browser
 
 - Handoff
