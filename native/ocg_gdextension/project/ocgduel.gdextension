@@ -1,0 +1,9 @@
+[configuration]
+entry_symbol = "ocg_library_init"
+compatibility_minimum = "4.1"
+reloadable = false
+
+[libraries]
+linux.editor.x86_64 = "res://bin/libocgduel.so"
+linux.debug.x86_64 = "res://bin/libocgduel.so"
+linux.release.x86_64 = "res://bin/libocgduel.so"
