@@ -38,6 +38,26 @@ func _battle_prompt() -> PackedByteArray:
 	body.append_array(PackedByteArray([1, 0]))
 	return body
 
+func _idle_prompt_with_actions() -> PackedByteArray:
+	var body := PackedByteArray([0])
+	body.append_array(PackedByteArray([1, 0, 0, 0]))
+	body.append_array(PackedByteArray([11, 0, 4, 0, 0, 0, 0, 0, 0, 0]))
+	for _i in range(4):
+		body.append_array(PackedByteArray([0, 0, 0, 0]))
+	body.append_array(PackedByteArray([1, 0, 0, 0]))
+	body.append_array(PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]))
+	body.append_array(PackedByteArray([1, 1, 0]))
+	return body
+
+func _battle_prompt_with_actions() -> PackedByteArray:
+	var body := PackedByteArray([1])
+	body.append_array(PackedByteArray([1, 0, 0, 0]))
+	body.append_array(PackedByteArray([21, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]))
+	body.append_array(PackedByteArray([1, 0, 0, 0]))
+	body.append_array(PackedByteArray([21, 0, 4, 0, 0, 0, 0, 0]))
+	body.append_array(PackedByteArray([1, 0]))
+	return body
+
 func _run() -> void:
 	var session = Session.new()
 	var idle := _frame(11, _idle_prompt())
@@ -70,6 +90,28 @@ func _run() -> void:
 	fake.batches.append(battle)
 	var polled: Dictionary = session.poll(fake)
 	_expect(polled.ok and polled.events.size() == 1 and polled.events[0].prompt.kind == "battle", "poll obtains the fresh batch from OCGDuel.process()")
+
+
+	var idle_actions_result: Dictionary = session.ingest_batch(_frame(11, _idle_prompt_with_actions()))
+	var idle_actions: Dictionary = idle_actions_result.events[0].prompt if idle_actions_result.ok and not idle_actions_result.events.is_empty() else {}
+	var summon_response: Dictionary = session.encode_idle_choice(idle_actions, 0, 0)
+	_expect(summon_response.ok and int(summon_response.packed_value) == 0 and summon_response.response.size() == 4, "idle summon choice encodes verified command type and index")
+	var chain_response: Dictionary = session.encode_idle_choice(idle_actions, 5, 0)
+	_expect(chain_response.ok and int(chain_response.packed_value) == 5, "idle activation choice encodes the verified chain index")
+	var phase_response: Dictionary = session.encode_idle_choice(idle_actions, 6)
+	_expect(phase_response.ok and int(phase_response.packed_value) == 6, "offered battle-phase transition encodes")
+	_expect(not session.encode_idle_choice(idle_actions, 0, 1).ok, "idle choice outside the legal entry list is rejected")
+	_expect(not session.encode_idle_choice(idle_actions, 7).ok, "unoffered idle end phase is rejected")
+
+	var battle_actions_result: Dictionary = session.ingest_batch(_frame(10, _battle_prompt_with_actions()))
+	var battle_actions: Dictionary = battle_actions_result.events[0].prompt if battle_actions_result.ok and not battle_actions_result.events.is_empty() else {}
+	var attack_response: Dictionary = session.encode_battle_choice(battle_actions, 1, 0)
+	_expect(attack_response.ok and int(attack_response.packed_value) == 1, "battle attack choice encodes verified attack index")
+	_expect(not session.encode_battle_choice(battle_actions, 1, 1).ok, "battle attack outside legal list is rejected")
+	var main2_response: Dictionary = session.encode_battle_choice(battle_actions, 2)
+	_expect(main2_response.ok and int(main2_response.packed_value) == 2, "offered Main Phase 2 transition encodes")
+	_expect(not session.encode_battle_choice(battle_actions, 3).ok, "unoffered battle end phase is rejected")
+	_expect(not session.encode_battle_choice(idle_actions, 1, 0).ok, "idle prompt cannot be used for battle response")
 
 	var invalid: Dictionary = session.poll(RefCounted.new())
 	_expect(not invalid.ok and not invalid.error.is_empty(), "invalid duel object fails explicitly")
