@@ -50,6 +50,11 @@ class ContentValidationTests(unittest.TestCase):
         self.assertTrue(any("main quest depends on optional" in e for e in errors))
         self.assertTrue(any("optional edge cannot lead into required" in e for e in errors))
 
+    def test_missing_reward_reference_is_rejected(self):
+        package = copy.deepcopy(self.valid)
+        package["quests"][0]["reward_ids"] = ["reward.missing"]
+        self.assertTrue(any("missing reward_id" in e for e in validate_package(package)))
+
     def test_dialogue_targets_must_exist(self):
         package = copy.deepcopy(self.valid)
         package["dialogues"][0]["nodes"][0]["choices"][0]["target_node_id"] = "missing"
