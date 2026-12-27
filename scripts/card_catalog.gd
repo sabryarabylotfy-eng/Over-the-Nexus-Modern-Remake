@@ -102,15 +102,24 @@ func _load_legacy_pool() -> Dictionary:
 		push_error("CardCatalog: legacy card pool root must be an array.")
 		return {}
 	var result: Dictionary = {}
-	for raw_entry in parsed:
+	for entry_index in range(parsed.size()):
+		var raw_entry: Variant = parsed[entry_index]
 		if not raw_entry is Dictionary:
-			push_error("CardCatalog: legacy pool contains a non-object entry.")
+			push_error("CardCatalog: legacy pool entry %d is not an object." % entry_index)
 			return {}
 		var entry: Dictionary = raw_entry
-		var id := str(entry.get("id", ""))
+		var raw_id: Variant = entry.get("id", null)
+		if typeof(raw_id) not in [TYPE_INT, TYPE_FLOAT]:
+			push_error("CardCatalog: legacy pool entry %d has a non-numeric ID." % entry_index)
+			return {}
+		var numeric_id := int(raw_id)
+		if numeric_id <= 0 or float(raw_id) != float(numeric_id):
+			push_error("CardCatalog: legacy pool entry %d has a non-integer ID." % entry_index)
+			return {}
+		var id := str(numeric_id)
 		var card_name := str(entry.get("name", "")).strip_edges()
-		if not id.is_valid_int() or card_name.is_empty() or result.has(id):
-			push_error("CardCatalog: legacy pool contains an invalid or duplicate identity.")
+		if card_name.is_empty() or result.has(id):
+			push_error("CardCatalog: legacy pool entry %d has an empty name or duplicate ID %s." % [entry_index, id])
 			return {}
 		result[id] = entry.duplicate(true)
 	return result
