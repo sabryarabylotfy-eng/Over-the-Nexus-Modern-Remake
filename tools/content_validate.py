@@ -254,7 +254,7 @@ def validate_path(root: Path, localization_path: Path = Path("data/localization/
                 errors.append(f"{path}: {kind} must be an array")
                 continue
             merged[kind].extend(values)
-    if loaded_any and localization_keys:
+    if loaded_any:
         errors.extend(validate_package(merged, str(root), localization_keys))
     return errors
 
