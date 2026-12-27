@@ -60,6 +60,16 @@ jobs:
             exit 1
           fi
 
+      - name: Mouse input routing tests
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/mouse_input_smoke.gd 2>&1 | tee godot-mouse-input-test.log
+          if grep -E '(ERROR|WARNING):' godot-mouse-input-test.log; then
+            echo "Godot reported errors or warnings during mouse input tests."
+            exit 1
+          fi
+
   build-windows-demo:
     name: Export Windows demo
     runs-on: ubuntu-latest
