@@ -2,7 +2,7 @@ extends RefCounted
 class_name OCGDuelSession
 ## Narrow session boundary between OCGDuel.process() and the game.
 ## It frames each fresh process batch and exposes only verified idle/battle prompts.
-## It deliberately does not encode responses or invent actions.
+## Menu response encoding is limited to verified core contracts and listed legal choices.
 
 const Stream = preload("res://scripts/ocg_message_stream.gd")
 const Decoder = preload("res://scripts/ocg_prompt_decoder.gd")
@@ -45,6 +45,62 @@ func ingest_batch(batch: PackedByteArray) -> Dictionary:
 				"raw": frame.get("raw", PackedByteArray())
 			})
 	return {"ok": true, "events": events, "pending_bytes": _stream.pending_byte_count(), "error": ""}
+
+func encode_idle_choice(prompt: Dictionary, action_type: int, index: int = 0) -> Dictionary:
+	if str(prompt.get("kind", "")) != "idle":
+		return _response_failure("An idle prompt is required.")
+	if action_type < 0 or action_type > 8:
+		return _response_failure("Idle action type must be between 0 and 8.")
+	if action_type <= 4:
+		var lists: Array = prompt.get("lists", [])
+		if lists.size() != 5:
+			return _response_failure("Idle prompt does not contain the five verified action lists.")
+		return _encode_indexed_choice(action_type, index, lists[action_type])
+	if action_type == 5:
+		return _encode_indexed_choice(action_type, index, prompt.get("chains", []))
+	if index != 0:
+		return _response_failure("Phase/end/shuffle choices do not take an entry index.")
+	var flag_name := "to_battle" if action_type == 6 else ("to_end" if action_type == 7 else "can_shuffle")
+	if not bool(prompt.get(flag_name, false)):
+		return _response_failure("The requested idle action is not offered by this prompt.")
+	return _encode_command(action_type, 0)
+
+func encode_battle_choice(prompt: Dictionary, action_type: int, index: int = 0) -> Dictionary:
+	if str(prompt.get("kind", "")) != "battle":
+		return _response_failure("A battle prompt is required.")
+	if action_type < 0 or action_type > 3:
+		return _response_failure("Battle action type must be between 0 and 3.")
+	if action_type == 0:
+		return _encode_indexed_choice(action_type, index, prompt.get("chains", []))
+	if action_type == 1:
+		return _encode_indexed_choice(action_type, index, prompt.get("attacks", []))
+	if index != 0:
+		return _response_failure("Main 2/end-phase choices do not take an entry index.")
+	var flag_name := "to_main2" if action_type == 2 else "to_end"
+	if not bool(prompt.get(flag_name, false)):
+		return _response_failure("The requested battle action is not offered by this prompt.")
+	return _encode_command(action_type, 0)
+
+func _encode_indexed_choice(action_type: int, index: int, entries: Variant) -> Dictionary:
+	if typeof(entries) != TYPE_ARRAY:
+		return _response_failure("Prompt action entries are malformed.")
+	if index < 0 or index >= entries.size():
+		return _response_failure("The selected action index is outside the prompt's legal entries.")
+	return _encode_command(action_type, index)
+
+func _encode_command(action_type: int, index: int) -> Dictionary:
+	# The pinned core reads returns.at<int32_t>(0): low 16 bits are the
+	# command type and high 16 bits are the selected entry index.
+	if index < 0 or index > 0x7fff:
+		return _response_failure("The selected action index cannot be represented safely.")
+	var packed_value := action_type | (index << 16)
+	var response := PackedByteArray()
+	response.resize(4)
+	response.encode_s32(0, packed_value)
+	return {"ok": true, "response": response, "packed_value": packed_value, "error": ""}
+
+func _response_failure(reason: String) -> Dictionary:
+	return {"ok": false, "response": PackedByteArray(), "packed_value": 0, "error": reason}
 
 func reset() -> void:
 	_stream.reset()
