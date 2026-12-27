@@ -1,54 +1,42 @@
 # AI Team Workflow
 
-## Roles
-| Agent | Primary responsibility | Deliverable |
-|---|---|---|
-| ChatGPT | Project coordination, architecture, task splitting, integration review, CI/repository tracking | Prioritized tasks, decisions, merge review |
-| Claude | Primary implementation engineer | Focused code changes, tests, branch/commit report |
-| Gemini | Independent research and technical review | Evidence-backed audits, compatibility checks, review findings |
-| Instinct Telegram bot | Additional implementation owner/reviewer after access to the NEW repository is confirmed | Focused branch/PR, tests, review report |
-| Pally | Godot 4.8 runtime/visual QA | Graphical playtest, screenshots, logs, pass/fail report |
+## Shared communication room
+**AI Team Room:** https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/issues/3
 
-## Repository boundary
+Every team member posts a new comment there for task starts, progress reports, blockers, reviews, and playtest results. Read recent comments before starting work. Use the structured report format in the room. Routine reports belong in comments on this single issue; create separate Issues only for actionable standalone bugs/features/tasks. Code changes go through PRs.
+
+## Roles and verified capabilities
+| Agent | Responsibility | Current capability/status |
+|---|---|---|
+| ChatGPT | Coordination, architecture, task split, integration/CI review | Project coordinator |
+| Claude | Primary implementation | Connected to the repository |
+| Instinct | Independent implementation/review | User confirms connected; use new repo only |
+| Pally | Godot 4.8 graphical QA and optional coding | User confirms can read, test, and may edit |
+| Gemini | Research and independent review | Not connected yet; user investigating API connection |
+
+## Repository boundaries
 - Active repository: `sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake`.
-- Old `over-the-nexus-remake` repository: read-only source. Instinct must stop editing it for this project. Copying selected files FROM it is permitted only when asset/public-repository restrictions allow it.
-- The active repository is public. Do not commit legacy card images, game-derived textures/audio/video, or other game-derived binary assets. Keep `assets/local_legacy/` ignored.
-- Do not change repository visibility or collaborator permissions.
+- Old `over-the-nexus-remake`: read-only source. No edits there.
+- Active repository is PUBLIC. Do not commit legacy card images, game-derived textures/audio/video, or other game-derived binary assets. Keep `assets/local_legacy/` ignored.
+- Never expose tokens/API keys in Issues or commits. Do not change repo visibility or permissions.
 
 ## One owner per task
-Do not let multiple agents edit the same files concurrently. Assign one implementation owner. Other agents may review or test from a known commit. Use separate branches for parallel work.
+One implementation owner per task. Announce task, base commit, expected files, acceptance criteria, and tests in the room. Others review/test from the named commit. Use separate branches. No direct main edits or uncoordinated overlapping file changes.
 
 ## Suggested loop
-1. ChatGPT writes a small task with goal, scope, files likely involved, acceptance criteria, and prohibited changes.
-2. Claude or Instinct implements on a dedicated branch in the NEW repository. Instinct must verify access to the new repository before starting; no more edits to the old repository.
-3. Gemini reviews the design/diff independently and reports evidence-backed findings.
-4. Pally opens the exact commit in Godot 4.8 and performs graphical/runtime checks.
-5. ChatGPT checks CI, review findings, and test evidence before recommending integration.
-6. Record the result in `docs/SESSION_STATUS.md` and update `docs/ROADMAP.md` when a milestone changes.
+1. Coordinator posts a scoped task and acceptance criteria in the AI Team Room.
+2. Claude or Instinct implements on a dedicated branch; Pally may also implement if it first claims the task and confirms no file overlap.
+3. Gemini, once connected, independently researches/reviews.
+4. Pally tests the exact commit graphically in Godot 4.8.
+5. Coordinator checks CI, review findings, and evidence before recommending merge.
+6. Record milestone changes in `docs/SESSION_STATUS.md` and `docs/ROADMAP.md`.
 
-## Current task order
-1. Preserve and polish the working Crash Town slice; collect reproducible visual QA from Pally.
-2. Validate the exact Project Ignis core + scripts + database compatibility set (Gemini research/review).
-3. Build a minimal Windows x86_64 ocgcore library and Godot GDExtension API smoke test (one implementation owner).
-4. Prove a local headless duel driven by real core messages.
-5. Connect the card-first UI to engine events and legal actions.
-6. Build a local offline opponent.
-7. Add campaign/card-pool compatibility and local assets only after repository privacy and asset provenance are handled.
+## Current priorities
+1. Validate PR #1 dialogue/restart fixes: CI and Pally graphical test.
+2. Continue Crash Town visual/playability improvements.
+3. Verify exact Project Ignis core/scripts/database compatibility.
+4. Build a minimal offline Windows x86_64 native bridge only after compatibility validation.
+5. Connect the real duel UI to engine events, then build a local offline opponent.
 
-## Task handoff format
-Every task should state:
-- Owner
-- Base commit
-- Goal and non-goals
-- Allowed files/areas
-- Acceptance criteria
-- Tests and visual checks
-- Branch/PR expectation
-- Risks and dependencies
-
-## Status discipline
-Never say “done” based only on code inspection. Report separately:
-- Implemented
-- Automated tests passed
-- Graphical tests passed
-- Not yet verified
+## Reporting discipline
+Separate implementation, automated test results, graphical test results, and unverified work. Include branch/commit, changed files, exact commands, evidence, risks, and next step.
