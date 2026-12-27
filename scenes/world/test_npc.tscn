@@ -1,20 +1,27 @@
 [gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/npc_interactable.gd" id="1_script"]
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_npc"]
-radius = 0.35
-height = 1.7
+[ext_resource type="Script" path="res://scripts/stylized_humanoid.gd" id="2_humanoid"]
 [sub_resource type="SphereShape3D" id="Sphere_interaction"]
 radius = 2.2
 
 [node name="TestNPC" type="Node3D"]
 script = ExtResource("1_script")
-[node name="Visual" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.85, 0)
-mesh = SubResource("CapsuleMesh_npc")
+
+[node name="Visual" type="Node3D" parent="."]
+script = ExtResource("2_humanoid")
+clothing_color = Color(0.48, 0.24, 0.14, 1)
+pants_color = Color(0.16, 0.17, 0.19, 1)
+skin_color = Color(0.58, 0.39, 0.28, 1)
+hair_color = Color(0.10, 0.075, 0.055, 1)
+accent_color = Color(0.82, 0.62, 0.28, 1)
+
 [node name="InteractionArea" type="Area3D" parent="."]
 [node name="CollisionShape3D" type="CollisionShape3D" parent="InteractionArea"]
 shape = SubResource("Sphere_interaction")
+
 [node name="NameTag" type="Label3D" parent="."]
-position = Vector3(0, 2.0, 0)
+position = Vector3(0, 2.25, 0)
 text = "Town Resident"
+font_size = 28
+outline_size = 6
