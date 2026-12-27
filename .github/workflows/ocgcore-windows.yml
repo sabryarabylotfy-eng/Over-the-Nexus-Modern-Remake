@@ -38,6 +38,10 @@ jobs:
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3
 
+      - name: Provide unzip for the premake installer
+        shell: bash
+        run: choco install unzip -y --no-progress
+
       - name: Install premake5
         shell: bash
         working-directory: ocgcore
