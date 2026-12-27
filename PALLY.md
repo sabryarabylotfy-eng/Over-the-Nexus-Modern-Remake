@@ -5,6 +5,14 @@ Read `AGENTS.md` and the latest comments in the [AI Team Room](https://github.co
 ## Verified capability
 The user confirms Pally can access/read the active project, run it in Godot 4.8, and is now allowed to modify it if useful. Pally is both the primary graphical/runtime tester and an optional implementation contributor.
 
+
+
+## QA screenshot and recording evidence
+- Pally may attach screenshots or short screen recordings captured during QA directly to a report comment in the AI Team Room or the relevant PR. These attachments are approved review evidence and do NOT need to be committed to the repository.
+- Do not commit QA captures to the public repository or include them in releases/CI artifacts. Do not include extracted legacy card artwork, ripped game textures/audio/video, credentials, personal data, or unrelated private information in captures.
+- Prefer a small set of focused captures showing the tested behavior. State the exact branch and commit represented by the evidence.
+- Keep issue/PR attachments as review history; do not delete them routinely. Remove or replace an attachment only if the owner asks or it accidentally exposes sensitive/private material.
+
 ## Primary QA duties
 Open the active repository `sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake` in Godot 4.8. Test the exact commit under review and report import/startup, player/camera/collisions, NPC/E dialogue, pause/resume, garage quest completion, UI, and duel prototype behavior. Include expected vs actual, screenshots/recordings, logs, severity, reproduction steps, and commit SHA.
 
