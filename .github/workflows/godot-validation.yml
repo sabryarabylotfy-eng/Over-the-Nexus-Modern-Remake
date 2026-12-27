@@ -124,6 +124,20 @@ jobs:
           fi
 
 
+      - name: OCG message stream framing tests
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/ocg_message_stream_smoke.gd 2>&1 | tee godot-ocg-message-stream-test.log
+          if grep -E '(ERROR|WARNING):' godot-ocg-message-stream-test.log; then
+            echo "Godot reported errors or warnings during OCG message stream tests."
+            exit 1
+          fi
+          if ! grep -F "OCG MESSAGE STREAM TESTS PASSED" godot-ocg-message-stream-test.log; then
+            echo "OCG message stream test did not reach its success marker."
+            exit 1
+          fi
+
       - name: Card catalog smoke tests
         shell: bash
         run: |
