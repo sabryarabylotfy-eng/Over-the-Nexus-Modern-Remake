@@ -5,6 +5,21 @@ func _initialize() -> void:
 	call_deferred("_run_tests")
 
 func _run_tests() -> void:
+	var save_manager: Node = root.get_node_or_null("SaveManager")
+	var quest_manager: Node = root.get_node_or_null("QuestManager")
+	if save_manager == null or quest_manager == null:
+		_fail("SaveManager or QuestManager autoload is missing.")
+		return
+
+	# This test intentionally exercises a fresh quest flow regardless of the
+	# developer's real progress. Never checkpoint its synthetic completion to
+	# the player's default slot, and prove the existing file remains byte-identical.
+	var default_save_path := ProjectSettings.globalize_path("user://saves/main.cfg")
+	var had_default_save := FileAccess.file_exists(default_save_path)
+	var default_save_before: PackedByteArray = FileAccess.get_file_as_bytes(default_save_path) if had_default_save else PackedByteArray()
+	save_manager.automatic_saves_enabled = false
+	quest_manager.reset()
+
 	var packed_scene := load("res://scenes/main.tscn") as PackedScene
 	if packed_scene == null:
 		_fail("Could not load the main scene.")
@@ -34,8 +49,7 @@ func _run_tests() -> void:
 	var npc: Variant = main_scene.get_node_or_null("CrashTownPrototype/TestNPC")
 	var trigger: Variant = main_scene.get_node_or_null("CrashTownPrototype/GarageObjective")
 	var dialogue_manager: Variant = root.get_node_or_null("DialogueManager")
-	var quest_manager: Variant = root.get_node_or_null("QuestManager")
-	if player == null or npc == null or trigger == null or dialogue_manager == null or quest_manager == null:
+	if player == null or npc == null or trigger == null or dialogue_manager == null:
 		_fail("Player, NPC, or garage trigger is missing.")
 		return
 	var initial_player_position: Vector3 = player.global_position
@@ -80,7 +94,7 @@ func _run_tests() -> void:
 		_fail("Garage objective marker did not hide after completion.")
 		return
 
-	# Restart must reload this scene while preserving autoload quest progress.
+	# Restart must reload this scene while preserving in-memory quest progress.
 	pause_menu.call("_restart")
 	await process_frame
 	await process_frame
@@ -111,7 +125,15 @@ func _run_tests() -> void:
 		_fail("Completed objective marker reappeared after restart.")
 		return
 
-	print("FUNCTIONAL TESTS PASSED: real ESC/E input routing, NPC dialogue, quest start/completion, marker visibility, and restart with retained progress.")
+	var has_default_save_after := FileAccess.file_exists(default_save_path)
+	if had_default_save != has_default_save_after:
+		_fail("Functional test created or removed the player's default save slot.")
+		return
+	if had_default_save and FileAccess.get_file_as_bytes(default_save_path) != default_save_before:
+		_fail("Functional test modified the player's existing default save slot.")
+		return
+
+	print("FUNCTIONAL TESTS PASSED: isolated user save, real ESC/E input routing, NPC dialogue, quest start/completion, marker visibility, and restart with retained progress.")
 	quit(0)
 
 func _send_key(keycode: Key, pressed: bool) -> void:
