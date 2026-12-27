@@ -10,13 +10,14 @@ func _run_tests() -> void:
 	await process_frame
 	var save_manager: Node = root.get_node_or_null("SaveManager")
 	var quest_manager: Node = root.get_node_or_null("QuestManager")
-	if save_manager == null or quest_manager == null:
-		_fail("SaveManager or QuestManager autoload is missing.")
+	var content_registry: Node = root.get_node_or_null("ContentRegistry")
+	if save_manager == null or quest_manager == null or content_registry == null:
+		_fail("SaveManager, QuestManager or ContentRegistry autoload is missing.")
 		return
-	if not ContentRegistry.has_record("npcs", "npc.crash_town_resident"):
+	if not content_registry.has_record("npcs", "npc.crash_town_resident"):
 		_fail("Runtime content package did not register the Crash Town NPC.")
 		return
-	if ContentRegistry.get_localized_text("dialogue.crash_town_resident.greeting").is_empty():
+	if content_registry.get_localized_text("dialogue.crash_town_resident.greeting").is_empty():
 		_fail("Runtime localization catalog did not resolve the NPC greeting.")
 		return
 
@@ -74,8 +75,8 @@ func _run_tests() -> void:
 	if not quest_manager.is_quest_active("quest.find_the_garage"):
 		_fail("The NPC did not start the garage quest.")
 		return
-	var npc_data: Dictionary = ContentRegistry.get_npc("npc.crash_town_resident")
-	var dialogue_data: Dictionary = ContentRegistry.get_dialogue(String(npc_data.get("dialogue_id", "")))
+	var npc_data: Dictionary = content_registry.get_npc("npc.crash_town_resident")
+	var dialogue_data: Dictionary = content_registry.get_dialogue(String(npc_data.get("dialogue_id", "")))
 	var first_node: Dictionary = dialogue_data.get("nodes", [])[0]
 	var expected_first_line := ContentRegistry.get_localized_text(String(first_node.get("line_key", "")))
 	var name_tag := npc.get_node("NameTag") as Label3D
@@ -110,7 +111,7 @@ func _run_tests() -> void:
 	if not quest_manager.is_quest_completed("quest.find_the_garage"):
 		_fail("Entering the garage objective did not complete the quest.")
 		return
-	var garage_quest: Dictionary = ContentRegistry.get_quest("quest.find_the_garage")
+	var garage_quest: Dictionary = content_registry.get_quest("quest.find_the_garage")
 	if quest_manager.active_quest_title != ContentRegistry.get_localized_text(String(garage_quest.get("completion_title_key", ""))):
 		_fail("Quest completion title did not come from its content record.")
 		return
