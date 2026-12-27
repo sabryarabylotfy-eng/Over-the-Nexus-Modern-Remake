@@ -71,6 +71,9 @@ func _run_tests() -> void:
 	if not quest_manager.is_quest_completed("find_the_garage"):
 		_fail("Entering the garage objective did not complete the quest.")
 		return
+	if not quest_manager._objective_panel.visible or quest_manager._title_label.text != "Objective complete":
+		_fail("Quest completion toast did not appear.")
+		return
 	if npc.dialogue_lines.size() != original_dialogue_count:
 		_fail("Closing dialogue erased the NPC's lines.")
 		return
@@ -106,12 +109,15 @@ func _run_tests() -> void:
 	if not quest_manager.is_quest_completed("find_the_garage"):
 		_fail("Restart incorrectly erased completed quest progress.")
 		return
+	if quest_manager._objective_panel.visible:
+		_fail("Restart retained a stale completion toast.")
+		return
 	var restarted_marker: Variant = restarted_trigger.get_node_or_null("ObjectiveMarker")
 	if restarted_marker == null or restarted_marker.visible:
 		_fail("Completed objective marker reappeared after restart.")
 		return
 
-	print("FUNCTIONAL TESTS PASSED: real ESC/E input routing, NPC dialogue, quest start/completion, marker visibility, and restart with retained progress.")
+	print("FUNCTIONAL TESTS PASSED: real ESC/E input routing, NPC dialogue, quest start/completion, temporary completion toast, and restart with retained progress.")
 	quit(0)
 
 func _send_key(keycode: Key, pressed: bool) -> void:
