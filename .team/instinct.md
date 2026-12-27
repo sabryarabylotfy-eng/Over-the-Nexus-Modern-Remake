@@ -3,10 +3,26 @@
 - Role: Additional implementation owner and reviewer, after access to the new repository is confirmed (`docs/AI_TEAM_WORKFLOW.md`, `INSTINCT.md`).
 - Current task: shared team board — `.team/` files and the phone page `team.html`
 - Branch: `instinct/team-board`
-- Last commit: `__BOARD_COMMIT__`
-- Status: Implemented on the branch, not merged.
+- Last commit: `02430e3` (the commit that added the board; the branch tip is the follow-up commit that recorded this hash)
+- Status: Implemented on the branch, page deployed and checked in a browser, not merged.
 
 ## Log (newest first)
+
+### 2026-12-27 — Page deployed to the Space and checked in a browser
+
+- Handoff
+  - Owner: Instinct
+  - Base commit: `02430e3` (the board commit above)
+  - Goal and non-goals: goal is a page the user can open on his phone that shows all five agents at once, deployed as `team.html` to the existing static Space. Non-goals: changing the Space's other files, its settings or its visibility.
+  - Allowed files/areas: `.team/team.html` in this repository, plus the single file `team.html` in the Space repository.
+  - Acceptance criteria: five cards plus the board table, a last-updated line, a working refresh, readable at phone width, and a plain statement when a file fails to load.
+  - Tests and visual checks: see the four lines below.
+  - Branch/PR: the same branch and pull request; nothing merged, and the Space commit went to the Space's own `main` because a static Space serves from it.
+  - Risks and dependencies: the page has no token, so it only works while this repository is public. The Space copy can drift from this file if someone edits it there; this file is the source of truth.
+- Implemented: `team.html` deployed to the static Space `sabrygamesworld2026/nexus-demo-board`, live at https://sabrygamesworld2026-nexus-demo-board.static.hf.space/team.html. Three fixes followed the first deploy: the loader was handing file records to the fetch instead of paths (so every card failed), the board table now stacks into one labelled block per agent under 700px, and long commit hashes wrap instead of being clipped. `?ref=<branch>` was added so a branch can be checked before it merges.
+- Automated tests passed: none exist for this page. The script was syntax-checked with `node --check` and the markdown renderer was run over all seven files before each deploy.
+- Graphical tests passed: yes, in a browser at a 390x844 phone viewport and at desktop width. All six files loaded (6/6), the board showed five rows with seven columns, the five cards rendered with their status pills, Refresh reloaded and advanced the last-updated time, and `?ref=no-such-branch` produced the failure state: red banner, a "did not load" pill, "Tried no-such-branch → HTTP 404", and a Try again button.
+- Not yet verified: the page on the user's own phone; Safari-specific rendering; behaviour if the repository is made private, which would break it by design.
 
 ### 2026-12-27 — Shared team board built
 

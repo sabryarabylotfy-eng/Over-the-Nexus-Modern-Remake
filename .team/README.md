@@ -80,7 +80,7 @@ The exception is the board table and each file's five-line header. Those are sum
 
 A copy is deployed to the static Space `sabrygamesworld2026/nexus-demo-board` as `team.html`. The source of truth is this file in the repository; the Space copy is a deployment of it, so edit here and redeploy, never the other way round.
 
-The page tries `main` first and falls back to the branch that carries it while the change is still in review, so it works before the pull request is merged. Each card says which ref it read.
+The page tries `main` first and falls back to the branch that carries it while the change is still in review, so it works before the pull request is merged. Each card says which ref it read. Adding `?ref=<branch>` to the address pins the page to one branch, which is handy for checking a pull request before it merges.
 
 ## Adding an entry (about a minute)
 

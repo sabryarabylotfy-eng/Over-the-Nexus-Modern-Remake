@@ -72,6 +72,36 @@
   th{color:var(--dim);font-weight:700;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
   tbody tr:first-child td{background:transparent}
   td:first-child,th:first-child{position:sticky;left:0;background:var(--panel);z-index:1;white-space:nowrap}
+  @media (max-width:700px){
+    /* compact header so a phone keeps most of the screen for the board */
+    header.top{padding:9px 0 8px}
+    h1{font-size:1.12rem}
+    .sub{font-size:.78rem;margin:1px 0 8px}
+    .meta{gap:6px}
+    .pill{font-size:.72rem;padding:4px 9px}
+    #updated{font-size:.72rem;width:100%;order:3}
+    #refresh{padding:6px 12px;min-height:34px;font-size:.84rem;margin-left:auto}
+    .panel{padding:12px 12px 4px}
+    .card-body{padding:10px 12px 14px}
+    .md ul,.md ol{padding-left:16px}
+    /* the board stacks into one block per agent instead of a wide table */
+    #board-body table,#board-body thead,#board-body tbody,#board-body tr,#board-body td{display:block;width:100%;min-width:0}
+    #board-body thead{display:none}
+    #board-body tr{
+      border:1px solid var(--line);border-radius:12px;background:var(--panel2);
+      margin:0 0 10px;padding:8px 12px 10px;
+    }
+    #board-body td{border:0;padding:3px 0;display:flex;gap:10px;font-size:.85rem}
+    #board-body td:first-child{
+      position:static;background:transparent;white-space:normal;
+      font-size:1rem;font-weight:700;padding:0 0 6px;display:block;
+    }
+    #board-body td::before{
+      content:attr(data-label);color:var(--dim);
+      flex:0 0 40%;font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;padding-top:3px;
+    }
+    #board-body td:first-child::before{content:none}
+  }
   .grid{display:grid;grid-template-columns:1fr;gap:16px}
   @media (min-width:820px){ .grid{grid-template-columns:1fr 1fr} }
   .card{
@@ -105,6 +135,7 @@
     background:#0d1420;border:1px solid var(--line);border-radius:5px;
     padding:1px 5px;font-size:.85em;
     font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    overflow-wrap:anywhere;word-break:break-word;
   }
   .md pre{background:#0d1420;border:1px solid var(--line);border-radius:10px;padding:11px;overflow-x:auto}
   .md pre code{background:none;border:0;padding:0;font-size:.82rem}
@@ -143,7 +174,7 @@
 
   <section class="panel" aria-labelledby="board-h">
     <h2 id="board-h">Board</h2>
-    <p class="hint">One line per agent. Swipe the table sideways on a phone.</p>
+    <p class="hint">One line per agent. On a narrow screen each agent stacks with its labels.</p>
     <div id="board-body" class="md"><p class="skeleton">Loading .team/BOARD.md…</p></div>
   </section>
 
@@ -163,6 +194,11 @@
 
   var REPO = "sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake";
   var REFS = ["main", "instinct/team-board"]; // main wins once merged; the branch is the fallback while in review
+  // ?ref=<branch> pins the page to one ref, e.g. to check a pull request before it merges.
+  (function(){
+    var m = /[?&]ref=([^&]+)/.exec(location.search);
+    if(m){ try { REFS = [decodeURIComponent(m[1])]; } catch(e){ REFS = [m[1]]; } }
+  })();
   var AGENTS = [
     {key:"chatgpt",  name:"ChatGPT",  tag:"Coordination"},
     {key:"claude",   name:"Claude",   tag:"Implementation"},
@@ -245,8 +281,9 @@
         t += head.map(function(c){ return "<th>" + inline(esc(c)) + "</th>"; }).join("");
         t += "</tr></thead><tbody>";
         t += rows.map(function(r){
-          return "<tr>" + head.map(function(_, ci){
-            return "<td>" + inline(esc(r[ci] == null ? "" : r[ci])) + "</td>";
+          return "<tr>" + head.map(function(hcell, ci){
+            var label = esc(hcell).replace(/`/g, "").replace(/\*\*/g, "");
+            return '<td data-label="' + label + '">' + inline(esc(r[ci] == null ? "" : r[ci])) + "</td>";
           }).join("") + "</tr>";
         }).join("");
         t += "</tbody></table></div>";
@@ -311,6 +348,9 @@
   }
 
   function fetchOne(path){
+    if(typeof path !== "string"){
+      return Promise.resolve({ok:false, path:String(path), tried:[{ref:"-", status:"internal: not a file path"}]});
+    }
     var tried = [];
     var idx = 0;
     function attempt(){
@@ -361,8 +401,12 @@
   function renderCard(card, file, res){
     var body = card.querySelector(".card-body");
     body.innerHTML = "";
+    var pillNow = card.querySelector(".card-head .pill");
+    var footNow = card.querySelector(".card-foot .ref");
     if(!res.ok){
-      body.appendChild(failureBlock(file.path, res.tried));
+      if(pillNow){ pillNow.className = "pill bad"; pillNow.textContent = "did not load"; }
+      if(footNow) footNow.textContent = "no source";
+      body.appendChild(failureBlock(file.path, res.tried || []));
       return false;
     }
     if(!res.text.trim()){
@@ -453,7 +497,7 @@
     boardBody.innerHTML = "";
     boardBody.appendChild(el("p", "skeleton", "Loading .team/BOARD.md…"));
 
-    return Promise.all(FILES.map(fetchOne)).then(function(results){
+    return Promise.all(FILES.map(function(f){ return fetchOne(f.path); })).then(function(results){
       var failed = [];
       results.forEach(function(res){
         if(!res.ok) failed.push(res);

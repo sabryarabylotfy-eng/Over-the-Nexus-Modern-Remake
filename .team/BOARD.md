@@ -10,7 +10,7 @@ Last updated: 2026-12-27
 | Claude | Fix NPC dialogue input and exploration restart state (PR #1, draft) | `claude/fix-exploration-dialogue-restart` | `85e20d2` | Implemented on branch, CI green, not merged, no graphical check recorded | nothing recorded | Whether to merge PR #1 |
 | Gemini | ocgcore compatibility research: pin the exact core, scripts and card database | nothing recorded | nothing recorded | nothing recorded as done | nothing recorded | nothing recorded |
 | Pally | Godot 4.8 graphical QA of the Crash Town slice and duel prototype | nothing recorded | nothing recorded | Graphical review reported 2026-12-27 (user-reported, no logs in repo) | nothing recorded | nothing recorded |
-| Instinct | Shared team board: `.team/` files and the phone page | `instinct/team-board` | `__BOARD_COMMIT__` | Implemented on branch, page deployed and loaded, not merged | nothing recorded | Whether to merge the board PR |
+| Instinct | Shared team board: `.team/` files and the phone page | `instinct/team-board` | `02430e3` | Implemented on branch, page deployed and checked in a browser, not merged | nothing recorded | Whether to merge the board PR |
 
 Notes on this table:
 
