@@ -8,8 +8,11 @@ on:
       - chatgpt/legacy-card-pool-ci
     paths:
       - "data/legacy/**"
+      - "scripts/legacy_deck_library.gd"
       - "tests/legacy_card_pool_test.gd"
+      - "tests/legacy_deck_library_test.gd"
       - "docs/LEGACY_CARD_POOL_UNRESOLVED.md"
+      - "docs/LEGACY_DECK_LIBRARY.md"
       - ".github/workflows/legacy-card-pool.yml"
   pull_request:
     branches:
@@ -17,8 +20,11 @@ on:
       - instinct/legacy-card-pool-manifest
     paths:
       - "data/legacy/**"
+      - "scripts/legacy_deck_library.gd"
       - "tests/legacy_card_pool_test.gd"
+      - "tests/legacy_deck_library_test.gd"
       - "docs/LEGACY_CARD_POOL_UNRESOLVED.md"
+      - "docs/LEGACY_DECK_LIBRARY.md"
       - ".github/workflows/legacy-card-pool.yml"
   workflow_dispatch:
 
@@ -52,5 +58,15 @@ jobs:
           godot --headless --path . --script res://tests/legacy_card_pool_test.gd 2>&1 | tee legacy-card-pool-test.log
           if grep -E '(ERROR|WARNING):' legacy-card-pool-test.log; then
             echo "Godot reported errors or warnings during legacy card pool validation."
+            exit 1
+          fi
+
+      - name: Validate legacy deck library
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/legacy_deck_library_test.gd 2>&1 | tee legacy-deck-library-test.log
+          if grep -E '(ERROR|WARNING):' legacy-deck-library-test.log; then
+            echo "Godot reported errors or warnings during legacy deck library validation."
             exit 1
           fi
