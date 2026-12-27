@@ -1,0 +1,104 @@
+{
+  "format_version": 1,
+  "pool_id": "yusei_starter_pool_v1",
+  "display_name": "Yusei Starter Pool",
+  "description": "A small, curated starter pool of real card identities for the first offline duel integration slice.",
+  "source_projects": {
+    "database": {
+      "name": "Project Ignis BabelCDB",
+      "repository": "https://github.com/ProjectIgnis/BabelCDB",
+      "database_file": "cards.cdb",
+      "commit_candidate": "9dca79decba18fb0cdd1fa036867945b6a5c915e",
+      "commit_validation": "pending"
+    },
+    "scripts": {
+      "name": "Project Ignis CardScripts",
+      "repository": "https://github.com/ProjectIgnis/CardScripts",
+      "commit_candidate": "247f3ba97eb1e163a64d8cb7c45262254b7db6a2",
+      "commit_validation": "pending"
+    }
+  },
+  "artwork_policy": "No card artwork is bundled. Resolve artwork only from separately approved/licensed local assets.",
+  "cards": [
+    {
+      "id": "63977008",
+      "name": "Junk Synchron",
+      "zone": "main",
+      "archetype": "Junk",
+      "script_expected": true,
+      "script_path": "c63977008.lua"
+    },
+    {
+      "id": "9365703",
+      "name": "Speed Warrior",
+      "zone": "main",
+      "archetype": "Warrior",
+      "script_expected": true,
+      "script_path": "c9365703.lua"
+    },
+    {
+      "id": "96182448",
+      "name": "Nitro Synchron",
+      "zone": "main",
+      "archetype": "Synchron",
+      "script_expected": true,
+      "script_path": "c96182448.lua"
+    },
+    {
+      "id": "23571046",
+      "name": "Quillbolt Hedgehog",
+      "zone": "main",
+      "archetype": "Machine",
+      "script_expected": true,
+      "script_path": "c23571046.lua"
+    },
+    {
+      "id": "92676637",
+      "name": "Tuningware",
+      "zone": "main",
+      "archetype": "Machine",
+      "script_expected": true,
+      "script_path": "c92676637.lua"
+    },
+    {
+      "id": "60187739",
+      "name": "Turbo Booster",
+      "zone": "main",
+      "archetype": "Machine",
+      "script_expected": true,
+      "script_path": "c60187739.lua"
+    },
+    {
+      "id": "60800381",
+      "name": "Junk Warrior",
+      "zone": "extra",
+      "archetype": "Junk",
+      "script_expected": true,
+      "script_path": "c60800381.lua"
+    },
+    {
+      "id": "18013090",
+      "name": "Nitro Warrior",
+      "zone": "extra",
+      "archetype": "Synchron",
+      "script_expected": true,
+      "script_path": "c18013090.lua"
+    },
+    {
+      "id": "46195773",
+      "name": "Turbo Warrior",
+      "zone": "extra",
+      "archetype": "Warrior",
+      "script_expected": true,
+      "script_path": "c46195773.lua"
+    },
+    {
+      "id": "44508094",
+      "name": "Stardust Dragon",
+      "zone": "extra",
+      "archetype": "Stardust",
+      "script_expected": true,
+      "script_path": "c44508094.lua"
+    }
+  ]
+}
