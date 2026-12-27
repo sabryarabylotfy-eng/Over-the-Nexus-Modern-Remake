@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: AI Team Room — shared reports and coordination
+    url: https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/issues/3
+    about: Post team-wide updates as comments in the shared AI Team Room issue.
+  - name: Pull Requests
+    url: https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/pulls
+    about: Submit code changes through a branch and pull request; do not push task work directly to main.
