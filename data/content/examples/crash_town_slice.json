@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "areas": [
+    {
+      "id": "area.example_start",
+      "content_class": "original_canon",
+      "display_name_key": "area.example_start.name",
+      "is_start_area": true,
+      "required_for_main_story": true
+    },
+    {
+      "id": "area.example_garage",
+      "content_class": "original_canon",
+      "display_name_key": "area.example_garage.name",
+      "is_start_area": false,
+      "required_for_main_story": true
+    },
+    {
+      "id": "area.example_expansion_hub",
+      "content_class": "expanded_canon",
+      "display_name_key": "area.example_expansion_hub.name",
+      "is_start_area": false,
+      "required_for_main_story": false
+    },
+    {
+      "id": "area.example_optional_arena",
+      "content_class": "optional",
+      "display_name_key": "area.example_optional_arena.name",
+      "is_start_area": false,
+      "required_for_main_story": false
+    }
+  ],
+  "npcs": [
+    {
+      "id": "npc.example_mechanic",
+      "content_class": "original_canon",
+      "area_id": "area.example_start",
+      "display_name_key": "npc.example_mechanic.name",
+      "dialogue_id": "dialogue.example_mechanic_intro"
+    }
+  ],
+  "quests": [
+    {
+      "id": "quest.example_find_garage",
+      "content_class": "original_canon",
+      "quest_type": "main",
+      "area_id": "area.example_start",
+      "giver_npc_id": "npc.example_mechanic",
+      "objective_key": "quest.example_find_garage.objective",
+      "prerequisite_quest_ids": [],
+      "reward_ids": ["reward.example_story_token"]
+    },
+    {
+      "id": "quest.example_optional_trial",
+      "content_class": "optional",
+      "quest_type": "side",
+      "area_id": "area.example_optional_arena",
+      "giver_npc_id": null,
+      "objective_key": "quest.example_optional_trial.objective",
+      "prerequisite_quest_ids": ["quest.example_find_garage"],
+      "reward_ids": ["reward.example_cosmetic"]
+    }
+  ],
+  "dialogues": [
+    {
+      "id": "dialogue.example_mechanic_intro",
+      "content_class": "original_canon",
+      "speaker_npc_id": "npc.example_mechanic",
+      "start_node_id": "greeting",
+      "nodes": [
+        {
+          "id": "greeting",
+          "line_key": "dialogue.example_mechanic.greeting",
+          "choices": [
+            {
+              "id": "ask_about_garage",
+              "label_key": "dialogue.example_mechanic.ask_about_garage",
+              "target_node_id": "garage_hint"
+            }
+          ]
+        },
+        {
+          "id": "garage_hint",
+          "line_key": "dialogue.example_mechanic.garage_hint",
+          "choices": []
+        }
+      ]
+    }
+  ],
+  "unlock_edges": [
+    {
+      "id": "edge.example_start_to_garage",
+      "content_class": "original_canon",
+      "from_area_id": "area.example_start",
+      "to_area_id": "area.example_garage",
+      "prerequisite_quest_ids": ["quest.example_find_garage"]
+    },
+    {
+      "id": "edge.example_start_to_expansion",
+      "content_class": "expanded_canon",
+      "from_area_id": "area.example_start",
+      "to_area_id": "area.example_expansion_hub",
+      "prerequisite_quest_ids": []
+    },
+    {
+      "id": "edge.example_start_to_optional_arena",
+      "content_class": "optional",
+      "from_area_id": "area.example_start",
+      "to_area_id": "area.example_optional_arena",
+      "prerequisite_quest_ids": ["quest.example_find_garage"]
+    }
+  ]
+}
