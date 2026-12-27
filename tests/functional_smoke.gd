@@ -78,18 +78,18 @@ func _run_tests() -> void:
 	var npc_data: Dictionary = content_registry.get_npc("npc.crash_town_resident")
 	var dialogue_data: Dictionary = content_registry.get_dialogue(String(npc_data.get("dialogue_id", "")))
 	var first_node: Dictionary = dialogue_data.get("nodes", [])[0]
-	var expected_first_line := ContentRegistry.get_localized_text(String(first_node.get("line_key", "")))
+	var expected_first_line := content_registry.get_localized_text(String(first_node.get("line_key", "")))
 	var name_tag := npc.get_node("NameTag") as Label3D
 	if dialogue_manager._lines.size() != 2 or dialogue_manager._lines[0] != expected_first_line:
 		_fail("NPC dialogue did not match the localized content record.")
 		return
-	if dialogue_manager._speaker_label.text != ContentRegistry.get_localized_text(String(npc_data.get("display_name_key", ""))):
+	if dialogue_manager._speaker_label.text != content_registry.get_localized_text(String(npc_data.get("display_name_key", ""))):
 		_fail("NPC speaker name did not come from the localization catalog.")
 		return
 	if name_tag == null or name_tag.text != dialogue_manager._speaker_label.text:
 		_fail("NPC world name tag did not come from the localization catalog.")
 		return
-	if quest_manager.active_quest_title != ContentRegistry.get_localized_text("quest.find_the_garage.title"):
+	if quest_manager.active_quest_title != content_registry.get_localized_text("quest.find_the_garage.title"):
 		_fail("Quest title was not resolved from content data.")
 		return
 
@@ -112,10 +112,10 @@ func _run_tests() -> void:
 		_fail("Entering the garage objective did not complete the quest.")
 		return
 	var garage_quest: Dictionary = content_registry.get_quest("quest.find_the_garage")
-	if quest_manager.active_quest_title != ContentRegistry.get_localized_text(String(garage_quest.get("completion_title_key", ""))):
+	if quest_manager.active_quest_title != content_registry.get_localized_text(String(garage_quest.get("completion_title_key", ""))):
 		_fail("Quest completion title did not come from its content record.")
 		return
-	if quest_manager.active_objective != ContentRegistry.get_localized_text(String(garage_quest.get("completion_text_key", ""))):
+	if quest_manager.active_objective != content_registry.get_localized_text(String(garage_quest.get("completion_text_key", ""))):
 		_fail("Quest completion text did not come from its content record.")
 		return
 	await process_frame
@@ -172,7 +172,7 @@ func _run_tests() -> void:
 	if not quest_manager._objective_panel.visible:
 		_fail("Quest completion toast did not appear.")
 		return
-	if quest_manager._objective_label.text != ContentRegistry.get_localized_text("quest.generic.completion_text"):
+	if quest_manager._objective_label.text != content_registry.get_localized_text("quest.generic.completion_text"):
 		_fail("A quest without completion content did not use the generic completion message.")
 		return
 	await create_timer(4.2).timeout
