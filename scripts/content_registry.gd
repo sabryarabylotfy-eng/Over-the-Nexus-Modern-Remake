@@ -343,6 +343,8 @@ func _validate_references(staged: Dictionary) -> void:
 		for quest_id in requirements:
 			if typeof(quest_id) != TYPE_STRING or not quests.has(quest_id):
 				last_errors.append("%s references missing quest '%s'" % [edge_id, quest_id])
+			elif typeof(target_area) == TYPE_STRING and areas.has(target_area) and areas[target_area].get("required_for_main_story", false) and edge.get("content_class") != "optional" and quests[quest_id].get("content_class") == "optional":
+				last_errors.append("%s required story edge depends on optional quest '%s'" % [edge_id, quest_id])
 		if typeof(target_area) == TYPE_STRING and areas.has(target_area):
 			if areas[target_area].get("required_for_main_story", false) and edge.get("content_class") == "optional":
 				last_errors.append("%s optional edge cannot lead into required story area '%s'" % [edge_id, target_area])
