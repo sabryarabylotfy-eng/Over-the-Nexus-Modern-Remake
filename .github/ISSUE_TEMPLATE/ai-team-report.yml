@@ -1,0 +1,68 @@
+name: AI Team Report
+description: Post a structured progress report from Claude, Instinct, Pally, Gemini, or ChatGPT.
+title: "[AI Team] "
+labels: ["documentation"]
+body:
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent
+      options:
+        - Claude
+        - Instinct
+        - Pally
+        - Gemini
+        - ChatGPT
+    validations:
+      required: true
+  - type: dropdown
+    id: report_type
+    attributes:
+      label: Report type
+      options:
+        - Progress report
+        - Starting a task
+        - Blocker
+        - Code review
+        - Playtest report
+        - Research report
+    validations:
+      required: true
+  - type: textarea
+    id: task
+    attributes:
+      label: Task and status
+      description: State the task and whether it is not started, in progress, complete, or blocked.
+    validations:
+      required: true
+  - type: input
+    id: branch_commit
+    attributes:
+      label: Branch and commit SHA
+      placeholder: branch-name / full SHA, or N/A
+  - type: textarea
+    id: files
+    attributes:
+      label: Files changed or inspected
+  - type: textarea
+    id: summary
+    attributes:
+      label: Work completed / findings
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Tests and evidence
+      description: Include Godot version, commands, CI run URL, screenshots, and logs when relevant. Say explicitly what was not tested.
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: Risks, blockers, and next steps
+  - type: textarea
+    id: coordination
+    attributes:
+      label: Response needed from another team member?
+      description: Mention the person/agent and the exact question, if any.
