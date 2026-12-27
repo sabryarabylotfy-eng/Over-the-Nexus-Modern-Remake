@@ -171,12 +171,6 @@
   var API = "https://api.github.com/repos/" + REPO;
   var ISSUE_PAGE = "https://github.com/" + REPO + "/issues/" + ISSUE;
 
-  function esc(s){
-    return String(s)
-      .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
-      .replace(/"/g,"&quot;");
-  }
-
   // --- link safety: only http(s) becomes an anchor; anything else stays plain text ---
   function decodeEntitiesOnce(s){
     var named = {amp:"&", lt:"<", gt:">", quot:"\"", apos:"'", colon:":", tab:"\t", newline:"\n", sol:"/", quest:"?", nbsp:"\u00a0"};
@@ -219,52 +213,102 @@
     if(!/^https?:\/\/[^\s/?#]/.test(probe)) return null;  // the scheme must be followed by a host
     return url;
   }
-
-  function attrValue(s){
-    return String(s)
-      .replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")
-      .replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/`/g,"&#96;");
-  }
   // --- end link safety ---
 
-  function inline(s){
-    s = s.replace(/`([^`]+)`/g, function(_, c){ return "<code>" + c + "</code>"; });
-    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-    s = s.replace(/(^|[\s(])\*([^*\n]+)\*/g, "$1<em>$2</em>");
-    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function(match, label, rawUrl){
-      var href = safeHref(rawUrl);
-      if(href === null) return match;   // rejected links stay as text, never become an anchor
-      return '<a href="' + attrValue(href) + '" target="_blank" rel="noopener noreferrer">' + label + "</a>";
-    });
-    return s;
-  }
+  // Everything below builds nodes and sets textContent. No HTML string is ever
+  // parsed, so text written by anyone with a GitHub account cannot become markup.
 
-  function listBlock(items, i, indent){
-    var html = "<ul>";
-    while(i < items.length){
-      if(items[i].indent < indent) break;
-      if(items[i].indent > indent){
-        var sub = listBlock(items, i, items[i].indent);
-        html += sub.html; i = sub.next; continue;
+  function textNode(s){ return document.createTextNode(String(s)); }
+
+  function appendInline(parent, text){
+    var s = String(text == null ? "" : text);
+    var i = 0;
+    while(i < s.length){
+      var rest = s.slice(i), m;
+      if(rest.charAt(0) === "`"){
+        m = /^`([^`]+)`/.exec(rest);
+        if(m){
+          var codeEl = document.createElement("code");
+          codeEl.textContent = m[1];
+          parent.appendChild(codeEl);
+          i += m[0].length; continue;
+        }
       }
-      html += "<li>" + inline(esc(items[i].text));
-      i++;
-      if(i < items.length && items[i].indent > indent){
-        var sub2 = listBlock(items, i, items[i].indent);
-        html += sub2.html; i = sub2.next;
+      if(rest.slice(0, 2) === "**"){
+        m = /^\*\*([^*]+)\*\*/.exec(rest);
+        if(m){
+          var strongEl = document.createElement("strong");
+          appendInline(strongEl, m[1]);
+          parent.appendChild(strongEl);
+          i += m[0].length; continue;
+        }
       }
-      html += "</li>";
+      if(rest.charAt(0) === "*" && (i === 0 || /[\s(]/.test(s.charAt(i - 1)))){
+        // a single * closes italics only when it is not the start of a ** pair
+        m = /^\*([^*\n]+)\*(?!\*)/.exec(rest);
+        if(m){
+          var emEl = document.createElement("em");
+          appendInline(emEl, m[1]);
+          parent.appendChild(emEl);
+          i += m[0].length; continue;
+        }
+      }
+      if(rest.charAt(0) === "["){
+        m = /^\[([^\]]+)\]\(([^)\s]+)\)/.exec(rest);
+        if(m){
+          var href = safeHref(m[2]);
+          if(href !== null){
+            var a = document.createElement("a");
+            a.setAttribute("href", href);
+            a.setAttribute("target", "_blank");
+            a.setAttribute("rel", "noopener noreferrer");
+            appendInline(a, m[1]);
+            parent.appendChild(a);
+          } else {
+            parent.appendChild(textNode(m[0]));  // rejected: stays the literal text
+          }
+          i += m[0].length; continue;
+        }
+      }
+      var next = s.length;
+      for(var k = i + 1; k < s.length; k++){
+        var ch = s.charAt(k);
+        if(ch === "`" || ch === "*" || ch === "["){ next = k; break; }
+      }
+      parent.appendChild(textNode(s.slice(i, next)));
+      i = next;
     }
-    return {html: html + "</ul>", next: i};
   }
 
-  function md(src){
-    var lines = String(src || "").replace(/\r\n?/g,"\n").split("\n");
-    var out = [], i = 0;
+  function renderInto(root, src){
+    var lines = String(src == null ? "" : src).replace(/\r\n?/g, "\n").split("\n");
+    var i = 0;
+
     function isSep(l){ return /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(l) && l.indexOf("-") !== -1; }
     function cells(l){
       return l.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(function(c){ return c.trim(); });
     }
+    function listBlock(items, start, indent){
+      var list = document.createElement("ul");
+      var i2 = start;
+      while(i2 < items.length){
+        if(items[i2].indent < indent) break;
+        if(items[i2].indent > indent){
+          var deeper = listBlock(items, i2, items[i2].indent);
+          list.appendChild(deeper.list); i2 = deeper.next; continue;
+        }
+        var li = document.createElement("li");
+        appendInline(li, items[i2].text);
+        i2++;
+        if(i2 < items.length && items[i2].indent > indent){
+          var nested = listBlock(items, i2, items[i2].indent);
+          li.appendChild(nested.list); i2 = nested.next;
+        }
+        list.appendChild(li);
+      }
+      return {list: list, next: i2};
+    }
+
     while(i < lines.length){
       var line = lines[i];
       if(!line.trim()){ i++; continue; }
@@ -273,31 +317,51 @@
         i++; var buf = [];
         while(i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
         i++;
-        out.push("<pre><code>" + esc(buf.join("\n")) + "</code></pre>");
+        var pre = document.createElement("pre");
+        var codeBody = document.createElement("code");
+        codeBody.textContent = buf.join("\n");
+        pre.appendChild(codeBody);
+        root.appendChild(pre);
         continue;
       }
+
       var h = /^(#{1,6})\s+(.*)$/.exec(line);
       if(h){
-        var lvl = h[1].length;
-        out.push("<h" + lvl + ">" + inline(esc(h[2])) + "</h" + lvl + ">");
+        var heading = document.createElement("h" + h[1].length);
+        appendInline(heading, h[2]);
+        root.appendChild(heading);
         i++; continue;
       }
-      if(/^\s*([-*_])\1{2,}\s*$/.test(line)){ out.push("<hr>"); i++; continue; }
 
-      if(line.trim().charAt(0) === "|" && i + 1 < lines.length && isSep(lines[i+1])){
+      if(/^\s*([-*_])\1{2,}\s*$/.test(line)){ root.appendChild(document.createElement("hr")); i++; continue; }
+
+      if(line.trim().charAt(0) === "|" && i + 1 < lines.length && isSep(lines[i + 1])){
         var head = cells(line); i += 2;
         var rows = [];
         while(i < lines.length && lines[i].trim().charAt(0) === "|"){ rows.push(cells(lines[i])); i++; }
-        var t = "<table><thead><tr>";
-        t += head.map(function(c){ return "<th>" + inline(esc(c)) + "</th>"; }).join("");
-        t += "</tr></thead><tbody>";
-        t += rows.map(function(r){
-          return "<tr>" + head.map(function(_, ci){
-            return "<td>" + inline(esc(r[ci] == null ? "" : r[ci])) + "</td>";
-          }).join("") + "</tr>";
-        }).join("");
-        t += "</tbody></table>";
-        out.push(t); continue;
+        var table = document.createElement("table");
+        var thead = document.createElement("thead");
+        var hrow = document.createElement("tr");
+        head.forEach(function(c){
+          var th = document.createElement("th");
+          appendInline(th, c);
+          hrow.appendChild(th);
+        });
+        thead.appendChild(hrow);
+        table.appendChild(thead);
+        var tbody = document.createElement("tbody");
+        rows.forEach(function(r){
+          var tr = document.createElement("tr");
+          head.forEach(function(_, ci){
+            var td = document.createElement("td");
+            appendInline(td, r[ci] == null ? "" : r[ci]);
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        root.appendChild(table);
+        continue;
       }
 
       if(/^\s*[-*+]\s+/.test(line)){
@@ -309,7 +373,7 @@
           });
           i++;
         }
-        out.push(listBlock(items, 0, items[0].indent).html);
+        root.appendChild(listBlock(items, 0, items[0].indent).list);
         continue;
       }
 
@@ -319,7 +383,13 @@
           oitems.push(lines[i].replace(/^\s*\d+\.\s+/, ""));
           i++;
         }
-        out.push("<ol>" + oitems.map(function(t2){ return "<li>" + inline(esc(t2)) + "</li>"; }).join("") + "</ol>");
+        var ol = document.createElement("ol");
+        oitems.forEach(function(t2){
+          var li = document.createElement("li");
+          appendInline(li, t2);
+          ol.appendChild(li);
+        });
+        root.appendChild(ol);
         continue;
       }
 
@@ -332,9 +402,14 @@
             !/^\s*([-*_])\1{2,}\s*$/.test(lines[i])){
         para.push(lines[i++]);
       }
-      out.push("<p>" + inline(esc(para.join(" "))) + "</p>");
+      var p = document.createElement("p");
+      appendInline(p, para.join(" "));
+      root.appendChild(p);
     }
-    return out.join("\n");
+  }
+
+  function clear(node){
+    while(node.firstChild) node.removeChild(node.firstChild);
   }
 
   function el(tag, cls, text){
@@ -406,7 +481,7 @@
     var body = el("div", "entry-body");
     var d = el("div", "md");
     d.setAttribute("dir", "auto");
-    d.innerHTML = md(opts.body || "");
+    renderInto(d, opts.body || "");
     body.appendChild(d);
     art.appendChild(body);
     return art;
@@ -426,9 +501,9 @@
 
   function showBanner(parts){
     var banner = document.getElementById("banner");
-    if(!parts.length){ banner.hidden = true; banner.innerHTML = ""; return; }
+    if(!parts.length){ banner.hidden = true; clear(banner); return; }
     banner.hidden = false;
-    banner.innerHTML = "";
+    clear(banner);
     parts.forEach(function(p, i){
       if(i === 0) banner.appendChild(el("strong", null, p));
       else banner.appendChild(document.createTextNode(" " + p));
@@ -440,7 +515,7 @@
     btn.disabled = true;
     btn.textContent = "جارٍ التحديث…";
     var thread = document.getElementById("thread");
-    thread.innerHTML = "";
+    clear(thread);
     thread.appendChild(el("p", "skeleton", "جارٍ تحميل الغرفة من GitHub…"));
     showBanner([]);
 
@@ -450,11 +525,11 @@
     return Promise.allSettled([issueP, commentsP]).then(function(results){
       var issueRes = results[0], commentsRes = results[1];
       var problems = [];
-      thread.innerHTML = "";
+      clear(thread);
 
       if(issueRes.status === "fulfilled" && issueRes.value){
         var issue = issueRes.value;
-        document.getElementById("source").innerHTML = "";
+        clear(document.getElementById("source"));
         var link = el("a", null, "الغرفة على GitHub: " + ISSUE_PAGE);
         link.href = ISSUE_PAGE; link.target = "_blank"; link.rel = "noopener";
         document.getElementById("source").appendChild(link);
