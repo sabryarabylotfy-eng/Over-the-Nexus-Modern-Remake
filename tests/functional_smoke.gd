@@ -171,7 +171,7 @@ func _run_tests() -> void:
 	if not quest_manager._objective_panel.visible:
 		_fail("Quest completion toast did not appear.")
 		return
-	if quest_manager._objective_label.text != "Quest completed.":
+	if quest_manager._objective_label.text != ContentRegistry.get_localized_text("quest.generic.completion_text"):
 		_fail("A quest without completion content did not use the generic completion message.")
 		return
 	await create_timer(4.2).timeout
