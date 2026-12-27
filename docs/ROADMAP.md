@@ -22,7 +22,7 @@ The formal roadmap remains **Phase 1 of 5 — Game Foundation** until the first 
 - [x] Pin Project Ignis ocgcore, matching CardScripts, BabelCDB, and godot-cpp revisions.
 - [x] Build the native OCG core and C bridge for Linux x86_64.
 - [x] Build and load the Godot 4.8 GDExtension in its isolated proof project.
-- [x] Pass wrapper validation and a deterministic real in-Godot duel with a winner.
+- [x] Pass wrapper validation and deterministic real-duel proofs (three native-bridge seeds plus the in-Godot GDExtension proof), each ending with a winner.
 - [x] Verify all 4,058 legacy card passcodes resolve in the pinned BabelCDB export.
 - [x] Verify all 3,827 legacy entries marked as scripted have a matching official/pre-errata Lua file; 231 no-script entries are legacy Normal Monsters.
 - [ ] Build and test the native core/bridge/GDExtension for Windows x86_64, the first PC target. The current native proof is Linux-only.
