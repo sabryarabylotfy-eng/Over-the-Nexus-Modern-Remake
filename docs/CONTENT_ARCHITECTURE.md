@@ -56,11 +56,11 @@ Records should be split into multiple packages by story chapter/region when the 
 | Unlock edge | source/destination area IDs and prerequisite quest IDs | teleport implementation or player movement |
 
 Runtime responsibilities remain separated:
-1. **Content registry (future):** load package files, validate once, expose immutable ID lookups.
-2. **Quest manager (existing):** own active/completed quest state and emit existing completion signals.
-3. **Dialogue manager (existing):** render localized lines/choices and emit selected choice IDs.
-4. **World/area loader (future):** decide whether a validated edge is traversable, then load the target scene.
-5. **Save manager (existing):** persist stable progression IDs and schema version; it does not serialize whole content records.
+1. **Content registry (implemented):** load package files atomically, validate cross-record references, and expose defensive ID lookups plus prerequisite-gated area-edge queries.
+2. **Quest manager (existing, incrementally migrated):** own active/completed quest state, reject content-backed quests until all prerequisites are complete, prevent a second simultaneous active quest, and emit existing completion signals.
+3. **Dialogue manager (existing):** render sequential localized lines and close on quest completion; branching choices remain a later migration.
+4. **World/area loader (future):** consume the registry's available edges, then load the target scene. No area-travel system is claimed yet.
+5. **Save manager (existing):** persist stable progression IDs and schema version; the Crash Town migration maps the old garage quest ID to its stable ID while preserving unknown IDs.
 
 Scenes reference IDs through exported fields or small adapters. They do not embed full quest/dialogue logic.
 
@@ -102,10 +102,10 @@ Validation runs offline with Python's standard library. It is an authoring/build
 
 ## Migration plan (reviewable PRs)
 
-1. **Architecture and authoring validation (this PR):** design, synthetic example package, deterministic validator, and automated tests. No runtime behavior changes.
-2. **Registry adapter:** add a read-only Godot content registry that loads validated packages; preserve the existing managers and current Crash Town scene behavior.
-3. **Crash Town data migration:** move the current first quest/NPC dialogue to IDs and localization keys; add compatibility tests proving the same interaction and save behavior.
-4. **Area graph and quest prerequisites:** connect world transitions and main/side quest gates; prove optional branches cannot block the main route.
+1. **Architecture and authoring validation (PR #38):** complete; synthetic packages, offline validator, and automated tests are merged.
+2. **Registry adapter (PR #39):** complete; read-only Godot registry, defensive lookups, and runtime smoke tests are merged.
+3. **Crash Town data migration (PR #41):** complete for the existing prototype NPC, sequential dialogue, and garage side quest; old-save ID compatibility is tested.
+4. **Area graph and quest prerequisites:** in progress; content-backed quest start now checks prerequisites and prevents concurrent active quests. World transition/area loading and end-to-end optional-path tests remain open.
 5. **Progression/save migration:** add only the state required by implemented gameplay, with versioned migration tests and old-save fixtures.
 6. **Content expansion:** add verified original areas/story first, then explicitly approved expanded and optional packages.
 
@@ -116,5 +116,6 @@ Validation runs offline with Python's standard library. It is an authoring/build
 - [x] Stable ID/reference contract documented.
 - [x] Synthetic area/NPC/quest/dialogue/unlock examples supplied.
 - [x] Offline validator and automated tests included.
-- [ ] Runtime migration remains a separate PR and is not claimed complete here.
-- [ ] Godot runtime integration requires its own Godot 4.8 test evidence.
+- [x] Runtime registry and Crash Town prototype migration are implemented in separate reviewed PRs.
+- [x] Godot 4.8 runtime integration has dedicated registry and functional-flow tests.
+- [ ] Area traversal, quest unlock UI, branching dialogue choices, and a complete mission-to-duel loop remain future work.
