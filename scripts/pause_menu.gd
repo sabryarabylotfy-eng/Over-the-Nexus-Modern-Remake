@@ -82,6 +82,7 @@ func _restart() -> void:
 	# Only transient scene state is reset by rebuilding the current scene.
 	get_tree().paused = false
 	DialogueManager.close_dialogue()
+	QuestManager.dismiss_completion_notice()
 	get_tree().reload_current_scene()
 
 func _quit() -> void:
