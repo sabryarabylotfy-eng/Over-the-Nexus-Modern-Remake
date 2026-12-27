@@ -55,6 +55,9 @@ jobs:
           ADDITIONAL_CONTEXT: '${{ inputs.request }}'
         with:
           gemini_api_key: '${{ secrets.GEMINI_API_KEY }}'
+          # The github MCP server image is pinned by digest, not by the v0.27.0
+          # tag: a tag can be moved, a digest cannot. This digest is the
+          # multi-arch index for that tag, so it still resolves per platform.
           # The owner asked for Helium, and it is the stronger reviewer: a
           # unified 1M-token context and five thinking levels. From Google's
           # pricing page: free of charge on the free tier for both input and
@@ -81,7 +84,7 @@ jobs:
                     "--rm",
                     "-e",
                     "GITHUB_PERSONAL_ACCESS_TOKEN",
-                    "ghcr.io/github/github-mcp-server:v0.27.0"
+                    "ghcr.io/github/github-mcp-server@sha256:a1d43076a36638ee24520fd6e83c3905ae41bc9850179081df1de2ba3a7afae0"
                   ],
                   "includeTools": [
                     "add_issue_comment",
