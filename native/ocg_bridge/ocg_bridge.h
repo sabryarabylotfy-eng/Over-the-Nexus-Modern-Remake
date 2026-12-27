@@ -42,7 +42,9 @@ ocg_duel *ocg_duel_new(uint64_t seed, const char *scripts_dir,
                        ocg_card_lookup lookup, void *user);
 void ocg_duel_free(ocg_duel *d);
 
-/* team is 0 or 1. Call once per team before start. */
+/* team is 0 or 1. Call once per team before start.
+ * Returns count on success, 0 for invalid/missing card data, or -1 if the
+ * core did not expose the expected deck count after insertion (abandon duel). */
 int ocg_duel_add_deck(ocg_duel *d, int team, const uint32_t *cards, int count);
 void ocg_duel_start(ocg_duel *d);
 
