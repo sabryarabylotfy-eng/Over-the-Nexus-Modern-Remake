@@ -87,7 +87,7 @@ jobs:
         run: |
           set -o pipefail
           godot --headless --path . --script res://tests/functional_smoke.gd 2>&1 | tee godot-functional-corrupt-save.log
-          if ! grep -F "Could not read save slot 'main'." godot-functional-corrupt-save.log; then
+          if ! grep -F "Unsupported save schema version." godot-functional-corrupt-save.log; then
             echo "Expected corrupt-save warning was not observed."
             exit 1
           fi
