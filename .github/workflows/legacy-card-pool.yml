@@ -1,0 +1,56 @@
+name: Legacy card pool validation
+
+on:
+  push:
+    branches:
+      - main
+      - instinct/legacy-card-pool-manifest
+      - chatgpt/legacy-card-pool-ci
+    paths:
+      - "data/legacy/**"
+      - "tests/legacy_card_pool_test.gd"
+      - "docs/LEGACY_CARD_POOL_UNRESOLVED.md"
+      - ".github/workflows/legacy-card-pool.yml"
+  pull_request:
+    branches:
+      - main
+      - instinct/legacy-card-pool-manifest
+    paths:
+      - "data/legacy/**"
+      - "tests/legacy_card_pool_test.gd"
+      - "docs/LEGACY_CARD_POOL_UNRESOLVED.md"
+      - ".github/workflows/legacy-card-pool.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-legacy-pool:
+    name: Validate legacy manifest and deck references
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Godot 4.8
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.8.0
+          use-dotnet: false
+
+      - name: Verify Godot version
+        run: godot --version
+
+      - name: Import project resources
+        run: godot --headless --editor --path . --quit
+
+      - name: Validate legacy card pool
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/legacy_card_pool_test.gd 2>&1 | tee legacy-card-pool-test.log
+          if grep -E '(ERROR|WARNING):' legacy-card-pool-test.log; then
+            echo "Godot reported errors or warnings during legacy card pool validation."
+            exit 1
+          fi

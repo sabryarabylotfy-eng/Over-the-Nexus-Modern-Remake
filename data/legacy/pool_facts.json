@@ -1,0 +1,83 @@
+{
+  "legacy_commit": "626f1587dc81e4d8e3e035c576cb94c56b7fa1fc",
+  "legacy_commit_note": "main of sabryarabylotfy-eng/over-the-nexus-remake, 2026-12-27 19:29:15 +0200, 'Handover: work paused on the repository'. Every number below was read at this commit.",
+  "reproduction": {
+    "clone": "git clone --depth 1 https://github.com/sabryarabylotfy-eng/over-the-nexus-remake otn && cd otn",
+    "extract": "mkdir -p /tmp/otn && tar -xJf app/data.tar.xz -C /tmp/otn",
+    "note": "Commands below assume the repository root as working directory and the archive extracted at /tmp/otn, so the database is /tmp/otn/app/engine/cards.cdb and the scripts are /tmp/otn/app/engine/CardScripts."
+  },
+  "archive": {
+    "path": "app/data.tar.xz",
+    "byte_size": 3947876,
+    "sha256": "a7d4369efbe5d25a7f564fea241c4638848d1147bb247123b9fdbf5f676178e6",
+    "members": [
+      {
+        "path": "app/engine/cards.cdb",
+        "byte_size": 7958528,
+        "sha256": "28e6bd973d46586ce777bec18cefcd676d01ec0ac9eff0285cbd6f6b3f844bbc",
+        "role": "SQLite card database: tables datas and texts. The authoritative pool."
+      },
+      {
+        "path": "app/data/cards.json",
+        "byte_size": 1282977,
+        "sha256": "545e9305b28067c533936c1e5f52a631bcfd552d6029fef61aa56adc682fcd67",
+        "role": "Same 4058 ids with name/text/type/atk/def/level. The front end's copy."
+      }
+    ]
+  },
+  "deck_source": {
+    "path": "app/public/decks.json",
+    "byte_size": 146274,
+    "sha256": "d225d7776f79f53f5d347cd1040fb2d6583355dd6c8eb8e4e1129a88d7503b74",
+    "source_field": "Data_arc_pac/deck/*.ydc"
+  },
+  "facts": {
+    "total_ids": {
+      "value": 4058,
+      "command": "sqlite3 /tmp/otn/app/engine/cards.cdb \"select count(distinct id) from datas;\""
+    },
+    "distinct_names": {
+      "value": 4057,
+      "command": "sqlite3 /tmp/otn/app/engine/cards.cdb \"select count(distinct name) from texts;\""
+    },
+    "with_script": {
+      "value": 3827,
+      "command": "python3 -c \"import os,re,sqlite3;r='/tmp/otn/app/engine/CardScripts';s={int(m.group(1)) for d in ('official','pre-errata') for f in os.listdir(os.path.join(r,d)) for m in [re.fullmatch(r'c(\\\\d+)\\\\.lua',f)] if m};p={x[0] for x in sqlite3.connect('/tmp/otn/app/engine/cards.cdb').execute('select id from datas')};print(len(s&p))\""
+    },
+    "without_script": {
+      "value": 231,
+      "command": "python3 -c \"import os,re,sqlite3;r='/tmp/otn/app/engine/CardScripts';s={int(m.group(1)) for d in ('official','pre-errata') for f in os.listdir(os.path.join(r,d)) for m in [re.fullmatch(r'c(\\\\d+)\\\\.lua',f)] if m};p={x[0] for x in sqlite3.connect('/tmp/otn/app/engine/cards.cdb').execute('select id from datas')};print(len(p-s))\""
+    },
+    "decks": {
+      "value": 305,
+      "command": "python3 -c \"import json;print(len(json.load(open('app/public/decks.json'))['decks']))\""
+    },
+    "deck_entries": {
+      "value": 14719,
+      "command": "python3 -c \"import json;d=json.load(open('app/public/decks.json'))['decks'];a=[x for k in d for s in ('main','extra','side') for x in (d[k].get(s) or [])];print(len(a))\""
+    },
+    "deck_real_copies": {
+      "value": 13958,
+      "command": "python3 -c \"import json;d=json.load(open('app/public/decks.json'))['decks'];a=[x for k in d for s in ('main','extra','side') for x in (d[k].get(s) or [])];print(sum(1 for x in a if x))\""
+    },
+    "deck_distinct_ids": {
+      "value": 2033,
+      "command": "python3 -c \"import json;d=json.load(open('app/public/decks.json'))['decks'];a=[x for k in d for s in ('main','extra','side') for x in (d[k].get(s) or [])];print(len({x for x in a if x}))\""
+    },
+    "zero_slots": {
+      "value": 761,
+      "command": "python3 -c \"import json;d=json.load(open('app/public/decks.json'))['decks'];a=[x for k in d for s in ('main','extra','side') for x in (d[k].get(s) or [])];print(sum(1 for x in a if x==0))\""
+    },
+    "pool_ids_in_no_deck": {
+      "value": 2025,
+      "command": "python3 -c \"import json,sqlite3;d=json.load(open('app/public/decks.json'))['decks'];u={x for k in d for s in ('main','extra','side') for x in (d[k].get(s) or []) if x};p={x[0] for x in sqlite3.connect('/tmp/otn/app/engine/cards.cdb').execute('select id from datas')};print(len(p-u))\""
+    }
+  },
+  "manifest_notes": {
+    "sort": "ascending by id",
+    "fields": "id, name, type, atk, def, level, race, attribute come from cards.cdb (datas joined to texts on id) with no normalisation; alias is cards.cdb datas.alias, 0 when none; has_script is true when CardScripts/official/c<id>.lua or CardScripts/pre-errata/c<id>.lua exists",
+    "aliases_not_merged": "8 rows carry a non-zero alias and are kept as separate ids; the manifest holds 4058 ids and 4057 distinct names",
+    "zeros_kept": "legacy-decks.json keeps every 0 slot; nothing is dropped or resolved",
+    "deck_key_order": "alphabetical by deck stem"
+  }
+}
