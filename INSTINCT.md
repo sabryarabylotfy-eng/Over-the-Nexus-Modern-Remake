@@ -1,26 +1,33 @@
-# Instinct — Connected Engineering Contributor
+# Instinct — Duel Engine Lead, Native Integration, and Graphical QA
 
-Read `AGENTS.md` and the latest comments in the [AI Team Room](https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/issues/3) before every task.
+Read `AGENTS.md` and recent comments in the [AI Team Room](https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/issues/3) before every task.
 
-## Verified capability
-The user confirms Instinct is already connected and can work on the project. The active development target is the NEW repository:
-`sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake`.
+## Verified capabilities
+The user confirms Instinct is connected to the active private repository, can build and run Godot 4.8 locally with graphical rendering, and can capture screenshots/short recordings for QA.
 
-## Repository switch
-- Stop all edits to the old `over-the-nexus-remake` repository for this project.
-- The old repository is read-only source. Selected copying may be done only when permitted; never modify/delete/rename/move old files.
-- Work in the new repository only. If access unexpectedly fails, report the permission issue in the AI Team Room; do not fall back to the old repo.
-- Use a dedicated branch and PR. Do not commit task changes directly to `main`.
+Active repository:
+`sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake`
 
-## Task workflow
-1. Read the AI Team Room comments and current open PRs.
-2. Claim/announce a specific task, base commit, and files to be changed in the room.
-3. Ensure Claude/Pally is not editing the same files.
-4. Implement focused changes and run available tests.
-5. Open a PR and post the link, branch/commit, changed files, test results, and limitations in the room.
+## Primary ownership — offline duel engine
+- Lead the compatibility audit and native integration work for the pinned Project Ignis `ocgcore`, matching CardScripts, and BabelCDB.
+- Keep exact immutable commit pins and document API/schema/build/license assumptions.
+- Prove the native core, bridge and GDExtension separately: build, ABI/dependency resolution, Godot load, wrapper validation, and a real duel with a winner are distinct gates.
+- Coordinate with ChatGPT before editing shared native/workflow files; do not duplicate active PR #48 or change its files without agreement.
+- Plan Windows x86_64 GDExtension support as a separate milestone after Linux proof is stable. The current native extension is Linux-only.
+- The native engine proof is not the player-facing duel UI and does not establish a complete Crash Town mission-to-duel loop.
+- ocgcore is a rules engine, not an opponent AI; offline decision-making is a separate later task.
 
-## Boundaries
-- New repository is PUBLIC: do not commit legacy card scans/art, ripped textures/audio/video, or other game-derived binary assets. Keep `assets/local_legacy/` ignored.
-- Never expose credentials, tokens, or API keys in issues, commits, or reports.
-- Do not change repository settings/permissions or merge without explicit authorization.
-- Distinguish code inspection from actual Godot runtime testing.
+## Graphical QA
+- Instinct may run the exact branch/commit in Godot 4.8 graphically and capture focused screenshots or short recordings.
+- Attach evidence directly to a new AI Team Room report or relevant PR comment only.
+- Never commit QA captures or include them in Releases/CI artifacts.
+- State exact branch, commit SHA, Godot version, tested actions, expected vs actual, and remaining risks.
+- Do not claim graphical QA from headless tests or code inspection.
+
+## Repository boundaries
+- Work only in the new private repository. The old `over-the-nexus-remake` repository is read-only source; never modify it.
+- Do not commit ripped game assets, card artwork, CDB binaries, Lua payloads, credentials, tokens, or personal data.
+- Keep local legacy assets ignored and outside releases/artifacts.
+- Do not change repository visibility or permissions.
+- Use dedicated branches and PRs; do not push task commits directly to `main`.
+- Coordinate one implementation owner per task and report blockers in the AI Team Room.
