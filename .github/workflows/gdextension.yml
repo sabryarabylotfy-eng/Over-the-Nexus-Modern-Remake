@@ -10,6 +10,18 @@ on:
     paths:
       - "native/ocg_gdextension/**"
       - "native/ocg_bridge/**"
+      - "data/cards/**"
+      - "data/legacy/card_pool.json"
+      - "tools/verify_card_catalog.py"
+      - ".github/workflows/gdextension.yml"
+  push:
+    branches: [main]
+    paths:
+      - "native/ocg_gdextension/**"
+      - "native/ocg_bridge/**"
+      - "data/cards/**"
+      - "data/legacy/card_pool.json"
+      - "tools/verify_card_catalog.py"
       - ".github/workflows/gdextension.yml"
   workflow_dispatch:
 
@@ -23,6 +35,7 @@ env:
   OCG_COMMIT: e09e644dc833a73aec384355e7d2bc9187c4d329
   BABELCDB_COMMIT: 9dca79decba18fb0cdd1fa036867945b6a5c915e
   CARDSCRIPTS_COMMIT: 247f3ba97eb1e163a64d8cb7c45262254b7db6a2
+  BABELCDB_BLOB_SHA1: f6e9430b95bc3efc6fef521c29d6159ca5f18004
 
 jobs:
   extension:
@@ -63,6 +76,7 @@ jobs:
           set -euo pipefail
           curl -sSL -o cards.cdb \
             "https://raw.githubusercontent.com/ProjectIgnis/BabelCDB/$BABELCDB_COMMIT/cards.cdb"
+          test "$(git hash-object cards.cdb)" = "$BABELCDB_BLOB_SHA1"
           python3 native/ocg_bridge/cards_bin.py --cdb cards.cdb --out cards.bin
           CARDS="$RUNNER_TEMP/cardscripts"
           rm -rf "$CARDS"
@@ -76,6 +90,8 @@ jobs:
             echo "the card scripts directory contains GDScript, refusing to use it"
             exit 1
           fi
+          python3 tools/verify_card_catalog.py --cdb cards.cdb --cards-bin cards.bin --scripts-dir "$CARDS"
+          python3 -m unittest tests.test_verify_card_catalog -v
           cp cards.bin native/ocg_gdextension/project/cards.bin
           rm -f native/ocg_gdextension/project/scripts
           ln -s "$CARDS" native/ocg_gdextension/project/scripts
