@@ -32,6 +32,12 @@ $copyPlan = @(
         Destination = Join-Path $projectRoot "assets/local_legacy"
         Pattern = $null
         Recursive = $false
+    },
+    @{
+        Source = Join-Path $legacyRoot "app/public/demo-cards.json"
+        Destination = Join-Path $projectRoot "assets/local_legacy"
+        Pattern = $null
+        Recursive = $false
     }
 )
 
