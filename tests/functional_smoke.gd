@@ -39,10 +39,12 @@ func _run_tests() -> void:
 		_fail("Player, NPC, or garage trigger is missing.")
 		return
 
+	var interact := InputEventAction.new()
+	interact.action = "interact"
+	interact.pressed = true
+
 	npc.call("_on_body_entered", player)
-	Input.action_press("interact")
-	npc.call("_process", 0.016)
-	Input.action_release("interact")
+	npc.call("_unhandled_input", interact)
 	if not dialogue_manager.dialogue_open:
 		_fail("Interacting with the NPC did not open dialogue.")
 		return
@@ -50,15 +52,15 @@ func _run_tests() -> void:
 		_fail("The NPC did not start the garage quest.")
 		return
 
-	dialogue_manager.advance_dialogue()
-	dialogue_manager.advance_dialogue()
+	# Same order as the game: scene nodes get input before autoloads.
+	for i in 2:
+		npc.call("_unhandled_input", interact)
+		dialogue_manager.call("_unhandled_input", interact)
 	if dialogue_manager.dialogue_open:
-		_fail("Dialogue did not close after advancing through its lines.")
+		_fail("Dialogue did not stay closed after its last line.")
 		return
 
-	# Reopen the NPC dialogue to verify quest completion dismisses stale dialogue UI.
-	var lines: Array[String] = ["The old garage is just ahead."]
-	dialogue_manager.show_dialogue("Town Resident", lines)
+	npc.call("_unhandled_input", interact)
 	trigger.call("_on_body_entered", player)
 	if dialogue_manager.dialogue_open:
 		_fail("Quest completion did not close the active dialogue.")
@@ -66,13 +68,21 @@ func _run_tests() -> void:
 	if not quest_manager.is_quest_completed("find_the_garage"):
 		_fail("Entering the garage objective did not complete the quest.")
 		return
+	if npc.dialogue_lines.size() != 2:
+		_fail("Closing dialogue erased the NPC's lines.")
+		return
 	await process_frame
 	var marker: Variant = trigger.get_node_or_null("ObjectiveMarker")
 	if marker == null or marker.visible:
 		_fail("Garage objective marker did not hide after completion.")
 		return
 
-	print("FUNCTIONAL TESTS PASSED: pause/resume, NPC dialogue, quest start, garage completion, marker visibility.")
+	quest_manager.reset()
+	if quest_manager.is_quest_completed("find_the_garage"):
+		_fail("Quest reset did not clear completed quests.")
+		return
+
+	print("FUNCTIONAL TESTS PASSED: pause/resume, NPC dialogue, quest start, garage completion, marker visibility, reset.")
 	quit(0)
 
 func _fail(message: String) -> void:

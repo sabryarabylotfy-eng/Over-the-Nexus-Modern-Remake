@@ -79,6 +79,8 @@ func _resume() -> void:
 
 func _restart() -> void:
 	get_tree().paused = false
+	QuestManager.reset()
+	DialogueManager.close_dialogue()
 	get_tree().reload_current_scene()
 
 func _quit() -> void:
