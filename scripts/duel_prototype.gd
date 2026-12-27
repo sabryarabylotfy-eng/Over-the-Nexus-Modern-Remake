@@ -75,9 +75,9 @@ func _build_ui() -> void:
 	_opponent_monster_label = opponent_zone.get_node("ZoneContent/MonsterSlot/MonsterText") as Label
 	_status_label = center_zone.get_node("ZoneContent/MonsterSlot/MonsterText") as Label
 	_player_monster_label = player_zone.get_node("ZoneContent/MonsterSlot/MonsterText") as Label
-	_opponent_monster_label.text = "EMPTY\\nMONSTER ZONE"
-	_player_monster_label.text = "EMPTY\\nMONSTER ZONE"
-	_status_label.text = "Card identities loaded from the starter manifest.\\nSelect a Main Deck candidate."
+	_opponent_monster_label.text = "EMPTY\nMONSTER ZONE"
+	_player_monster_label.text = "EMPTY\nMONSTER ZONE"
+	_status_label.text = "Card identities loaded from the starter manifest.\nSelect a Main Deck candidate."
 
 	var hand_title := Label.new()
 	hand_title.text = "YUSEI STARTER POOL  —  MAIN DECK CANDIDATES"
@@ -88,7 +88,7 @@ func _build_ui() -> void:
 	column.add_child(hand)
 	for entry in _card_catalog.get_cards("main"):
 		var card := Button.new()
-		card.text = str(entry.get("name", "Unknown")) + "\\nID " + str(entry.get("id", ""))
+		card.text = str(entry.get("name", "Unknown")) + "\nID " + str(entry.get("id", ""))
 		card.custom_minimum_size = Vector2(0, 76)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.pressed.connect(_on_card_selected.bind(entry))
@@ -202,7 +202,7 @@ func _refresh_ui() -> void:
 
 func _on_card_selected(card_entry: Dictionary) -> void:
 	_selected_card = card_entry.duplicate(true)
-	_status_label.text = "Selected: " + str(_selected_card.get("name", "Unknown")) + " (ID " + str(_selected_card.get("id", "")) + ")\\nPresentation selection only; engine legality is not connected."
+	_status_label.text = "Selected: " + str(_selected_card.get("name", "Unknown")) + " (ID " + str(_selected_card.get("id", "")) + ")\nPresentation selection only; engine legality is not connected."
 
 func _on_normal_summon() -> void:
 	if _selected_card.is_empty():
@@ -219,8 +219,8 @@ func _on_normal_summon() -> void:
 		return
 	normal_summon_used = true
 	var card_name := str(_selected_card.get("name", "Unknown"))
-	_player_monster_label.text = card_name.to_upper() + "\\nDEMO ONLY — NOT AN ENGINE SUMMON"
-	_status_label.text = card_name + " was placed in the presentation slot.\\nNo core action or card effect was executed."
+	_player_monster_label.text = card_name.to_upper() + "\nDEMO ONLY — NOT AN ENGINE SUMMON"
+	_status_label.text = card_name + " was placed in the presentation slot.\nNo core action or card effect was executed."
 
 func _on_ace_summon() -> void:
 	if not ace_available:
@@ -230,7 +230,7 @@ func _on_ace_summon() -> void:
 	_ace_title.text = "ACE PRESENTATION  —  STARDUST DRAGON"
 	_ace_description.text = "Presentation-only card cut-in placeholder. No card artwork or real Synchro Summon is included."
 	_ace_overlay.visible = true
-	_player_monster_label.text = "STARDUST DRAGON\\nPRESENTATION ONLY"
+	_player_monster_label.text = "STARDUST DRAGON\nPRESENTATION ONLY"
 	_status_label.text = "Stardust Dragon presentation triggered; the duel engine is not connected."
 
 func _on_next_phase() -> void:
