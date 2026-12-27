@@ -8,3 +8,8 @@ Thumbs.db
 
 # Personal legacy game assets (keep out of the public repository)
 /assets/local_legacy/
+
+# Native bridge build output
+native/ocg_bridge/*.so
+native/ocg_bridge/*.o
+native/ocg_bridge/test_bridge
