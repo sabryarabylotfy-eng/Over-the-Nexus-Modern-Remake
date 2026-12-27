@@ -1,0 +1,215 @@
+extends SceneTree
+## Checks that real mouse input reaches the duel prototype UI while the
+## DialogueManager and QuestManager autoload overlays exist, and that dialogue,
+## quest, pause-menu and gameplay input keep working through the real input path.
+
+func _initialize() -> void:
+	call_deferred("_run_tests")
+
+func _run_tests() -> void:
+	var dialogue_manager: Variant = root.get_node_or_null("DialogueManager")
+	var quest_manager: Variant = root.get_node_or_null("QuestManager")
+	if dialogue_manager == null or quest_manager == null:
+		_fail("DialogueManager or QuestManager autoload is missing.")
+		return
+
+	# --- Duel prototype: real mouse clicks must reach its buttons. ---
+	var duel_scene := load("res://scenes/duel/duel_prototype.tscn") as PackedScene
+	if duel_scene == null:
+		_fail("Could not load the duel prototype scene.")
+		return
+	var duel := duel_scene.instantiate() as Control
+	root.add_child(duel)
+	current_scene = duel
+	await process_frame
+	await process_frame
+
+	var next_btn := _find_button(duel, "NEXT PHASE")
+	var summon_btn := _find_button(duel, "NORMAL SUMMON")
+	var ace_btn := _find_button(duel, "ACE SUMMON")
+	var card_btn := _find_button(duel, "Junk Scout")
+	if next_btn == null or summon_btn == null or ace_btn == null or card_btn == null:
+		_fail("Duel prototype buttons were not found.")
+		return
+
+	await _click_canvas(next_btn.get_global_rect().get_center())
+	await _click_canvas(next_btn.get_global_rect().get_center())
+	if duel.get("phase_index") != 2:
+		_fail("A real mouse click on NEXT PHASE did not advance the duel to Main 1.")
+		return
+
+	await _click_canvas(card_btn.get_global_rect().get_center())
+	var status: Label = duel.get("_status_label")
+	if status == null or not status.text.begins_with("Selected: Junk Scout"):
+		_fail("A real mouse click on a hand card did not select it.")
+		return
+
+	await _click_canvas(summon_btn.get_global_rect().get_center())
+	var player_monster: Label = duel.get("_player_monster_label")
+	if not duel.get("normal_summon_used") or player_monster == null or not player_monster.text.contains("JUNK SCOUT"):
+		_fail("A real mouse click on NORMAL SUMMON did not summon the monster.")
+		return
+
+	await _click_canvas(ace_btn.get_global_rect().get_center())
+	var ace_overlay: ColorRect = duel.get("_ace_overlay")
+	if ace_overlay == null or not ace_overlay.get_parent().visible:
+		_fail("A real mouse click on ACE SUMMON did not open the Ace overlay.")
+		return
+
+	var continue_btn := _find_button(duel, "CONTINUE")
+	if continue_btn == null:
+		_fail("CONTINUE button was not found in the Ace overlay.")
+		return
+	await _click_canvas(continue_btn.get_global_rect().get_center())
+	if ace_overlay.get_parent().visible:
+		_fail("A real mouse click on CONTINUE did not close the Ace overlay.")
+		return
+
+	var return_btn := _find_button(duel, "RETURN TO CRASH TOWN")
+	if return_btn == null:
+		_fail("RETURN TO CRASH TOWN button was not found.")
+		return
+	await _click_canvas(return_btn.get_global_rect().get_center())
+	for i in 3:
+		await process_frame
+	var main_scene := current_scene
+	if main_scene == null or main_scene.name != "Main":
+		_fail("A real mouse click on RETURN TO CRASH TOWN did not return to the main scene.")
+		return
+
+	# --- Pause menu: ESC and real mouse clicks on its buttons still work. ---
+	await _send_key(KEY_ESCAPE, true)
+	await _send_key(KEY_ESCAPE, false)
+	if not paused:
+		_fail("ESC did not pause the main scene.")
+		return
+	var resume_btn := _find_button(main_scene, "Resume")
+	if resume_btn == null:
+		_fail("Resume button was not found.")
+		return
+	await _click_canvas(resume_btn.get_global_rect().get_center())
+	if paused:
+		_fail("A real mouse click on Resume did not unpause the game.")
+		return
+
+	await _send_key(KEY_ESCAPE, true)
+	await _send_key(KEY_ESCAPE, false)
+	var restart_btn := _find_button(main_scene, "Restart Demo")
+	if restart_btn == null:
+		_fail("Restart Demo button was not found.")
+		return
+	await _click_canvas(restart_btn.get_global_rect().get_center())
+	for i in 3:
+		await process_frame
+	main_scene = current_scene
+	if paused or main_scene == null or main_scene.get_node_or_null("Player") == null:
+		_fail("A real mouse click on Restart Demo did not reload the scene.")
+		return
+
+	# --- NPC dialogue, quest trigger and gameplay input still work. ---
+	var player: Variant = main_scene.get_node_or_null("Player")
+	var npc: Variant = main_scene.get_node_or_null("CrashTownPrototype/TestNPC")
+	var trigger: Variant = main_scene.get_node_or_null("CrashTownPrototype/GarageObjective")
+	if player == null or npc == null or trigger == null:
+		_fail("Player, NPC or garage trigger is missing after restart.")
+		return
+
+	npc.call("_on_body_entered", player)
+	await _send_key(KEY_E, true)
+	await _send_key(KEY_E, false)
+	if not dialogue_manager.dialogue_open:
+		_fail("A real E input event did not open NPC dialogue.")
+		return
+	if not quest_manager.is_quest_active("find_the_garage"):
+		_fail("The NPC did not start the garage quest.")
+		return
+
+	# Mouse clicks must not break the open dialogue (it advances by keyboard only).
+	var viewport_center: Vector2 = root.get_visible_rect().size * 0.5
+	await _click_canvas(viewport_center)
+	if not dialogue_manager.dialogue_open:
+		_fail("A mouse click closed the open dialogue.")
+		return
+
+	for i in npc.dialogue_lines.size():
+		await _send_key(KEY_E, true)
+		await _send_key(KEY_E, false)
+	if dialogue_manager.dialogue_open:
+		_fail("Keyboard E did not close the dialogue after its lines.")
+		return
+
+	await _send_key(KEY_E, true)
+	await _send_key(KEY_E, false)
+	if not dialogue_manager.dialogue_open:
+		_fail("The dialogue did not reopen.")
+		return
+	trigger.call("_on_body_entered", player)
+	await process_frame
+	if dialogue_manager.dialogue_open:
+		_fail("Quest completion did not close the active dialogue.")
+		return
+	if not quest_manager.is_quest_completed("find_the_garage"):
+		_fail("Entering the garage did not complete the quest.")
+		return
+	var marker: Variant = trigger.get_node_or_null("ObjectiveMarker")
+	if marker == null or marker.visible:
+		_fail("The garage objective marker did not hide after completion.")
+		return
+
+	# WASD movement still moves the player while the HUD is on screen.
+	var start_position: Vector3 = player.global_position
+	await _send_key(KEY_W, true)
+	for i in 20:
+		await physics_frame
+	await _send_key(KEY_W, false)
+	if player.global_position.distance_to(start_position) < 0.2:
+		_fail("Holding W no longer moves the player.")
+		return
+
+	print("MOUSE INPUT TESTS PASSED: real mouse clicks reach the duel prototype buttons, the pause menu, while dialogue, quest trigger, pause/resume and WASD movement still work.")
+	quit(0)
+
+func _find_button(node: Node, text_start: String) -> Button:
+	if node is Button and node.text.begins_with(text_start):
+		return node
+	for child in node.get_children():
+		var found := _find_button(child, text_start)
+		if found != null:
+			return found
+	return null
+
+func _click_canvas(canvas_point: Vector2) -> void:
+	# Push the mouse events into the root viewport in canvas coordinates, so the
+	# click goes through the same GUI picking a physical mouse click does.
+	var motion := InputEventMouseMotion.new()
+	motion.position = canvas_point
+	motion.global_position = canvas_point
+	root.push_input(motion, true)
+	await process_frame
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	down.button_mask = MOUSE_BUTTON_MASK_LEFT
+	down.position = canvas_point
+	down.global_position = canvas_point
+	root.push_input(down, true)
+	await process_frame
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = canvas_point
+	up.global_position = canvas_point
+	root.push_input(up, true)
+	await process_frame
+
+func _send_key(keycode: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.physical_keycode = keycode
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	await process_frame
+
+func _fail(message: String) -> void:
+	push_error("MOUSE INPUT TEST FAILED: " + message)
+	quit(1)
