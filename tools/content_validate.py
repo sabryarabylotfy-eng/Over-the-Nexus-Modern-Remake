@@ -15,11 +15,17 @@ ID_RE = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$")
 KINDS = ("areas", "npcs", "quests", "dialogues", "rewards", "unlock_edges")
 
 
-def validate_package(package: Any, source: str = "<memory>") -> list[str]:
+def validate_package(package: Any, source: str = "<memory>", localization_keys: set[str] | None = None) -> list[str]:
     errors: list[str] = []
 
     def fail(message: str) -> None:
         errors.append(f"{source}: {message}")
+
+    def require_key(owner: str, key: Any, field: str) -> None:
+        if not isinstance(key, str) or not key:
+            fail(f"{owner}: {field} is required")
+        elif localization_keys is not None and key not in localization_keys:
+            fail(f"{owner}: missing localization key '{key}'")
 
     if not isinstance(package, dict):
         return [f"{source}: package root must be an object"]
@@ -55,21 +61,26 @@ def validate_package(package: Any, source: str = "<memory>") -> list[str]:
     for rid, reward in rewards.items():
         if not isinstance(reward.get("reward_type"), str) or reward.get("reward_type") not in {"story_flag", "item", "currency", "cosmetic", "deck"}:
             fail(f"{rid}: unsupported reward_type")
-        if not isinstance(reward.get("label_key"), str) or not reward["label_key"]:
-            fail(f"{rid}: label_key is required")
+        require_key(rid, reward.get("label_key"), "label_key")
 
     starts = {aid for aid, a in areas.items() if a.get("is_start_area") is True}
     required = {aid for aid, a in areas.items() if a.get("required_for_main_story") is True}
     for aid, area in areas.items():
-        if not isinstance(area.get("display_name_key"), str) or not area["display_name_key"]:
-            fail(f"{aid}: display_name_key is required")
+        require_key(aid, area.get("display_name_key"), "display_name_key")
+        for flag in ("is_start_area", "required_for_main_story"):
+            if flag in area and type(area[flag]) is not bool:
+                fail(f"{aid}: {flag} must be boolean")
 
     for nid, npc in npcs.items():
         if not isinstance(npc.get("area_id"), str) or npc.get("area_id") not in areas:
             fail(f"{nid}: missing area_id '{npc.get('area_id')}'")
+        require_key(nid, npc.get("display_name_key"), "display_name_key")
         did = npc.get("dialogue_id")
-        if did is not None and (not isinstance(did, str) or did not in dialogues):
+        if not isinstance(did, str) or did not in dialogues:
             fail(f"{nid}: missing dialogue_id '{did}'")
+        quest_id = npc.get("quest_id")
+        if quest_id is not None and (not isinstance(quest_id, str) or quest_id not in quests):
+            fail(f"{nid}: missing quest_id '{quest_id}'")
 
     quest_graph: dict[str, list[str]] = defaultdict(list)
     for qid, quest in quests.items():
@@ -80,8 +91,11 @@ def validate_package(package: Any, source: str = "<memory>") -> list[str]:
         giver = quest.get("giver_npc_id")
         if giver is not None and (not isinstance(giver, str) or giver not in npcs):
             fail(f"{qid}: missing giver_npc_id '{giver}'")
-        if not isinstance(quest.get("objective_key"), str) or not quest["objective_key"]:
-            fail(f"{qid}: objective_key is required")
+        require_key(qid, quest.get("title_key"), "title_key")
+        require_key(qid, quest.get("objective_key"), "objective_key")
+        for optional_key in ("completion_title_key", "completion_text_key"):
+            if optional_key in quest:
+                require_key(qid, quest.get(optional_key), optional_key)
         reward_ids = quest.get("reward_ids", [])
         if not isinstance(reward_ids, list):
             fail(f"{qid}: reward_ids must be an array")
@@ -140,8 +154,7 @@ def validate_package(package: Any, source: str = "<memory>") -> list[str]:
         if not isinstance(dialogue.get("start_node_id"), str) or dialogue.get("start_node_id") not in node_map:
             fail(f"{did}: start_node_id does not reference a node")
         for node_id, node in node_map.items():
-            if not isinstance(node.get("line_key"), str) or not node["line_key"]:
-                fail(f"{did}/{node_id}: line_key is required")
+            require_key(f"{did}/{node_id}", node.get("line_key"), "line_key")
             next_node = node.get("next_node_id")
             if next_node is not None and (not isinstance(next_node, str) or next_node not in node_map):
                 fail(f"{did}/{node_id}: next_node_id '{next_node}' is missing")
@@ -160,8 +173,7 @@ def validate_package(package: Any, source: str = "<memory>") -> list[str]:
                 choice_ids.add(cid if isinstance(cid, str) else "")
                 if not isinstance(choice.get("target_node_id"), str) or choice.get("target_node_id") not in node_map:
                     fail(f"{did}/{node_id}: choice target '{choice.get('target_node_id')}' is missing")
-                if not isinstance(choice.get("label_key"), str) or not choice["label_key"]:
-                    fail(f"{did}/{node_id}: choice label_key is required")
+                require_key(f"{did}/{node_id}", choice.get("label_key"), "choice label_key")
 
     adjacency: dict[str, list[str]] = defaultdict(list)
     for edge in records["unlock_edges"]:
@@ -176,7 +188,7 @@ def validate_package(package: Any, source: str = "<memory>") -> list[str]:
             fail(f"{eid}: prerequisite_quest_ids must be an array")
             prereqs = []
         for dep in prereqs:
-            if dep not in quests:
+            if not isinstance(dep, str) or dep not in quests:
                 fail(f"{eid}: missing prerequisite quest '{dep}'")
         if isinstance(src, str) and src in areas and isinstance(dst, str) and dst in areas and edge.get("content_class") != "optional":
             adjacency[src].append(dst)
@@ -199,11 +211,25 @@ def validate_package(package: Any, source: str = "<memory>") -> list[str]:
     return errors
 
 
-def validate_path(root: Path) -> list[str]:
+def validate_path(root: Path, localization_path: Path = Path("data/localization/en.json")) -> list[str]:
     errors: list[str] = []
     files = sorted(root.rglob("*.json")) if root.is_dir() else [root]
     if not files:
         return [f"{root}: no JSON content packages found"]
+
+    localization_keys: set[str] = set()
+    try:
+        localization = json.loads(localization_path.read_text(encoding="utf-8"))
+        if not isinstance(localization, dict) or not localization:
+            errors.append(f"{localization_path}: localization root must be a non-empty object")
+        else:
+            for key, value in localization.items():
+                if not isinstance(key, str) or not key or not isinstance(value, str) or not value:
+                    errors.append(f"{localization_path}: localization keys and values must be non-empty strings")
+                else:
+                    localization_keys.add(key)
+    except (OSError, json.JSONDecodeError) as exc:
+        errors.append(f"{localization_path}: cannot read localization catalog: {exc}")
 
     # Merge packages before validation so stable-ID references can cross files.
     merged: dict[str, Any] = {"schema_version": 1}
@@ -228,8 +254,8 @@ def validate_path(root: Path) -> list[str]:
                 errors.append(f"{path}: {kind} must be an array")
                 continue
             merged[kind].extend(values)
-    if loaded_any:
-        errors.extend(validate_package(merged, str(root)))
+    if loaded_any and localization_keys:
+        errors.extend(validate_package(merged, str(root), localization_keys))
     return errors
 
 def main() -> int:
