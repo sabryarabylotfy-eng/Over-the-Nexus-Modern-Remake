@@ -45,8 +45,15 @@ int main(int argc, char **argv) {
     ocg_duel *d = ocg_duel_new(seed, getenv("OCG_SCRIPTS_DIR") ? getenv("OCG_SCRIPTS_DIR") : "/tmp/scripts/CardScripts-master", lookup, NULL);
     if (!d) { printf("duel create failed\n"); return 1; }
     int n = (int)(sizeof deck / sizeof deck[0]);
-    ocg_duel_add_deck(d, 0, deck, n);
-    ocg_duel_add_deck(d, 1, deck, n);
+    int added0 = ocg_duel_add_deck(d, 0, deck, n);
+    int added1 = ocg_duel_add_deck(d, 1, deck, n);
+    if (added0 != n || added1 != n) {
+        fprintf(stderr, "deck setup failed: %s (team0=%d team1=%d)\\n",
+                ocg_duel_last_error(d), added0, added1);
+        ocg_duel_free(d);
+        free(g_cards);
+        return 1;
+    }
     ocg_duel_start(d);
     long msgs = 0, turns = 0, acts = 0, summons = 0, attacks = 0, retries = 0;
     int ended = 0, force_ep = 0; uint8_t winner = 0, reason = 0; uint32_t last_prompt = 0;
