@@ -73,7 +73,7 @@ def validate_package(package: Any, source: str = "<memory>") -> list[str]:
 
     quest_graph: dict[str, list[str]] = defaultdict(list)
     for qid, quest in quests.items():
-        if quest.get("quest_type") not in {"main", "side"}:
+        if not isinstance(quest.get("quest_type"), str) or quest.get("quest_type") not in {"main", "side"}:
             fail(f"{qid}: quest_type must be main or side")
         if not isinstance(quest.get("area_id"), str) or quest.get("area_id") not in areas:
             fail(f"{qid}: missing area_id '{quest.get('area_id')}'")
@@ -175,7 +175,7 @@ def validate_package(package: Any, source: str = "<memory>") -> list[str]:
         for dep in prereqs:
             if dep not in quests:
                 fail(f"{eid}: missing prerequisite quest '{dep}'")
-        if src in areas and dst in areas and edge.get("content_class") != "optional":
+        if isinstance(src, str) and src in areas and isinstance(dst, str) and dst in areas and edge.get("content_class") != "optional":
             adjacency[src].append(dst)
         if isinstance(dst, str) and dst in required and edge.get("content_class") == "optional":
             fail(f"{eid}: optional edge cannot lead into required story area '{dst}'")
