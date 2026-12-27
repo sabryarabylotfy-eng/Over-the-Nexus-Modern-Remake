@@ -30,6 +30,7 @@ func _run_tests() -> void:
 	save_manager.automatic_saves_enabled = false
 	quest_manager.reset()
 
+	print("MOUSE QA: starting duel UI clicks")
 	# --- Duel prototype: real mouse clicks must reach its buttons. ---
 	var duel_scene := load("res://scenes/duel/duel_prototype.tscn") as PackedScene
 	if duel_scene == null:
@@ -94,6 +95,7 @@ func _run_tests() -> void:
 		_fail("A real mouse click on RETURN TO CRASH TOWN did not return to the main scene.")
 		return
 
+	print("MOUSE QA: duel UI clicks passed; checking pause menu")
 	# --- Pause menu: ESC and real mouse clicks on its buttons still work. ---
 	await _send_key(KEY_ESCAPE, true)
 	await _send_key(KEY_ESCAPE, false)
@@ -123,6 +125,7 @@ func _run_tests() -> void:
 		_fail("A real mouse click on Restart Demo did not reload the scene.")
 		return
 
+	print("MOUSE QA: pause/resume/restart passed; checking NPC and movement")
 	# --- NPC dialogue, quest trigger and gameplay input still work. ---
 	var player: Variant = main_scene.get_node_or_null("Player")
 	var npc: Variant = main_scene.get_node_or_null("CrashTownPrototype/TestNPC")
@@ -148,7 +151,7 @@ func _run_tests() -> void:
 		_fail("A mouse click closed the open dialogue.")
 		return
 
-	for i in npc.dialogue_lines.size():
+	for i in dialogue_manager._lines.size():
 		await _send_key(KEY_E, true)
 		await _send_key(KEY_E, false)
 	if dialogue_manager.dialogue_open:
@@ -174,15 +177,17 @@ func _run_tests() -> void:
 		return
 
 	# WASD movement still moves the player while the HUD is on screen.
+	print("MOUSE QA: dialogue and quest passed; checking WASD movement")
 	var start_position: Vector3 = player.global_position
 	await _send_key(KEY_W, true)
 	for i in 20:
-		await physics_frame
+		await process_frame
 	await _send_key(KEY_W, false)
 	if player.global_position.distance_to(start_position) < 0.2:
 		_fail("Holding W no longer moves the player.")
 		return
 
+	print("MOUSE QA: movement frames completed; checking save isolation")
 	if not _default_save_unchanged():
 		_fail("The default save changed during the test.")
 		return

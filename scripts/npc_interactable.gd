@@ -2,12 +2,6 @@ extends Node3D
 class_name NPCInteractable
 
 @export var content_npc_id: String = "npc.crash_town_resident"
-@export var content_quest_id: String = "quest.find_the_garage"
-@export var display_name: String = "Town Resident"
-@export var dialogue_lines: Array[String] = [
-	"Rough times out here. The roads around Crash Town are not what they used to be.",
-	"If you are looking for trouble, you will find plenty. If you are looking for answers, try the old garage."
-]
 
 var player_nearby: bool = false
 
@@ -15,6 +9,15 @@ func _ready() -> void:
 	var area := $InteractionArea as Area3D
 	area.body_entered.connect(_on_body_entered)
 	area.body_exited.connect(_on_body_exited)
+	_refresh_name_tag()
+
+func _refresh_name_tag() -> void:
+	var npc_data: Dictionary = ContentRegistry.get_npc(content_npc_id)
+	var name_tag := get_node_or_null("NameTag") as Label3D
+	if name_tag == null:
+		return
+	var name_key := String(npc_data.get("display_name_key", ""))
+	name_tag.text = ContentRegistry.get_localized_text(name_key) if not name_key.is_empty() else ""
 
 func _process(_delta: float) -> void:
 	if player_nearby and not DialogueManager.dialogue_open:
@@ -27,72 +30,88 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not event.is_action_pressed("interact"):
 		return
+
 	var content := _resolve_interaction_content()
-	DialogueManager.show_dialogue(content.get("speaker", display_name), content.get("lines", dialogue_lines))
-	var quest_id := String(content.get("quest_id", content_quest_id))
-	if not QuestManager.is_quest_completed(quest_id):
-		QuestManager.start_quest(
+	if content.is_empty():
+		push_error("NPC interaction refused: content package could not resolve " + content_npc_id)
+		get_viewport().set_input_as_handled()
+		return
+
+	var quest_id := String(content.get("quest_id", ""))
+	if not quest_id.is_empty() and not QuestManager.is_quest_completed(quest_id):
+		if not QuestManager.start_quest(
 			quest_id,
-			String(content.get("quest_title", "Find the old garage")),
-			String(content.get("quest_objective", "Head toward the old garage in Crash Town."))
-		)
+			String(content.get("quest_title", "")),
+			String(content.get("quest_objective", ""))
+		):
+			push_warning("Quest '%s' is currently unavailable; dialogue remains readable." % quest_id)
+
+	DialogueManager.show_dialogue(String(content["speaker"]), content["lines"])
 	get_viewport().set_input_as_handled()
 
+## Resolve every visible string and progression reference from the content
+## registry. There is deliberately no literal dialogue/quest fallback here.
 func _resolve_interaction_content() -> Dictionary:
-	var result := {
-		"speaker": display_name,
-		"lines": dialogue_lines.duplicate(),
-		"quest_id": content_quest_id,
-		"quest_title": "Find the old garage",
-		"quest_objective": "Head toward the old garage in Crash Town."
-	}
 	var npc_data: Dictionary = ContentRegistry.get_npc(content_npc_id)
 	if npc_data.is_empty():
-		return result
+		return {}
+	var speaker_key := String(npc_data.get("display_name_key", ""))
+	var speaker := ContentRegistry.get_localized_text(speaker_key)
+	if speaker.is_empty():
+		return {}
 
-	result["speaker"] = _localized_text(
-		String(npc_data.get("display_name_key", "")),
-		String(npc_data.get("display_name_fallback", display_name))
-	)
-	var dialogue_data: Dictionary = ContentRegistry.get_dialogue(String(npc_data.get("dialogue_id", "")))
+	var dialogue_id := String(npc_data.get("dialogue_id", ""))
+	var dialogue_data: Dictionary = ContentRegistry.get_dialogue(dialogue_id)
+	if dialogue_data.is_empty():
+		return {}
 	var nodes: Variant = dialogue_data.get("nodes", [])
-	if nodes is Array:
-		var node_index: Dictionary = {}
-		for node in nodes:
-			if node is Dictionary:
-				node_index[String(node.get("id", ""))] = node
-		var current_id := String(dialogue_data.get("start_node_id", ""))
-		var visited: Dictionary = {}
-		var resolved_lines: Array[String] = []
-		while not current_id.is_empty() and node_index.has(current_id) and not visited.has(current_id):
-			visited[current_id] = true
-			var node: Dictionary = node_index[current_id]
-			resolved_lines.append(_localized_text(
-					String(node.get("line_key", "")),
-					String(node.get("fallback_text", ""))
-				))
-			current_id = String(node.get("next_node_id", ""))
-		if not resolved_lines.is_empty():
-			result["lines"] = resolved_lines
+	if not nodes is Array:
+		return {}
 
-	var quest_data: Dictionary = ContentRegistry.get_quest(content_quest_id)
-	if not quest_data.is_empty():
-		result["quest_id"] = String(quest_data.get("id", content_quest_id))
-		result["quest_title"] = _localized_text(
-			String(quest_data.get("title_key", "")),
-			String(quest_data.get("title_fallback", "Find the old garage"))
-		)
-		result["quest_objective"] = _localized_text(
-			String(quest_data.get("objective_key", "")),
-			String(quest_data.get("objective_fallback", "Head toward the old garage in Crash Town."))
-		)
+	var node_index: Dictionary = {}
+	for node in nodes:
+		if node is Dictionary:
+			node_index[String(node.get("id", ""))] = node
+	var current_id := String(dialogue_data.get("start_node_id", ""))
+	var visited: Dictionary = {}
+	var resolved_lines: Array[String] = []
+	while not current_id.is_empty() and node_index.has(current_id) and not visited.has(current_id):
+		visited[current_id] = true
+		var node: Dictionary = node_index[current_id]
+		var choices: Variant = node.get("choices", [])
+		if choices is Array and not choices.is_empty():
+			push_error("NPC '%s' references branching dialogue not yet supported by DialogueManager." % content_npc_id)
+			return {}
+		var line_key := String(node.get("line_key", ""))
+		var line := ContentRegistry.get_localized_text(line_key)
+		if line.is_empty():
+			return {}
+		resolved_lines.append(line)
+		current_id = String(node.get("next_node_id", ""))
+
+	if resolved_lines.is_empty():
+		return {}
+
+	var result := {
+		"speaker": speaker,
+		"lines": resolved_lines,
+		"quest_id": ""
+	}
+	var quest_id: Variant = npc_data.get("quest_id")
+	if quest_id != null:
+		if typeof(quest_id) != TYPE_STRING:
+			return {}
+		var quest_data: Dictionary = ContentRegistry.get_quest(String(quest_id))
+		if quest_data.is_empty():
+			return {}
+		var title := ContentRegistry.get_localized_text(String(quest_data.get("title_key", "")))
+		var objective := ContentRegistry.get_localized_text(String(quest_data.get("objective_key", "")))
+		if title.is_empty() or objective.is_empty():
+			return {}
+		result["quest_id"] = String(quest_id)
+		result["quest_title"] = title
+		result["quest_objective"] = objective
 	return result
-
-func _localized_text(localization_key: String, fallback_text: String) -> String:
-	if localization_key.is_empty():
-		return fallback_text
-	var translated := TranslationServer.translate(localization_key)
-	return fallback_text if translated == localization_key else translated
 
 func _on_body_entered(body: Node3D) -> void:
 	if body is PlayerController:

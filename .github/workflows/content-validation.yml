@@ -4,6 +4,12 @@ on:
   pull_request:
     paths:
       - "data/content/**"
+      - "data/localization/**"
+      - "scripts/content_registry.gd"
+      - "scripts/npc_interactable.gd"
+      - "scripts/quest_manager.gd"
+      - "tests/content_registry_smoke.gd"
+      - "tests/functional_smoke.gd"
       - "tools/content_validate.py"
       - "tests/test_content_validate.py"
       - ".github/workflows/content-validation.yml"
