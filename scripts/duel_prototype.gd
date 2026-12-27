@@ -68,9 +68,9 @@ func _build_ui() -> void:
 	board.add_child(center_zone)
 	var player_zone := _make_duel_zone("YOUR FIELD")
 	board.add_child(player_zone)
-	_opponent_monster_label = opponent_zone.get_node("MonsterSlot/MonsterText") as Label
-	_status_label = center_zone.get_node("MonsterSlot/MonsterText") as Label
-	_player_monster_label = player_zone.get_node("MonsterSlot/MonsterText") as Label
+	_opponent_monster_label = opponent_zone.get_node("ZoneContent/MonsterSlot/MonsterText") as Label
+	_status_label = center_zone.get_node("ZoneContent/MonsterSlot/MonsterText") as Label
+	_player_monster_label = player_zone.get_node("ZoneContent/MonsterSlot/MonsterText") as Label
 	_opponent_monster_label.text = "EMPTY\nMONSTER ZONE"
 	_player_monster_label.text = "EMPTY\nMONSTER ZONE"
 	_status_label.text = "A new duel begins.\nChoose a card from your hand."
@@ -136,6 +136,7 @@ func _make_duel_zone(zone_title: String) -> PanelContainer:
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var column := VBoxContainer.new()
+	column.name = "ZoneContent"
 	column.add_theme_constant_override("separation", 10)
 	panel.add_child(column)
 	var title := Label.new()
