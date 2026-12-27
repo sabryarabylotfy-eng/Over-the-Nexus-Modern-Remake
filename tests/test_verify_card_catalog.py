@@ -70,6 +70,9 @@ class CardCatalogVerificationTests(unittest.TestCase):
     def test_missing_legacy_script_is_reported_and_can_be_strict(self):
         with tempfile.TemporaryDirectory() as tmp:
             args = list(self._fixture(Path(tmp)))
+            manifest = json.loads(args[0].read_text())
+            manifest["cards"][0]["script_expected"] = False
+            args[0].write_text(json.dumps(manifest))
             (args[3] / "official/c123.lua").unlink()
             errors = validate_catalog(*args)
             self.assertEqual([], errors)
