@@ -143,7 +143,7 @@ def validate_package(package: Any, source: str = "<memory>") -> list[str]:
             if not isinstance(node.get("line_key"), str) or not node["line_key"]:
                 fail(f"{did}/{node_id}: line_key is required")
             next_node = node.get("next_node_id")
-            if next_node is not None and next_node not in node_map:
+            if next_node is not None and (not isinstance(next_node, str) or next_node not in node_map):
                 fail(f"{did}/{node_id}: next_node_id '{next_node}' is missing")
             choices = node.get("choices", [])
             if not isinstance(choices, list):
