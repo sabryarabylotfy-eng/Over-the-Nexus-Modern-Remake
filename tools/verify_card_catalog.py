@@ -42,6 +42,7 @@ def validate_catalog(
     cards_bin_path: Path,
     scripts_dir: Path,
     cdb_path: Path | None = None,
+    strict_legacy_pool: bool = False,
 ) -> list[str]:
     errors: list[str] = []
     manifest: Any = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -77,6 +78,21 @@ def validate_catalog(
         cdb_codes = load_card_codes(cards_bin_path)
     except (OSError, ValueError, struct.error) as exc:
         return errors + [f"cannot read CDB card export: {exc}"]
+
+    legacy_missing_in_cdb = sorted(
+        card_id for card_id in legacy_by_id if int(card_id) not in cdb_codes
+    )
+    legacy_found_in_cdb = len(legacy_by_id) - len(legacy_missing_in_cdb)
+    print(
+        f"Legacy pool BabelCDB coverage: {legacy_found_in_cdb}/{len(legacy_by_id)} "
+        f"passcodes ({len(legacy_missing_in_cdb)} missing)."
+    )
+    if legacy_missing_in_cdb:
+        print("First missing legacy passcodes: " + ", ".join(legacy_missing_in_cdb[:30]))
+        if strict_legacy_pool:
+            errors.append(
+                f"{len(legacy_missing_in_cdb)} legacy passcodes do not resolve in the pinned BabelCDB export"
+            )
 
     cards = manifest.get("cards")
     if not isinstance(cards, list) or not cards:
@@ -137,8 +153,12 @@ def main() -> int:
     parser.add_argument("--cards-bin", type=Path, required=True)
     parser.add_argument("--scripts-dir", type=Path, required=True)
     parser.add_argument("--cdb", type=Path, required=True)
+    parser.add_argument("--strict-legacy-pool", action="store_true")
     args = parser.parse_args()
-    errors = validate_catalog(args.manifest, args.legacy_pool, args.cards_bin, args.scripts_dir, args.cdb)
+    errors = validate_catalog(
+        args.manifest, args.legacy_pool, args.cards_bin, args.scripts_dir,
+        args.cdb, args.strict_legacy_pool
+    )
     if errors:
         print("\n".join(errors), file=sys.stderr)
         return 1
