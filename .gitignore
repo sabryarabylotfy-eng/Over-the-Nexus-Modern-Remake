@@ -8,3 +8,6 @@ Thumbs.db
 
 # Personal legacy game assets (keep out of the public repository)
 /assets/local_legacy/
+
+# Godot 4.8 writes these when the extension project is opened; this directory is a build fixture, not game content
+native/ocg_gdextension/project/*.uid
