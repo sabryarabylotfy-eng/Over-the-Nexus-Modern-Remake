@@ -18,10 +18,12 @@ func _ready() -> void:
 
 func _build_hud() -> void:
 	var root := Control.new()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
 
 	_objective_panel = PanelContainer.new()
+	_objective_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_objective_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_objective_panel.offset_left = 24
 	_objective_panel.offset_top = 24
