@@ -101,9 +101,10 @@ jobs:
           set -euo pipefail
           cd native/ocg_gdextension
           ln -s "$PWD/../../godot-cpp" godot-cpp
-          python3 -m SCons build_library=no platform=linux target=template_release arch=x86_64 -j"$(nproc)" \
-            ocg_dir="$PWD/../../core" ocg_lib="$PWD/../../core/bin/release" \
-            bridge_dir="$PWD/../ocg_bridge"
+          export OCG_DIR="$PWD/../../core"
+          export OCG_LIB="$PWD/../../core/bin/release"
+          export BRIDGE_DIR="$PWD/../ocg_bridge"
+          python3 -m SCons build_library=no platform=linux target=template_release arch=x86_64 -j"$(nproc)"
           ls -l project/bin/libocgduel.so
 
       - name: Fetch Godot
