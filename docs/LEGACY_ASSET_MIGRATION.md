@@ -25,6 +25,7 @@ The script copies only:
 - `app/assets/cardback.png`
 - `app/decks/*.ydk`
 - `app/public/decks.json`
+- `app/public/demo-cards.json` (small legacy demo metadata set with card IDs, names, ATK/DEF, levels, types, and text)
 
 It never overwrites a destination file that already exists and never writes to the legacy repository. Re-run it safely to pick up newly added files.
 
