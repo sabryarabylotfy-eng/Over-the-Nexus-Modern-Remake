@@ -160,6 +160,14 @@ PackedByteArray OCGDuel::process() {
     if (buf && len) {
         out.resize((int64_t)len);
         memcpy(out.ptrw(), buf, len);
+    } else {
+        /* An empty buffer is normally "no message yet", but the bridge also
+           uses it to stop processing after a failed runtime card lookup.
+           Preserve that diagnostic for GDScript instead of hiding it. */
+        const char *native_error = ocg_duel_last_error(duel);
+        if (native_error && native_error[0] != '\\0') {
+            err = String(native_error);
+        }
     }
     return out;
 }
