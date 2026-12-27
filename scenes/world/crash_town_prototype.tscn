@@ -1,10 +1,18 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/world/test_npc.tscn" id="1_npc"]
 [ext_resource type="Script" path="res://scripts/quest_trigger.gd" id="2_quest_trigger"]
+[ext_resource type="Script" path="res://scripts/crash_town_dressing.gd" id="3_dressing"]
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_world"]
+sky_top_color = Color(0.035, 0.055, 0.12, 1)
+sky_horizon_color = Color(0.42, 0.53, 0.68, 1)
+ground_bottom_color = Color(0.10, 0.12, 0.16, 1)
+ground_horizon_color = Color(0.36, 0.42, 0.50, 1)
+[sub_resource type="Sky" id="Sky_world"]
+sky_material = SubResource("SkyMaterial_world")
 [sub_resource type="Environment" id="Environment_world"]
-background_mode = 1
-background_color = Color(0.035, 0.055, 0.09, 1)
+background_mode = 2
+sky = SubResource("Sky_world")
 ambient_light_source = 3
 ambient_light_color = Color(0.55, 0.62, 0.78, 1)
 ambient_light_energy = 0.65
@@ -54,6 +62,7 @@ emission_enabled = true
 emission = Color(0.04, 0.35, 0.8, 1)
 
 [node name="CrashTownPrototype" type="Node3D"]
+script = ExtResource("3_dressing")
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_world")
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
