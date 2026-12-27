@@ -21,5 +21,5 @@ func _initialize() -> void:
 		return
 
 	var bytes := FileAccess.get_file_as_bytes(save_path)
-	print("SAVE FIXTURE CREATED: sha256=%s bytes=%d" % [bytes.sha256_text(), bytes.size()])
+	print("SAVE FIXTURE CREATED: bytes=%d" % bytes.size())
 	quit(0)
