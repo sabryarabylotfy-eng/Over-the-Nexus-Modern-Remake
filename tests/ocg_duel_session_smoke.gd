@@ -46,7 +46,7 @@ func _idle_prompt_with_actions() -> PackedByteArray:
 		body.append_array(PackedByteArray([0, 0, 0, 0]))
 	body.append_array(PackedByteArray([1, 0, 0, 0]))
 	body.append_array(PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]))
-	body.append_array(PackedByteArray([1, 1, 0]))
+	body.append_array(PackedByteArray([1, 0, 0]))
 	return body
 
 func _battle_prompt_with_actions() -> PackedByteArray:
