@@ -78,7 +78,7 @@ func _run_tests() -> void:
 	var npc_data: Dictionary = content_registry.get_npc("npc.crash_town_resident")
 	var dialogue_data: Dictionary = content_registry.get_dialogue(String(npc_data.get("dialogue_id", "")))
 	var first_node: Dictionary = dialogue_data.get("nodes", [])[0]
-	var expected_first_line := content_registry.get_localized_text(String(first_node.get("line_key", "")))
+	var expected_first_line: String = content_registry.get_localized_text(String(first_node.get("line_key", "")))
 	var name_tag := npc.get_node("NameTag") as Label3D
 	if dialogue_manager._lines.size() != 2 or dialogue_manager._lines[0] != expected_first_line:
 		_fail("NPC dialogue did not match the localized content record.")
