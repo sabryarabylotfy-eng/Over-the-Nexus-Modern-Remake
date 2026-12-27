@@ -80,7 +80,7 @@ func _init() -> void:
                     cnt[k] = u32(buf, off + o)
                     o += 4 + cnt[k] * (7 if k == 2 else 10)
                 var act := u32(buf, off + o)
-                o += 4 + act * 18
+                o += 4 + act * 19
                 var to_bp := buf[off + o] if off + o < buf.size() else 0
                 var v := 7
                 if force_ep:
@@ -103,7 +103,7 @@ func _init() -> void:
                 last_prompt = t
                 var o2 := 2
                 var act2 := u32(buf, off + o2)
-                o2 += 4 + act2 * 18
+                o2 += 4 + act2 * 19
                 var atk := u32(buf, off + o2) if off + o2 < buf.size() else 0
                 var v2 := 3
                 if force_ep:
