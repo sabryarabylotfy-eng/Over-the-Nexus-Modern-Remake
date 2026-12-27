@@ -5,9 +5,11 @@ duel object, the card lookup, the Lua script loading and the message buffer, and
 exposes six calls: new, free, add_deck, start, process, respond.
 
 The core is [ygopro-core](https://github.com/edo9300/ygopro-core) at
-`e09e644dc833a73aec384355e7d2bc9187c4d329`, the revision validated on both
-Linux and Windows (ABI 11.0, all entry points present, `ocgcore.dll` built by
-the project's own premake scripts on `windows-2022`).
+`e09e644dc833a73aec384355e7d2bc9187c4d329` (ABI 11.0). This PR's C bridge
+build and duel proof are scoped to Linux. A separate Windows build of
+`ocgcore.dll` does not establish that this bridge or the Godot extension works
+on Windows; Windows bridge support remains unclaimed until it has its own
+build, load, and duel proof.
 
 ## Why this exists
 
@@ -63,11 +65,13 @@ leaves an empty card table behind and `initial_effect` is never a function.
 
 ## Proof
 
-Twelve seeds, real card database (14,808 cards) and 13,600 Project Ignis
-scripts: every duel reached a winner, 13 to 28 turns, 6 to 19 activations, 11 to
-22 attacks, zero unrecovered states. The only script misses are the expected
-ones: `c0.lua` (the temp card), the vanilla monsters in the deck that have no
-script, and `proc_unofficial.lua`.
+Historical local proof covered twelve seeds with a real card database
+(14,808 cards) and 13,600 Project Ignis scripts: every duel reached a winner,
+13 to 28 turns, 6 to 19 activations, 11 to 22 attacks, and zero unrecovered
+states. The current CI workflow reruns three fixed seeds (11, 22, 33) against
+the immutable inputs pinned in `.github/workflows/native-bridge.yml`. The
+expected script misses in the historical run were `c0.lua` (the temp card),
+vanilla monsters without scripts, and `proc_unofficial.lua`.
 
 ## Wrapping it as a GDExtension
 
