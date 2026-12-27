@@ -4,8 +4,9 @@
 
 - Save files are stored locally under Godot's `user://saves/` directory.
 - The default slot is `main`; named slots may contain only 1–32 ASCII letters, digits, underscores, or hyphens.
-- Completed quest IDs are saved automatically when `QuestManager.quest_completed` is emitted.
+- Completed quest IDs are saved automatically when `QuestManager.quest_completed` is emitted during normal gameplay.
 - The default slot is loaded during startup when it exists.
+- Automated functional tests explicitly disable automatic checkpoints, reset only in-memory quest state, and verify that the player's existing `main` save file is unchanged byte-for-byte (or remains absent).
 - The save schema is versioned. Unknown versions and malformed quest data are rejected without partially replacing current progress.
 - This first slice deliberately persists completed quest IDs only. Active dialogue, active objectives, player position, and temporary scene state are not persisted.
 
@@ -22,5 +23,6 @@ The `SaveManager` autoload exposes:
 - `has_save(slot_name = "main") -> bool`
 - `delete_save(slot_name = "main") -> Error`
 - `get_save_slots() -> PackedStringArray`
+- `automatic_saves_enabled: bool` — controls only quest-completion auto-checkpoints; explicit save/load calls remain available.
 
-The initial automated test uses an isolated temporary slot and deletes it after verification. It never overwrites the player's default slot.
+The dedicated save smoke test uses an isolated temporary slot and deletes it after verification. The functional exploration test does not write to the player's default slot.
