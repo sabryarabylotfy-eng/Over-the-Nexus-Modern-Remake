@@ -86,6 +86,19 @@ class ContentValidationTests(unittest.TestCase):
             )
             self.assertEqual([], validate_path(root))
 
+    def test_missing_localization_key_is_rejected(self):
+        package = copy.deepcopy(self.valid)
+        package["areas"][0]["display_name_key"] = "missing.localization.key"
+        localization = json.loads((Path(__file__).parents[1] / "data/localization/en.json").read_text(encoding="utf-8"))
+        errors = validate_package(package, localization_keys=set(localization))
+        self.assertTrue(any("missing localization key" in e for e in errors))
+
+    def test_duplicate_choice_ids_are_rejected(self):
+        package = copy.deepcopy(self.valid)
+        first = copy.deepcopy(package["dialogues"][0]["nodes"][0]["choices"][0])
+        package["dialogues"][0]["nodes"][0]["choices"].append(first)
+        self.assertTrue(any("duplicate choice id" in e for e in validate_package(package)))
+
     def test_dialogue_targets_must_exist(self):
         package = copy.deepcopy(self.valid)
         package["dialogues"][0]["nodes"][0]["choices"][0]["target_node_id"] = "missing"
