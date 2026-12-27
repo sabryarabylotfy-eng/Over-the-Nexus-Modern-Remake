@@ -20,5 +20,7 @@
   "dialogue.example_mechanic.ask_about_garage": "Ask about the garage",
   "dialogue.example_mechanic.garage_hint": "The example garage is to the east.",
   "quest.example_find_garage.title": "Find the example garage",
-  "quest.example_optional_trial.title": "Optional example trial"
+  "quest.example_optional_trial.title": "Optional example trial",
+  "quest.generic.completion_title": "Objective complete",
+  "quest.generic.completion_text": "Quest completed."
 }
