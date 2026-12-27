@@ -2,16 +2,33 @@ extends SceneTree
 ## Checks that real mouse input reaches the duel prototype UI while the
 ## DialogueManager and QuestManager autoload overlays exist, and that dialogue,
 ## quest, pause-menu and gameplay input keep working through the real input path.
+## The player's default save is never written, and the test verifies that.
+
+var _save_path := ""
+var _save_existed := false
+var _save_bytes := PackedByteArray()
 
 func _initialize() -> void:
 	call_deferred("_run_tests")
 
 func _run_tests() -> void:
+	# Let the autoloads finish their deferred startup, including the save load.
+	await process_frame
+
 	var dialogue_manager: Variant = root.get_node_or_null("DialogueManager")
 	var quest_manager: Variant = root.get_node_or_null("QuestManager")
-	if dialogue_manager == null or quest_manager == null:
-		_fail("DialogueManager or QuestManager autoload is missing.")
+	var save_manager: Variant = root.get_node_or_null("SaveManager")
+	if dialogue_manager == null or quest_manager == null or save_manager == null:
+		_fail("DialogueManager, QuestManager or SaveManager autoload is missing.")
 		return
+
+	# Snapshot the default save, then isolate this run from the player's progress.
+	_save_path = "%s/%s.cfg" % [save_manager.SAVE_DIRECTORY, save_manager.DEFAULT_SLOT]
+	_save_existed = FileAccess.file_exists(_save_path)
+	if _save_existed:
+		_save_bytes = FileAccess.get_file_as_bytes(_save_path)
+	save_manager.automatic_saves_enabled = false
+	quest_manager.reset()
 
 	# --- Duel prototype: real mouse clicks must reach its buttons. ---
 	var duel_scene := load("res://scenes/duel/duel_prototype.tscn") as PackedScene
@@ -166,8 +183,17 @@ func _run_tests() -> void:
 		_fail("Holding W no longer moves the player.")
 		return
 
-	print("MOUSE INPUT TESTS PASSED: real mouse clicks reach the duel prototype buttons, the pause menu, while dialogue, quest trigger, pause/resume and WASD movement still work.")
+	if not _default_save_unchanged():
+		_fail("The default save changed during the test.")
+		return
+
+	print("MOUSE INPUT TESTS PASSED: real mouse clicks reach the duel prototype buttons, the pause menu, while dialogue, quest trigger, pause/resume and WASD movement still work. Default save unchanged.")
 	quit(0)
+
+func _default_save_unchanged() -> bool:
+	if FileAccess.file_exists(_save_path) != _save_existed:
+		return false
+	return not _save_existed or FileAccess.get_file_as_bytes(_save_path) == _save_bytes
 
 func _find_button(node: Node, text_start: String) -> Button:
 	if node is Button and node.text.begins_with(text_start):
@@ -211,5 +237,7 @@ func _send_key(keycode: Key, pressed: bool) -> void:
 	await process_frame
 
 func _fail(message: String) -> void:
+	if not _save_path.is_empty() and not _default_save_unchanged():
+		push_error("MOUSE INPUT TEST FAILED: the default save changed.")
 	push_error("MOUSE INPUT TEST FAILED: " + message)
 	quit(1)
