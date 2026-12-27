@@ -38,6 +38,11 @@ func _init() -> void:
             break
         var buf: PackedByteArray = duel.process()
         if buf.size() == 0:
+            var process_error := duel.last_error()
+            if not process_error.is_empty():
+                push_error("duel process failed: " + process_error)
+                quit(3)
+                return
             continue
         var off := 0
         while off + 4 <= buf.size():
