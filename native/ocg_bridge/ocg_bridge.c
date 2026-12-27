@@ -15,6 +15,7 @@ struct ocg_duel {
     void *user;
     uint16_t setcodes[8];
     int script_misses;
+    int card_lookup_failed;
     char last_error[1200];
 };
 
@@ -84,6 +85,11 @@ static void card_reader(void *payload, uint32_t code, OCG_CardData *out) {
     ocg_card c;
     memset(&c, 0, sizeof c);
     d->lookup(d->user, code, &c);
+    if (code != 0 && (c.code != code || c.type == 0)) {
+        d->card_lookup_failed = 1;
+        snprintf(d->last_error, sizeof d->last_error,
+                 "card lookup failed during duel processing: code=%u", code);
+    }
     out->code = code;
     out->alias = c.alias;
     out->type = c.type;
@@ -220,6 +226,7 @@ const uint8_t *ocg_duel_process(ocg_duel *d, uint32_t *len) {
     if (len) *len = 0;
     if (!d || !d->duel) return NULL;
     OCG_DuelProcess(d->duel);
+    if (d->card_lookup_failed) return NULL;
     uint32_t n = 0;
     const uint8_t *buf = (const uint8_t *)OCG_DuelGetMessage(d->duel, &n);
     if (len) *len = n;
