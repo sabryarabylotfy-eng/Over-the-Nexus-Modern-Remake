@@ -55,19 +55,19 @@ The first major proof of the vision is not a standalone screen or a headless eng
 | Legacy deck library | PR #23 merged; offline/read-only library and Godot tests integrated | Connect validated deck data to later deck-building/duel workflows |
 | Main exploration slice | NPC dialogue, quest completion, restart, and objective marker tests pass in Godot 4.8 | Complete and polish the Crash Town end-to-end mission |
 | Card catalog prototype | PR #12 is a presentation prototype with a 10-card starter catalog | Validate against actual pool and complete Extra Deck presentation |
-| Save test path follow-up | PR #22 open; small test-only path-constant alignment change | Verify a fresh successful CI run before merge |
-| Mouse smoke save isolation | PR #24 open; test-only protection for absent/existing/corrupt default saves | Require green CI and Pally/Instinct profile-matrix evidence before merge |
+| Save test path follow-up | PR #22 open; small test-only path-constant alignment change. Workflow lint and Team Room checks pass; Godot validation remains stuck in Functional exploration flow tests, with later save/duel/mouse steps not started | Obtain a fresh, complete Godot 4.8 validation result before merge |
+| Mouse smoke save isolation | PR #24 open; Godot 4.8 validation and Windows export are green, including first-run absent-save and existing-sentinel-save workflow cases | Complete independent Pally/Instinct profile matrix, including corrupt-save profile, before merge |
 | Native bridge | PR #14 open; native bridge CI/proof exists, but review gates remain | Pin all downloaded inputs immutably and close defensive-validation review comments |
-| Godot GDExtension | PR #16 open; previous import/load attempt aborted with exit 134 | Obtain native backtrace, verify dependencies/RPATH, fix import, and pass wrapper plus in-Godot duel tests |
+| Godot GDExtension | PR #16 open at head `d91b307a27ab65361aa205d0d486f3a0bdd1c672`; latest recorded GDExtension workflow failed while native bridge and general Godot validation passed | Obtain native backtrace, verify dependencies/RPATH, fix import, and pass wrapper plus in-Godot duel tests; rebase/retest after #14 merges |
 
 ## Active tasks and gates
 
 | Priority | Task | Owner | Status / acceptance gate |
 |---|---|---|---|
-| P0 | PR #24 mouse-input smoke save isolation | ChatGPT integration; Pally + Instinct independent QA | Open. Green Godot 4.8 CI plus three profiles: no save, completed sentinel save, corrupt save. Verify absent remains absent and existing bytes remain identical. |
-| P0 | PR #22 SaveManager-derived test path | ChatGPT | Open. Require a fresh successful Godot 4.8 validation run; do not merge based on a stalled run. |
+| P0 | PR #24 mouse-input smoke save isolation | ChatGPT integration; Pally + Instinct independent QA | CI green: Godot 4.8 validation, first-run absent-save, existing-sentinel-save, mouse tests, and Windows export. Independent profile matrix (especially corrupt save) still pending; verify absent remains absent and existing bytes remain identical. |
+| P0 | PR #22 SaveManager-derived test path | ChatGPT | Open. Godot validation run `52151818094` remains in progress at Functional exploration flow tests; all subsequent steps pending. Treat as stalled/unverified; require a fresh complete run before merge. |
 | P0 | PR #14 native bridge review gates | Instinct implementation; ChatGPT review | Open. Immutable BabelCDB/CardScripts revisions and hashes; explicit missing-card handling; validate deck count/pointers/team and every card-add result; remove no-op path guard; scope platform claims accurately. |
-| P0 | PR #16 GDExtension import crash | Instinct diagnostics/implementation; ChatGPT integration review | Open and blocked pending native backtrace, dependency/RPATH diagnosis, successful Godot 4.8 load and full wrapper/duel tests. Depends on #14. |
+| P0 | PR #16 GDExtension import/runtime failure | Instinct diagnostics/implementation; ChatGPT integration review | Open at head `d91b307a27ab65361aa205d0d486f3a0bdd1c672`; latest GDExtension workflow failed. Require native backtrace, dependency/RPATH diagnosis, successful Godot 4.8 load and full wrapper/duel tests. Depends on #14. |
 | P1 | Crash Town complete playable loop | Instinct + ChatGPT; Pally QA | Not complete. Define and deliver one end-to-end mission with a real duel and save/restore. |
 | P1 | Duel UI and engine integration | Instinct + ChatGPT | Early groundwork only. Do not label a headless proof or presentation mock as completed in-game dueling. |
 | P2 | Card/deck data tooling and expansion planning | Claude when assigned/available; ChatGPT integration | Foundation merged; next work should connect validated data to game systems, not duplicate the manifest/library. |
@@ -113,3 +113,4 @@ Do not publish an impression-based overall percentage.
 - 2026-12-27: Recorded merged mouse-input fix (#17), offline save foundation (#20), legacy card pool (#18), and legacy deck library (#23).
 - 2026-12-27: Approved owner vision: Expanded fidelity, Hybrid world, Hybrid duel presentation with full OCG target, PC first.
 - 2026-12-27: Added first complete playable milestone and active gates for PRs #22, #24, #14, and #16. Overall numeric completion remains withheld pending an approved weighted task inventory.
+- 2026-12-27: Approved vision/roadmap documentation merged via PR #25 after all four checks passed. PR #24 CI and Windows export passed; independent profile QA remains pending. PR #22 Godot validation is stalled at functional exploration tests. PR #16 latest GDExtension workflow failed; #14 review gates remain open.
