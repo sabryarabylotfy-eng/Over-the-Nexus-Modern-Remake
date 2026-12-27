@@ -1,0 +1,76 @@
+name: Native bridge
+
+# Builds the pinned duel core from source, builds the C bridge against it, and
+# plays real duels with the real card database and the real card scripts. A
+# failure here means the bridge no longer works against that core revision, not
+# that a page rendered differently.
+on:
+  pull_request:
+    paths:
+      - "native/ocg_bridge/**"
+      - ".github/workflows/native-bridge.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  OCG_REPO: https://github.com/edo9300/ygopro-core
+  OCG_COMMIT: e09e644dc833a73aec384355e7d2bc9187c4d329
+  CARDS_CDB: https://raw.githubusercontent.com/ProjectIgnis/BabelCDB/master/cards.cdb
+  SCRIPTS_TARBALL: https://codeload.github.com/ProjectIgnis/CardScripts/tar.gz/refs/heads/master
+
+jobs:
+  duel-proof:
+    name: Real duel with real cards
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the pinned core
+        run: |
+          set -euo pipefail
+          git clone --quiet "$OCG_REPO" core
+          cd core
+          git checkout --quiet "$OCG_COMMIT"
+          git submodule update --init --recursive --quiet
+          echo "core at $(git rev-parse HEAD)"
+
+      - name: Build the core
+        run: |
+          set -euo pipefail
+          curl -sSL -o premake.tar.gz \
+            https://github.com/premake/premake-core/releases/download/v5.0.0-beta2/premake-5.0.0-beta2-linux.tar.gz
+          tar xzf premake.tar.gz
+          chmod +x premake5
+          cd core
+          ../premake5 gmake2
+          make -C build config=release ocgcoreshared -j"$(nproc)"
+          ls -l bin/release/libocgcore.so
+
+      - name: Fetch card data and scripts
+        run: |
+          set -euo pipefail
+          curl -sSL -o cards.cdb "$CARDS_CDB"
+          python3 native/ocg_bridge/cards_bin.py --cdb cards.cdb --out cards.bin
+          curl -sSL -o scripts.tar.gz "$SCRIPTS_TARBALL"
+          mkdir -p scripts
+          tar xzf scripts.tar.gz -C scripts --strip-components=1
+          test -f scripts/constant.lua
+          test -f scripts/utility.lua
+
+      - name: Build the bridge
+        run: |
+          set -euo pipefail
+          make -C native/ocg_bridge OCG_DIR="$PWD/core" OCG_LIB="$PWD/core/bin/release"
+
+      - name: Play duels
+        env:
+          OCG_CARDS_BIN: ${{ github.workspace }}/cards.bin
+          OCG_SCRIPTS_DIR: ${{ github.workspace }}/scripts
+        run: |
+          set -euo pipefail
+          for seed in 11 22 33; do
+            ./native/ocg_bridge/test_bridge "$seed"
+          done
