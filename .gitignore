@@ -13,3 +13,11 @@ Thumbs.db
 native/ocg_bridge/*.so
 native/ocg_bridge/*.o
 native/ocg_bridge/test_bridge
+
+# Godot-generated extension project metadata
+native/ocg_gdextension/project/*.uid
+
+# Native bridge build output
+native/ocg_bridge/*.so
+native/ocg_bridge/*.o
+native/ocg_bridge/test_bridge
