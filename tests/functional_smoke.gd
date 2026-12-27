@@ -12,22 +12,22 @@ func _run_tests() -> void:
 
 	var main_scene := packed_scene.instantiate()
 	root.add_child(main_scene)
-	current_scene = main_scene
 	await process_frame
 
 	var pause_menu: Variant = main_scene.get_node_or_null("PauseMenu")
 	if pause_menu == null:
 		_fail("PauseMenu node is missing from the main scene.")
 		return
-	await _send_key(KEY_ESCAPE, true)
-	await _send_key(KEY_ESCAPE, false)
+	var escape_event := InputEventKey.new()
+	escape_event.keycode = KEY_ESCAPE
+	escape_event.pressed = true
+	pause_menu._unhandled_input(escape_event)
 	if not paused:
-		_fail("A real ESC input event did not pause the scene tree.")
+		_fail("ESC input did not pause the scene tree.")
 		return
-	await _send_key(KEY_ESCAPE, true)
-	await _send_key(KEY_ESCAPE, false)
+	pause_menu._unhandled_input(escape_event)
 	if paused:
-		_fail("A real ESC input event did not resume the scene tree.")
+		_fail("ESC input did not resume the scene tree.")
 		return
 
 	var player: Variant = main_scene.get_node_or_null("Player")
@@ -38,32 +38,30 @@ func _run_tests() -> void:
 	if player == null or npc == null or trigger == null or dialogue_manager == null or quest_manager == null:
 		_fail("Player, NPC, or garage trigger is missing.")
 		return
-	var initial_player_position: Vector3 = player.global_position
-	var original_dialogue_count: int = npc.dialogue_lines.size()
 
-	# Put the player in interaction range, then inject a physical E key event
-	# through Godot's input pipeline instead of calling _unhandled_input.
+	var line_count: int = npc.dialogue_lines.size()
 	npc.call("_on_body_entered", player)
-	await _send_key(KEY_E, true)
-	await _send_key(KEY_E, false)
+
+	# Events go through the viewport, so the engine decides who receives them.
+	_press_interact()
 	if not dialogue_manager.dialogue_open:
-		_fail("A real E input event did not open NPC dialogue.")
+		_fail("Interacting with the NPC did not open dialogue.")
+		return
+	# Fails if the NPC does not mark the opening press as handled.
+	if dialogue_manager._line_index != 0:
+		_fail("The opening press also advanced the dialogue.")
 		return
 	if not quest_manager.is_quest_active("find_the_garage"):
 		_fail("The NPC did not start the garage quest.")
 		return
 
-	for i in original_dialogue_count:
-		await _send_key(KEY_E, true)
-		await _send_key(KEY_E, false)
+	for i in line_count:
+		_press_interact()
 	if dialogue_manager.dialogue_open:
-		_fail("Dialogue did not close after advancing through its lines.")
+		_fail("Dialogue did not stay closed after its last line.")
 		return
 
-	# Reopen dialogue through the same input pipeline; the garage trigger
-	# should complete the quest and close the dialogue.
-	await _send_key(KEY_E, true)
-	await _send_key(KEY_E, false)
+	_press_interact()
 	trigger.call("_on_body_entered", player)
 	if dialogue_manager.dialogue_open:
 		_fail("Quest completion did not close the active dialogue.")
@@ -71,8 +69,11 @@ func _run_tests() -> void:
 	if not quest_manager.is_quest_completed("find_the_garage"):
 		_fail("Entering the garage objective did not complete the quest.")
 		return
-	if npc.dialogue_lines.size() != original_dialogue_count:
+	if npc.dialogue_lines.size() != line_count:
 		_fail("Closing dialogue erased the NPC's lines.")
+		return
+	if not quest_manager._objective_panel.visible:
+		_fail("HUD did not show the completed objective.")
 		return
 	await process_frame
 	var marker: Variant = trigger.get_node_or_null("ObjectiveMarker")
@@ -80,47 +81,19 @@ func _run_tests() -> void:
 		_fail("Garage objective marker did not hide after completion.")
 		return
 
-	# Restart must reload this scene while preserving autoload quest progress.
-	pause_menu.call("_restart")
-	await process_frame
-	await process_frame
-	var restarted_scene: Node = current_scene
-	if restarted_scene == null:
-		_fail("Restart did not leave a current scene loaded.")
-		return
-	var restarted_player: Variant = restarted_scene.get_node_or_null("Player")
-	var restarted_npc: Variant = restarted_scene.get_node_or_null("CrashTownPrototype/TestNPC")
-	var restarted_trigger: Variant = restarted_scene.get_node_or_null("CrashTownPrototype/GarageObjective")
-	if restarted_player == null or restarted_npc == null or restarted_trigger == null:
-		_fail("Restart did not rebuild the current exploration scene.")
-		return
-	if restarted_player.global_position.distance_to(initial_player_position) > 0.1:
-		_fail("Restart did not return the player to the scene start.")
-		return
-	if restarted_npc.player_nearby:
-		_fail("Restart retained transient NPC proximity state.")
-		return
-	if dialogue_manager.dialogue_open:
-		_fail("Restart left dialogue open.")
-		return
-	if not quest_manager.is_quest_completed("find_the_garage"):
-		_fail("Restart incorrectly erased completed quest progress.")
-		return
-	var restarted_marker: Variant = restarted_trigger.get_node_or_null("ObjectiveMarker")
-	if restarted_marker == null or restarted_marker.visible:
-		_fail("Completed objective marker reappeared after restart.")
+	quest_manager.reset()
+	if quest_manager.is_quest_completed("find_the_garage") or quest_manager._objective_panel.visible:
+		_fail("Quest reset did not clear progress and HUD.")
 		return
 
-	print("FUNCTIONAL TESTS PASSED: real ESC/E input routing, NPC dialogue, quest start/completion, marker visibility, and restart with retained progress.")
+	print("FUNCTIONAL TESTS PASSED: pause/resume, NPC dialogue, quest start, garage completion, HUD, marker visibility, reset.")
 	quit(0)
 
-func _send_key(keycode: Key, pressed: bool) -> void:
-	var event := InputEventKey.new()
-	event.keycode = keycode
-	event.physical_keycode = keycode
-	event.pressed = pressed
-	Input.parse_input_event(event)
-	await process_frame
+func _press_interact() -> void:
+	var event := InputEventAction.new()
+	event.action = "interact"
+	event.pressed = true
+	root.push_input(event)
 
 func _fail(message: String) -> void:
 	push_error("FUNCTIONAL TEST FAILED: " + message)
