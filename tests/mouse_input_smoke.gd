@@ -148,7 +148,8 @@ func _run_tests() -> void:
 		_fail("A mouse click closed the open dialogue.")
 		return
 
-	for i in npc.dialogue_lines.size():
+	var dialogue_line_count: int = int(dialogue_manager._lines.size())
+	for i in dialogue_line_count:
 		await _send_key(KEY_E, true)
 		await _send_key(KEY_E, false)
 	if dialogue_manager.dialogue_open:
