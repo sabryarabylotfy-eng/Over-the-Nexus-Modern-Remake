@@ -64,14 +64,21 @@ jobs:
           curl -sSL -o cards.cdb \
             "https://raw.githubusercontent.com/ProjectIgnis/BabelCDB/$BABELCDB_COMMIT/cards.cdb"
           python3 native/ocg_bridge/cards_bin.py --cdb cards.cdb --out cards.bin
-          curl -sSL -o scripts.tar.gz \
+          CARDS="$RUNNER_TEMP/cardscripts"
+          rm -rf "$CARDS"
+          mkdir -p "$CARDS"
+          curl -sSL -o "$RUNNER_TEMP/scripts.tar.gz" \
             "https://codeload.github.com/ProjectIgnis/CardScripts/tar.gz/$CARDSCRIPTS_COMMIT"
-          mkdir -p scripts
-          tar xzf scripts.tar.gz -C scripts --strip-components=1
-          test -f scripts/constant.lua
-          test -f scripts/utility.lua
+          tar xzf "$RUNNER_TEMP/scripts.tar.gz" -C "$CARDS" --strip-components=1
+          test -f "$CARDS/constant.lua"
+          test -f "$CARDS/utility.lua"
+          if find "$CARDS" -name '*.gd' | grep -q .; then
+            echo "the card scripts directory contains GDScript, refusing to use it"
+            exit 1
+          fi
           cp cards.bin native/ocg_gdextension/project/cards.bin
-          ln -s "$PWD/scripts" native/ocg_gdextension/project/scripts
+          rm -f native/ocg_gdextension/project/scripts
+          ln -s "$CARDS" native/ocg_gdextension/project/scripts
 
       - name: Fetch the pinned godot-cpp
         run: |
