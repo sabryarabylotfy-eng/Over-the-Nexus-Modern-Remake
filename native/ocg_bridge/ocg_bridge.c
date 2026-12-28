@@ -1,4 +1,5 @@
 #include "ocg_bridge.h"
+#include "ocg_shuffle.h"
 #include "ocgapi.h"
 #include "ocgapi_types.h"
 #include "ocgapi_constants.h"
@@ -191,13 +192,25 @@ int ocg_duel_add_deck(ocg_duel *d, int team, const uint32_t *cards, int count) {
         }
     }
 
+    /* The pinned core draws in insertion order: OCG_DuelNewCard appends and
+       Startup() draws straight off the deck, so a deck inserted in list order
+       opens with the same hand for every seed. Shuffle a copy first, with a
+       generator that is stable across machines for a given (seed, team). */
+    uint32_t *order = (uint32_t *)malloc(sizeof(uint32_t) * (size_t)count);
+    if (!order) {
+        snprintf(d->last_error, sizeof d->last_error, "deck shuffle allocation failed");
+        return 0;
+    }
+    memcpy(order, cards, sizeof(uint32_t) * (size_t)count);
+    ocg_shuffle_deck(order, count, d->seed, team);
+
     uint32_t initial_count = OCG_DuelQueryCount(d->duel, (uint8_t)team, LOCATION_DECK);
     for (int i = 0; i < count; i++) {
         OCG_NewCardInfo info;
         memset(&info, 0, sizeof info);
         info.team = (uint8_t)team;
         info.duelist = 0; /* original owner within the team */
-        info.code = cards[i];
+        info.code = order[i];
         info.con = (uint8_t)team;
         info.loc = LOCATION_DECK;
         info.seq = initial_count + (uint32_t)i;
@@ -212,9 +225,11 @@ int ocg_duel_add_deck(ocg_duel *d, int team, const uint32_t *cards, int count) {
             snprintf(d->last_error, sizeof d->last_error,
                      "deck insertion verification failed: team=%d index=%d expected=%u actual=%u",
                      team, i, expected, actual);
+            free(order);
             return -1;
         }
     }
+    free(order);
     return count;
 }
 

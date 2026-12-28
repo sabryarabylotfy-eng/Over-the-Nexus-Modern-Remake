@@ -82,6 +82,11 @@ jobs:
           set -euo pipefail
           make -C native/ocg_bridge OCG_DIR="$PWD/core" OCG_LIB="$PWD/core/bin/release"
 
+      - name: Verify deterministic deck shuffling
+        run: |
+          set -euo pipefail
+          ./native/ocg_bridge/test_shuffle
+
       - name: Play duels
         env:
           OCG_CARDS_BIN: ${{ github.workspace }}/cards.bin
