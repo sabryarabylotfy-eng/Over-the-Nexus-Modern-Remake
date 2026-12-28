@@ -192,7 +192,11 @@ jobs:
           # still pending afterwards, a finished one is not, the quest state
           # survives both, and an old save without the marker still loads.
           godot --headless --path . --script res://tests/mission_loop_save_smoke.gd 2>&1 | tee godot-mission-loop-save-test.log
-          if grep -E '(ERROR|WARNING):' godot-mission-loop-save-test.log; then
+          # Two warnings are expected here and only here: the corruption cases make
+          # SaveManager refuse a damaged marker on purpose, and a refusal is a
+          # warning by design. Anything else is still a failure.
+          if grep -E '(ERROR|WARNING):' godot-mission-loop-save-test.log \
+             | grep -vE 'The pending duel marker is not a dictionary\.|A pending duel field is not text\.'; then
             echo "Godot reported errors or warnings during mission loop save tests."
             exit 1
           fi

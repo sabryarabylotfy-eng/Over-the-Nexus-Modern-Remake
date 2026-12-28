@@ -24,6 +24,25 @@ var message := ""
 var _challenge := {}
 var _driver: Object = null
 var _outcome := Seam.OUTCOME_UNFINISHED
+var _save: Object = null
+var _save_slot := ""
+
+## The places a pending duel may send the player back to, and the challenges this
+## build knows about. A marker comes off disk, and a save file is not a trusted
+## source of scene targets: a spawn or a challenge that is not on these lists is
+## refused rather than used. Both lists are the seed of a data-driven registry;
+## until then they are the whole allowlist and they are meant to be edited by
+## hand.
+const TRUSTED_RETURN_SPAWNS := ["spawn_crash_town_garage_door"]
+const KNOWN_CHALLENGES := ["crash_town_garage_01"]
+
+## Binds the save manager the flow records a pending duel in. Without it the
+## flow still runs a duel, and says plainly that the duel will not survive a
+## restart. The slot is the one the mission layer saves to; empty means the
+## save manager's own default.
+func bind_save(save: Object, slot_name: String = "") -> void:
+	_save = save
+	_save_slot = slot_name
 
 ## Offers a challenge. Nothing starts here; a mission offers and the player
 ## accepts, so the flow can be entered and left without touching a driver.
@@ -51,8 +70,21 @@ func accept(driver: Object) -> Dictionary:
 		return {"ok": false, "error": message}
 	_driver = driver
 	state = STATE_DUEL_PENDING
-	message = "The duel has started."
-	return {"ok": true, "error": ""}
+	# The flow writes the marker, not its caller. A duel the player accepted in
+	# play is the thing that has to survive a restart, so the code that accepts
+	# it is the code that records it.
+	var durable := false
+	var durability_error := ""
+	if _save == null:
+		durability_error = "No save manager is bound, so this duel will not survive a restart."
+	else:
+		_save.set("pending_duel", pending_marker())
+		if _write_save() != OK:
+			durability_error = "The duel started, but the save could not record it, so it will not survive a restart."
+		else:
+			durable = true
+	message = "The duel has started." if durable else "The duel has started. " + durability_error
+	return {"ok": true, "error": "", "durable": durable, "durability_error": durability_error}
 
 ## What the mission layer may show. The driver's part is sanitized by the seam
 ## on every read, so a driver cannot hand the mission layer a field the seam
@@ -100,6 +132,9 @@ func finish() -> Dictionary:
 			state = STATE_ERROR
 			message = "The duel ended without a result the flow can act on."
 			return {"ok": false, "error": message}
+	# The duel is finished, so the marker goes. Clearing it here is what stops a
+	# later load from recovering a duel that already has an outcome.
+	var cleared := _clear_pending_marker()
 	return {
 		"ok": true,
 		"error": "",
@@ -107,6 +142,8 @@ func finish() -> Dictionary:
 		"hooks": _hooks_for(_outcome),
 		"challenge_id": str(_challenge.get("challenge_id", "")),
 		"quest_id": str(_challenge.get("quest_id", "")),
+		"durable": bool(cleared.get("ok", false)),
+		"durability_error": str(cleared.get("error", "")),
 	}
 
 ## Leaving mid-duel is refused rather than allowed to write half a result. The
@@ -133,6 +170,65 @@ func pending_marker() -> Dictionary:
 		"quest_id": str(_challenge.get("quest_id", "")),
 		"return_spawn": str(_challenge.get("return_spawn", "")),
 	}
+
+## Resolves a marker loaded from disk into the place the player returns to.
+##
+## One shot: a successful recovery clears the marker and writes the save, so the
+## same duel is never recovered twice and an old duel is never resumed or read as
+## an outcome. A refused recovery leaves the marker exactly as it was, so the
+## player can still be returned once the build knows where to send them.
+func recover_pending_duel(known_spawns: Array = TRUSTED_RETURN_SPAWNS, known_challenges: Array = KNOWN_CHALLENGES) -> Dictionary:
+	if _save == null:
+		return _refuse("No save manager is bound, so there is no pending duel to recover.")
+	var marker: Variant = _save.get("pending_duel")
+	if typeof(marker) != TYPE_DICTIONARY:
+		return _refuse("The pending duel marker is not a dictionary.")
+	var typed: Dictionary = marker
+	if typed.is_empty():
+		return _refuse("No duel is pending.")
+	var challenge_id := str(typed.get("challenge_id", ""))
+	if challenge_id.is_empty():
+		return _refuse("The pending duel names no challenge.")
+	if not known_challenges.has(challenge_id):
+		return _refuse("The pending duel names a challenge this build does not know: " + challenge_id)
+	var spawn := str(typed.get("return_spawn", ""))
+	if spawn.is_empty():
+		return _refuse("The pending duel names no return spawn.")
+	if not known_spawns.has(spawn):
+		return _refuse("The pending duel names a return spawn this build does not know: " + spawn)
+	var resolved := {
+		"ok": true,
+		"error": "",
+		"spawn": spawn,
+		"challenge_id": challenge_id,
+		"quest_id": str(typed.get("quest_id", "")),
+	}
+	_save.set("pending_duel", {})
+	if _write_save() != OK:
+		# The player is returned, but the save still says a duel is pending. Put
+		# the marker back rather than losing it: the next load tries again.
+		_save.set("pending_duel", typed)
+		resolved["ok"] = false
+		resolved["error"] = "The pending duel was resolved, but the save could not be updated, so it stays pending."
+		return resolved
+	state = STATE_RETURNED
+	message = "Returned to town after an unfinished duel."
+	return resolved
+
+func _clear_pending_marker() -> Dictionary:
+	if _save == null:
+		return {"ok": false, "error": "No save manager is bound, so no marker was cleared."}
+	_save.set("pending_duel", {})
+	if _write_save() != OK:
+		return {"ok": false, "error": "The duel is finished in memory, but the save could not be updated."}
+	return {"ok": true, "error": ""}
+
+func _write_save() -> int:
+	if _save == null:
+		return ERR_UNAVAILABLE
+	if _save_slot.is_empty():
+		return int(_save.call("save_game"))
+	return int(_save.call("save_game", _save_slot))
 
 func _hooks_for(result: String) -> Dictionary:
 	var key := "on_win" if result == Seam.OUTCOME_WIN else "on_loss"
