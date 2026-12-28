@@ -26,10 +26,10 @@ The formal roadmap remains **Phase 1 of 5 — Game Foundation** until the first 
 - [x] Pass wrapper validation and deterministic real-duel proofs (three native-bridge seeds plus the in-Godot GDExtension proof), each ending with a winner.
 - [x] Verify all 4,058 legacy card passcodes resolve in the pinned BabelCDB export.
 - [x] Verify all 3,827 legacy entries marked as scripted have a matching official/pre-errata Lua file; 231 no-script entries are legacy Normal Monsters.
-- [x] Build and test the native core/bridge/GDExtension for Windows x86_64, the first PC target.
-  - Evidence: `.github/workflows/windows-gdextension.yml` on `instinct/windows-extension-build` @ `ed5da60` (PR #80, unmerged), and the built package ran on the owner's own Windows PC on 2026-12-28 with `EXIT=0` (Godot 4.8-stable, Intel HD 530 via ANGLE): `docs/verification/WINDOWS_RUNTIME_PROOF_2026-12-28.md` (PR #93, unmerged). Nothing in this item is on `main` yet.
-- [x] Load the native extension from the main game project.
-  - Evidence: `instinct/main-project-extension` @ `fbeb55c` (PR #79, draft, unmerged), CI job `161943673567`, including the step "Drive a real duel from the main game project". The nested native test harness still exists and still runs.
+- [ ] Build and test the native core/bridge/GDExtension for Windows x86_64, the first PC target.
+  - Progress only: the cross-compile workflow on `instinct/windows-extension-build` @ `ed5da60` (PR #80, unmerged) succeeded, and the owner's Windows PC log in `docs/verification/WINDOWS_RUNTIME_PROOF_2026-12-28.md` (PR #93, unmerged) proves registration, instantiation, a real idle prompt, and accepted idle responses. It does **not** prove a complete duel, all prompt families, or the exported game. Keep this unchecked until the Windows support slice is independently reviewed and integrated.
+- [ ] Load the native extension from the main game project and prove it cannot silently skip.
+  - Progress only: `instinct/main-project-extension` @ `fbeb55c` (PR #79, draft, unmerged) contains a main-project duel workflow, but the false-assertion sweep in PR #93 found that its smoke scripts can print `SKIPPED` and exit 0 when the extension or card data is missing. The green workflow therefore does not yet prove the extension was loaded and driven. Harden the gate and rerun exact-head CI before checking this item.
 - [ ] Add a Godot DuelController that drives the player-facing UI from native prompts, responses, messages, field state, and legal actions.
 - [ ] Replace presentation-only summon/phase simulation with real engine-driven actions.
 - [ ] Exercise legacy decks, card effects/chains, battle, LP changes, win/loss, and save/reload from the actual game flow.
