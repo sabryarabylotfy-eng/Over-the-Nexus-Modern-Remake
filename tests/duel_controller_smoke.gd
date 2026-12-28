@@ -277,6 +277,66 @@ func _test_effectyn_prompt() -> void:
 	_expect(yes.ok and duel.responses.size() == 1, "answering an effect prompt submits once")
 	_expect(duel.responses[0].decode_s32(0) == 1, "an effect yes encodes 1")
 
+
+func _select_card_body(card_count: int, cancelable: bool, min_cards: int, max_cards: int) -> PackedByteArray:
+	var body := PackedByteArray([0, 1 if cancelable else 0])
+	for value in [min_cards, max_cards, card_count]:
+		var word := PackedByteArray()
+		word.resize(4)
+		word.encode_u32(0, value)
+		body.append_array(word)
+	for i in range(card_count):
+		var entry := PackedByteArray()
+		entry.resize(14)
+		entry.encode_u32(0, 46986414 + i)
+		entry.encode_u8(4, 0)
+		entry.encode_u8(5, 1)
+		entry.encode_u32(6, i)
+		entry.encode_u32(10, 1)
+		body.append_array(entry)
+	return body
+
+func _test_select_card_prompt() -> void:
+	var duel := FakeDuel.new()
+	duel.batches.append(_frame(15, _select_card_body(3, true, 1, 1)))
+	var controller = Controller.new()
+	controller.attach(duel)
+	var view: Dictionary = controller.poll()
+	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "select_card", "a verified card selection becomes awaiting_choice")
+	var ids: Array = controller.option_ids()
+	_expect(ids.size() == 4, "three cards plus cancel are offered")
+	_expect(ids.has("select_card:2") and ids.has("select_card:cancel"), "card options carry the index and the cancel")
+	_expect(int(view.options[1].entry.code) == 46986415, "the card entry keeps the engine's card code")
+	var chosen: Dictionary = controller.choose("select_card:2")
+	_expect(chosen.ok and duel.responses.size() == 1, "an offered card submits once")
+	_expect(duel.responses[0].size() == 12, "a single card response is type, count and index")
+	_expect(duel.responses[0].decode_s32(0) == 0 and duel.responses[0].decode_u32(4) == 1 and duel.responses[0].decode_u32(8) == 2, "the response selects type 0, one card, index 2")
+
+	var cancel_duel := FakeDuel.new()
+	cancel_duel.batches.append(_frame(15, _select_card_body(2, true, 1, 1)))
+	var cancel_controller = Controller.new()
+	cancel_controller.attach(cancel_duel)
+	cancel_controller.poll()
+	var cancelled: Dictionary = cancel_controller.choose("select_card:cancel")
+	_expect(cancelled.ok and cancel_duel.responses.size() == 1, "cancelling an optional selection submits once")
+	_expect(cancel_duel.responses[0].size() == 4 and cancel_duel.responses[0].decode_s32(0) == -1, "cancelling encodes -1")
+
+	var strict_duel := FakeDuel.new()
+	strict_duel.batches.append(_frame(15, _select_card_body(2, false, 1, 1)))
+	var strict_controller = Controller.new()
+	strict_controller.attach(strict_duel)
+	strict_controller.poll()
+	_expect(not strict_controller.option_ids().has("select_card:cancel"), "a non-cancelable selection offers no cancel")
+
+	var multi_duel := FakeDuel.new()
+	multi_duel.batches.append(_frame(15, _select_card_body(3, false, 2, 3)))
+	var multi_controller = Controller.new()
+	multi_controller.attach(multi_duel)
+	var multi_view: Dictionary = multi_controller.poll()
+	_expect(multi_view.state == Controller.STATE_UNSUPPORTED, "a multi-card selection is unsupported rather than half-answered")
+	_expect(multi_view.options.is_empty(), "a multi-card selection offers no options")
+	_expect(multi_duel.responses.is_empty(), "a multi-card selection submits nothing")
+
 func _run() -> void:
 	_test_unavailable()
 	_test_idle_prompt()
@@ -285,6 +345,7 @@ func _run() -> void:
 	_test_effectyn_prompt()
 	_test_yesno_prompt()
 	_test_option_prompt()
+	_test_select_card_prompt()
 	_test_place_prompt()
 	_test_position_prompt()
 	_test_unsupported_and_unknown()
@@ -381,14 +442,14 @@ func _test_battle_prompt() -> void:
 
 func _test_unsupported_and_unknown() -> void:
 	var chain_duel := FakeDuel.new()
-	chain_duel.batches.append(_frame(15, PackedByteArray([0, 1, 0, 0, 0, 0])))
+	chain_duel.batches.append(_frame(20, PackedByteArray([0, 1, 0, 0, 0, 0])))
 	var controller = Controller.new()
 	controller.attach(chain_duel)
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_UNSUPPORTED, "an unverified prompt type is reported as unsupported")
 	_expect(view.options.is_empty(), "an unsupported prompt offers no options")
 	_expect(not bool(view.engine_actions_available), "an unsupported prompt claims no engine actions")
-	_expect(view.message.find("15") != -1, "the unsupported message names the prompt type")
+	_expect(view.message.find("20") != -1, "the unsupported message names the prompt type")
 	_expect(not controller.choose("battle:attack:0").ok, "nothing can be submitted while the prompt is unsupported")
 	_expect(chain_duel.responses.is_empty(), "an unsupported prompt submits nothing")
 

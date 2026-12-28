@@ -28,13 +28,13 @@ const MSG_WIN := 5
 ## core revision. 10 and 11 arrive decoded through OCGDuelSession; the rest are
 ## decoded here from the session's raw message events.
 const VERIFIED_PROMPT_TYPES := [10, 11]
-const VERIFIED_EXTRA_PROMPT_TYPES := [12, 13, 14, 16, 18, 19]
+const VERIFIED_EXTRA_PROMPT_TYPES := [12, 13, 14, 15, 16, 18, 19]
 
 ## Message types the pinned core waits on a response for. Any of these that is
 ## not in VERIFIED_PROMPT_TYPES becomes STATE_UNSUPPORTED, and no response is
 ## submitted for it.
 const UNVERIFIED_PROMPT_TYPES := [
-	8, 15, 20, 21, 22, 23, 24, 25, 26,
+	8, 20, 21, 22, 23, 24, 25, 26,
 	132, 140, 141, 142, 143,
 ]
 
@@ -143,6 +143,11 @@ func poll() -> Dictionary:
 				_reset_prompt()
 				state = STATE_ERROR
 				message = "Prompt type %d is verified but this message is malformed. Nothing was submitted." % message_type
+				return ui_state()
+			if str(decoded.get("kind", "")) == "select_card" and (int(decoded.get("min", 0)) > 1 or int(decoded.get("max", 0)) < 1):
+				_reset_prompt()
+				state = STATE_UNSUPPORTED
+				message = "The engine is asking for %d to %d cards in one prompt. This controller only answers single-card selections, so nothing was submitted." % [int(decoded.get("min", 0)), int(decoded.get("max", 0))]
 				return ui_state()
 			if str(decoded.get("kind", "")) == "place" and int(decoded.get("count", 0)) != 1:
 				_reset_prompt()
@@ -289,6 +294,12 @@ func _set_prompt(prompt: Dictionary) -> void:
 		var option_entries: Array = _prompt.get("options", [])
 		for option_index in range(option_entries.size()):
 			_add_raw_option("select", option_index, PackedByteArray(), ":%d" % option_index)
+	elif str(_prompt.get("kind", "")) == "select_card":
+		var cards: Array = _prompt.get("cards", [])
+		for card_index in range(cards.size()):
+			_add_select_card_option(card_index, cards[card_index])
+		if bool(_prompt.get("cancelable", false)):
+			_add_cancel_option()
 	elif str(_prompt.get("kind", "")) == "place":
 		var mask := int(_prompt.get("mask", 0))
 		var prompting_player := int(_prompt.get("player", 0))
@@ -309,6 +320,41 @@ func _set_prompt(prompt: Dictionary) -> void:
 		for position_value in offered:
 			_add_raw_option(str(POSITION_NAMES.get(int(position_value), "position_%d" % int(position_value))), int(position_value), PackedByteArray())
 	message = "A verified %s prompt is awaiting a choice from player %d." % [str(_prompt.get("kind", "")), int(_prompt.get("player", -1))]
+
+func _add_select_card_option(card_index: int, entry: PackedByteArray) -> void:
+	# The core reads a card selection as an int32 selection type, a uint32
+	# count and then the indices; type 0 uses 32-bit indices. A single card is
+	# therefore type 0, count 1, index card_index.
+	var response := PackedByteArray()
+	response.resize(12)
+	response.encode_s32(0, 0)
+	response.encode_u32(4, 1)
+	response.encode_u32(8, card_index)
+	var option := {
+		"id": "select_card:%d" % card_index,
+		"kind": "card",
+		"action_type": -1,
+		"index": card_index,
+		"entry": _decode_entry(entry, 14),
+		"response_bytes": response,
+	}
+	_options.append(option)
+	_option_index[str(option["id"])] = option
+
+func _add_cancel_option() -> void:
+	var response := PackedByteArray()
+	response.resize(4)
+	response.encode_s32(0, -1)
+	var option := {
+		"id": "select_card:cancel",
+		"kind": "cancel",
+		"action_type": -1,
+		"index": -1,
+		"entry": {},
+		"response_bytes": response,
+	}
+	_options.append(option)
+	_option_index[str(option["id"])] = option
 
 func _add_place_option(side: int, location: int, sequence: int) -> void:
 	var zone_name := "mzone" if location == LOCATION_MZONE else "szone"
@@ -369,6 +415,9 @@ func _decode_entry(entry: Variant, width: int) -> Dictionary:
 		decoded["sequence"] = bytes.decode_u32(6)
 		decoded["description"] = bytes.decode_u64(10)
 		decoded["client_mode"] = int(bytes[18])
+	elif width == 14 and bytes.size() >= 14:
+		decoded["sequence"] = bytes.decode_u32(6)
+		decoded["position"] = bytes.decode_u32(10)
 	elif width >= 10 and bytes.size() >= 10:
 		decoded["sequence"] = bytes.decode_u32(6)
 	elif width == 7 and bytes.size() >= 7:
@@ -377,6 +426,8 @@ func _decode_entry(entry: Variant, width: int) -> Dictionary:
 
 func _decode_extra_prompt(message_type: int, body: PackedByteArray) -> Dictionary:
 	match message_type:
+		15:
+			return _decode_select_card(body)
 		16:
 			return _decode_select_chain(body)
 		12:
@@ -390,6 +441,30 @@ func _decode_extra_prompt(message_type: int, body: PackedByteArray) -> Dictionar
 		19:
 			return _decode_select_position(body)
 	return {}
+
+func _decode_select_card(body: PackedByteArray) -> Dictionary:
+	# playerid, cancelable, min, max, count, then count entries of a card code
+	# and a loc_info (4 + 10 bytes). Verified against
+	# playerop.cpp field::process(SelectCard).
+	if body.size() < 14 or int(body[0]) > 1:
+		return {}
+	var count := body.decode_u32(10)
+	if count == 0 or count > 4096:
+		return {}
+	if 14 + count * 14 != body.size():
+		return {}
+	var entries: Array[PackedByteArray] = []
+	for index in range(count):
+		var start := 14 + index * 14
+		entries.append(body.slice(start, start + 14))
+	return {
+		"player": int(body[0]),
+		"kind": "select_card",
+		"cancelable": int(body[1]) != 0,
+		"min": body.decode_u32(2),
+		"max": body.decode_u32(6),
+		"cards": entries,
+	}
 
 func _decode_select_chain(body: PackedByteArray) -> Dictionary:
 	# playerid, spe_count, forced, hint_timing for both players, count, then
@@ -504,6 +579,8 @@ func _flags() -> Dictionary:
 			"to_end": bool(_prompt.get("to_end", false)),
 			"can_shuffle": bool(_prompt.get("can_shuffle", false)),
 		}
+	if str(_prompt.get("kind", "")) == "select_card":
+		return {"min": int(_prompt.get("min", 0)), "max": int(_prompt.get("max", 0)), "cancelable": bool(_prompt.get("cancelable", false))}
 	if str(_prompt.get("kind", "")) == "place":
 		return {"count": int(_prompt.get("count", 0)), "mask": int(_prompt.get("mask", 0))}
 	if str(_prompt.get("kind", "")) == "chain":

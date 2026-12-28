@@ -76,6 +76,7 @@ prompt currently on screen:
 - `yesno:yes`, `yesno:no`
 - `effectyn:yes`, `effectyn:no`
 - `option:select:0`
+- `select_card:0`, `select_card:cancel`
 - `place:0_mzone_1`, `place:0_szone_7`, `place:1_mzone_0` (player, zone kind, sequence)
 - `position:faceup_attack`, `position:facedown_attack`, `position:faceup_defense`, `position:facedown_defense`
 
@@ -95,7 +96,7 @@ client mode. Nothing is resolved into a card identity or a rules claim.
 ## Unsupported prompts
 
 These message types make the engine wait for a response and have no verified
-layout or encoder in this layer: 8, 15, 20, 21, 22, 23, 24, 25, 26,
+layout or encoder in this layer: 8, 20, 21, 22, 23, 24, 25, 26,
 132, 140, 141, 142, 143. Any of them produces `unsupported` with the type
 number in the message, no options, and no submission.
 
@@ -131,6 +132,17 @@ description. Response: `int32` 1 or 0.
 **`MSG_SELECT_OPTION` (14), kind `option`.** Body: player id, a one-byte count,
 then that many `uint64` descriptions. Response: `int32` index inside the count.
 
+**`MSG_SELECT_CARD` (15), kind `select_card`.** Body: player id, a cancelable
+byte, a minimum, a maximum, a `uint32` entry count, then that many entries of a
+card code and a `loc_info`, 14 bytes each. The response is the core's card
+selection grammar: an `int32` selection type, then for types 0, 1 and 2 a
+`uint32` count followed by indices in 32, 16 or 8 bits, or for type 3 a bitmask
+starting at bit 32. A `-1` type cancels and is accepted only when the prompt is
+cancelable. This controller sends type 0 with one index, and adds a cancel
+option only when the prompt allows it. A prompt whose minimum is above one or
+whose maximum is below one becomes `unsupported` with the range in the message,
+so a multi-card selection is never half-answered.
+
 **`MSG_SELECT_PLACE` (18), kind `place`.** Body: player id, a one-byte
 placement count, and a `uint32` zone mask. The mask uses bits 0-7 for the
 prompting player's monster zones, 8-15 for their spell and trap zones, and the
@@ -150,9 +162,12 @@ Every decoder rejects a body whose length does not match the verified layout
 exactly, and a rejected body becomes `error` with no options and no submission
 rather than a partial prompt.
 
-`MSG_SELECT_CARD` (15) and the multi-card families are still unsupported: their
-responses are selection lists with their own index and count grammar, and none
-of them has been verified here yet.
+`MSG_SELECT_TRIBUTE` (20), `MSG_SELECT_SUM` (23), `MSG_SORT_CARD` (25) and
+`MSG_SELECT_UNSELECT_CARD` (26) are still unsupported. They share the card
+selection grammar but add their own rules: tribute counts by release parameter
+rather than by card, sum selection adds an accumulator, sorting needs a
+permutation of every card, and the select/unselect pair answers a two-stage
+question. Each needs its own verification before it is answered here.
 
 ## Lifecycle rules the caller must follow
 
@@ -167,10 +182,10 @@ of them has been verified here yet.
 
 - `tests/duel_controller_smoke.gd` covers the unavailable, ready,
   awaiting-choice, unsupported, ended and error paths against a fake duel:
-  option enumeration from real frame layouts for all eight verified families,
+  option enumeration from real frame layouts for all nine verified families,
   refusal of unoffered ids and out-of-range indexes, one submission per prompt,
   empty batches, malformed and truncated prompts, a forced chain with no pass
-  option, unverified prompt types, unknown message types, and the win path. 111
+  option, unverified prompt types, unknown message types, and the win path. 124
   assertions.
 - `tests/duel_controller_ui_smoke.gd` covers the scene: one button per
   controller option id, and no buttons for unsupported, unavailable or empty
