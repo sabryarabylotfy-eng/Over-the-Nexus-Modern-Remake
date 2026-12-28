@@ -92,6 +92,11 @@ jobs:
           set -euo pipefail
           ./native/ocg_bridge/test_audience
 
+      - name: Verify host-bound seat authority
+        run: |
+          set -euo pipefail
+          ./native/ocg_bridge/test_seat
+
       - name: Play duels
         env:
           OCG_CARDS_BIN: ${{ github.workspace }}/cards.bin
