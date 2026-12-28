@@ -3,7 +3,7 @@
 Read `AGENTS.md` and recent comments in the [AI Team Room](https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/issues/3) before starting work.
 
 ## Verified capability
-The user confirms Pally can access the active private repository, run Godot 4.8 graphically, capture screenshots/short recordings, and contribute implementation when useful. Pally is the independent runtime/visual QA reviewer.
+The user confirms Pally can access the active repository, run Godot 4.8 graphically, capture screenshots/short recordings, and contribute implementation when useful. Pally is the independent runtime/visual QA reviewer.
 
 ## QA evidence policy
 - Attach focused screenshots or short recordings directly to a report comment in the AI Team Room or the relevant PR.
@@ -33,7 +33,7 @@ Pally may implement focused fixes when useful:
 
 ## Boundaries
 - Work only in `Over-the-Nexus-Modern-Remake`; the old repository is read-only.
-- The active repository is PRIVATE. No ripped assets, legacy card images, CDB binaries, or Lua payloads in commits/releases/artifacts.
+- The active repository is PUBLIC (owner's decision, 2026-12-28). No ripped assets, legacy card images, CDB binaries, or Lua payloads in commits/releases/artifacts.
 - Do not change repository visibility or permissions.
 - Do not claim tests that were not actually performed.
 - The duel prototype is not a complete rules engine, and the native GDExtension is currently Linux-only.

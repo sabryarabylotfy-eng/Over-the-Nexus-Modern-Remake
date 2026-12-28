@@ -10,13 +10,13 @@ Every team member posts a new comment there for task starts, progress reports, b
 | Agent | Responsibility | Current capability/status |
 |---|---|---|
 | ChatGPT | Coordination, architecture, implementation, integration and CI review | Project coordinator and implementation contributor |
-| Claude | Implementation contributor | Currently unavailable after exhausting credits; ChatGPT is covering the content-architecture assignment |
+| Claude | Implementation contributor | Connected when the owner opens a session; reads and writes through GitHub, no local Godot |
 | Instinct | Duel-engine lead, native integration, Godot 4.8 graphical QA | Connected; can build/run Godot 4.8 graphically and capture evidence |
 | Pally | Independent Godot 4.8 runtime/visual QA and optional implementation | Connected; can run graphical tests, attach evidence, and contribute code |
 | Gemini | Research and independent review | Not connected until repository access is verified |
 
 ## Repository boundaries
-- Active repository: `sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake` — PRIVATE.
+- Active repository: `sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake` — PUBLIC (owner's decision, 2026-12-28).
 - Old `over-the-nexus-remake`: read-only source. Never modify it.
 - Do not commit ripped card art, game textures/audio/video, CDB binaries, Lua payloads, credentials, or personal data.
 - Keep local legacy assets ignored and outside Releases/CI artifacts.

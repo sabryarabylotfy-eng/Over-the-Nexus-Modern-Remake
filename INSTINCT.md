@@ -3,7 +3,7 @@
 Read `AGENTS.md` and recent comments in the [AI Team Room](https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/issues/3) before every task.
 
 ## Verified capabilities
-The user confirms Instinct is connected to the active private repository, can build and run Godot 4.8 locally with graphical rendering, and can capture screenshots/short recordings for QA.
+The user confirms Instinct is connected to the active repository, can build and run Godot 4.8 locally with graphical rendering, and can capture screenshots/short recordings for QA.
 
 Active repository:
 `sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake`
@@ -25,7 +25,7 @@ Active repository:
 - Do not claim graphical QA from headless tests or code inspection.
 
 ## Repository boundaries
-- Work only in the new private repository. The old `over-the-nexus-remake` repository is read-only source; never modify it.
+- Work only in the new repository, which is PUBLIC (owner's decision, 2026-12-28). The old `over-the-nexus-remake` repository is read-only source; never modify it.
 - Do not commit ripped game assets, card artwork, CDB binaries, Lua payloads, credentials, tokens, or personal data.
 - Keep local legacy assets ignored and outside releases/artifacts.
 - Do not change repository visibility or permissions.
