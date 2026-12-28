@@ -168,8 +168,10 @@ jobs:
           # import. The registry check below is what makes this step's result
           # mean something either way.
           rm -rf "$PROJECT/.godot"
+          set +e
           "$GODOT" --headless --path "$PROJECT" --import
           IMPORT_EXIT=$?
+          set -e
           echo "IMPORT EXIT=$IMPORT_EXIT"
           echo "=== extension_list.cfg ==="
           cat "$PROJECT/.godot/extension_list.cfg"
