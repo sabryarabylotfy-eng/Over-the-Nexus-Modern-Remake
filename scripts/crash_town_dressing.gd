@@ -1,6 +1,16 @@
 extends Node3D
 ## Procedural, original environmental dressing for the Crash Town greybox.
 ## All props are simple generated meshes; no external/copyrighted assets are used.
+##
+## Colours follow the approved direction A palette (docs/art/CHARACTER_DIRECTION_A.md):
+## denim #2C4A7C, cream #E8E3D3, red #C8452F, ink #1B1B1F, gold #F2C14E, in
+## bright daylight, so the town and the characters read as one project.
+
+const A_DENIM := Color(0.173, 0.290, 0.486)
+const A_CREAM := Color(0.910, 0.890, 0.827)
+const A_RED := Color(0.784, 0.271, 0.184)
+const A_INK := Color(0.106, 0.106, 0.122)
+const A_GOLD := Color(0.949, 0.757, 0.306)
 
 func _ready() -> void:
 	_add_building_details()
@@ -50,11 +60,11 @@ func _add_building_details() -> void:
 	building_a.name = "BuildingA_Details"
 	building_a.position = Vector3(-8, 0, -7)
 	add_child(building_a)
-	var concrete := Color(0.28, 0.34, 0.40)
-	var trim := Color(0.10, 0.14, 0.20)
-	var glass := Color(0.10, 0.34, 0.43)
+	var concrete := A_CREAM
+	var trim := A_DENIM
+	var glass := Color(0.62, 0.80, 0.86)
 	_box(building_a, "FrontAwning", Vector3(0, 1.45, 2.57), Vector3(5.35, 0.18, 0.42), trim)
-	_box(building_a, "FrontSignBoard", Vector3(0, 1.92, 2.57), Vector3(2.5, 0.48, 0.12), Color(0.12, 0.18, 0.22))
+	_box(building_a, "FrontSignBoard", Vector3(0, 1.92, 2.57), Vector3(2.5, 0.48, 0.12), A_RED)
 	_box(building_a, "WindowLeft", Vector3(-1.45, 0.65, 2.56), Vector3(1.0, 1.15, 0.08), glass, 0.2)
 	_box(building_a, "WindowRight", Vector3(1.45, 0.65, 2.56), Vector3(1.0, 1.15, 0.08), glass, 0.2)
 	_box(building_a, "WindowDivider", Vector3(0, 0.65, 2.48), Vector3(0.12, 1.25, 0.12), concrete)
@@ -97,8 +107,8 @@ func _add_street_furniture() -> void:
 	add_child(props)
 	_box(props, "ConcreteBarrier_A", Vector3(-1.9, 0.42, -18), Vector3(1.8, 0.84, 0.55), Color(0.40, 0.43, 0.44))
 	_box(props, "ConcreteBarrier_B", Vector3(6.0, 0.42, -18), Vector3(1.8, 0.84, 0.55), Color(0.40, 0.43, 0.44))
-	_box(props, "BarrierStripe_A", Vector3(-1.9, 0.48, -17.70), Vector3(0.34, 0.62, 0.035), Color(0.86, 0.48, 0.16))
-	_box(props, "BarrierStripe_B", Vector3(6.0, 0.48, -17.70), Vector3(0.34, 0.62, 0.035), Color(0.86, 0.48, 0.16))
+	_box(props, "BarrierStripe_A", Vector3(-1.9, 0.48, -17.70), Vector3(0.34, 0.62, 0.035), A_RED)
+	_box(props, "BarrierStripe_B", Vector3(6.0, 0.48, -17.70), Vector3(0.34, 0.62, 0.035), A_RED)
 	_cylinder(props, "OilDrum", Vector3(12.8, 0.58, -8.2), 0.42, 1.16, Color(0.43, 0.24, 0.12))
 	_cylinder(props, "OilDrumRim", Vector3(12.8, 1.12, -8.2), 0.44, 0.08, Color(0.62, 0.43, 0.22))
 	_box(props, "SupplyCrate", Vector3(-11.1, 0.55, -3.0), Vector3(1.0, 1.1, 1.0), Color(0.34, 0.25, 0.15))
@@ -117,7 +127,7 @@ func _add_road_edges() -> void:
 	var curbs := Node3D.new()
 	curbs.name = "RoadCurbs"
 	add_child(curbs)
-	var curb_color := Color(0.34, 0.37, 0.40)
+	var curb_color := Color(0.78, 0.76, 0.70)
 	for z in range(-23, 15, 4):
 		_box(curbs, "WestCurb_%d" % z, Vector3(-1.25, 0.10, float(z)), Vector3(0.22, 0.2, 3.8), curb_color)
 		_box(curbs, "EastCurb_%d" % z, Vector3(5.25, 0.10, float(z)), Vector3(0.22, 0.2, 3.8), curb_color)
