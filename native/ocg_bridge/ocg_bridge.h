@@ -56,6 +56,12 @@ const uint8_t *ocg_duel_process(ocg_duel *d, uint32_t *len);
 /* Answer the prompt that was just delivered. */
 void ocg_duel_respond(ocg_duel *d, const void *data, uint32_t len);
 
+/* Copy/query one player's location through the core's native query API.
+ * location must be one LOCATION_* bit; flags are QUERY_* bits.
+ * Returned bytes are owned by the core and remain valid only until its next query/process call. */
+const uint8_t *ocg_duel_query_location(ocg_duel *d, int team, uint32_t location,
+                                        uint32_t flags, uint32_t *len);
+
 /* Number of script files the bridge failed to find, for diagnostics. */
 int ocg_duel_script_misses(const ocg_duel *d);
 const char *ocg_duel_last_error(const ocg_duel *d);
