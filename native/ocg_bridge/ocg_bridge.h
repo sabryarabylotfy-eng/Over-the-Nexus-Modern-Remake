@@ -110,7 +110,7 @@ const char *ocg_duel_last_error(const ocg_duel *d);
 
 #ifdef OCG_BRIDGE_TESTING
 /* Available only in the test bridge shared library. */
-void ocg_duel_test_force_lookup_failure(ocg_duel *d, uint32_t code);
+int ocg_duel_test_force_lookup_failure(ocg_duel *d, uint32_t code);
 #endif
 
 #ifdef __cplusplus
