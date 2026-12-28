@@ -35,6 +35,23 @@ func _run() -> void:
 	_expect(ids.size() == 2, "one button per controller option")
 	_expect(ids.has("idle:summon:0") and ids.has("idle:to_battle:0"), "buttons carry the controller's option ids")
 
+
+	ui.render({
+		"state": "awaiting_choice",
+		"message": "A verified battle prompt is awaiting a choice from player 1.",
+		"player": 1,
+		"prompt_kind": "battle",
+		"awaiting_player_input": true,
+		"engine_actions_available": true,
+		"options": [
+			{"id": "battle:attack:0", "kind": "attack", "action_type": 1, "index": 0, "entry": {"code": 89631139}},
+		],
+	})
+	await process_frame
+	_expect(ui.option_button_ids().is_empty(), "seat 1 prompts never create human action buttons")
+	_expect(ui.get_node("Margin/Column/MessageLabel").text.find("AI opponent is not connected yet") != -1, "seat 1 clearly reports that opponent AI is not connected")
+
+
 	ui.render({
 		"state": "unsupported",
 		"message": "The engine is waiting on prompt type 16.",
