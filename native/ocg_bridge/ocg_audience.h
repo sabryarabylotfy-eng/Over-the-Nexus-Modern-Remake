@@ -36,7 +36,8 @@ extern "C" {
 #define OCG_AUD_ADDRESSED 3 /* addressed prompts only; ambiguous hint/confirm messages are refused */
 #define OCG_AUD_LOCATION 4 /* MSG_SET / MSG_POS_CHANGE redact hidden codes; opponent CARD_HINT
                              messages are dropped entirely */
-#define OCG_AUD_REFUSE 5  /* not classified yet, or known to carry private
+#define OCG_AUD_HINT  5  /* MSG_HINT: only HINT_EVENT is addressed; other subtypes refuse */
+#define OCG_AUD_REFUSE 6  /* not classified yet, or known to carry private
                              identities this slice does not redact: fail closed */
 
 /* Result codes shared with ocg_bridge.h. */
@@ -58,8 +59,9 @@ int ocg_audience_classify(uint8_t type);
  *                     prompt's player byte; the other seat's view omits it.
  *   - OCG_AUD_LOCATION MSG_SET / MSG_POS_CHANGE codes are redacted for the
  *                     other seat; opponent-controlled MSG_CARD_HINT frames are
- *                     dropped for every location. MSG_HINT and MSG_CONFIRM_CARDS
- *                     are refused because their audience is not yet proven.
+ *                     dropped for every location.
+ *   - OCG_AUD_HINT   only HINT_EVENT is routed to its named seat; all other
+ *                     MSG_HINT subtypes are refused until writer-level proof.
  *   - OCG_AUD_REFUSE  the whole batch is refused: nothing is written, *out_len
  *                     stays 0, and *refused_type names the first type that
  *                     stopped it.
