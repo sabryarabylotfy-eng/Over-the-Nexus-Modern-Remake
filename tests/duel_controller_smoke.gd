@@ -307,6 +307,7 @@ func _test_select_card_prompt() -> void:
 	_expect(ids.size() == 4, "three cards plus cancel are offered")
 	_expect(ids.has("select_card:2") and ids.has("select_card:cancel"), "card options carry the index and the cancel")
 	_expect(not view.options[1].entry.has("code"), "select-card candidate codes are redacted from viewer state")
+	_expect(view.prompt.cards[1].size() == 10, "select-card prompt payload strips the four-byte card identity")
 	var chosen: Dictionary = controller.choose("select_card:2")
 	_expect(chosen.ok and duel.responses.size() == 1, "an offered card submits once")
 	_expect(duel.responses[0].size() == 12, "a single card response is type, count and index")
