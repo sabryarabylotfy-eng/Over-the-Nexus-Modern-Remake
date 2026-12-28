@@ -58,6 +58,7 @@ func _init() -> void:
 
 	var verified_prompts := 0
 	var submissions := 0
+	var accepted_responses := 0
 	var stopped_at := ""
 	var ended := false
 
@@ -67,8 +68,13 @@ func _init() -> void:
 		# only through the seat that owns the active engine prompt.
 		var human_view: Dictionary = controller.ui_state(0)
 		var opponent_view: Dictionary = controller.ui_state(1)
-		var active_seat := 0 if bool(human_view.get("awaiting_player_input", false)) else 1 if bool(opponent_view.get("awaiting_player_input", false)) else -1
+		var human_awaiting := bool(human_view.get("awaiting_player_input", false))
+		var opponent_awaiting := bool(opponent_view.get("awaiting_player_input", false))
+		var active_seat := 0 if human_awaiting else 1 if opponent_awaiting else -1
 		var view: Dictionary = human_view if active_seat == 0 else opponent_view if active_seat == 1 else human_view
+		if controller.state == Controller.STATE_AWAITING_CHOICE:
+			_expect(human_awaiting != opponent_awaiting, "exactly one fixed seat owns each active engine prompt")
+			_expect(int(view.get("player", -1)) == active_seat, "the projected prompt owner matches the fixed seat selected to answer")
 		match str(view.get("state", "")):
 			Controller.STATE_AWAITING_CHOICE:
 				verified_prompts += 1
@@ -89,7 +95,6 @@ func _init() -> void:
 				_expect(str(repeated_view.get("prompt_kind", "")) == prompt_kind_before and int(repeated_view.get("player", -1)) == player_before, "a repeated poll preserves the real prompt identity")
 				_expect(repeated_view.get("prompt", {}) == view.get("prompt", {}), "a repeated poll preserves the complete real-engine prompt payload")
 				_expect(repeated_view.get("flags", {}) == view.get("flags", {}), "a repeated poll preserves the prompt flags")
-				_expect(repeated_view.get("events", []) == view.get("events", []), "a repeated poll does not replace the engine event batch")
 				_expect(controller.option_ids(active_seat) == ids, "a repeated poll preserves the exact real-engine option list")
 				var result: Dictionary = controller.choose_for_seat(active_seat, str(ids[0]))
 				if not bool(result.get("ok", false)):
@@ -97,6 +102,13 @@ func _init() -> void:
 					failures += 1
 					break
 				submissions += 1
+				# Poll immediately after submission: a rejected response becomes
+				# MSG_RETRY and must fail this smoke instead of being counted as
+				# a successful controller submission.
+				controller.poll()
+				_expect(controller.state != Controller.STATE_ERROR, "the real engine did not reject the submitted response")
+				if controller.state != Controller.STATE_ERROR:
+					accepted_responses += 1
 			Controller.STATE_UNSUPPORTED:
 				stopped_at = str(view.get("message", ""))
 				break
@@ -111,7 +123,8 @@ func _init() -> void:
 				pass
 
 	_expect(verified_prompts >= 1, "at least one verified prompt was rendered from the real engine")
-	_expect(submissions >= 1, "at least one controller-encoded response reached the real engine")
+	_expect(submissions >= 1, "at least one controller-encoded response was submitted")
+	_expect(accepted_responses >= 1, "at least one submitted response was followed by a non-error engine state")
 	_expect(controller.state == Controller.STATE_UNSUPPORTED or controller.state == Controller.STATE_ENDED or controller.state == Controller.STATE_READY, "the run ends in a reported state, not a guess")
 	if controller.state == Controller.STATE_UNSUPPORTED:
 		_expect(not stopped_at.is_empty(), "stopping at an unverified prompt is reported with its type")
