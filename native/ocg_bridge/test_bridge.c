@@ -56,6 +56,7 @@ int main(int argc, char **argv) {
     }
     ocg_duel_start(d);
     long msgs = 0, turns = 0, acts = 0, summons = 0, attacks = 0, retries = 0;
+    long own_draws_with_codes = 0, opponent_draws = 0, opponent_draws_with_codes = 0;
     int ended = 0, force_ep = 0; uint8_t winner = 0, reason = 0; uint32_t last_prompt = 0;
     for (int step = 0; step < 200000 && !ended; step++) {
         uint32_t len = 0;
@@ -64,6 +65,38 @@ int main(int argc, char **argv) {
             if (ocg_duel_last_error(d)[0]) break;
             continue;
         }
+        /* #83 audience filter, checked against the engine's own bytes: every
+           real batch must parse, keep its length, and hide the opponent's
+           drawn codes while keeping ours. Layout drift shows up here. */
+        {
+            static uint8_t filtered[1 << 16];
+            uint32_t flen = 0, unknown = 0;
+            if (ocg_duel_filter_batch(buf, len, 0, filtered, sizeof filtered, &flen, &unknown) != OCG_AUDIENCE_OK) {
+                fprintf(stderr, "audience filter rejected a real batch\n");
+                ocg_duel_free(d); free(g_cards); return 1;
+            }
+            if (flen != len) {
+                fprintf(stderr, "audience filter changed the batch length (%u -> %u)\n", len, flen);
+                ocg_duel_free(d); free(g_cards); return 1;
+            }
+            uint32_t foff = 0;
+            while (foff + 4 <= flen) {
+                uint32_t ml2 = rd32(filtered, foff); foff += 4;
+                if (!ml2 || foff + ml2 > flen) break;
+                const uint8_t *mm = filtered + foff;
+                if (mm[0] == MSG_DRAW && ml2 >= 6) {
+                    uint8_t owner = mm[1];
+                    uint32_t cnt = rd32(mm, 2);
+                    int any_nonzero = 0;
+                    for (uint32_t i = 0; i < cnt && 6u + i * 8u + 4u <= ml2; ++i)
+                        if (rd32(mm, 6u + i * 8u)) any_nonzero = 1;
+                    if (owner == 0) { if (any_nonzero) own_draws_with_codes++; }
+                    else { opponent_draws++; if (any_nonzero) opponent_draws_with_codes++; }
+                }
+                foff += ml2;
+            }
+        }
+
         uint32_t off = 0;
         while (off + 4 <= len) {
             uint32_t ml = rd32(buf, off); off += 4;
@@ -164,6 +197,16 @@ int main(int argc, char **argv) {
     if (ended) printf("  WIN player=%u reason=%u\n", winner, reason);
     else printf("  no winner\n");
     if (ocg_duel_last_error(d)[0]) printf("  last_error=%s\n", ocg_duel_last_error(d));
+    printf("  audience: own_draws_with_codes=%ld opponent_draws=%ld opponent_draws_with_codes=%ld\n",
+           own_draws_with_codes, opponent_draws, opponent_draws_with_codes);
     ocg_duel_free(d);
+    if (opponent_draws_with_codes != 0) {
+        fprintf(stderr, "audience filter leaked %ld opponent draw identities\n", opponent_draws_with_codes);
+        return 3;
+    }
+    if (opponent_draws > 0 && own_draws_with_codes == 0) {
+        fprintf(stderr, "audience filter redacted the owner's own draws as well; the test proves nothing\n");
+        return 4;
+    }
     return ended ? 0 : 2;
 }

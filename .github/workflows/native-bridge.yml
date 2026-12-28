@@ -87,6 +87,11 @@ jobs:
           set -euo pipefail
           ./native/ocg_bridge/test_shuffle
 
+      - name: Verify per-seat audience filtering
+        run: |
+          set -euo pipefail
+          ./native/ocg_bridge/test_audience
+
       - name: Play duels
         env:
           OCG_CARDS_BIN: ${{ github.workspace }}/cards.bin

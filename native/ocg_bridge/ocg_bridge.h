@@ -65,6 +65,42 @@ const uint8_t *ocg_duel_query_location(ocg_duel *d, int viewer, int target,
                                         uint32_t location, uint32_t flags,
                                         uint32_t *len);
 
+/* ---- per-seat audience filtering (#83, slice 2) ---------------------------
+ *
+ * The core emits one shared message stream that carries private card
+ * identities (MSG_DRAW writes the drawn code, MSG_MOVE writes the moved code).
+ * This produces a per-seat copy of a raw batch for a caller that is bound to a
+ * seat, instead of handing the shared buffer to a UI or an AI.
+ *
+ * Message layouts come from the pinned core (edo9300/ygopro-core @ e09e644d):
+ *   MSG_DRAW (90):  u8 player, u32 count, count * (u32 code, u32 position)
+ *   MSG_MOVE (50):  u32 code, loc_info from, loc_info to, u32 reason
+ *                   loc_info is u8 controller, u8 location, u32 sequence,
+ *                   u32 position - sizeof is 12, padding included, because the
+ *                   core writes the struct by value.
+ *
+ * Rules in this slice:
+ *   - MSG_DRAW: the drawn codes are kept for the drawing seat and zeroed for
+ *     every other seat. Count and positions are kept: a draw is public
+ *     knowledge, the identities are not.
+ *   - MSG_MOVE: the moved code is kept when the card is face-up at either end
+ *     of the move, or when it lands in the graveyard; otherwise it is zeroed.
+ *   - Malformed framing is refused: nothing is written and the call fails.
+ *   - Other message types are copied unchanged, and counted in *unknown_types
+ *     so the caller can decide. Full fail-closed coverage of every type is the
+ *     next slice, not this one.
+ *
+ * Return: OCG_AUDIENCE_OK on success; OCG_AUDIENCE_MALFORMED for bad framing or
+ * a seat outside 0..1; OCG_AUDIENCE_BUFFER_TOO_SMALL when out is too small.
+ */
+#define OCG_AUDIENCE_OK 0
+#define OCG_AUDIENCE_MALFORMED 1
+#define OCG_AUDIENCE_BUFFER_TOO_SMALL 2
+
+int ocg_duel_filter_batch(const uint8_t *in, uint32_t in_len, int seat,
+                          uint8_t *out, uint32_t out_capacity, uint32_t *out_len,
+                          uint32_t *unknown_types);
+
 /* Number of script files the bridge failed to find, for diagnostics. */
 int ocg_duel_script_misses(const ocg_duel *d);
 const char *ocg_duel_last_error(const ocg_duel *d);
