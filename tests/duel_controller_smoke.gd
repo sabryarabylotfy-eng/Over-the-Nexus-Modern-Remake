@@ -408,7 +408,7 @@ func _test_select_card_prompt() -> void:
 	strict_controller.attach(strict_duel)
 	strict_controller.poll()
 	_expect(not strict_controller.option_ids().has("select_card:cancel"), "a non-cancelable selection offers no cancel")
-	_expect(not strict_controller.ui_state().options[0].entry.has("code"), "hidden candidate card codes are not exposed in select-card UI state")
+	_expect(int(strict_controller.ui_state().options[0].entry.code) == 46986414 and not strict_controller.ui_state().options[0].entry.has("sequence"), "the prompt owner sees eligible candidate identity but not its deck sequence in select-card UI state")
 
 	var multi_duel := FakeDuel.new()
 	multi_duel.batches.append(_frame(15, _select_card_body(3, false, 2, 3)))
