@@ -384,6 +384,6 @@ int ocg_duel_test_force_lookup_failure(ocg_duel *d, uint32_t code) {
     OCG_CardData out;
     memset(&out, 0, sizeof out);
     card_reader(d, code, &out);
-    return d->fatal_error[0] != '\\0';
+    return d->fatal_error[0] != 0;
 }
 #endif
