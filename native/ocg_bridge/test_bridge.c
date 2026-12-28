@@ -289,7 +289,8 @@ int main(int argc, char **argv) {
         /* add_deck validates 42 cards for each seat before the core receives
            the cards. Fail on the first subsequent callback, whether it occurs
            during NewCard, start, or process. */
-        lookup_state.fail_after = lookup_state.calls;
+        lookup_state.force_failure = 1;
+        ocg_duel_test_force_lookup_failure(d, deck[0]);
         ocg_duel_start(d);
         uint32_t failed_len = 0;
         const uint8_t *failed_buf = ocg_duel_process(d, &failed_len);
