@@ -97,12 +97,23 @@ func _init() -> void:
         push_error("AI's own deck query must retain card codes")
         quit(4)
         return
-    if query_first_card_has_field(opponent_deck_query, 1):
+    if query_has_field(opponent_deck_query, 1):
         push_error("Opponent's hidden deck query leaked a card code")
         quit(4)
         return
-    if not query_first_card_has_field(opponent_deck_query, 0x100000):
+    if not query_has_field(opponent_deck_query, 0x100000):
         push_error("Opponent's hidden deck query must retain public-state metadata")
+        quit(4)
+        return
+
+    var own_hand_query := duel.query_location(0, 0, 2, AI_QUERY_FLAGS)
+    var opponent_hand_query := duel.query_location(0, 1, 2, AI_QUERY_FLAGS)
+    if own_hand_query.is_empty() or opponent_hand_query.is_empty():
+        push_error("Viewer-relative hand queries must return both hands")
+        quit(4)
+        return
+    if not query_has_field(own_hand_query, 1) or query_has_field(opponent_hand_query, 1):
+        push_error("AI must see its own hand but never opponent hidden-hand card codes")
         quit(4)
         return
 
@@ -114,7 +125,7 @@ func _init() -> void:
         push_error("Sanitized opponent deck query must preserve slot count")
         quit(4)
         return
-    if not query_first_card_has_field(own_deck_query, 1):
+    if not query_has_field(own_deck_query, 1):
         push_error("A later query must not mutate the previously copied own-deck result")
         quit(4)
         return
