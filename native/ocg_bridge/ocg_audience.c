@@ -22,15 +22,14 @@ static uint32_t rd_u32(const uint8_t *p) {
 static void wr_u32(uint8_t *p, uint32_t v) { memcpy(p, &v, sizeof v); }
 
 static int move_is_public(const uint8_t *payload, uint32_t payload_len) {
-    /* payload: code(4) from(12) to(12) reason(4) */
-    if (payload_len != 32) return 0;
-    /* loc_info carries 2 padding bytes after its two u8 fields because the
-       core writes the struct by value: controller, location, pad, sequence,
-       position. */
+    /* payload: code(4) from(10) to(10) reason(4) = 28. The core writes loc_info
+       field by field (u8 controler, u8 location, u32 sequence, u32 position),
+       so a block is 10 bytes with no padding. */
+    if (payload_len != 28u) return 0;
     const uint8_t from_location = payload[5];
-    const uint32_t from_position = rd_u32(payload + 12);
-    const uint8_t to_location = payload[17];
-    const uint32_t to_position = rd_u32(payload + 24);
+    const uint32_t from_position = rd_u32(payload + 10);
+    const uint8_t to_location = payload[15];
+    const uint32_t to_position = rd_u32(payload + 20);
     if (from_position & (OCG_POS_FACEUP_ATTACK | OCG_POS_FACEUP_DEFENSE)) return 1;
     if (to_position & (OCG_POS_FACEUP_ATTACK | OCG_POS_FACEUP_DEFENSE)) return 1;
     if (from_location == OCG_LOC_GRAVE || to_location == OCG_LOC_GRAVE) return 1;
@@ -68,7 +67,7 @@ int ocg_duel_filter_batch(const uint8_t *in, uint32_t in_len, int seat,
                 for (uint32_t i = 0; i < count; ++i) wr_u32(payload + 6u + i * 8u, 0u);
             }
         } else if (type == OCG_MSG_MOVE) {
-            if (frame_len != 33u) return OCG_AUDIENCE_MALFORMED;
+            if (frame_len != 29u) return OCG_AUDIENCE_MALFORMED;
             if (!move_is_public(payload + 1, frame_len - 1u)) wr_u32(payload + 1, 0u);
         } else {
             unknown++;

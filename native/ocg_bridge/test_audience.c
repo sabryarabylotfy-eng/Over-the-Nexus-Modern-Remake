@@ -31,23 +31,24 @@ static uint32_t put_draw(uint8_t *out, uint8_t player, uint32_t count,
     return put_frame(out, 90, body, n);
 }
 
-/* MSG_MOVE: u32 code, from(12), to(12), u32 reason */
+/* MSG_MOVE: u32 code, from(10), to(10), u32 reason - the core writes loc_info
+   field by field (u8 controler, u8 location, u32 sequence, u32 position). */
 static uint32_t put_move(uint8_t *out, uint32_t code,
                          uint8_t from_loc, uint32_t from_pos,
                          uint8_t to_loc, uint32_t to_pos) {
-    uint8_t body[32];
+    uint8_t body[28];
     memset(body, 0, sizeof body);
     wr(body, code);
     body[4] = 0;            /* from controller */
-    body[5] = from_loc;     /* 6..7 padding, as the core writes the struct */
-    wr(body + 8, 0);        /* from sequence */
-    wr(body + 12, from_pos);
-    body[16] = 1;           /* to controller */
-    body[17] = to_loc;      /* 18..19 padding */
-    wr(body + 20, 0);       /* to sequence */
-    wr(body + 24, to_pos);
-    wr(body + 28, 0x40);    /* reason */
-    return put_frame(out, 50, body, 32);
+    body[5] = from_loc;
+    wr(body + 6, 0);        /* from sequence */
+    wr(body + 10, from_pos);
+    body[14] = 1;           /* to controller */
+    body[15] = to_loc;
+    wr(body + 16, 0);       /* to sequence */
+    wr(body + 20, to_pos);
+    wr(body + 24, 0x40);    /* reason */
+    return put_frame(out, 50, body, 28);
 }
 
 static uint8_t in[512], out[512];
