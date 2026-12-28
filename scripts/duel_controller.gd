@@ -276,31 +276,48 @@ func _viewer_safe_prompt(prompt: Dictionary) -> Dictionary:
 	elif prompt_kind == "position":
 		# SELECT_POSITION carries no loc_info, so visibility cannot be proven.
 		safe_prompt.erase("code")
+	elif prompt_kind == "idle" or prompt_kind == "battle":
+		# Raw packed lists/chains/attacks contain card codes and descriptions.
+		# The viewer receives separately projected safe options instead.
+		safe_prompt.erase("lists")
+		safe_prompt.erase("chains")
+		safe_prompt.erase("attacks")
 	return safe_prompt
 
 func _viewer_safe_options(viewer_seat: int) -> Array[Dictionary]:
 	var safe_options: Array[Dictionary] = []
 	for source_option in _options:
-		var safe_option: Dictionary = source_option.duplicate(true)
-		var entry_value: Variant = safe_option.get("entry", {})
-		if typeof(entry_value) == TYPE_DICTIONARY and _entry_hidden_from_viewer(entry_value, viewer_seat):
-			var safe_entry: Dictionary = entry_value.duplicate(true)
-			safe_entry.erase("code")
-			safe_entry.erase("description")
-			safe_option["entry"] = safe_entry
-		safe_options.append(safe_option)
+		safe_options.append(_viewer_safe_option(source_option, viewer_seat))
 	return safe_options
 
+func _viewer_safe_option(source_option: Dictionary, viewer_seat: int) -> Dictionary:
+	var safe_option: Dictionary = source_option.duplicate(true)
+	var entry_value: Variant = safe_option.get("entry", {})
+	if typeof(entry_value) == TYPE_DICTIONARY and _entry_hidden_from_viewer(entry_value, viewer_seat):
+		var safe_entry: Dictionary = entry_value.duplicate(true)
+		safe_entry.erase("code")
+		safe_entry.erase("description")
+		safe_option["entry"] = safe_entry
+	return safe_option
+
 func _entry_hidden_from_viewer(entry: Dictionary, viewer_seat: int) -> bool:
-	if not entry.has("controller") or int(entry.get("controller", -1)) == viewer_seat:
+	# Missing or malformed ownership metadata is not proof of visibility.
+	if not entry.has("controller"):
+		return true
+	var controller_value: Variant = entry.get("controller")
+	if typeof(controller_value) != TYPE_INT or not SeatRouter.is_valid_seat(controller_value):
+		return true
+	if int(controller_value) == viewer_seat:
 		return false
-	var location := int(entry.get("location", 0))
+	var location_value: Variant = entry.get("location", 0)
+	if typeof(location_value) != TYPE_INT:
+		return true
+	var location := int(location_value)
 	# Overlay loc_info stores material index in its fourth field, not position.
 	if location & LOCATION_OVERLAY:
 		return false
-	if not entry.has("position"):
-		# Without a position field, visibility cannot be established. Redact
-		# conservatively rather than assuming an opponent card is face-up.
+	if not entry.has("position") or typeof(entry.get("position")) != TYPE_INT:
+		# Without a valid position field, visibility cannot be established.
 		return true
 	return (int(entry.get("position", 0)) & POSITION_FACEDOWN_MASK) != 0
 
@@ -348,7 +365,9 @@ func choose_for_seat(seat: Variant, option_id: String) -> Dictionary:
 
 	_duel.call("respond", encoded.get("response", PackedByteArray()))
 	_message_owner_seat = int(seat)
-	var submitted: Dictionary = option.duplicate(true)
+	# Never return the private engine option dictionary to a caller.
+	# Response encoding above still uses the untouched internal option.
+	var submitted: Dictionary = _viewer_safe_option(option, int(seat))
 	_reset_prompt()
 	state = STATE_READY
 	message = "Choice submitted: %s. Poll for the engine's next message." % option_id
