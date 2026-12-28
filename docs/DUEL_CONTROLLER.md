@@ -204,15 +204,30 @@ question. Each needs its own verification before it is answered here.
   swaps seat identity or ownership. The OCG core remains authoritative for
   turn order; the seat router does not simulate or override the coin toss.
 
-`DuelController` remains protocol-focused and seat-neutral. `DuelControllerUI`
-uses `DuelSeatRouter` to show actionable buttons only for a valid seat-0
-prompt. A seat-1 prompt is shown as waiting for the opponent, with no human
-buttons and no fabricated response. Invalid/missing seat ids fail closed.
+`DuelController` enforces prompt ownership at its own API boundary, not
+only in the UI:
 
-This is only the ownership gate. The opponent AI is not connected yet, and
-there is no complete playable duel flow. The future AI must receive only its
-seat-authorized messages and viewer-scoped query data; the hidden-information
-query sanitizer does not by itself make raw OCG message batches safe to expose.
+- `ui_state(viewer_seat)` returns prompt/options/flags only when that viewer
+  owns the active prompt. The other seat sees only a generic
+  `opponent_turn` marker. Invalid viewer ids receive no prompt or options.
+- `option_ids(viewer_seat)` follows the same ownership check.
+- `choose()` is permanently bound to human seat 0.
+  `choose_for_seat(seat, option_id)` accepts only the seat that owns the
+  current engine prompt. The future AI must use seat 1 explicitly.
+- Raw OCG events are omitted from every viewer state until a writer-by-writer
+  audience/privacy filter is implemented and audited.
+- `SELECT_CARD` candidate card codes are redacted from viewer options. The
+  response is index-based, so removing the code does not alter response bytes.
+
+The controller's internal event batch is not a safe AI input. Claude's
+2026-12-28 audit identified potential cross-seat data in raw OCG messages and
+candidate codes in selection prompts. The separate location-query sanitizer
+does not protect these raw message payloads. No AI or raw-message consumer may
+be connected until the pinned-core message writers have been audited and a
+fail-closed audience filter with hidden-information metamorphic tests exists.
+
+This is only the ownership and initial data-minimization gate. The opponent AI
+is not connected yet, and there is no complete playable duel flow.
 
 ## Tests
 
@@ -225,8 +240,12 @@ query sanitizer does not by itself make raw OCG message batches safe to expose.
   safety, sticky unsupported/error states, and explicit `MSG_RETRY` handling.
   137 assertions (verified on the consolidated poll-safety implementation).
 - `tests/duel_controller_ui_smoke.gd` covers the scene: one button per
-  seat-0 controller option id, no human buttons for seat 1, and no buttons for
-  unsupported, unavailable or empty states.
+  seat-0 controller option id, sanitized opponent-turn presentation with no
+  seat-1 payload/buttons, and no buttons for unsupported, unavailable or empty
+  states.
+- The controller suite also checks viewer ownership, hidden prompt suppression,
+  raw-event omission, invalid viewer rejection, and SELECT_CARD candidate-code
+  redaction. These tests require a fresh Godot 4.8 run on the current PR head.
 - `tests/duel_seat_router_smoke.gd` covers fixed seat ownership and fail-closed
   handling of missing, malformed and unknown player ids.
 
