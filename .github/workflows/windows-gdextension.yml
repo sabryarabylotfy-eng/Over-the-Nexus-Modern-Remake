@@ -156,6 +156,36 @@ jobs:
           echo "ocg_library_init exported:"
           x86_64-w64-mingw32-objdump -p "$DLL" | grep -c "ocg_library_init" || true
 
+      - name: Try the DLL in a Windows Godot under wine (one attempt, time-boxed)
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          echo "One attempt only. If this does not work the item stays partially done."
+          sudo apt-get install -y -qq wine64 || sudo apt-get install -y -qq wine || true
+          command -v wine || command -v wine64 || echo "no wine binary found"
+
+          curl -sSL -o godot-win.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_win64.exe.zip"
+          unzip -q godot-win.zip
+          WINEXE=$(find . -maxdepth 1 -name 'Godot_v*_win64.exe' -print -quit)
+          echo "windows godot: $WINEXE"
+
+          W=/tmp/wineproj
+          rm -rf "$W"
+          mkdir -p "$W/bin"
+          cp native/ocg_gdextension/project/bin/libocgduel.dll "$W/bin/" || true
+          cp native/ocg_bridge/libocgbridge.dll "$W/bin/" || true
+          cp core/bin/x64/release/ocgcore.dll "$W/bin/" || true
+          find "$W/bin" -maxdepth 1 -type f -printf "%f %s\n" | sort
+
+          printf '[configuration]\nentry_symbol = "ocg_library_init"\ncompatibility_minimum = "4.1"\nreloadable = false\n\n[libraries]\nwindows.editor.x86_64 = "res://bin/libocgduel.dll"\nwindows.debug.x86_64 = "res://bin/libocgduel.dll"\nwindows.release.x86_64 = "res://bin/libocgduel.dll"\n' > "$W/ocgduel.gdextension"
+          printf 'config_version=5\n\n[application]\n\nconfig/name="wineprobe"\n' > "$W/project.godot"
+          printf 'extends SceneTree\n\nfunc _init() -> void:\n\tprint("OCGDUEL_REGISTERED=", ClassDB.class_exists("OCGDuel"))\n\tquit(0)\n' > "$W/check.gd"
+          cat "$W/ocgduel.gdextension"
+
+          timeout 300 wine "$WINEXE" --headless --path "Z:/tmp/wineproj" --script res://check.gd 2>&1 | tail -40
+          echo "WINE_ATTEMPT_FINISHED"
+
       - name: Record what was and was not proven
         if: always()
         run: |
