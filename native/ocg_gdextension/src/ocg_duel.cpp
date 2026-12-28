@@ -176,6 +176,27 @@ void OCGDuel::respond(const PackedByteArray &data) {
     if (duel) ocg_duel_respond(duel, data.ptr(), (uint32_t)data.size());
 }
 
+PackedByteArray OCGDuel::query_location(int64_t viewer, int64_t target, int64_t location, int64_t flags) {
+    PackedByteArray out;
+    if (!duel || viewer < 0 || viewer > 1 || target < 0 || target > 1 ||
+        location <= 0 || location > 0xffffffffLL || flags <= 0 || flags > 0xffffffffLL) {
+        err = "query_location requires an open duel, viewer/target 0 or 1, and positive uint32 location/flags";
+        return out;
+    }
+    err = String();
+    uint32_t len = 0;
+    const uint8_t *data = ocg_duel_query_location(duel, (int)viewer, (int)target,
+                                                   (uint32_t)location, (uint32_t)flags, &len);
+    if (!data || len == 0) {
+        const char *native_error = ocg_duel_last_error(duel);
+        if (native_error && native_error[0] != '\0') err = String(native_error);
+        return out;
+    }
+    out.resize((int64_t)len);
+    memcpy(out.ptrw(), data, len);
+    return out;
+}
+
 int64_t OCGDuel::script_misses() const { return duel ? ocg_duel_script_misses(duel) : -1; }
 int64_t OCGDuel::missing_cards() const { return missing_lookups; }
 String OCGDuel::last_error() const {
@@ -189,6 +210,7 @@ void OCGDuel::_bind_methods() {
     ClassDB::bind_method(D_METHOD("start"), &OCGDuel::start);
     ClassDB::bind_method(D_METHOD("process"), &OCGDuel::process);
     ClassDB::bind_method(D_METHOD("respond", "data"), &OCGDuel::respond);
+    ClassDB::bind_method(D_METHOD("query_location", "viewer", "target", "location", "flags"), &OCGDuel::query_location);
     ClassDB::bind_method(D_METHOD("script_misses"), &OCGDuel::script_misses);
     ClassDB::bind_method(D_METHOD("missing_cards"), &OCGDuel::missing_cards);
     ClassDB::bind_method(D_METHOD("last_error"), &OCGDuel::last_error);

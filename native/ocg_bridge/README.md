@@ -2,7 +2,7 @@
 
 This is the layer the game talks to instead of the core's C++ API. It owns the
 duel object, the card lookup, the Lua script loading and the message buffer, and
-exposes six calls: new, free, add_deck, start, process, respond.
+exposes the duel lifecycle, message processing/response, and viewer-relative sanitized location queries.
 
 The core is [ygopro-core](https://github.com/edo9300/ygopro-core) at
 `e09e644dc833a73aec384355e7d2bc9187c4d329` (ABI 11.0). This PR's C bridge
@@ -10,6 +10,14 @@ build and duel proof are scoped to Linux. A separate Windows build of
 `ocgcore.dll` does not establish that this bridge or the Godot extension works
 on Windows; Windows bridge support remains unclaimed until it has its own
 build, load, and duel proof.
+
+## Viewer-relative location queries
+
+`ocg_duel_query_location(viewer, target, location, flags, &len)` exposes a sanitized view of one player's `OCG_DuelQueryLocation` result. When querying the viewer's own zones, requested card fields are retained. When querying the opponent, cards the core marks non-public retain only position and public-state metadata; card identity, stats, counters, targets, overlay identities, owner and other private fields are stripped. The bridge sanitizes the core-owned buffer in place before returning it; the Godot wrapper copies it immediately into a `PackedByteArray`. The viewer seat and target seat are explicit so an AI policy cannot accidentally treat raw opponent hidden-zone data as public. Supported locations are `LOCATION_DECK`, `LOCATION_HAND`, `LOCATION_MZONE`, `LOCATION_SZONE`, `LOCATION_GRAVE`, `LOCATION_REMOVED`, and `LOCATION_EXTRA`; `LOCATION_OVERLAY` and combined/unknown bits are rejected. The returned core pointer is valid only until the next OCG query API call (not merely the next `process()` call).
+
+### Query byte format
+
+The result is `[u32 body_size][body]`, where `body_size == returned_length - 4`. The body contains one entry per slot in the selected location. An empty slot is `int16 0`; a card is a sequence of records `[u16 record_size][u32 query_flag][value bytes]` terminated by `QUERY_END` (`u16 4`, `u32 0x80000000`). `QUERY_IS_PUBLIC` is emitted by the pinned core even when it is not requested; the bridge also forces `QUERY_POSITION` and `QUERY_IS_PUBLIC` so it can safely redact opponent cards. An empty location is still a valid length-prefixed result.
 
 ## Why this exists
 

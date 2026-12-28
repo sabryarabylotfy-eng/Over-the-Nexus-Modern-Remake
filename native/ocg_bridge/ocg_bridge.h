@@ -56,6 +56,15 @@ const uint8_t *ocg_duel_process(ocg_duel *d, uint32_t *len);
 /* Answer the prompt that was just delivered. */
 void ocg_duel_respond(ocg_duel *d, const void *data, uint32_t len);
 
+/* Query one player's location as seen by viewer. Hidden cards in the other
+ * player's zones retain only position/public-state fields; their identity and
+ * private card data are stripped. Supported locations: DECK, HAND, MZONE,
+ * SZONE, GRAVE, REMOVED, EXTRA. Returned pointer belongs to the core query
+ * buffer and remains valid only until the next OCG query API call. */
+const uint8_t *ocg_duel_query_location(ocg_duel *d, int viewer, int target,
+                                        uint32_t location, uint32_t flags,
+                                        uint32_t *len);
+
 /* Number of script files the bridge failed to find, for diagnostics. */
 int ocg_duel_script_misses(const ocg_duel *d);
 const char *ocg_duel_last_error(const ocg_duel *d);
