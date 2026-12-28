@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "note": "ILLUSTRATIVE ONLY. Built from the remake prototype, not from original-game canon.",
+  "records": [
+    {"id": "area.crash_town", "type": "area", "class": "expanded", "name_key": "area.crash_town.name", "start": true},
+    {"id": "area.example_outskirts", "type": "area", "class": "optional", "name_key": "area.outskirts.name", "start": false},
+    {"id": "unlock.crash_town_to_outskirts", "type": "unlock", "class": "optional", "from": "area.crash_town", "to": "area.example_outskirts", "requires": [{"quest_completed": "quest.crash_town.find_the_garage"}]},
+    {"id": "npc.crash_town.resident", "type": "npc", "class": "expanded", "name_key": "npc.resident.name", "area": "area.crash_town", "dialogue": "dialogue.crash_town.resident"},
+    {"id": "dialogue.crash_town.resident", "type": "dialogue", "class": "expanded", "start": "intro", "nodes": [
+      {"id": "intro", "line_keys": ["dlg.resident.intro"], "starts_quest": "quest.crash_town.find_the_garage", "choices": [
+        {"text_key": "dlg.resident.ask", "next": "garage"},
+        {"text_key": "dlg.resident.leave", "next": "bye"}
+      ]},
+      {"id": "garage", "line_keys": ["dlg.resident.garage"], "sets": ["flag.crash_town.asked_about_garage"]},
+      {"id": "bye", "line_keys": ["dlg.resident.bye"]}
+    ]},
+    {"id": "quest.crash_town.find_the_garage", "type": "quest", "class": "expanded", "kind": "main", "save_id": "find_the_garage", "area": "area.crash_town", "title_key": "quest.garage.title", "objective_key": "quest.garage.objective", "rewards": ["reward.crash_town.garage_found"]},
+    {"id": "quest.outskirts.look_around", "type": "quest", "class": "optional", "kind": "side", "area": "area.example_outskirts", "title_key": "quest.look.title", "objective_key": "quest.look.objective", "rewards": []},
+    {"id": "reward.crash_town.garage_found", "type": "reward", "class": "expanded", "sets": ["flag.crash_town.garage_found"]},
+    {"id": "flag.crash_town.garage_found", "type": "flag", "class": "expanded"},
+    {"id": "flag.crash_town.asked_about_garage", "type": "flag", "class": "expanded"}
+  ],
+  "strings": {
+    "en": {
+      "area.crash_town.name": "Crash Town",
+      "area.outskirts.name": "Outskirts (example)",
+      "npc.resident.name": "Town Resident",
+      "dlg.resident.intro": "Rough times out here.",
+      "dlg.resident.ask": "Where should I look?",
+      "dlg.resident.leave": "I have to go.",
+      "dlg.resident.garage": "Try the old garage.",
+      "dlg.resident.bye": "Stay safe.",
+      "quest.garage.title": "Find the old garage",
+      "quest.garage.objective": "Head toward the old garage in Crash Town.",
+      "quest.look.title": "Look around (example)",
+      "quest.look.objective": "Explore the outskirts."
+    }
+  }
+}
