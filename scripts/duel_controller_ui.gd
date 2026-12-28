@@ -84,12 +84,12 @@ func render(view: Dictionary) -> void:
 	_message_label.text = str(view.get("message", ""))
 	var human_prompt := SeatRouter.is_human_prompt(view.get("prompt", {"player": view.get("player", -1)}))
 	var opponent_prompt := SeatRouter.is_opponent_prompt(view.get("prompt", {"player": view.get("player", -1)}))
-	if opponent_prompt and bool(view.get("awaiting_player_input", false)):
+	if opponent_prompt and state == Controller.STATE_AWAITING_CHOICE:
 		_message_label.text = "Opponent seat 1 must answer this prompt. The AI opponent is not connected yet; no response was submitted."
 	elif bool(view.get("awaiting_player_input", false)) and not human_prompt:
 		_message_label.text = "The engine prompt has no valid owner seat. Input is blocked."
 
-	if bool(view.get("awaiting_player_input", false)):
+	if state == Controller.STATE_AWAITING_CHOICE:
 		_prompt_label.text = "%s prompt  |  player %d" % [str(view.get("prompt_kind", "")), int(view.get("player", -1))]
 	else:
 		_prompt_label.text = ""
