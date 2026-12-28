@@ -2,7 +2,7 @@
 
 This is the layer the game talks to instead of the core's C++ API. It owns the
 duel object, the card lookup, the Lua script loading and the message buffer, and
-exposes six calls: new, free, add_deck, start, process, respond.
+exposes the duel lifecycle, message processing/response, and raw per-location queries.
 
 The core is [ygopro-core](https://github.com/edo9300/ygopro-core) at
 `e09e644dc833a73aec384355e7d2bc9187c4d329` (ABI 11.0). This PR's C bridge
@@ -10,6 +10,10 @@ build and duel proof are scoped to Linux. A separate Windows build of
 `ocgcore.dll` does not establish that this bridge or the Godot extension works
 on Windows; Windows bridge support remains unclaimed until it has its own
 build, load, and duel proof.
+
+## Raw location queries
+
+`ocg_duel_query_location(team, location, flags, &len)` exposes the pinned core's `OCG_DuelQueryLocation` result for one player and one `LOCATION_*` bit. The returned pointer is core-owned and is valid only until the next core query/process call, so callers must copy it immediately. The Godot wrapper does that and returns a `PackedByteArray`. This API exists to let an external decision policy inspect both players' public/visible board state without duplicating card rules.
 
 ## Why this exists
 
