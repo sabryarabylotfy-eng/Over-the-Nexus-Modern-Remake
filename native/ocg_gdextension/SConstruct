@@ -25,9 +25,10 @@ env.Append(LIBPATH=[os.path.abspath(bridge_dir), os.path.abspath(ocg_lib)])
 # in EXTRA_LIBS (semicolon separated). Linux keeps the name-based form.
 extra_libs = ARGUMENTS.get("extra_libs", os.environ.get("EXTRA_LIBS", ""))
 if extra_libs:
-    # LIBS entries are passed as -l<name>, so a file path must go through
-    # LINKFLAGS to reach the linker as a plain argument.
-    env.Append(LINKFLAGS=[p for p in extra_libs.split(";") if p])
+    # A plain string in LIBS becomes -l<name>; a File node is emitted as its
+    # own path, and LIBS is placed after the objects on the link line, which
+    # import libraries need in order to resolve symbols from those objects.
+    env.Append(LIBS=[env.File(os.path.abspath(p)) for p in extra_libs.split(";") if p])
 else:
     env.Append(LIBS=["ocgbridge", "ocgcore"])
 env.Append(RPATH=[os.path.abspath(bridge_dir), os.path.abspath(ocg_lib)])
