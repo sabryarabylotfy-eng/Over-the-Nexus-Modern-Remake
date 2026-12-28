@@ -457,9 +457,10 @@ func _test_select_card_prompt() -> void:
 	var multi_controller = Controller.new()
 	multi_controller.attach(multi_duel)
 	var multi_view: Dictionary = multi_controller.poll()
-	_expect(multi_view.state == Controller.STATE_UNSUPPORTED, "a multi-card selection is unsupported rather than half-answered")
-	_expect(multi_view.options.is_empty(), "a multi-card selection offers no options")
-	_expect(multi_duel.responses.is_empty(), "a multi-card selection submits nothing")
+	_expect(multi_view.state == Controller.STATE_AWAITING_CHOICE, "a valid multi-card selection becomes an actionable prompt")
+	_expect(multi_view.options.size() == 3, "a non-cancelable multi-card prompt offers all three candidates")
+	_expect(multi_duel.responses.is_empty(), "opening a multi-card prompt does not submit a partial response")
+	_expect(multi_view.get("selection", []).is_empty(), "a multi-card prompt starts with no selected candidates")
 
 func _run() -> void:
 	var controller_script: Script = load("res://scripts/duel_controller.gd")
