@@ -25,3 +25,10 @@ addons/ocgduel/ocgduel.gdextension
 
 # Duel data staged by CI for the main project (pinned upstream artifacts)
 /ocg/
+
+# native build output (never committed)
+native/ocg_gdextension/.sconsign.dblite
+native/ocg_gdextension/compile_commands.json
+native/ocg_gdextension/godot-cpp
+native/ocg_gdextension/project/bin/
+*.os
