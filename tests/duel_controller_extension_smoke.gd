@@ -62,26 +62,36 @@ func _init() -> void:
 	var ended := false
 
 	for step in range(400):
-		var view: Dictionary = controller.poll()
+		controller.poll()
+		# Seat identity never changes; inspect each viewer projection and answer
+		# only through the seat that owns the active engine prompt.
+		var human_view: Dictionary = controller.ui_state(0)
+		var opponent_view: Dictionary = controller.ui_state(1)
+		var active_seat := 0 if bool(human_view.get("awaiting_player_input", false)) else 1 if bool(opponent_view.get("awaiting_player_input", false)) else -1
+		var view: Dictionary = human_view if active_seat == 0 else opponent_view if active_seat == 1 else human_view
 		match str(view.get("state", "")):
 			Controller.STATE_AWAITING_CHOICE:
 				verified_prompts += 1
-				var ids: Array = controller.option_ids()
-				_expect(not ids.is_empty(), "a verified prompt in a real duel offers at least one engine action")
+				_expect(active_seat >= 0, "a real prompt is visible only to its owning seat")
+				if active_seat < 0:
+					break
+				var ids: Array = controller.option_ids(active_seat)
+				_expect(not ids.is_empty(), "the owning seat receives at least one engine action")
 				if ids.is_empty():
 					break
-				# A second UI/frame poll before choosing must not advance the core or
-				# consume its implicit default response.
+				# A second poll before choosing must not advance the core or consume
+				# its implicit default response.
 				var prompt_kind_before := str(view.get("prompt_kind", ""))
 				var player_before := int(view.get("player", -1))
-				var repeated_view: Dictionary = controller.poll()
+				controller.poll()
+				var repeated_view: Dictionary = controller.ui_state(active_seat)
 				_expect(repeated_view.state == Controller.STATE_AWAITING_CHOICE, "a repeated poll leaves the real engine prompt awaiting input")
 				_expect(str(repeated_view.get("prompt_kind", "")) == prompt_kind_before and int(repeated_view.get("player", -1)) == player_before, "a repeated poll preserves the real prompt identity")
 				_expect(repeated_view.get("prompt", {}) == view.get("prompt", {}), "a repeated poll preserves the complete real-engine prompt payload")
 				_expect(repeated_view.get("flags", {}) == view.get("flags", {}), "a repeated poll preserves the prompt flags")
 				_expect(repeated_view.get("events", []) == view.get("events", []), "a repeated poll does not replace the engine event batch")
-				_expect(controller.option_ids() == ids, "a repeated poll preserves the exact real-engine option list")
-				var result: Dictionary = controller.choose(str(ids[0]))
+				_expect(controller.option_ids(active_seat) == ids, "a repeated poll preserves the exact real-engine option list")
+				var result: Dictionary = controller.choose_for_seat(active_seat, str(ids[0]))
 				if not bool(result.get("ok", false)):
 					push_error("FAIL: the controller refused an option it had offered: " + str(result.get("error", "")))
 					failures += 1
