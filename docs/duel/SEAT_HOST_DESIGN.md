@@ -78,3 +78,40 @@ strict view (passes every real batch, zero refusals), and the pure seat layer
 (tokens, prompt ids, refusals) are on it and proven. The duel-bound half above
 is not, and `process()`, `respond()` and `query_location(viewer, ...)` stay
 exported until it is.
+
+## Second attempt, 2026-12-29 00:45 EET: where it actually stalls
+
+Rewritten with the retry attribution the first attempt lacked (host remembers the
+seat it asked, strips `MSG_RETRY` from every other seat's view, re-presents the
+answered prompt with the same id so it can be answered differently, and never
+pumps while a prompt is still unanswered). Result: a real duel runs through the
+tokens for about sixty pumps - draws, phases, idle commands, chains, summons,
+battle - and then stops on one prompt.
+
+The stall, measured:
+- the engine emits a bare `MSG_RETRY` batch, one byte, every pump from then on;
+- the seat's remembered prompt is `MSG_SELECT_CHAIN`, 16 bytes, player 0,
+  spe_count 0, forced 0, both hint timings 0, count 0;
+- answering it `-1` and answering it `0` produce the identical storm, same
+  counts to the digit, so the answer's content is not reaching the processor the
+  engine is waiting on.
+
+That last line is the finding. It rules out "the wrong answer" and leaves "the
+wrong processor": the response is being applied to something other than the
+processor that emitted the retry. The strongest remaining lead is a prompt frame
+that was dropped from a view - the addressed rule drops any frame whose player
+byte is not the seat, and if one prompt type's player byte is not where this code
+reads it, that processor waits forever while another one gets answered.
+
+What was ruled out in the same run: forged token refused and counted; stale and
+duplicate prompt ids refused and counted; the view's redaction correct on the
+same duel (the owner's draws visible, the opponent's codes zeroed).
+
+Next, in this order:
+1. Log every prompt frame the bridge drops, with its type and the player byte
+   that caused the drop, for one duel. If a dropped frame is a prompt, that is
+   the bug and the fix is the player-byte offset for that type.
+2. Failing that, compare the raw path and the host path message by message from
+   the same seed to find the first divergence.
+
+The work was reverted again rather than pushed. Branch head stays `29906c4`.
