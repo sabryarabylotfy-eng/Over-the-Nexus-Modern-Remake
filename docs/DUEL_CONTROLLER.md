@@ -32,7 +32,7 @@ revision `60228b6ab81b255f49f2b5e3222ae19a724f1b83`:
 | Method | Signature | Used here |
 | --- | --- | --- |
 | `open` | `bool open(int seed, String scripts_dir, String cards_bin)` | no, the caller opens the duel |
-| `add_deck` | `bool add_deck(int team, PackedInt64Array deck)` | no, the caller builds decks |
+| `add_deck` | `bool add_deck(int team, PackedInt32Array deck)` | no, the caller builds decks |
 | `start` | `void start()` | no, the caller starts the duel |
 | `process` | `PackedByteArray process()` | yes, through `OCGDuelSession.poll()` |
 | `respond` | `void respond(PackedByteArray data)` | yes, and only from `choose()` |
@@ -239,7 +239,7 @@ is not connected yet, and there is no complete playable duel flow.
   empty batches, malformed and truncated prompts, a forced chain with no pass
   option, unverified prompt types, unknown message types, and the win path, repeated-poll
   safety, sticky unsupported/error states, and explicit `MSG_RETRY` handling.
-  137 assertions (verified on the consolidated poll-safety implementation).
+  Assertion totals are emitted by the test run; a failed script preload exits non-zero before any test can report a false green.
 - `tests/duel_controller_ui_smoke.gd` covers the scene: malformed/null prompt
   values fail closed without a script error, one button per
   seat-0 controller option id, sanitized opponent-turn presentation with no
@@ -251,4 +251,4 @@ is not connected yet, and there is no complete playable duel flow.
 - `tests/duel_seat_router_smoke.gd` covers fixed seat ownership and fail-closed
   handling of missing, malformed and unknown player ids.
 
-Both run headless in the `Godot validation` workflow.
+The controller, UI and seat-router suites run headless in the `Godot validation` workflow. The real-extension controller smoke runs only after the native `.so` is built and loaded in the `GDExtension` workflow.
