@@ -14,6 +14,7 @@ The formal roadmap remains **Phase 1 of 5 — Game Foundation** until the first 
 - [x] Data-driven content architecture, stable IDs, runtime registry prototype, legacy quest-ID migration, and quest prerequisite gate.
 - [x] Authoring/runtime content validation foundations for references, prerequisite cycles, dialogue choice IDs, required-area reachability, optional-content isolation, and localized runtime source-of-truth loading (PR #55).
 - [ ] Complete the Crash Town mission-to-duel-to-return-and-save loop with the native engine driving actual player actions.
+  - Progress: marker lifecycle, save binding, and corrupt-marker recovery are on `instinct/mission-duel-loop` @ `f80b2432` (PR #91, draft) and green, but every step of that loop runs against a fake driver. The step that hands the duel to the native engine waits on the controller consolidation (#77 + #73).
 - [ ] Refine Crash Town lighting, materials, landmarks, atmosphere, and navigation after graphical QA.
 - [ ] Approve and implement the 5D's-inspired character/environment art direction with original or properly licensed assets.
 
@@ -25,8 +26,10 @@ The formal roadmap remains **Phase 1 of 5 — Game Foundation** until the first 
 - [x] Pass wrapper validation and deterministic real-duel proofs (three native-bridge seeds plus the in-Godot GDExtension proof), each ending with a winner.
 - [x] Verify all 4,058 legacy card passcodes resolve in the pinned BabelCDB export.
 - [x] Verify all 3,827 legacy entries marked as scripted have a matching official/pre-errata Lua file; 231 no-script entries are legacy Normal Monsters.
-- [ ] Build and test the native core/bridge/GDExtension for Windows x86_64, the first PC target. The current native proof is Linux-only.
-- [ ] Load the native extension from the main game project; the current proof runs in the nested native test harness.
+- [x] Build and test the native core/bridge/GDExtension for Windows x86_64, the first PC target.
+  - Evidence: `.github/workflows/windows-gdextension.yml` on `instinct/windows-extension-build` @ `ed5da60` (PR #80, unmerged), and the built package ran on the owner's own Windows PC on 2026-12-28 with `EXIT=0` (Godot 4.8-stable, Intel HD 530 via ANGLE): `docs/verification/WINDOWS_RUNTIME_PROOF_2026-12-28.md` (PR #93, unmerged). Nothing in this item is on `main` yet.
+- [x] Load the native extension from the main game project.
+  - Evidence: `instinct/main-project-extension` @ `fbeb55c` (PR #79, draft, unmerged), CI job `161943673567`, including the step "Drive a real duel from the main game project". The nested native test harness still exists and still runs.
 - [ ] Add a Godot DuelController that drives the player-facing UI from native prompts, responses, messages, field state, and legal actions.
 - [ ] Replace presentation-only summon/phase simulation with real engine-driven actions.
 - [ ] Exercise legacy decks, card effects/chains, battle, LP changes, win/loss, and save/reload from the actual game flow.
@@ -65,6 +68,6 @@ The formal roadmap remains **Phase 1 of 5 — Game Foundation** until the first 
 
 - Godot 4.8 validation covers import, main-scene startup, functional exploration, content registry, save profiles, duel presentation, and input routing.
 - Native bridge/GDExtension workflows run on pull requests **and pushes to main** for their relevant paths. Both workflows use the same pinned BabelCDB/CardScripts revisions and run full legacy data verification.
-- Linux GDExtension proof does not imply Windows support or player-facing UI integration.
+- Linux GDExtension proof does not imply Windows support or player-facing UI integration. The Windows run recorded in `docs/verification/WINDOWS_RUNTIME_PROOF_2026-12-28.md` proves the harness on a real PC and every prompt in it was `idle`; it is not a player-facing duel.
 - Headless CI cannot certify visual quality, input feel, or graphical collision behavior; Pally/Instinct graphical evidence belongs as PR/Team Room attachments only.
 - The target runtime is fully offline. Build-time CI may fetch pinned source data, but CDB/Lua payloads remain local/ephemeral and are not committed.
