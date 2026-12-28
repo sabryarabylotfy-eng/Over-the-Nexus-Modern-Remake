@@ -180,6 +180,24 @@ jobs:
             exit 1
           fi
 
+      - name: Duel controller hidden identity tests
+        shell: bash
+        run: |
+          set -o pipefail
+          # MSG_DRAW and MSG_MOVE carry the real passcode of the card involved.
+          # This test proves the controller receives those identities and
+          # publishes none of them, so the check would fail on a controller that
+          # hands its raw event batch to the UI.
+          godot --headless --path . --script res://tests/duel_controller_hidden_identity_smoke.gd 2>&1 | tee godot-duel-controller-hidden-identity.log
+          if grep -E '(ERROR|WARNING):' godot-duel-controller-hidden-identity.log; then
+            echo "Godot reported errors or warnings during the hidden identity tests."
+            exit 1
+          fi
+          if ! grep -F "HIDDEN IDENTITY TESTS PASSED" godot-duel-controller-hidden-identity.log; then
+            echo "Hidden identity tests did not reach their success marker."
+            exit 1
+          fi
+
       - name: Duel controller UI tests
         shell: bash
         run: |

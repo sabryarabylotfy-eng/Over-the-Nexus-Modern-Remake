@@ -201,7 +201,11 @@ func ui_state() -> Dictionary:
 		"awaiting_player_input": state == STATE_AWAITING_CHOICE,
 		"engine_actions_available": state == STATE_AWAITING_CHOICE and not _options.is_empty(),
 		"selection": _selection.duplicate(),
-		"events": _events.duplicate(true),
+		# Raw OCG events carry both seats' card identities: MSG_DRAW and
+		# MSG_MOVE write the real passcode of the card involved. They stay
+		# inside the controller until a separately audited audience filter
+		# exists, so nothing a UI reads can decode a hidden card from them.
+		"events": [],
 		"prompt": _prompt.duplicate(true),
 	}
 
