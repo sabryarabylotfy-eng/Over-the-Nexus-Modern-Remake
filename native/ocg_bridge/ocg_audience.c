@@ -105,7 +105,6 @@ int ocg_audience_classify(uint8_t type) {
     /* --- public: no card identity in the payload ------------------------- */
     case 1:   /* MSG_RETRY */
     case 5:   /* MSG_WIN */
-    case 18:  /* MSG_SELECT_PLACE: zones only */
     case 32:  /* MSG_SHUFFLE_DECK */
     case 33:  /* MSG_SHUFFLE_HAND: counts, no codes */
     case 40:  /* MSG_NEW_TURN */
@@ -129,10 +128,6 @@ int ocg_audience_classify(uint8_t type) {
         return OCG_AUD_PUBLIC;
 
     /* --- addressed: only the named seat receives it ----------------------- */
-    case 2:   /* MSG_HINT: u8 hint_type, u8 player, u64 value. Several hint types
-                 carry a card code in value (HINT_CARD, HINT_CODE, and one
-                 HINT_SELECTMSG site), so the hint is delivered to the seat it
-                 names and dropped for the other one. */
     /* Prompts. Each one starts with the player byte of the seat that must
      * answer it, and the candidate lists inside are that seat's own cards. */
     case 10:  /* MSG_SELECT_BATTLECMD */
@@ -142,6 +137,7 @@ int ocg_audience_classify(uint8_t type) {
     case 14:  /* MSG_SELECT_OPTION */
     case 15:  /* MSG_SELECT_CARD */
     case 16:  /* MSG_SELECT_CHAIN */
+    case 18:  /* MSG_SELECT_PLACE */
     case 19:  /* MSG_SELECT_POSITION */
     case 20:  /* MSG_SELECT_TRIBUTE */
     case 21:  /* MSG_SORT_CHAIN */
@@ -150,7 +146,6 @@ int ocg_audience_classify(uint8_t type) {
     case 24:  /* MSG_SELECT_DISFIELD */
     case 25:  /* MSG_SORT_CARD */
     case 26:  /* MSG_SELECT_UNSELECT_CARD */
-    case 31:  /* MSG_CONFIRM_CARDS */
     case 140: /* MSG_ANNOUNCE_RACE */
     case 141: /* MSG_ANNOUNCE_ATTRIB */
     case 142: /* MSG_ANNOUNCE_CARD */
@@ -192,10 +187,9 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
         }
 
         if (cls == OCG_AUD_ADDRESSED) {
-            /* MSG_HINT carries hint_type before the player byte; every prompt
-             * starts with the player byte. */
-            const uint32_t player_at = (type == 2u) ? 6u : 5u;
-            if (frame_len < player_at - 3u) return OCG_AUDIENCE_MALFORMED;
+            /* Every supported prompt starts with its addressed player byte. */
+            const uint32_t player_at = 5u;
+            if (frame_len < 2u) return OCG_AUDIENCE_MALFORMED;
             const uint8_t addressed = in[read + player_at];
             if (addressed > 1u) return OCG_AUDIENCE_MALFORMED;
             const uint32_t keep_from = read;
@@ -242,11 +236,10 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
                 if (frame_len != 20u) return OCG_AUDIENCE_MALFORMED;
                 /* loc_info starts at +1: controler +1, location +2. */
                 const uint8_t controler = payload[1];
-                const uint8_t location = payload[2];
                 if (controler > 1u) return OCG_AUDIENCE_MALFORMED;
-                if (controler != (uint8_t)seat && (location == 0x01u || location == 0x02u)) {
+                if (controler != (uint8_t)seat) {
                     read += 4u + frame_len;
-                    continue; /* names the other seat's hand or deck */
+                    continue; /* fail closed: no opponent CARD_HINT crosses the seat boundary */
                 }
             }
         } else if (cls == OCG_AUD_MOVE) {
