@@ -30,6 +30,33 @@ static uint32_t deck[] = {
     89631139,89631139,89631139,89631139,89631139, 46986414,46986414,46986414,46986414,46986414,
     55144522,55144522, 26202165,26202165,26202165, 54652250,54652250,54652250,
     89631139,89631139,89631139, 46986414,46986414,46986414, 55144522,55144522,55144522 };
+/* Idle and battle commands are only legal when the core offers them: it answers
+   MSG_RETRY for an index it did not offer. Remember the last prompt's flags so a
+   retry answers something the engine will accept. */
+static uint8_t idle_to_bp, idle_to_ep;
+static uint32_t idle_first = 0xff;
+static uint8_t battle_to_m2, battle_to_ep;
+static uint32_t battle_first = 0xff;
+static uint8_t unselect_finishable;
+static uint32_t sort_count;
+/* The driver always takes the first legal action, so a game where a card hands
+   the same monster back every turn can summon for ever. After this many idle
+   commands in one turn it leaves the main phase instead. */
+#define IDLE_STREAK_LIMIT 200u
+static uint32_t idle_streak;
+
+static uint32_t idle_retry_choice(void) {
+    if (idle_to_ep) return 7u;
+    if (idle_to_bp) return 6u;
+    return idle_first != 0xff ? idle_first : 0u;
+}
+
+static uint32_t battle_retry_choice(void) {
+    if (battle_to_ep) return 3u;
+    if (battle_to_m2) return 2u;
+    return battle_first != 0xff ? battle_first : 3u;
+}
+
 int main(int argc, char **argv) {
     unsigned long seed = (argc > 1) ? strtoul(argv[1], NULL, 10) : 11;
     const char *cards_path = getenv("OCG_CARDS_BIN");
@@ -114,38 +141,70 @@ int main(int argc, char **argv) {
             uint32_t ml = rd32(buf, off); off += 4;
             if (!ml || off + ml > len) break;
             const uint8_t *m = buf + off; uint8_t t = m[0]; msgs++;
-            if (t == MSG_NEW_TURN) turns++;
+            if (t == MSG_NEW_TURN) { turns++; idle_streak = 0; }
             else if (t == MSG_WIN) { ended = 1; winner = m[1]; reason = m[2]; }
             else if (t == MSG_RETRY) {
                 retries++; force_ep = 1;
-                if (last_prompt == MSG_SELECT_IDLECMD) { uint32_t v = 7u; ocg_duel_respond(d, &v, 4); }
-                else if (last_prompt == MSG_SELECT_BATTLECMD) { uint32_t v = 3u; ocg_duel_respond(d, &v, 4); }
+                if (last_prompt == MSG_SELECT_IDLECMD) { uint32_t v = idle_retry_choice(); ocg_duel_respond(d, &v, 4); }
+                else if (last_prompt == MSG_SELECT_BATTLECMD) { uint32_t v = battle_retry_choice(); ocg_duel_respond(d, &v, 4); }
                 else if (last_prompt == MSG_SELECT_CHAIN) { int32_t r = -1; ocg_duel_respond(d, &r, 4); }
                 else if (last_prompt == MSG_SELECT_CARD || last_prompt == MSG_SELECT_TRIBUTE) { uint32_t r[2] = {0, 0}; ocg_duel_respond(d, r, 8); }
+                else if (last_prompt == MSG_SELECT_UNSELECT_CARD) {
+                    int32_t r[2]; r[0] = unselect_finishable ? -1 : 1; r[1] = 0;
+                    ocg_duel_respond(d, r, 8);
+                }
+                else if (last_prompt == MSG_SORT_CHAIN || last_prompt == MSG_SORT_CARD) {
+                    uint8_t r[64];
+                    for (uint32_t i = 0; i < sort_count && i < 64u; i++) r[i] = (uint8_t)i;
+                    ocg_duel_respond(d, r, sort_count);
+                }
             }
             else if (t == MSG_SELECT_IDLECMD) {
                 last_prompt = t; uint32_t o = 2, cnt[5];
                 for (int k = 0; k < 5; k++) { cnt[k] = rd32(m, o); o += 4 + cnt[k] * ((k == 2) ? 7u : 10u); }
                 uint32_t act = rd32(m, o); o += 4 + act * 19u;
-                uint8_t to_bp = (o < ml) ? m[o] : 0; uint32_t v;
-                if (force_ep) { v = 7u; force_ep = 0; }
+                uint8_t to_bp = (o < ml) ? m[o] : 0;
+                uint8_t to_ep = (o + 1 < ml) ? m[o + 1] : 0;
+                idle_to_bp = to_bp; idle_to_ep = to_ep;
+                if (act > 0) idle_first = 5u;
+                else if (cnt[0] > 0) idle_first = 0u;
+                else if (cnt[1] > 0) idle_first = 1u;
+                else if (cnt[2] > 0) idle_first = 2u;
+                else if (cnt[3] > 0) idle_first = 3u;
+                else if (cnt[4] > 0) idle_first = 4u;
+                else idle_first = 0xff;
+                uint32_t v;
+                idle_streak++;
+                if (idle_streak > IDLE_STREAK_LIMIT) {
+                    v = to_ep ? 7u : (to_bp ? 6u : (idle_first != 0xff ? idle_first : 0u));
+                    if (to_ep || to_bp) idle_streak = 0;
+                }
+                else if (force_ep) { v = idle_retry_choice(); force_ep = 0; }
                 else if (act > 0) { v = 5u; acts++; }
                 else if (cnt[0] > 0) { v = 0u; summons++; }
                 else if (cnt[4] > 0) { v = (0u << 16) | 4u; }
                 else if (cnt[2] > 0) { v = (0u << 16) | 3u; }
                 else if (to_bp) { v = (0u << 16) | 6u; }
-                else { v = (0u << 16) | 7u; }
+                else if (to_ep) { v = (0u << 16) | 7u; }
+                else { v = 0u; }
                 ocg_duel_respond(d, &v, 4);
             }
             else if (t == MSG_SELECT_BATTLECMD) {
                 last_prompt = t; uint32_t o = 2;
                 uint32_t act = rd32(m, o); o += 4 + act * 19u;
                 uint32_t atk = rd32(m, o); o += 4 + atk * 8u;
-                uint8_t to_m2 = (o < ml) ? m[o] : 0; uint32_t v;
-                if (force_ep) { v = 3u; force_ep = 0; }
-                else if (act > 0) { v = 5u; }
+                uint8_t to_m2 = (o < ml) ? m[o] : 0;
+                uint8_t to_ep = (o + 1 < ml) ? m[o + 1] : 0;
+                battle_to_m2 = to_m2; battle_to_ep = to_ep;
+                if (act > 0) battle_first = 0u;
+                else if (atk > 0) battle_first = 1u;
+                else battle_first = 0xff;
+                uint32_t v;
+                if (force_ep) { v = battle_retry_choice(); force_ep = 0; }
+                else if (act > 0) { v = 0u; acts++; }
                 else if (atk > 0) { v = 1u; attacks++; }
                 else if (to_m2) { v = 2u; }
+                else if (to_ep) { v = 3u; }
                 else { v = 3u; }
                 ocg_duel_respond(d, &v, 4);
             }
@@ -164,7 +223,7 @@ int main(int argc, char **argv) {
                 if (forced && c > 0) { int32_t r = 0; ocg_duel_respond(d, &r, 4); }
                 else { int32_t r = -1; ocg_duel_respond(d, &r, 4); }
             }
-            else if (t == MSG_SELECT_PLACE) {
+            else if (t == MSG_SELECT_PLACE || t == MSG_SELECT_DISFIELD) {
                 uint8_t pl = m[1], cntp = m[2]; uint32_t flag = rd32(m, 3);
                 uint8_t resp[32]; int pt = 0;
                 for (uint8_t k = 0; k < cntp && k < 10; k++) {
@@ -188,15 +247,27 @@ int main(int argc, char **argv) {
             }
             else if (t == MSG_SELECT_YESNO || t == MSG_SELECT_EFFECTYN) { uint32_t v = 0; ocg_duel_respond(d, &v, 4); }
             else if (t == MSG_SELECT_OPTION) { uint8_t v = 0; ocg_duel_respond(d, &v, 1); }
+            else if (t == MSG_SELECT_UNSELECT_CARD) {
+                /* u8 player, u8 finishable, u8 cancelable, u32 min, u32 max, then the two lists.
+                   Response: int32 -1 to finish, or int32 1 followed by the chosen index. */
+                last_prompt = t;
+                unselect_finishable = (uint8_t)((m[2] || m[3]) ? 1 : 0);
+                int32_t r[2]; r[0] = unselect_finishable ? -1 : 1; r[1] = 0;
+                ocg_duel_respond(d, r, 8);
+            }
             else if (t == MSG_SELECT_SUM) {
                 uint32_t nmust = rd32(m, 15); uint32_t o = 19 + nmust * 14u; uint32_t nsel = rd32(m, o);
                 uint32_t k = (nsel > 0) ? 1u : 0u; uint32_t r[3] = {0, k, 0};
                 ocg_duel_respond(d, r, 4 * (2 + k));
             }
-            else if (t == MSG_SORT_CARD) {
-                uint32_t c = rd32(m, 2); uint32_t r[64];
-                for (uint32_t i = 0; i < c && i < 64; i++) r[i] = i;
-                ocg_duel_respond(d, r, 4 * c);
+            else if (t == MSG_SORT_CHAIN || t == MSG_SORT_CARD) {
+                /* The core reads one int8 per card: returns.at<int8_t>(i). */
+                last_prompt = t;
+                uint32_t c = rd32(m, 2); uint8_t r[64];
+                if (c > 64u) c = 64u;
+                sort_count = c;
+                for (uint32_t i = 0; i < c; i++) r[i] = (uint8_t)i;
+                ocg_duel_respond(d, r, c);
             }
             else if (t == MSG_SELECT_COUNTER) { uint32_t r[4] = {0, 1, 0, 0}; ocg_duel_respond(d, r, 16); }
             else if (t == MSG_ANNOUNCE_RACE || t == MSG_ANNOUNCE_ATTRIB) { uint32_t r[2] = {1, 1}; ocg_duel_respond(d, r, 8); }
