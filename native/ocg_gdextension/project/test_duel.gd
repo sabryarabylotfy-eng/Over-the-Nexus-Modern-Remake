@@ -389,6 +389,27 @@ func _init() -> void:
 		quit(4)
 		return
 
+	# Before the first pump both decks are whole, so this is where the slot count
+	# means something: every slot must survive, and only our codes may be in it.
+	var full_own_deck: PackedByteArray = duel.seat_query_location(0, 0, 1, AI_QUERY_FLAGS)
+	var full_opp_deck: PackedByteArray = duel.seat_query_location(0, 1, 1, AI_QUERY_FLAGS)
+	if full_own_deck.is_empty() or full_opp_deck.is_empty():
+		print("a seat-relative deck query returned nothing")
+		quit(4)
+		return
+	if query_entry_count(full_own_deck) != DECK.size() or query_entry_count(full_opp_deck) != DECK.size():
+		print("a deck query lost slots: own=%d opp=%d expected=%d" % [query_entry_count(full_own_deck), query_entry_count(full_opp_deck), DECK.size()])
+		quit(4)
+		return
+	if not query_has_field(full_own_deck, 1):
+		print("our own deck query dropped our card codes")
+		quit(4)
+		return
+	if query_has_field(full_opp_deck, 1) or not query_has_field(full_opp_deck, 0x100000):
+		print("the opponent deck query leaked a code or dropped public-state metadata")
+		quit(4)
+		return
+
 	var ended := false
 	var winner := -1
 	var turns := 0
@@ -471,8 +492,8 @@ func _init() -> void:
 					print("the sanitized deck query dropped public-state metadata")
 					quit(4)
 					return
-				if query_entry_count(own_deck) != DECK.size():
-					print("the own-deck query lost slots")
+				if query_entry_count(own_deck) != query_entry_count(opp_deck):
+					print("the two decks disagree on their remaining slot count")
 					quit(4)
 					return
 				deck_query_tested = true
