@@ -14,6 +14,7 @@ class_name DuelController
 ## is currently on screen.
 
 const Session = preload("res://scripts/ocg_duel_session.gd")
+const SeatRouter = preload("res://scripts/duel_seat_router.gd")
 
 const STATE_UNAVAILABLE := "unavailable"
 const STATE_READY := "ready"
@@ -192,30 +193,55 @@ func poll() -> Dictionary:
 		message = "Engine state read; no choice is being requested."
 	return ui_state()
 
-func ui_state() -> Dictionary:
+func ui_state(viewer_seat: int = SeatRouter.HUMAN_SEAT) -> Dictionary:
+	var valid_viewer := SeatRouter.is_valid_seat(viewer_seat)
+	var prompt_player := int(_prompt.get("player", -1))
+	var owns_prompt := valid_viewer and SeatRouter.is_valid_seat(prompt_player) and prompt_player == viewer_seat
+	var safe_prompt: Dictionary = {}
+	var safe_options: Array[Dictionary] = []
+	var safe_flags: Dictionary = {}
+	if owns_prompt:
+		safe_prompt = _prompt.duplicate(true)
+		safe_options = _options.duplicate(true)
+		safe_flags = _flags()
+	elif SeatRouter.is_valid_seat(prompt_player):
+		# Reveal only that the other seat is acting; never expose its prompt
+		# payload, candidates, response data, or flags to this viewer.
+		safe_prompt = {"player": prompt_player, "kind": "opponent_turn"}
 	return {
 		"state": state,
-		"message": message,
-		"player": int(_prompt.get("player", -1)),
-		"prompt_kind": str(_prompt.get("kind", "")),
-		"options": _options.duplicate(true),
-		"flags": _flags(),
-		"awaiting_player_input": state == STATE_AWAITING_CHOICE,
-		"engine_actions_available": state == STATE_AWAITING_CHOICE and not _options.is_empty(),
-		"events": _events.duplicate(true),
-		"prompt": _prompt.duplicate(true),
+		"message": message if valid_viewer else "Invalid viewer seat; no duel data is available.",
+		"player": prompt_player if SeatRouter.is_valid_seat(prompt_player) else -1,
+		"prompt_kind": str(safe_prompt.get("kind", "")),
+		"options": safe_options,
+		"flags": safe_flags,
+		"awaiting_player_input": state == STATE_AWAITING_CHOICE and owns_prompt,
+		"engine_actions_available": state == STATE_AWAITING_CHOICE and owns_prompt and not safe_options.is_empty(),
+		# Raw OCG events are intentionally private to this controller until a
+		# separately audited audience filter exists.
+		"events": [],
+		"prompt": safe_prompt,
 	}
 
 func is_awaiting_choice() -> bool:
 	return state == STATE_AWAITING_CHOICE
 
-func option_ids() -> Array[String]:
+func option_ids(viewer_seat: int = SeatRouter.HUMAN_SEAT) -> Array[String]:
 	var ids: Array[String] = []
+	if not SeatRouter.is_valid_seat(viewer_seat) or int(_prompt.get("player", -1)) != viewer_seat:
+		return ids
 	for option in _options:
 		ids.append(str(option.get("id", "")))
 	return ids
 
 func choose(option_id: String) -> Dictionary:
+	return choose_for_seat(SeatRouter.HUMAN_SEAT, option_id)
+
+func choose_for_seat(seat: int, option_id: String) -> Dictionary:
+	if not SeatRouter.is_valid_seat(seat):
+		return _choice_failure("The requesting seat is invalid.")
+	if int(_prompt.get("player", -1)) != seat:
+		return _choice_failure("The requesting seat does not own the active engine prompt.")
 	if state != STATE_AWAITING_CHOICE:
 		return _choice_failure("No prompt is awaiting a choice.")
 	if not _option_index.has(option_id):
@@ -343,7 +369,9 @@ func _add_select_card_option(card_index: int, entry: PackedByteArray) -> void:
 		"kind": "card",
 		"action_type": -1,
 		"index": card_index,
-		"entry": _decode_entry(entry, 14),
+		# SELECT_CARD candidates may include hidden opponent card codes.
+		# The response uses only the candidate index, so never expose code here.
+		"entry": _decode_entry(entry, 14).filter(func(key): return key != "code"),
 		"response_bytes": response,
 	}
 	_options.append(option)
