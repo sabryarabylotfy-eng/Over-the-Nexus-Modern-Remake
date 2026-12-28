@@ -7,6 +7,13 @@ const UiScene = preload("res://scenes/duel/duel_controller_ui.tscn")
 
 var failures := 0
 
+class RejectingController extends RefCounted:
+	var current_view: Dictionary
+	func ui_state() -> Dictionary:
+		return current_view.duplicate(true)
+	func choose(_option_id: String) -> Dictionary:
+		return {"ok": false, "error": "stale option id"}
+
 func _initialize() -> void:
 	call_deferred("_run")
 
@@ -44,6 +51,20 @@ func _run() -> void:
 	var ids: Array = ui.option_button_ids()
 	_expect(ids.size() == 2, "one button per controller option")
 	_expect(ids.has("idle:summon:0") and ids.has("idle:to_battle:0"), "buttons carry the controller's option ids")
+
+	var rejecting := RejectingController.new()
+	rejecting.current_view = {
+		"state": "awaiting_choice",
+		"player": 0,
+		"prompt": {"player": 0, "kind": "idle"},
+		"prompt_kind": "idle",
+		"awaiting_player_input": true,
+		"options": [],
+	}
+	ui.controller = rejecting
+	ui._on_option_pressed("stale:option")
+	_expect(ui.get_node("Margin/Column/MessageLabel").text.find("stale option id") != -1, "rejected choices retain visible feedback after state refresh")
+	ui.controller = null
 
 
 	ui.render({
