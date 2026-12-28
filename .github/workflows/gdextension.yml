@@ -15,10 +15,13 @@ on:
       - "tools/verify_card_catalog.py"
       - ".github/workflows/gdextension.yml"
       - "scripts/duel_controller*.gd"
+      - "scripts/duel_seat_router.gd"
       - "scripts/ocg_*.gd"
+      - "scenes/duel/duel_controller_ui.tscn"
       - "tests/duel_controller_extension_smoke.gd"
       - "tests/duel_controller_smoke.gd"
       - "tests/duel_controller_ui_smoke.gd"
+      - "tests/duel_seat_router_smoke.gd"
       - "docs/DUEL_CONTROLLER.md"
   push:
     branches: [main]
@@ -29,6 +32,15 @@ on:
       - "data/legacy/card_pool.json"
       - "tools/verify_card_catalog.py"
       - ".github/workflows/gdextension.yml"
+      - "scripts/duel_controller*.gd"
+      - "scripts/duel_seat_router.gd"
+      - "scripts/ocg_*.gd"
+      - "scenes/duel/duel_controller_ui.tscn"
+      - "tests/duel_controller_extension_smoke.gd"
+      - "tests/duel_controller_smoke.gd"
+      - "tests/duel_controller_ui_smoke.gd"
+      - "tests/duel_seat_router_smoke.gd"
+      - "docs/DUEL_CONTROLLER.md"
   workflow_dispatch:
 
 permissions:
