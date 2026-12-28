@@ -31,17 +31,17 @@ These are the types that actually appeared in the three real duels CI plays
 | Type | Name | Class | Why |
 |---|---|---|---|
 | 1 | MSG_RETRY | PUBLIC | no payload beyond the type |
-| 2 | MSG_HINT | **ADDRESSED** | `u8 hint_type, u8 player, u64 value`; HINT_CARD and HINT_CODE carry a card code in `value`, so the frame goes only to the seat named in `player` and is dropped from the other seat's view |
+| 2 | MSG_HINT | **REFUSE** | subtype-dependent audiences are not implemented; fail closed until each hint writer is classified |
 | 5 | MSG_WIN | PUBLIC | player and reason |
 | 10 | MSG_SELECT_BATTLECMD | **ADDRESSED** | `playerop.cpp:18`; the prompt goes only to the player byte it starts with |
 | 11 | MSG_SELECT_IDLECMD | **ADDRESSED** | `playerop.cpp:72`; delivered only to the seat it asks |
 | 15 | MSG_SELECT_CARD | **ADDRESSED** | candidate codes and their order never reach the opponent because the prompt is delivered only to the seat it asks |
 | 16 | MSG_SELECT_CHAIN | **ADDRESSED** | `playerop.cpp:488` writes each chain's code; the prompt goes only to the seat that may chain |
-| 18 | MSG_SELECT_PLACE | PUBLIC | zones and counts only |
+| 18 | MSG_SELECT_PLACE | **ADDRESSED** | selection prompt delivered only to the seat named in its player byte |
 | 19 | MSG_SELECT_POSITION | **ADDRESSED** | carries the card code, but only to the seat that is choosing its position |
 | 20 | MSG_SELECT_TRIBUTE | **ADDRESSED** | tribute candidates are the asking seat's own cards |
 | 26 | MSG_SELECT_UNSELECT_CARD | **ADDRESSED** | `playerop.cpp:411`; delivered only to the seat it asks |
-| 31 | MSG_CONFIRM_CARDS | **ADDRESSED** | the codes go only to the seat the rules let confirm them |
+| 31 | MSG_CONFIRM_CARDS | **REFUSE** | player byte alone is not a trustworthy audience proof; fail closed pending writer-level validation |
 | 32 | MSG_SHUFFLE_DECK | PUBLIC | no codes |
 | 33 | MSG_SHUFFLE_HAND | PUBLIC | counts only |
 | 40 | MSG_NEW_TURN | PUBLIC | no codes |
@@ -65,9 +65,9 @@ These are the types that actually appeared in the three real duels CI plays
 | 111 | MSG_BATTLE | PUBLIC | locations only |
 | 113 | MSG_DAMAGE_STEP_START | PUBLIC | no codes |
 | 114 | MSG_DAMAGE_STEP_END | PUBLIC | no codes |
-| 160 | MSG_CARD_HINT | **LOCATION** | loc_info + `u8 type` + `u64 value`; dropped entirely when it names the other seat's hand or deck |
+| 160 | MSG_CARD_HINT | **LOCATION** | loc_info + `u8 type` + `u64 value`; dropped for every opponent-controlled card until subtype and public-visibility semantics are proven |
 
-Result on today's stream: 22 types public, 2 redacted per seat, 21 addressed, 3 redacted by location, 0 refused.
+The strict view refuses MSG_HINT (2) and MSG_CONFIRM_CARDS (31) rather than making an unsafe blanket audience assumption. MSG_SELECT_PLACE (18) is routed only to its addressed seat. Opponent-controlled MSG_CARD_HINT (160) is dropped conservatively for every location.
 
 ## Everything else
 
@@ -101,6 +101,8 @@ Not done, and the reason the raw surface is still reachable:
   ...)` stay exported.
 
 ## Why prompts are addressed rather than redacted
+
+`MSG_HINT` (2) is intentionally not treated as a prompt: its subtype changes the audience, so the whole type is refused until those subtype rules are implemented and tested. `MSG_CONFIRM_CARDS` (31) is also refused because the player byte alone does not establish that all card identities in the payload are safe for that seat.
 
 Every prompt type starts with the player byte of the seat that must answer it,
 and the candidate lists inside are that seat's own cards. The opponent is not
