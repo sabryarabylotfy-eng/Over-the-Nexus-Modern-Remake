@@ -31,7 +31,7 @@ These are the types that actually appeared in the three real duels CI plays
 | Type | Name | Class | Why |
 |---|---|---|---|
 | 1 | MSG_RETRY | PUBLIC | no payload beyond the type |
-| 2 | MSG_HINT | **REFUSE** | subtype-dependent audiences are not implemented; fail closed until each hint writer is classified |
+| 2 | MSG_HINT | **SUBTYPE-ADDRESSED** | only `HINT_EVENT` (subtype 1) is routed to its player byte; every other subtype still refuses because values may contain card identities or private selection data |
 | 5 | MSG_WIN | PUBLIC | player and reason |
 | 10 | MSG_SELECT_BATTLECMD | **ADDRESSED** | `playerop.cpp:18`; the prompt goes only to the player byte it starts with |
 | 11 | MSG_SELECT_IDLECMD | **ADDRESSED** | `playerop.cpp:72`; delivered only to the seat it asks |
@@ -67,7 +67,7 @@ These are the types that actually appeared in the three real duels CI plays
 | 114 | MSG_DAMAGE_STEP_END | PUBLIC | no codes |
 | 160 | MSG_CARD_HINT | **LOCATION** | loc_info + `u8 type` + `u64 value`; dropped for every opponent-controlled card until subtype and public-visibility semantics are proven |
 
-The strict view refuses MSG_HINT (2) and MSG_CONFIRM_CARDS (31) rather than making an unsafe blanket audience assumption. MSG_SELECT_PLACE (18) is routed only to its addressed seat. Opponent-controlled MSG_CARD_HINT (160) is dropped conservatively for every location.
+The strict view handles MSG_HINT (2) by subtype: HINT_EVENT (1) is routed only to its player byte, while all other subtypes are refused until their individual writers prove safe. MSG_CONFIRM_CARDS (31) remains refused. MSG_SELECT_PLACE (18) is routed only to its addressed seat. Opponent-controlled MSG_CARD_HINT (160) is dropped conservatively for every location.
 
 ## Everything else
 
@@ -102,7 +102,7 @@ Not done, and the reason the raw surface is still reachable:
 
 ## Why prompts are addressed rather than redacted
 
-`MSG_HINT` (2) is intentionally not treated as a prompt: its subtype changes the audience, so the whole type is refused until those subtype rules are implemented and tested. `MSG_CONFIRM_CARDS` (31) is also refused because the player byte alone does not establish that all card identities in the payload are safe for that seat.
+`MSG_HINT` (2) is subtype-aware: only `HINT_EVENT` (1) is routed to its player byte after validating the exact 11-byte payload; every other subtype is refused. The pinned writers emit a player id and event/timing number for HINT_EVENT, not a card code. HINT_CARD, HINT_CODE, HINT_SELECTMSG, HINT_OPSELECTED, HINT_RACE, HINT_ATTRIB and HINT_NUMBER remain refused. `MSG_CONFIRM_CARDS` (31) is also refused because the player byte alone does not establish that all card identities in the payload are safe for that seat.
 
 Every prompt type starts with the player byte of the seat that must answer it,
 and the candidate lists inside are that seat's own cards. The opponent is not
