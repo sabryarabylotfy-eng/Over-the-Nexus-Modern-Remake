@@ -193,7 +193,7 @@ func poll() -> Dictionary:
 		message = "Engine state read; no choice is being requested."
 	return ui_state()
 
-func ui_state(viewer_seat: int = SeatRouter.HUMAN_SEAT) -> Dictionary:
+func ui_state(viewer_seat: Variant = SeatRouter.HUMAN_SEAT) -> Dictionary:
 	var valid_viewer := SeatRouter.is_valid_seat(viewer_seat)
 	var prompt_player := int(_prompt.get("player", -1))
 	var owns_prompt := valid_viewer and SeatRouter.is_valid_seat(prompt_player) and prompt_player == viewer_seat
@@ -241,7 +241,7 @@ func _viewer_safe_prompt(prompt: Dictionary) -> Dictionary:
 func is_awaiting_choice() -> bool:
 	return state == STATE_AWAITING_CHOICE
 
-func option_ids(viewer_seat: int = SeatRouter.HUMAN_SEAT) -> Array[String]:
+func option_ids(viewer_seat: Variant = SeatRouter.HUMAN_SEAT) -> Array[String]:
 	var ids: Array[String] = []
 	if not SeatRouter.is_valid_seat(viewer_seat) or int(_prompt.get("player", -1)) != viewer_seat:
 		return ids
@@ -252,7 +252,7 @@ func option_ids(viewer_seat: int = SeatRouter.HUMAN_SEAT) -> Array[String]:
 func choose(option_id: String) -> Dictionary:
 	return choose_for_seat(SeatRouter.HUMAN_SEAT, option_id)
 
-func choose_for_seat(seat: int, option_id: String) -> Dictionary:
+func choose_for_seat(seat: Variant, option_id: String) -> Dictionary:
 	if not SeatRouter.is_valid_seat(seat):
 		return _choice_failure("The requesting seat is invalid.")
 	if int(_prompt.get("player", -1)) != seat:
