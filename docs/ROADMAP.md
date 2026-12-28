@@ -25,7 +25,7 @@ The formal roadmap remains **Phase 1 of 5 — Game Foundation** until the first 
 - [x] Pass wrapper validation and deterministic real-duel proofs (three native-bridge seeds plus the in-Godot GDExtension proof), each ending with a winner.
 - [x] Verify all 4,058 legacy card passcodes resolve in the pinned BabelCDB export.
 - [x] Verify all 3,827 legacy entries marked as scripted have a matching official/pre-errata Lua file; 231 no-script entries are legacy Normal Monsters.
-- [ ] Build and test the native core/bridge/GDExtension for Windows x86_64, the first PC target. The current native proof is Linux-only.
+- [x] Build and test the native core/bridge/GDExtension for Windows x86_64, the first PC target. Cross-compiled in CI (PR #80, build `365590ae`), loaded on a real Windows PC, and driven through a real duel there by the project owner on 28 December 2026: artifact `ocgduel-windows-duel-proof` from workflow run 52295022806. A test harness opened a duel and answered one prompt; the game itself has not been run on Windows.
 - [ ] Load the native extension from the main game project; the current proof runs in the nested native test harness.
 - [ ] Add a Godot DuelController that drives the player-facing UI from native prompts, responses, messages, field state, and legal actions.
 - [ ] Replace presentation-only summon/phase simulation with real engine-driven actions.
