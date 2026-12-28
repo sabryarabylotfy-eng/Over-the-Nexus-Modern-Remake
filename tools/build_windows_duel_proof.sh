@@ -65,6 +65,9 @@ const Decoder = preload("res://scripts/ocg_prompt_decoder.gd")
 const Session = preload("res://scripts/ocg_duel_session.gd")
 
 const DECK := [46986414,46986414,46986414,46986414,46986414, 55144522,55144522,55144522, 83764718,83764718, 26202165,26202165,26202165, 54652250,54652250, 89631139,89631139,89631139,89631139,89631139, 46986414,46986414,46986414,46986414,46986414, 55144522,55144522, 26202165,26202165,26202165, 54652250,54652250,54652250, 89631139,89631139,89631139, 46986414,46986414,46986414, 55144522,55144522,55144522]
+## The core's retry frame. A response it could not use comes back as this and
+## nothing else, so it must never be read as acceptance.
+const MSG_RETRY := 1
 
 var failures := 0
 
@@ -76,6 +79,19 @@ func _check(lines: Array[String], ok: bool, line: String) -> void:
 	_say(lines, ("PASS  " if ok else "FAIL  ") + line)
 	if not ok:
 		failures += 1
+
+## The message types in one process() batch, in order.
+func _frame_types(batch: PackedByteArray) -> Array[String]:
+	var kinds: Array[String] = []
+	var offset := 0
+	while offset + 4 <= batch.size():
+		var length := batch.decode_u32(offset)
+		offset += 4
+		if length == 0 or offset + length > batch.size():
+			break
+		kinds.append(str(batch[offset]))
+		offset += length
+	return kinds
 
 func _report(lines: Array[String]) -> void:
 	$Label.text = "\n".join(lines)
@@ -126,15 +142,7 @@ func _ready() -> void:
 	for step in range(40):
 		var batch: PackedByteArray = duel.call("process")
 		calls += 1
-		var kinds: Array[String] = []
-		var offset := 0
-		while offset + 4 <= batch.size():
-			var length := batch.decode_u32(offset)
-			offset += 4
-			if length == 0 or offset + length > batch.size():
-				break
-			kinds.append(str(batch[offset]))
-			offset += length
+		var kinds := _frame_types(batch)
 		_say(lines, "call " + str(calls) + ": " + str(batch.size()) + " bytes, types " + (", ".join(kinds) if kinds.size() > 0 else "none"))
 		var ingested: Dictionary = session.ingest_batch(batch)
 		if not bool(ingested.get("ok", false)):
@@ -171,9 +179,45 @@ func _ready() -> void:
 		_report(lines)
 		return
 
-	duel.call("respond", response.get("data", PackedByteArray()))
-	var next_batch: PackedByteArray = duel.call("process")
-	_check(lines, next_batch.size() > 0, "the engine answered the response with " + str(next_batch.size()) + " more bytes")
+	# The session returns the encoded bytes under "response". Reading "data" sent
+	# an empty answer, which the core rejects with MSG_RETRY, and the old check
+	# counted that retry as acceptance.
+	var response_bytes: PackedByteArray = response.get("response", PackedByteArray())
+	_check(lines, response_bytes.size() == 4, "the encoded response is exactly four bytes")
+	if response_bytes.size() != 4:
+		_report(lines)
+		return
+
+	var accepted := false
+	var retried := false
+	for round_index in range(3):
+		duel.call("respond", response_bytes)
+		var next_batch: PackedByteArray = duel.call("process")
+		var kinds := _frame_types(next_batch)
+		_say(lines, "after response " + str(round_index + 1) + ": " + str(next_batch.size()) + " bytes, types " + (", ".join(kinds) if kinds.size() > 0 else "none"))
+		if kinds.has(str(MSG_RETRY)):
+			retried = true
+			break
+		_check(lines, kinds.size() > 0, "the engine sent a frame after response " + str(round_index + 1))
+		if kinds.is_empty():
+			break
+		accepted = true
+		var follow_prompt: Dictionary = {}
+		for event in session.ingest_batch(next_batch).get("events", []):
+			if str(event.get("kind", "")) == "prompt":
+				follow_prompt = event.get("prompt", {})
+				break
+		if follow_prompt.is_empty():
+			break
+		var follow: Dictionary = session.encode_idle_choice(follow_prompt, 7, 0)
+		if not bool(follow.get("ok", false)):
+			break
+		var follow_bytes: PackedByteArray = follow.get("response", PackedByteArray())
+		if follow_bytes.size() != 4:
+			break
+		response_bytes = follow_bytes
+	_check(lines, not retried, "the engine did not answer the response with MSG_RETRY")
+	_check(lines, accepted, "the engine accepted the response and continued the duel")
 	_say(lines, "script misses: " + str(duel.call("script_misses")))
 	_say(lines, "")
 	if failures == 0:
@@ -320,7 +364,8 @@ The call numbers differ from machine to machine and from run to run; what
 matters is that the last one carries type 11.
 
 Type 90 is a draw, type 11 is a prompt. Nothing is wrong while the calls are
-still draws.
+still draws. After the response, a type 2 or a new prompt means the engine took
+the answer; a type 1 means it did not.
 
 IF IT WORKED, the screen ends with:
 
@@ -328,8 +373,14 @@ IF IT WORKED, the screen ends with:
   PASS  a real engine prompt was decoded after 7 process() call(s)
   prompt kind: idle  player: 0
   PASS  a valid response was encoded
-  PASS  the engine answered the response with <a number> more bytes
+  PASS  the encoded response is exactly four bytes
+  after response 1: 15 bytes, types 2
+  PASS  the engine did not answer the response with MSG_RETRY
+  PASS  the engine accepted the response and continued the duel
   RESULT: a real duel started, a real prompt was decoded and answered on this machine.
+
+Type 1 is a retry: the engine did not accept the answer. If you see type 1, the
+duel did not get past this point no matter what the earlier lines say.
 
 IF IT DID NOT WORK, the first FAIL line says which step failed, and the last
 line says how many checks failed. That is the answer to the question, not a
