@@ -44,12 +44,11 @@ This is an initial source-audit proposal, not a complete protocol specification.
 
 ### HINT subtype proposal
 
-Based on current script audit, these routes must be revalidated against writer semantics and fixtures:
+The pinned core revision `e09e644dc833a73aec384355e7d2bc9187c4d329` defines only HINT subtypes 1 through 11 in `ocgapi_constants.h`: EVENT, MESSAGE, SELECTMSG, OPSELECTED, EFFECT, RACE, ATTRIB, CODE, NUMBER, CARD, and ZONE. It does not define HINT_SKILL (200) or subtypes 201–203; do not accept those values for this pinned core unless a different core fork is explicitly pinned and audited.
 
-- To player `p`: EVENT (1), MESSAGE (2), SELECTMSG (3), EFFECT (5), SKILL (200).
-- To player `1-p`: OPSELECTED (4), RACE (6), ATTRIB (7), CODE (8), NUMBER (9), ZONE (11).
-- To both: CARD (10), and subtypes 201-203.
-- Unknown subtype: reject.
+The core's HINT payload includes a player byte. That byte is written by the processor that generated the hint; it is not, by itself, proof that the core has addressed the message to that player or to the opposite player. In particular, the RACE and CODE writers in `playerop.cpp` write the acting `playerid`. The adapter must define and document its own UI audience policy from each verified writer and script call site. Do not describe a `p` versus `1-p` routing rule as a core guarantee.
+
+For each supported subtype, record the exact writer, payload layout, intended UI audience, and fixtures before enabling it. Unknown subtype: reject.
 
 Routing alone is insufficient. Any card code, query reference, sequence, or other identity-bearing field inside a message must also be sanitized for that viewer.
 
