@@ -56,3 +56,8 @@ that current buffer. Therefore each non-empty `OCGDuel.process()` result is a
 fresh batch, not a cumulative history; feed each returned batch once into
 `OCGMessageStream`. The native wrapper copies the bytes before the next core
 call invalidates the buffer.
+
+
+## Security boundary: raw messages are not per-seat views
+
+The framing layer does not apply audience filtering. The native core emits a shared message batch, and the current bridge returns that raw batch to its caller. A caller-supplied viewer value on `query_location()` does not authenticate a seat or sanitize message events. Do not expose raw OCGDuel messages to an untrusted UI/AI consumer. The pinned-core audit identified identity-bearing writer paths in `MSG_DRAW` and `MSG_MOVE`; per-seat host-bound event views and a complete writer/audience allowlist are tracked in [issue #83](https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/issues/83). Unknown message types and malformed payloads must fail closed at that boundary.
