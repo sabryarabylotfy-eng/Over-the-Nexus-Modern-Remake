@@ -16,6 +16,7 @@ permissions:
   contents: read
 
 env:
+  GODOT_VERSION: 4.8-stable
   GODOT_CPP_SHA: 27d9dd23c83871e0619fca5dc2cddfbfd69e926a
   OCG_REPO: https://github.com/edo9300/ygopro-core
   OCG_COMMIT: e09e644dc833a73aec384355e7d2bc9187c4d329
@@ -167,7 +168,7 @@ jobs:
           wine --version; echo "exit=$?"
 
           echo "=== download the Windows Godot build ==="
-          curl -sSL --fail -o godot-win.zip \
+          curl -sSL --fail --retry 3 --retry-delay 5 -o godot-win.zip \
             "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_win64.exe.zip"
           echo "download exit=$?"
           ls -l godot-win.zip
