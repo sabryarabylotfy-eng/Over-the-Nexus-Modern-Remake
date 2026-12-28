@@ -10,10 +10,14 @@ const OWNER_HUMAN := "human"
 const OWNER_OPPONENT := "opponent"
 const OWNER_INVALID := "invalid"
 
-static func is_valid_seat(player_id: int) -> bool:
+static func is_valid_seat(player_id: Variant) -> bool:
+	if typeof(player_id) != TYPE_INT:
+		return false
 	return player_id == HUMAN_SEAT or player_id == OPPONENT_SEAT
 
-static func owner_for_seat(player_id: int) -> String:
+static func owner_for_seat(player_id: Variant) -> String:
+	if not is_valid_seat(player_id):
+		return OWNER_INVALID
 	if player_id == HUMAN_SEAT:
 		return OWNER_HUMAN
 	if player_id == OPPONENT_SEAT:
