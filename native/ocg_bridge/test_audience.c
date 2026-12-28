@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "ocg_bridge.h"
+#include "ocg_audience.h"
 
 static uint32_t rd(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v; }
 static void wr(uint8_t *p, uint32_t v) { memcpy(p, &v, 4); }
@@ -130,11 +131,92 @@ static void test_unknown_types_are_counted(void) {
     assert(out[4] == 41);
 }
 
+
+static void test_classification_table(void) {
+    /* Every type the three real duels in CI actually emit, classified. */
+    const uint8_t public_types[] = {1, 5, 18, 32, 33, 40, 41, 60, 61, 63,
+                                    70, 71, 72, 73, 74, 83, 91, 110, 111, 113, 114};
+    for (unsigned i = 0; i < sizeof public_types; i++)
+        assert(ocg_audience_classify(public_types[i]) == OCG_AUD_PUBLIC);
+    assert(ocg_audience_classify(90) == OCG_AUD_DRAW);
+    assert(ocg_audience_classify(50) == OCG_AUD_MOVE);
+    /* Identity-bearing types this slice does not redact yet. */
+    const uint8_t refused[] = {2, 10, 11, 15, 16, 19, 20, 26, 31, 53, 54, 62, 160};
+    for (unsigned i = 0; i < sizeof refused; i++)
+        assert(ocg_audience_classify(refused[i]) == OCG_AUD_REFUSE);
+    /* Types never observed in play and never verified: refused, not passed. */
+    const uint8_t unclassified[] = {0, 6, 8, 21, 22, 23, 24, 25, 30, 38, 42, 55,
+                                    56, 64, 65, 80, 81, 93, 100, 120, 130, 140,
+                                    161, 162, 163, 164, 165, 170, 180, 190, 255};
+    for (unsigned i = 0; i < sizeof unclassified; i++)
+        assert(ocg_audience_classify(unclassified[i]) == OCG_AUD_REFUSE);
+}
+
+static void test_strict_view_refuses_unclassified_types(void) {
+    uint8_t view[256]; uint32_t vlen = 0; uint8_t refused_type = 0;
+    const uint8_t hint_body[9] = {0};
+    /* A batch of one public message passes untouched. */
+    const uint8_t phase_body[2] = {0x01, 0x02};
+    uint32_t len = put_frame(in, 41, phase_body, 2);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == len && refused_type == 0);
+
+    /* MSG_HINT is refused, and nothing is written. */
+    len = put_frame(in, 2, hint_body, 9);
+    vlen = 12345; refused_type = 0;
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_REFUSED);
+    assert(vlen == 0);
+    assert(refused_type == 2);
+
+    /* An unclassified type is refused too, and it names itself. */
+    const uint8_t one[1] = {0};
+    len = put_frame(in, 163, one, 1);
+    vlen = 12345; refused_type = 0;
+    assert(ocg_duel_view_batch(in, len, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_REFUSED);
+    assert(vlen == 0 && refused_type == 163);
+
+    /* A public message followed by a refused one refuses the whole batch. */
+    uint32_t l1 = put_frame(in, 41, phase_body, 2);
+    uint32_t l2 = put_frame(in + l1, 2, hint_body, 9);
+    vlen = 12345;
+    assert(ocg_duel_view_batch(in, l1 + l2, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_REFUSED);
+    assert(vlen == 0 && refused_type == 2);
+}
+
+static void test_strict_view_redacts_draw_and_move(void) {
+    uint8_t view[256]; uint32_t vlen = 0; uint8_t refused_type = 0;
+    const uint32_t codes[2] = {89631139u, 46986414u};
+    const uint32_t positions[2] = {0x2u, 0x2u};
+    const uint32_t len = put_draw(in, 1, 2, codes, positions);
+    /* Seat 0 is not the drawing seat: codes zeroed, count and positions kept. */
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == len);
+    /* frame: u32 len, u8 type, u8 player, u32 count, then code/position pairs */
+    assert(rd(view + 10) == 0u);
+    assert(rd(view + 18) == 0u);
+    assert(rd(view + 6) == 2u);
+    /* The drawing seat keeps its own codes. */
+    assert(ocg_duel_view_batch(in, len, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(rd(view + 10) == 89631139u);
+
+    /* A face-down move into the deck keeps no identity for either seat. */
+    uint32_t mlen = put_move(in, 12345678u, 0x02, 0x2, 0x01, 0x2);
+    assert(ocg_duel_view_batch(in, mlen, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(rd(view + 5) == 0u);
+    /* A move into the graveyard is public for both seats. */
+    mlen = put_move(in, 12345678u, 0x02, 0x2, 0x10, 0x1);
+    assert(ocg_duel_view_batch(in, mlen, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(rd(view + 5) == 12345678u);
+}
+
 int main(void) {
     test_draw_redacted_for_the_other_seat();
     test_move_visibility();
     test_malformed_and_limits();
     test_unknown_types_are_counted();
+    test_classification_table();
+    test_strict_view_refuses_unclassified_types();
+    test_strict_view_redacts_draw_and_move();
     printf("AUDIENCE TESTS PASSED\n");
     return 0;
 }

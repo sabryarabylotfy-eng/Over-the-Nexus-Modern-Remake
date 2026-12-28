@@ -2,6 +2,7 @@
  * Kept in its own translation unit so it can be tested without linking the
  * core. See ocg_bridge.h for the rules and the message layouts. */
 #include "ocg_bridge.h"
+#include "ocg_audience.h"
 
 #include <string.h>
 
@@ -82,3 +83,112 @@ int ocg_duel_filter_batch(const uint8_t *in, uint32_t in_len, int seat,
     return OCG_AUDIENCE_OK;
 }
 
+
+/* ---- classification (#83, slice 3) ---------------------------------------
+ *
+ * Every case below was read from the pinned core's own writer, not guessed.
+ * Line references are to edo9300/ygopro-core @ e09e644d and are repeated in
+ * docs/duel/AUDIENCE_MATRIX.md.
+ *
+ * PUBLIC means the writer puts no card code in the payload, or the card is
+ * revealed to both seats by the rules at the moment the message is emitted.
+ * REFUSE means the type either carries an identity this slice does not redact
+ * yet, or its payload has not been verified: both fail closed. */
+int ocg_audience_classify(uint8_t type) {
+    switch (type) {
+    /* --- redacted per seat ------------------------------------------------ */
+    case 90: /* MSG_DRAW: operations.cpp:482 writes each drawn code */
+        return OCG_AUD_DRAW;
+    case 50: /* MSG_MOVE: field.cpp/processor.cpp write the moved code */
+        return OCG_AUD_MOVE;
+
+    /* --- public: no card identity in the payload ------------------------- */
+    case 1:   /* MSG_RETRY */
+    case 5:   /* MSG_WIN */
+    case 18:  /* MSG_SELECT_PLACE: zones only */
+    case 32:  /* MSG_SHUFFLE_DECK */
+    case 33:  /* MSG_SHUFFLE_HAND: counts, no codes */
+    case 40:  /* MSG_NEW_TURN */
+    case 41:  /* MSG_NEW_PHASE */
+    case 60:  /* MSG_SUMMONING: a normal summon is face-up */
+    case 61:  /* MSG_SUMMONED */
+    case 63:  /* MSG_SPSUMMONED */
+    case 70:  /* MSG_CHAINING: a chain link is revealed by rule */
+    case 71:  /* MSG_CHAINED */
+    case 72:  /* MSG_CHAIN_SOLVING */
+    case 73:  /* MSG_CHAIN_SOLVED */
+    case 74:  /* MSG_CHAIN_END */
+    case 83:  /* MSG_BECOME_TARGET: locations only */
+    case 91:  /* MSG_DAMAGE */
+    case 110: /* MSG_ATTACK: locations only */
+    case 111: /* MSG_BATTLE: locations only */
+    case 113: /* MSG_DAMAGE_STEP_START */
+    case 114: /* MSG_DAMAGE_STEP_END */
+        return OCG_AUD_PUBLIC;
+
+    /* --- refused: identity-bearing, redaction not implemented yet --------- */
+    case 2:   /* MSG_HINT: u64 value carries codes for some hint types */
+    case 10:  /* MSG_SELECT_BATTLECMD: codes of activatable cards, can be hand */
+    case 11:  /* MSG_SELECT_IDLECMD: codes of hand summon/set candidates */
+    case 15:  /* MSG_SELECT_CARD: candidate codes and their order */
+    case 16:  /* MSG_SELECT_CHAIN: playerop.cpp:488 writes each chain's code */
+    case 19:  /* MSG_SELECT_POSITION: carries the card code */
+    case 20:  /* MSG_SELECT_TRIBUTE: tribute candidate codes */
+    case 26:  /* MSG_SELECT_UNSELECT_CARD: candidate codes */
+    case 31:  /* MSG_CONFIRM_CARDS: the confirmed codes themselves */
+    case 53:  /* MSG_POS_CHANGE: carries the code; a face-down change must not */
+    case 54:  /* MSG_SET: a set card's identity is not public */
+    case 62:  /* MSG_SPSUMMONING: a face-down special summon must not reveal */
+    case 160: /* MSG_CARD_HINT: location + u64 value, payload unverified */
+        return OCG_AUD_REFUSE;
+
+    /* --- everything else: not classified, so not passed ------------------ */
+    default:
+        return OCG_AUD_REFUSE;
+    }
+}
+
+int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
+                        uint8_t *out, uint32_t out_capacity, uint32_t *out_len,
+                        uint8_t *refused_type) {
+    if (out_len) *out_len = 0;
+    if (refused_type) *refused_type = 0;
+    if (!in || !out || seat < 0 || seat > 1) return OCG_AUDIENCE_MALFORMED;
+
+    uint32_t read = 0;
+    uint32_t write = 0;
+    while (read < in_len) {
+        if (read + 4u > in_len) return OCG_AUDIENCE_MALFORMED;
+        const uint32_t frame_len = rd_u32(in + read);
+        if (frame_len < 1u || frame_len > in_len - read - 4u) return OCG_AUDIENCE_MALFORMED;
+        if (write + 4u + frame_len > out_capacity) return OCG_AUDIENCE_BUFFER_TOO_SMALL;
+
+        const uint8_t type = in[read + 4u];
+        const int cls = ocg_audience_classify(type);
+        if (cls == OCG_AUD_REFUSE) {
+            if (refused_type) *refused_type = type;
+            return OCG_AUDIENCE_REFUSED;
+        }
+
+        memcpy(out + write, in + read, 4u + frame_len);
+        uint8_t *payload = out + write + 4u;
+
+        if (cls == OCG_AUD_DRAW) {
+            if (frame_len < 5u) return OCG_AUDIENCE_MALFORMED;
+            const uint8_t owner = payload[1];
+            const uint32_t count = rd_u32(payload + 2);
+            if ((uint64_t)6u + (uint64_t)count * 8u != frame_len) return OCG_AUDIENCE_MALFORMED;
+            if (owner != (uint8_t)seat) {
+                for (uint32_t i = 0; i < count; ++i) wr_u32(payload + 6u + i * 8u, 0u);
+            }
+        } else if (cls == OCG_AUD_MOVE) {
+            if (frame_len != 29u) return OCG_AUDIENCE_MALFORMED;
+            if (!move_is_public(payload + 1, frame_len - 1u)) wr_u32(payload + 1, 0u);
+        }
+
+        write += 4u + frame_len;
+        read += 4u + frame_len;
+    }
+    if (out_len) *out_len = write;
+    return OCG_AUDIENCE_OK;
+}
