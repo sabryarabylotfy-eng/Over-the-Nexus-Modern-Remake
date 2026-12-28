@@ -60,13 +60,13 @@ jobs:
             || make -C build config=release ocgcoreshared \
                  CC=x86_64-w64-mingw32-gcc CXX=x86_64-w64-mingw32-g++ -j"$(nproc)"
           echo "=== windows core artifacts ==="
-          find . -maxdepth 4 -type f \( -name '*.dll' -o -name '*.dll.a' -o -name '*.a' \) | head -20
+          find . -maxdepth 6 -type f \( -name '*.dll' -o -name '*.dll.a' \) | head -20
 
       - name: Cross-compile the bridge for Windows
         run: |
           set -euo pipefail
           cd native/ocg_bridge
-          make windows OCG_DIR="$PWD/../../core" OCG_LIB="$PWD/../../core/bin/release" \
+          make windows OCG_DIR="$PWD/../../core" OCG_LIB="$PWD/../../core/bin/x64/release" \
             CC=x86_64-w64-mingw32-gcc -j"$(nproc)"
           ls -l libocgbridge.dll
           file libocgbridge.dll
@@ -89,7 +89,7 @@ jobs:
           cd native/ocg_gdextension
           ln -s "$PWD/../../godot-cpp" godot-cpp
           export OCG_DIR="$PWD/../../core"
-          export OCG_LIB="$PWD/../../core/bin/release"
+          export OCG_LIB="$PWD/../../core/bin/x64/release"
           export BRIDGE_DIR="$PWD/../ocg_bridge"
           python3 -m SCons build_library=no platform=windows target=template_release \
             arch=x86_64 use_mingw=yes -j"$(nproc)"
