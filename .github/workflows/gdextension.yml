@@ -153,14 +153,30 @@ jobs:
             exit 1
           fi
 
-          # Godot 4.8's import pass aborts in this Linux CI environment after
-          # GDExtension registration. Recreate only the generated extension
-          # registry file; the subsequent script runs still load the real .so.
+          # Godot 4.8 discovers the extension on a real import pass and writes
+          # .godot/extension_list.cfg itself. This step used to wipe .godot and
+          # hand-write that file, so no job ever proved that a real import finds
+          # the extension at all. The import now runs for real, and the registry
+          # it writes is what the script runs below use.
+          #
+          # Known developer-facing problem, Linux headless: with the built
+          # library in place the import pass sometimes aborts after GDExtension
+          # registration (exit 134, no message). Ten clean runs against one
+          # abort on Godot 4.8.stable. The registry is written before the abort,
+          # and the same project imports with exit 0 when addons/ocgduel is
+          # absent, so the abort is not a load failure. Workaround: re-run the
+          # import. The registry check below is what makes this step's result
+          # mean something either way.
           rm -rf "$PROJECT/.godot"
-          mkdir -p "$PROJECT/.godot"
-          printf 'res://ocgduel.gdextension\n' > "$PROJECT/.godot/extension_list.cfg"
+          "$GODOT" --headless --path "$PROJECT" --import
+          IMPORT_EXIT=$?
+          echo "IMPORT EXIT=$IMPORT_EXIT"
           echo "=== extension_list.cfg ==="
           cat "$PROJECT/.godot/extension_list.cfg"
+          grep -qx 'res://ocgduel.gdextension' "$PROJECT/.godot/extension_list.cfg" || {
+            echo "the import did not register the extension"
+            exit 1
+          }
 
           set +e
           "$GODOT" --headless --path "$PROJECT" --verbose --script test_validation.gd
@@ -197,13 +213,20 @@ jobs:
           echo "cards.bin: $(ls -l ocg/cards.bin)"
           echo "scripts:   $(readlink -f ocg/scripts)"
 
-          # Same import workaround as the nested harness: Godot 4.8's import
-          # pass aborts in this environment after GDExtension registration, so
-          # only the generated extension registry file is recreated.
+          # A real import pass, as in the nested harness: the registry is
+          # written by Godot, not by this script, so this job proves that the
+          # main project imports with the built library present and that the
+          # import registers the extension. The intermittent abort recorded in
+          # the comment on the harness import applies here too; the registry
+          # check below is the assertion that matters.
           rm -rf .godot
-          mkdir -p .godot
-          printf 'res://addons/ocgduel/ocgduel.gdextension\n' > .godot/extension_list.cfg
+          set +e
+          "$GODOT" --headless --path . --import
+          IMPORT_EXIT=$?
+          set -e
+          echo "IMPORT EXIT=$IMPORT_EXIT"
           cat .godot/extension_list.cfg
+          grep -qx 'res://addons/ocgduel/ocgduel.gdextension' .godot/extension_list.cfg
 
           set +e
           "$GODOT" --headless --path . --script res://tests/ocgduel_extension_load_smoke.gd

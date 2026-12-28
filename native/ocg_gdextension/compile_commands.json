@@ -1,0 +1,14 @@
+[
+    {
+        "command": "g++ -o src/ocg_duel.os -c -std=c++17 -fno-exceptions -fPIC -Wwrite-strings -m64 -march=x86-64 -fvisibility=hidden -O3 -fPIC -DLINUX_ENABLED -DUNIX_ENABLED -DTHREADS_ENABLED -DNDEBUG -DGDEXTENSION -Igodot-cpp/gdextension -Igodot-cpp/include -Igodot-cpp/gen/include -Isrc -I/tmp/wt79/native/ocg_bridge -I/tmp/core src/ocg_duel.cpp",
+        "directory": "/tmp/wt79/native/ocg_gdextension",
+        "file": "src/ocg_duel.cpp",
+        "output": "src/ocg_duel.os"
+    },
+    {
+        "command": "g++ -o src/register_types.os -c -std=c++17 -fno-exceptions -fPIC -Wwrite-strings -m64 -march=x86-64 -fvisibility=hidden -O3 -fPIC -DLINUX_ENABLED -DUNIX_ENABLED -DTHREADS_ENABLED -DNDEBUG -DGDEXTENSION -Igodot-cpp/gdextension -Igodot-cpp/include -Igodot-cpp/gen/include -Isrc -I/tmp/wt79/native/ocg_bridge -I/tmp/core src/register_types.cpp",
+        "directory": "/tmp/wt79/native/ocg_gdextension",
+        "file": "src/register_types.cpp",
+        "output": "src/register_types.os"
+    }
+]

@@ -107,19 +107,22 @@ Produces `project/bin/libocgduel.so`. The `.gdextension` file lists it for
 Run the checks from a clean checkout after building the native libraries:
 
 ```
-mkdir -p project/.godot
-printf 'res://ocgduel.gdextension\\n' > project/.godot/extension_list.cfg
+godot --headless --path project --import
 godot --headless --path project --script test_validation.gd
 godot --headless --path project --script test_duel.gd
 ```
 
-Godot 4.8's import pass has been observed to abort after registering this
-GDExtension in the Linux CI environment. The integration workflow therefore
-writes the extension list directly and starts the headless test processes
-without running `--import`. The tests still load the actual shared library and
-instantiate `OCGDuel`; a successful native build alone is not treated as proof
-of a working extension. CI does this from a clean checkout against the pinned
-inputs in `.github/workflows/gdextension.yml`.
+Godot's import pass finds `project/ocgduel.gdextension` and writes
+`project/.godot/extension_list.cfg` itself, so there is no need to create that
+file by hand. On Linux headless the import has been seen to abort after
+registering this GDExtension (exit 134, no message) about one run in ten; the
+registry is written before the abort and a re-run is clean. See
+`addons/ocgduel/README.md` for the full note. The integration workflow now runs
+the import for real and then asserts the registry it wrote names the extension,
+so the job proves discovery rather than assuming it. The tests load the actual
+shared library and instantiate `OCGDuel`; a successful native build alone is not
+treated as proof of a working extension. CI does this from a clean checkout
+against the pinned inputs in `.github/workflows/gdextension.yml`.
 
 ## Dependency
 

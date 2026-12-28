@@ -33,6 +33,19 @@ The duel also needs the pinned card data, which is not in this repository:
 resolved absolute path of both, so a run always shows which directory the
 engine actually opened.
 
+## Importing the project with the library built
+
+Godot finds the extension on a normal import pass and writes
+`.godot/extension_list.cfg` itself; you do not have to create that file.
+
+There is one rough edge on Linux headless. With the built library in place,
+`godot --headless --import` sometimes aborts after registering the extension:
+exit 134, no message, nothing in the log past `DONE loading_editor_layout`. Ten
+clean runs against one abort on 4.8.stable. It is not a load failure. The
+registry is written before the abort, and the same project imports with exit 0
+when `addons/ocgduel` is absent. Re-run the import; the second run is clean and
+the extension loads normally.
+
 ## Without a build
 
 Nothing here exists, Godot loads no extension, and the load smoke prints one
