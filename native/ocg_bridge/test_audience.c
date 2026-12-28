@@ -140,9 +140,9 @@ static void test_classification_table(void) {
         assert(ocg_audience_classify(public_types[i]) == OCG_AUD_PUBLIC);
     assert(ocg_audience_classify(90) == OCG_AUD_DRAW);
     assert(ocg_audience_classify(50) == OCG_AUD_MOVE);
-    /* Identity-bearing types this slice does not redact yet. */
-    /* Nothing observed in play is refused any more. */
-    const uint8_t refused[] = {2, 31};
+    /* MSG_HINT has a dedicated subtype-aware handler; CONFIRM_CARDS refuses. */
+    assert(ocg_audience_classify(2) == OCG_AUD_HINT);
+    const uint8_t refused[] = {31};
     const uint8_t location_redacted[] = {53, 54, 160};
     for (unsigned i = 0; i < sizeof location_redacted; i++)
         assert(ocg_audience_classify(location_redacted[i]) == OCG_AUD_LOCATION);
@@ -225,6 +225,31 @@ static uint32_t put_hint(uint8_t *out, uint8_t hint_type, uint8_t player, uint64
     body[1] = player;
     memcpy(body + 2, &value, sizeof value);
     return put_frame(out, 2, body, 10);
+}
+
+static void test_hint_event_is_addressed_and_other_hints_refuse(void) {
+    uint8_t view[256]; uint32_t vlen = 0; uint8_t refused_type = 0;
+    const uint32_t event0 = put_hint(in, 1 /* HINT_EVENT */, 0, 27u);
+    assert(ocg_duel_view_batch(in, event0, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == event0 && view[4] == 2 && view[5] == 1 && view[6] == 0);
+    assert(ocg_duel_view_batch(in, event0, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == 0);
+
+    const uint32_t event1 = put_hint(in, 1 /* HINT_EVENT */, 1, 45u);
+    assert(ocg_duel_view_batch(in, event1, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == event1 && view[6] == 1);
+    assert(ocg_duel_view_batch(in, event1, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == 0);
+
+    const uint32_t card_hint = put_hint(in, 10 /* HINT_CARD */, 0, 89631139ull);
+    vlen = 99; refused_type = 0;
+    assert(ocg_duel_view_batch(in, card_hint, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_REFUSED);
+    assert(vlen == 0 && refused_type == 2);
+
+    const uint32_t bad_player = put_hint(in, 1, 2, 27u);
+    vlen = 99;
+    assert(ocg_duel_view_batch(in, bad_player, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+    assert(vlen == 0);
 }
 
 static void test_ambiguous_hint_and_confirm_fail_closed(void) {
@@ -340,6 +365,7 @@ int main(void) {
     test_classification_table();
     test_strict_view_refuses_unclassified_types();
     test_strict_view_redacts_draw_and_move();
+    test_hint_event_is_addressed_and_other_hints_refuse();
     test_ambiguous_hint_and_confirm_fail_closed();
     test_card_hint_dropped_for_every_opponent_location();
     test_prompt_reaches_only_the_asked_seat();
