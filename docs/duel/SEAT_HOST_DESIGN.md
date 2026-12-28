@@ -153,6 +153,14 @@ and counted; an answer with no prompt refused. CI on `9a4af7b` runs the same
 three duels on the runner (Native bridge, step "Drive real duels through the
 seat surface") and passes.
 
-Still open: `process()`, `respond()` and `query_location(viewer, ...)` are still
-exported, so the raw path is still reachable from GDScript. Withdrawing them is
-the last step before #83 can be described as closable.
+Withdrawn on branch `instinct/ocg-seat-cutover` (commit `e6b6f54`): `process()`,
+`respond()` and `query_location(viewer, ...)` are gone from the class, and
+GDScript has `seat_open`, `seat_token`, `seat_view`, `seat_answer`,
+`seat_query_location`, `seat_refusals` and `seat_waiting` instead. A card query
+now takes the seat's token, so a caller cannot point a query at the other side.
+
+The cutover is proven by `test_duel.gd`, which drives a real duel through the
+seat surface only, on seeds 11, 22 and 33, with a winner required on each. The
+GDExtension workflow runs those three seeds. Until that run is green the
+cutover is unproven, and `9a4af7b` on `instinct/ocg-seat-audience` remains the
+proven head.
