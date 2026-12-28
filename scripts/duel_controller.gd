@@ -22,6 +22,7 @@ const STATE_UNSUPPORTED := "unsupported"
 const STATE_ENDED := "ended"
 const STATE_ERROR := "error"
 
+const MSG_RETRY := 1
 const MSG_WIN := 5
 
 ## Prompt types this layer renders. Verified against playerop.cpp in the pinned
@@ -114,7 +115,11 @@ func poll() -> Dictionary:
 		state = STATE_UNAVAILABLE
 		message = "No duel is attached."
 		return ui_state()
-	if state == STATE_ENDED:
+	# OCG_DuelProcess is not a harmless read: calling it while the core is
+	# waiting for a response can consume the core's default response (notably
+	# an implicit pass on an optional chain). Only poll from READY, after attach
+	# or after choose() has submitted the previous response.
+	if state != STATE_READY:
 		return ui_state()
 
 	var result: Dictionary = _session.poll(_duel)
@@ -137,6 +142,11 @@ func poll() -> Dictionary:
 			prompt_seen = true
 			continue
 		var message_type := int(event.get("type", -1))
+		if message_type == MSG_RETRY:
+			_reset_prompt()
+			state = STATE_ERROR
+			message = "The engine rejected the submitted response and is waiting for a replacement. The controller cannot safely reconstruct that prompt; the duel is paused."
+			return ui_state()
 		if VERIFIED_EXTRA_PROMPT_TYPES.has(message_type):
 			var decoded := _decode_extra_prompt(message_type, event.get("body", PackedByteArray()))
 			if decoded.is_empty():
