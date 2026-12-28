@@ -71,6 +71,39 @@ jobs:
           ls -l libocgbridge.dll
           file libocgbridge.dll
 
+      - name: Build Windows import libraries
+        run: |
+          set -euo pipefail
+          command -v gendef || ls /usr/bin/*gendef* || true
+
+          make_implib() (
+            dll_dir="$1"; dll_name="$2"; base="${dll_name%.dll}"
+            cd "$dll_dir"
+            echo "=== $dll_dir/$dll_name ==="
+            x86_64-w64-mingw32-objdump -p "$dll_name" | sed -n '/Export Address Table/,/^$/p' | head -8
+            if [ -f "lib${base}.dll.a" ]; then
+              echo "import library already present"
+              return 0
+            fi
+            if command -v gendef >/dev/null 2>&1; then
+              gendef "$dll_name"
+            else
+              { echo "LIBRARY ${dll_name}"; echo "EXPORTS"; \
+                x86_64-w64-mingw32-nm -g --defined-only "$dll_name" | awk '{print $3}'; } > "${base}.def"
+            fi
+            if [ ! -s "${base}.def" ] || [ "$(wc -l < "${base}.def")" -le 2 ]; then
+              echo "no exported symbols in $dll_name: the import library would be empty."
+              echo "The DLL must be linked with -Wl,--export-all-symbols or declare dllexport."
+              return 1
+            fi
+            x86_64-w64-mingw32-dlltool -d "${base}.def" -D "$dll_name" -l "lib${base}.dll.a"
+            ls -l "lib${base}.dll.a"
+          )
+
+          ROOT="$PWD"
+          make_implib "$ROOT/core/bin/x64/release" ocgcore.dll
+          make_implib "$ROOT/native/ocg_bridge" libocgbridge.dll
+
       - name: Fetch and cross-compile godot-cpp for Windows
         run: |
           set -euo pipefail
