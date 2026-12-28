@@ -93,7 +93,7 @@ jobs:
           python3 tools/verify_card_catalog.py --cdb cards.cdb --cards-bin cards.bin --scripts-dir "$CARDS"
           python3 -m unittest tests.test_verify_card_catalog -v
           echo "=== native fatal card-lookup latch regression ==="
-          OCG_CARDS_BIN="$PWD/cards.bin" OCG_SCRIPTS_DIR="$CARDS" \\
+          OCG_CARDS_BIN="$PWD/cards.bin" OCG_SCRIPTS_DIR="$CARDS" \
             OCG_TEST_FORCE_CARD_LOOKUP_FAILURE=1 native/ocg_bridge/test_bridge 11
           cp cards.bin native/ocg_gdextension/project/cards.bin
           rm -f native/ocg_gdextension/project/scripts
