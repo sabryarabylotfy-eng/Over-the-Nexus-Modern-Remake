@@ -121,7 +121,9 @@ func _on_option_pressed(option_id: String) -> void:
 	if controller == null:
 		return
 	var current_view: Dictionary = controller.ui_state()
-	if not SeatRouter.is_human_prompt(current_view.get("prompt", {"player": current_view.get("player", -1)})):
+	var prompt_value: Variant = current_view.get("prompt", {"player": current_view.get("player", -1)})
+	var prompt: Dictionary = prompt_value if typeof(prompt_value) == TYPE_DICTIONARY else {}
+	if not SeatRouter.is_human_prompt(prompt):
 		return
 	var result: Dictionary = controller.choose(option_id)
 	var rejected_message := ""
