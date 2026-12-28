@@ -196,7 +196,7 @@ func poll() -> Dictionary:
 func ui_state(viewer_seat: Variant = SeatRouter.HUMAN_SEAT) -> Dictionary:
 	var valid_viewer := SeatRouter.is_valid_seat(viewer_seat)
 	var prompt_player := int(_prompt.get("player", -1))
-	var owns_prompt := valid_viewer and SeatRouter.is_valid_seat(prompt_player) and prompt_player == viewer_seat
+	var owns_prompt: bool = valid_viewer and SeatRouter.is_valid_seat(prompt_player) and prompt_player == viewer_seat
 	var safe_prompt: Dictionary = {}
 	var safe_options: Array[Dictionary] = []
 	var safe_flags: Dictionary = {}
