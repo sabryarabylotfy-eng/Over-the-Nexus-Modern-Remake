@@ -26,6 +26,16 @@ class FailingSave:
 		writes += 1
 		return ERR_FILE_CANT_WRITE
 
+## Fails once, then succeeds, so the recovery test can prove a safe retry.
+class RetrySave:
+	extends RefCounted
+	var pending_duel: Dictionary = {}
+	var writes := 0
+
+	func save_game(_slot_name: String = "") -> int:
+		writes += 1
+		return ERR_FILE_CANT_WRITE if writes == 1 else OK
+
 var failures := 0
 var _save: Node = null
 var _quest: Node = null
@@ -90,6 +100,7 @@ func _run() -> void:
 	_test_recovery_refuses_an_unknown_challenge()
 	_test_a_corrupt_marker_is_refused()
 	_test_a_failed_marker_write_is_not_called_durable()
+	_test_a_failed_recovery_write_keeps_marker_retryable()
 
 	_save.delete_save(SLOT)
 	_forget_everything()
@@ -236,3 +247,23 @@ func _test_a_failed_marker_write_is_not_called_durable() -> void:
 	_expect(not bool(accepted.get("durable", true)), "a duel whose marker could not be written is not reported as durable")
 	_expect(failing.writes > 0, "the flow really did try to write the save")
 	_expect(not str(accepted.get("durability_error", "")).is_empty(), "the refusal says why the duel is not durable")
+func _test_a_failed_recovery_write_keeps_marker_retryable() -> void:
+	var retry_save := RetrySave.new()
+	var marker := {
+		"challenge_id": "crash_town_garage_01",
+		"quest_id": "quest_crash_town_garage",
+		"return_spawn": "spawn_crash_town_garage_door",
+	}
+	retry_save.pending_duel = marker.duplicate(true)
+	var flow = Flow.new()
+	flow.bind_save(retry_save, SLOT)
+
+	var first: Dictionary = flow.recover_pending_duel()
+	_expect(not bool(first.get("ok", true)), "a failed recovery save is reported as not recovered")
+	_expect(retry_save.pending_duel == marker, "a failed recovery save restores the original marker in memory")
+	_expect(retry_save.writes == 1, "the first recovery really attempted one save")
+
+	var second: Dictionary = flow.recover_pending_duel()
+	_expect(bool(second.get("ok", false)), "the same pending duel can be recovered on retry")
+	_expect(retry_save.pending_duel.is_empty(), "a successful retry clears the marker")
+	_expect(retry_save.writes == 2, "the retry performs a second save")
