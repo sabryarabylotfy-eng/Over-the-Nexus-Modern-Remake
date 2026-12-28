@@ -240,7 +240,8 @@ is not connected yet, and there is no complete playable duel flow.
   option, unverified prompt types, unknown message types, and the win path, repeated-poll
   safety, sticky unsupported/error states, and explicit `MSG_RETRY` handling.
   137 assertions (verified on the consolidated poll-safety implementation).
-- `tests/duel_controller_ui_smoke.gd` covers the scene: one button per
+- `tests/duel_controller_ui_smoke.gd` covers the scene: malformed/null prompt
+  values fail closed without a script error, one button per
   seat-0 controller option id, sanitized opponent-turn presentation with no
   seat-1 payload/buttons, and no buttons for unsupported, unavailable or empty
   states.
