@@ -148,6 +148,48 @@ func _test_chain_prompt() -> void:
 	_expect(malformed_view.state == Controller.STATE_ERROR, "a truncated chain prompt is an explicit error")
 	_expect(malformed_view.options.is_empty(), "a truncated chain prompt offers no options")
 
+func _test_hidden_prompt_redaction() -> void:
+	var controller = Controller.new()
+	var facedown := PackedByteArray()
+	facedown.resize(23)
+	facedown.encode_u32(0, 123456)
+	facedown.encode_u8(4, 1)
+	facedown.encode_u8(5, 4)
+	facedown.encode_u32(6, 2)
+	facedown.encode_u32(10, 0x2)
+	facedown.encode_u64(14, 987654)
+	facedown.encode_u8(22, 0)
+	var chain_prompt := {"player": 0, "kind": "chain", "chains": [facedown]}
+	var safe_chain: Dictionary = controller._viewer_safe_prompt(chain_prompt)
+	var safe_entry: PackedByteArray = safe_chain.chains[0]
+	_expect(safe_entry.decode_u32(0) == 0, "a chain prompt redacts an opponent facedown card code")
+	_expect(safe_entry.decode_u64(14) == 0, "a chain prompt redacts a description that may identify the hidden card")
+
+	var faceup := facedown.duplicate()
+	faceup.encode_u32(10, 0x1)
+	var safe_faceup: Dictionary = controller._viewer_safe_prompt({"player": 0, "kind": "chain", "chains": [faceup]})
+	_expect(safe_faceup.chains[0].decode_u32(0) == 123456, "a face-up opponent chain card remains identifiable")
+
+	var overlay := facedown.duplicate()
+	overlay.encode_u8(5, 0x84)
+	overlay.encode_u32(10, 0x2)
+	var safe_overlay: Dictionary = controller._viewer_safe_prompt({"player": 0, "kind": "chain", "chains": [overlay]})
+	_expect(safe_overlay.chains[0].decode_u32(0) == 123456, "overlay material index is never mistaken for a facedown position")
+
+	var effect_prompt := {
+		"player": 0,
+		"kind": "effectyn",
+		"code": 654321,
+		"entry": {"controller": 1, "location": 4, "sequence": 0, "position": 0x8},
+		"description": 456789,
+	}
+	var safe_effect: Dictionary = controller._viewer_safe_prompt(effect_prompt)
+	_expect(not safe_effect.has("code") and not safe_effect.has("description"), "effect prompts redact hidden opponent card identity and description")
+
+	controller._options.append({"id": "chain:activate:0", "entry": {"code": 123456, "controller": 1, "location": 4, "sequence": 0, "description": 987654}})
+	var safe_options: Array[Dictionary] = controller._viewer_safe_options(0)
+	_expect(not safe_options[0].entry.has("code") and not safe_options[0].entry.has("description"), "viewer option projections redact opponent identity when position is unavailable")
+
 func _test_yesno_prompt() -> void:
 	var duel := FakeDuel.new()
 	duel.batches.append(_frame(13, _yesno_body()))
@@ -349,6 +391,7 @@ func _run() -> void:
 	_test_idle_prompt()
 	_test_battle_prompt()
 	_test_chain_prompt()
+	_test_hidden_prompt_redaction()
 	_test_effectyn_prompt()
 	_test_yesno_prompt()
 	_test_option_prompt()
