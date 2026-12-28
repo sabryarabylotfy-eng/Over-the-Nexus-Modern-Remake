@@ -60,9 +60,17 @@ func _init() -> void:
 	var submissions := 0
 	var stopped_at := ""
 	var ended := false
+	var retries := 0
+	var prompt_kinds := {}
 
 	for step in range(400):
 		var view: Dictionary = controller.poll()
+		for event in view.get("events", []):
+			if str(event.get("kind", "")) == "prompt":
+				var kind_name := str(event.get("prompt", {}).get("kind", "?"))
+				prompt_kinds[kind_name] = int(prompt_kinds.get(kind_name, 0)) + 1
+			elif int(event.get("type", -1)) == 1:
+				retries += 1
 		match str(view.get("state", "")):
 			Controller.STATE_AWAITING_CHOICE:
 				verified_prompts += 1
@@ -95,7 +103,9 @@ func _init() -> void:
 	if controller.state == Controller.STATE_UNSUPPORTED:
 		_expect(not stopped_at.is_empty(), "stopping at an unverified prompt is reported with its type")
 		print("STOPPED AT UNVERIFIED PROMPT: ", stopped_at)
-	print("verified prompts=%d submissions=%d ended=%s" % [verified_prompts, submissions, str(ended)])
+	_expect(retries == 0, "the engine never rejected a controller response (no retries)")
+	print("verified prompts=%d submissions=%d retries=%d ended=%s" % [verified_prompts, submissions, retries, str(ended)])
+	print("prompt kinds handled: ", prompt_kinds)
 
 	if failures == 0:
 		print("DUEL CONTROLLER EXTENSION TESTS PASSED")
