@@ -298,6 +298,9 @@ func _test_multi_card_selection() -> void:
 
 	var first: Dictionary = controller.choose("select_card:0")
 	_expect(first.ok and bool(first.get("toggled", false)) and not bool(first.get("submitted", true)), "choosing a card toggles it without submitting")
+	var opponent_view: Dictionary = controller.ui_state(1)
+	_expect(opponent_view.selection.is_empty(), "the non-owning seat cannot read the pending card selection")
+	_expect(opponent_view.options.is_empty() and not bool(opponent_view.get("awaiting_player_input", false)), "the non-owning seat receives no candidate options or input authority")
 	_expect(duel.responses.is_empty(), "a toggle submits nothing to the engine")
 	_expect(not controller.option_ids().has("select_card:submit"), "one card is still below a minimum of two")
 
