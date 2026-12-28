@@ -290,12 +290,12 @@ int main(int argc, char **argv) {
            the cards. Fail on the first subsequent callback, whether it occurs
            during NewCard, start, or process. */
         lookup_state.force_failure = 1;
-        ocg_duel_test_force_lookup_failure(d, deck[0]);
+        int injected = ocg_duel_test_force_lookup_failure(d, deck[0]);
         ocg_duel_start(d);
         uint32_t failed_len = 0;
         const uint8_t *failed_buf = ocg_duel_process(d, &failed_len);
         const char *fatal = ocg_duel_last_error(d);
-        int ok = failed_buf == NULL && failed_len == 0 &&
+        int ok = injected && failed_buf == NULL && failed_len == 0 &&
                  strstr(fatal, "fatal card lookup failure") != NULL;
         uint32_t query_len = 0;
         const uint8_t *query = ocg_duel_query_location(d, 0, 0, LOCATION_DECK, 1, &query_len);
