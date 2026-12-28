@@ -33,15 +33,15 @@ These are the types that actually appeared in the three real duels CI plays
 | 1 | MSG_RETRY | PUBLIC | no payload beyond the type |
 | 2 | MSG_HINT | **ADDRESSED** | `u8 hint_type, u8 player, u64 value`; HINT_CARD and HINT_CODE carry a card code in `value`, so the frame goes only to the seat named in `player` and is dropped from the other seat's view |
 | 5 | MSG_WIN | PUBLIC | player and reason |
-| 10 | MSG_SELECT_BATTLECMD | **REFUSE** | `playerop.cpp:18` writes activatable card codes, which can be hand cards |
-| 11 | MSG_SELECT_IDLECMD | **REFUSE** | `playerop.cpp:72` writes hand summon/set candidate codes |
-| 15 | MSG_SELECT_CARD | **REFUSE** | `playerop.cpp` writes candidate codes; candidate order also leaks deck order |
-| 16 | MSG_SELECT_CHAIN | **REFUSE** | `playerop.cpp:488` writes each chain's card code |
+| 10 | MSG_SELECT_BATTLECMD | **ADDRESSED** | `playerop.cpp:18`; the prompt goes only to the player byte it starts with |
+| 11 | MSG_SELECT_IDLECMD | **ADDRESSED** | `playerop.cpp:72`; delivered only to the seat it asks |
+| 15 | MSG_SELECT_CARD | **ADDRESSED** | candidate codes and their order never reach the opponent because the prompt is delivered only to the seat it asks |
+| 16 | MSG_SELECT_CHAIN | **ADDRESSED** | `playerop.cpp:488` writes each chain's code; the prompt goes only to the seat that may chain |
 | 18 | MSG_SELECT_PLACE | PUBLIC | zones and counts only |
-| 19 | MSG_SELECT_POSITION | **REFUSE** | carries the card code |
-| 20 | MSG_SELECT_TRIBUTE | **REFUSE** | `playerop.cpp` writes tribute candidate codes |
-| 26 | MSG_SELECT_UNSELECT_CARD | **REFUSE** | `playerop.cpp:411` writes candidate codes |
-| 31 | MSG_CONFIRM_CARDS | **REFUSE** | the confirmed codes themselves |
+| 19 | MSG_SELECT_POSITION | **ADDRESSED** | carries the card code, but only to the seat that is choosing its position |
+| 20 | MSG_SELECT_TRIBUTE | **ADDRESSED** | tribute candidates are the asking seat's own cards |
+| 26 | MSG_SELECT_UNSELECT_CARD | **ADDRESSED** | `playerop.cpp:411`; delivered only to the seat it asks |
+| 31 | MSG_CONFIRM_CARDS | **ADDRESSED** | the codes go only to the seat the rules let confirm them |
 | 32 | MSG_SHUFFLE_DECK | PUBLIC | no codes |
 | 33 | MSG_SHUFFLE_HAND | PUBLIC | counts only |
 | 40 | MSG_NEW_TURN | PUBLIC | no codes |
@@ -67,7 +67,7 @@ These are the types that actually appeared in the three real duels CI plays
 | 114 | MSG_DAMAGE_STEP_END | PUBLIC | no codes |
 | 160 | MSG_CARD_HINT | **REFUSE** | location + `u64 value`; payload not verified |
 
-Result on today's stream: 21 types public, 2 redacted, 1 addressed, 12 refused.
+Result on today's stream: 21 types public, 2 redacted, 21 addressed, 4 refused.
 
 ## Everything else
 
@@ -89,14 +89,22 @@ Done:
 - A classification table whose every entry points at a writer.
 
 Not done, and the reason the raw surface is still reachable:
-- 12 observed types are refused. Measured on seed 22 against the real core, the
-  strict view now accepts 764 of 1,593 batches and refuses 829. The refusals, by
-  type, in the order they matter: 16 SELECT_CHAIN 305, 11 SELECT_IDLECMD 261,
-  26 SELECT_UNSELECT_CARD 200, 15 SELECT_CARD 24, 10 SELECT_BATTLECMD 12,
-  160 CARD_HINT 12, 20 SELECT_TRIBUTE 3, and one or two each of 19, 31, 53, 54,
-  62. The select prompts are 805 of the 829, so they are the whole next step; until
-  they are redacted `ocg_duel_view_batch` cannot drive a game, which is why
-  `process()`, `respond()` and `query_location(viewer, ...)` are still exported.
+- 4 observed types are refused: POS_CHANGE, SET, SPSUMMONING and CARD_HINT.
+  Measured against the real core and card data after the prompt rule landed:
+  seed 11 accepts 848 batches and refuses 10, seed 22 accepts 1,575 and refuses
+  18, seed 33 accepts 653 and refuses 13. Every refusal is one of those four
+  types. Redacting them is what lets the strict view drive a game, and until it
+  can, `process()`, `respond()` and `query_location(viewer, ...)` stay exported.
+
+## Why prompts are addressed rather than redacted
+
+Every prompt type starts with the player byte of the seat that must answer it,
+and the candidate lists inside are that seat's own cards. The opponent is not
+entitled to know a prompt exists, let alone what is in it, so the frame is
+delivered to the asked seat and omitted from the other seat's view. That also
+answers Claude's candidate-order finding: an order that never reaches the
+opponent cannot leak deck order to them. A prompt whose player byte is neither 0
+nor 1 is malformed rather than guessed at.
 - Seat tokens and prompt-bound answers (the host-bound authority half of slice
   3) are not written yet.
 - Candidate-order shuffling for the select prompts (Claude's finding 1) belongs

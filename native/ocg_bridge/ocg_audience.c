@@ -131,17 +131,31 @@ int ocg_audience_classify(uint8_t type) {
                  carry a card code in value (HINT_CARD, HINT_CODE, and one
                  HINT_SELECTMSG site), so the hint is delivered to the seat it
                  names and dropped for the other one. */
-        return OCG_AUD_HINT;
+    /* Prompts. Each one starts with the player byte of the seat that must
+     * answer it, and the candidate lists inside are that seat's own cards. */
+    case 10:  /* MSG_SELECT_BATTLECMD */
+    case 11:  /* MSG_SELECT_IDLECMD */
+    case 12:  /* MSG_SELECT_EFFECTYN */
+    case 13:  /* MSG_SELECT_YESNO */
+    case 14:  /* MSG_SELECT_OPTION */
+    case 15:  /* MSG_SELECT_CARD */
+    case 16:  /* MSG_SELECT_CHAIN */
+    case 19:  /* MSG_SELECT_POSITION */
+    case 20:  /* MSG_SELECT_TRIBUTE */
+    case 21:  /* MSG_SORT_CHAIN */
+    case 22:  /* MSG_SELECT_COUNTER */
+    case 23:  /* MSG_SELECT_SUM */
+    case 24:  /* MSG_SELECT_DISFIELD */
+    case 25:  /* MSG_SORT_CARD */
+    case 26:  /* MSG_SELECT_UNSELECT_CARD */
+    case 31:  /* MSG_CONFIRM_CARDS */
+    case 140: /* MSG_ANNOUNCE_RACE */
+    case 141: /* MSG_ANNOUNCE_ATTRIB */
+    case 142: /* MSG_ANNOUNCE_CARD */
+    case 143: /* MSG_ANNOUNCE_NUMBER */
+        return OCG_AUD_ADDRESSED;
 
     /* --- refused: identity-bearing, redaction not implemented yet --------- */
-    case 10:  /* MSG_SELECT_BATTLECMD: codes of activatable cards, can be hand */
-    case 11:  /* MSG_SELECT_IDLECMD: codes of hand summon/set candidates */
-    case 15:  /* MSG_SELECT_CARD: candidate codes and their order */
-    case 16:  /* MSG_SELECT_CHAIN: playerop.cpp:488 writes each chain's code */
-    case 19:  /* MSG_SELECT_POSITION: carries the card code */
-    case 20:  /* MSG_SELECT_TRIBUTE: tribute candidate codes */
-    case 26:  /* MSG_SELECT_UNSELECT_CARD: candidate codes */
-    case 31:  /* MSG_CONFIRM_CARDS: the confirmed codes themselves */
     case 53:  /* MSG_POS_CHANGE: carries the code; a face-down change must not */
     case 54:  /* MSG_SET: a set card's identity is not public */
     case 62:  /* MSG_SPSUMMONING: a face-down special summon must not reveal */
@@ -176,15 +190,17 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
             return OCG_AUDIENCE_REFUSED;
         }
 
-        if (cls == OCG_AUD_HINT) {
-            /* u8 hint_type, u8 player, u64 value. */
-            if (frame_len < 11u) return OCG_AUDIENCE_MALFORMED;
-            /* frame: u32 len, u8 type, u8 hint_type, u8 player, u64 value */
-            const uint8_t addressed = in[read + 6u];
+        if (cls == OCG_AUD_ADDRESSED) {
+            /* MSG_HINT carries hint_type before the player byte; every prompt
+             * starts with the player byte. */
+            const uint32_t player_at = (type == 2u) ? 6u : 5u;
+            if (frame_len < player_at - 3u) return OCG_AUDIENCE_MALFORMED;
+            const uint8_t addressed = in[read + player_at];
             if (addressed > 1u) return OCG_AUDIENCE_MALFORMED;
+            const uint32_t keep_from = read;
             read += 4u + frame_len;
-            if (addressed != (uint8_t)seat) continue; /* not this seat's hint */
-            memcpy(out + write, in + read - 4u - frame_len, 4u + frame_len);
+            if (addressed != (uint8_t)seat) continue; /* not this seat's frame */
+            memcpy(out + write, in + keep_from, 4u + frame_len);
             write += 4u + frame_len;
             continue;
         }
