@@ -211,8 +211,9 @@ AI and is not optional UI polish.
   option enumeration from real frame layouts for all nine verified families,
   refusal of unoffered ids and out-of-range indexes, one submission per prompt,
   empty batches, malformed and truncated prompts, a forced chain with no pass
-  option, unverified prompt types, unknown message types, and the win path. 124
-  assertions.
+  option, unverified prompt types, unknown message types, and the win path, repeated-poll
+  safety, sticky unsupported/error states, and explicit `MSG_RETRY` handling.
+  137 assertions (verified on the consolidated poll-safety implementation).
 - `tests/duel_controller_ui_smoke.gd` covers the scene: one button per
   controller option id, and no buttons for unsupported, unavailable or empty
   states.
