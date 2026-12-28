@@ -306,7 +306,7 @@ func _test_select_card_prompt() -> void:
 	var ids: Array = controller.option_ids()
 	_expect(ids.size() == 4, "three cards plus cancel are offered")
 	_expect(ids.has("select_card:2") and ids.has("select_card:cancel"), "card options carry the index and the cancel")
-	_expect(int(view.options[1].entry.code) == 46986415, "the card entry keeps the engine's card code")
+	_expect(not view.options[1].entry.has("code"), "select-card candidate codes are redacted from viewer state")
 	var chosen: Dictionary = controller.choose("select_card:2")
 	_expect(chosen.ok and duel.responses.size() == 1, "an offered card submits once")
 	_expect(duel.responses[0].size() == 12, "a single card response is type, count and index")
@@ -327,6 +327,7 @@ func _test_select_card_prompt() -> void:
 	strict_controller.attach(strict_duel)
 	strict_controller.poll()
 	_expect(not strict_controller.option_ids().has("select_card:cancel"), "a non-cancelable selection offers no cancel")
+	_expect(not strict_controller.ui_state().options[0].entry.has("code"), "hidden candidate card codes are not exposed in select-card UI state")
 
 	var multi_duel := FakeDuel.new()
 	multi_duel.batches.append(_frame(15, _select_card_body(3, false, 2, 3)))
@@ -380,6 +381,7 @@ func _test_idle_prompt() -> void:
 	_expect(view.state == Controller.STATE_AWAITING_CHOICE, "a verified idle prompt becomes awaiting_choice")
 	_expect(view.prompt_kind == "idle", "the prompt kind is reported as idle")
 	_expect(view.player == 0, "the prompt player id is reported")
+	_expect(view.events.is_empty(), "raw OCG events are never exposed through the viewer state")
 	_expect(bool(view.engine_actions_available), "an idle prompt with entries offers engine actions")
 
 	var ids: Array = controller.option_ids()
