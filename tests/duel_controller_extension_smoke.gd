@@ -63,7 +63,11 @@ func _init() -> void:
 	var retries := 0
 	var prompt_kinds := {}
 
-	for step in range(400):
+	# Each answered prompt costs two iterations: the poll that renders it and the
+	# poll that follows the submission. A real duel therefore needs well over
+	# twice its prompt count in headroom. CI exhausted a 400-iteration budget
+	# after 292 prompts and stopped mid-prompt.
+	for step in range(4000):
 		var view: Dictionary = controller.poll()
 		for event in view.get("events", []):
 			if str(event.get("kind", "")) == "prompt":
@@ -99,7 +103,10 @@ func _init() -> void:
 
 	_expect(verified_prompts >= 1, "at least one verified prompt was rendered from the real engine")
 	_expect(submissions >= 1, "at least one controller-encoded response reached the real engine")
-	_expect(controller.state == Controller.STATE_UNSUPPORTED or controller.state == Controller.STATE_ENDED or controller.state == Controller.STATE_READY, "the run ends in a reported state, not a guess")
+	var terminal: bool = controller.state == Controller.STATE_UNSUPPORTED or controller.state == Controller.STATE_ENDED or controller.state == Controller.STATE_READY
+	if not terminal:
+		print("STEP BUDGET EXHAUSTED after %d prompts and %d submissions; controller state: %s" % [verified_prompts, submissions, str(controller.state)])
+	_expect(terminal, "the run ends in a reported state, not a guess")
 	if controller.state == Controller.STATE_UNSUPPORTED:
 		_expect(not stopped_at.is_empty(), "stopping at an unverified prompt is reported with its type")
 		print("STOPPED AT UNVERIFIED PROMPT: ", stopped_at)
