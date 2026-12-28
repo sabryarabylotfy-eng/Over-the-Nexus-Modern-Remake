@@ -208,9 +208,13 @@ void OCGDuel::_bind_methods() {
     ClassDB::bind_method(D_METHOD("open", "seed", "scripts_dir", "cards_bin"), &OCGDuel::open);
     ClassDB::bind_method(D_METHOD("add_deck", "team", "deck"), &OCGDuel::add_deck);
     ClassDB::bind_method(D_METHOD("start"), &OCGDuel::start);
+#ifdef OCGDUEL_EXPOSE_RAW_GDSCRIPT_API
+    // Test harness only. Production builds must keep raw shared message/query
+    // buffers and unrestricted responses inside the native boundary.
     ClassDB::bind_method(D_METHOD("process"), &OCGDuel::process);
     ClassDB::bind_method(D_METHOD("respond", "data"), &OCGDuel::respond);
     ClassDB::bind_method(D_METHOD("query_location", "viewer", "target", "location", "flags"), &OCGDuel::query_location);
+#endif
     ClassDB::bind_method(D_METHOD("script_misses"), &OCGDuel::script_misses);
     ClassDB::bind_method(D_METHOD("missing_cards"), &OCGDuel::missing_cards);
     ClassDB::bind_method(D_METHOD("last_error"), &OCGDuel::last_error);
