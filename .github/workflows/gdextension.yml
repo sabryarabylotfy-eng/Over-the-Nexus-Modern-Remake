@@ -189,6 +189,8 @@ jobs:
           cd ../..
           test -s "$EXT"
           "$GODOT" --headless --path "$PROJECT" --verbose --script test_public_api.gd
+          # The public validation suite uses only the six production-safe methods.
+          "$GODOT" --headless --path "$PROJECT" --verbose --script test_validation.gd
 
       - name: Diagnose extension import crash
         if: failure()
