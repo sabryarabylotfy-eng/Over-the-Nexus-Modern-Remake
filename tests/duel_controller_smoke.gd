@@ -190,6 +190,21 @@ func _test_hidden_prompt_redaction() -> void:
 	var safe_options: Array[Dictionary] = controller._viewer_safe_options(0)
 	_expect(not safe_options[0].entry.has("code") and not safe_options[0].entry.has("description"), "viewer option projections redact opponent identity when position is unavailable")
 
+	var missing_owner: Dictionary = controller._viewer_safe_prompt({
+		"player": 0, "kind": "effectyn", "code": 999, "description": 888,
+	})
+	_expect(not missing_owner.has("code") and not missing_owner.has("description"), "effect prompt without ownership metadata fails closed")
+
+	var idle_raw: Dictionary = controller._viewer_safe_prompt({
+		"player": 0, "kind": "idle", "lists": [[facedown]], "chains": [facedown],
+	})
+	_expect(not idle_raw.has("lists") and not idle_raw.has("chains"), "idle viewer prompt omits raw packed card identity payloads")
+
+	var battle_raw: Dictionary = controller._viewer_safe_prompt({
+		"player": 0, "kind": "battle", "chains": [facedown], "attacks": [facedown],
+	})
+	_expect(not battle_raw.has("chains") and not battle_raw.has("attacks"), "battle viewer prompt omits raw packed card identity payloads")
+
 func _test_yesno_prompt() -> void:
 	var duel := FakeDuel.new()
 	duel.batches.append(_frame(13, _yesno_body()))
