@@ -429,7 +429,7 @@ func _test_battle_prompt() -> void:
 	var controller = Controller.new()
 	controller.attach(duel)
 	var view: Dictionary = controller.poll()
-	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "battle", "a verified battle prompt becomes awaiting_choice")
+	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "opponent_turn", "a seat 1 battle prompt is hidden behind an opponent-turn marker")
 	_expect(view.player == 1, "the battle prompt keeps the engine's player id")
 
 	var ids: Array = controller.option_ids(1)
@@ -444,8 +444,8 @@ func _test_battle_prompt() -> void:
 	_expect(ids.size() == 2, "the battle prompt offers the attack and the allowed Main Phase 2 to its owner")
 	_expect(ids.has("battle:attack:0") and ids.has("battle:to_main2:0"), "battle option ids name the action and index")
 	_expect(not ids.has("battle:to_end:0"), "battle end phase is not offered when its flag is clear")
-	_expect(int(view.options[0].entry.code) == 89631139, "the attack entry keeps the engine's card code")
-	_expect(int(view.options[0].entry.direct_attackable) == 1, "the attack entry keeps the direct-attackable byte")
+	_expect(int(owner_view.options[0].entry.code) == 89631139, "the owning seat's attack entry keeps the engine's offered card code")
+	_expect(int(owner_view.options[0].entry.direct_attackable) == 1, "the owning seat's attack entry keeps the direct-attackable byte")
 
 	var human_attack: Dictionary = controller.choose("battle:attack:0")
 	_expect(not human_attack.ok and duel.responses.is_empty(), "seat 0 cannot submit a response to seat 1 prompt")
