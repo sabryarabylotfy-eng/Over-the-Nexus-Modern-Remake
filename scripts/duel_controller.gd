@@ -80,6 +80,7 @@ const POSITION_NAMES := {
 
 var state := STATE_UNAVAILABLE
 var message := ""
+var _message_owner_seat := -1
 
 var _session = Session.new()
 var _duel: Object = null
@@ -91,6 +92,7 @@ var _events: Array = []
 func attach(duel: Object) -> bool:
 	_duel = null
 	_reset_prompt()
+	_message_owner_seat = -1
 	_events.clear()
 	_session.reset()
 	if duel == null or not duel.has_method("process") or not duel.has_method("respond"):
@@ -105,6 +107,7 @@ func attach(duel: Object) -> bool:
 func detach() -> void:
 	_duel = null
 	_reset_prompt()
+	_message_owner_seat = -1
 	_events.clear()
 	state = STATE_UNAVAILABLE
 	message = "No duel is attached."
@@ -204,14 +207,14 @@ func ui_state(viewer_seat: Variant = SeatRouter.HUMAN_SEAT) -> Dictionary:
 		safe_prompt = _viewer_safe_prompt(_prompt)
 		safe_options = _options.duplicate(true)
 		safe_flags = _flags()
-	elif SeatRouter.is_valid_seat(prompt_player):
+	elif valid_viewer and SeatRouter.is_valid_seat(prompt_player):
 		# Reveal only that the other seat is acting; never expose its prompt
 		# payload, candidates, response data, or flags to this viewer.
 		safe_prompt = {"player": prompt_player, "kind": "opponent_turn"}
 	return {
 		"state": state,
-		"message": message if valid_viewer else "Invalid viewer seat; no duel data is available.",
-		"player": prompt_player if SeatRouter.is_valid_seat(prompt_player) else -1,
+		"message": _viewer_message(viewer_seat, valid_viewer),
+		"player": prompt_player if valid_viewer and SeatRouter.is_valid_seat(prompt_player) else -1,
 		"prompt_kind": str(safe_prompt.get("kind", "")),
 		"options": safe_options,
 		"flags": safe_flags,
@@ -222,6 +225,13 @@ func ui_state(viewer_seat: Variant = SeatRouter.HUMAN_SEAT) -> Dictionary:
 		"events": [],
 		"prompt": safe_prompt,
 	}
+
+func _viewer_message(viewer_seat: Variant, valid_viewer: bool) -> String:
+	if not valid_viewer:
+		return "Invalid viewer seat; no duel data is available."
+	if state == STATE_ENDED or _message_owner_seat == -1 or _message_owner_seat == viewer_seat:
+		return message
+	return "The other seat has an active or most recent engine prompt."
 
 func _viewer_safe_prompt(prompt: Dictionary) -> Dictionary:
 	var safe_prompt := prompt.duplicate(true)
@@ -281,6 +291,7 @@ func choose_for_seat(seat: Variant, option_id: String) -> Dictionary:
 		return _choice_failure("The OCG duel extension is no longer available.")
 
 	_duel.call("respond", encoded.get("response", PackedByteArray()))
+	_message_owner_seat = int(seat)
 	var submitted: Dictionary = option.duplicate(true)
 	_reset_prompt()
 	state = STATE_READY
@@ -295,10 +306,12 @@ func choose_for_seat(seat: Variant, option_id: String) -> Dictionary:
 func reset() -> void:
 	_session.reset()
 	_reset_prompt()
+	_message_owner_seat = -1
 	_events.clear()
 
 func _set_prompt(prompt: Dictionary) -> void:
 	_prompt = prompt.duplicate(true)
+	_message_owner_seat = int(_prompt.get("player", -1))
 	_options.clear()
 	_option_index.clear()
 	if str(_prompt.get("kind", "")) == "idle":
