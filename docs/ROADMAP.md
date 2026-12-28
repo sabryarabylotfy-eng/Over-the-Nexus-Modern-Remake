@@ -6,6 +6,8 @@ A personal, offline, PC-first Godot 4.8 remake inspired by *Yu-Gi-Oh! 5D's: Over
 
 The formal roadmap remains **Phase 1 of 5 — Game Foundation** until the first full Crash Town mission-to-real-duel-to-return-and-save loop is playable.
 
+**World build-out is not a phase any more.** By the owner's decision of 28 December 2026 it runs as a parallel track from now on, described below Phase 1.
+
 ## Phase 1 — Game Foundation
 
 - [x] Godot 4.8 project foundation, third-person controller/camera, Crash Town greybox, garage landmark, and world boundaries.
@@ -16,6 +18,18 @@ The formal roadmap remains **Phase 1 of 5 — Game Foundation** until the first 
 - [ ] Complete the Crash Town mission-to-duel-to-return-and-save loop with the native engine driving actual player actions.
 - [ ] Refine Crash Town lighting, materials, landmarks, atmosphere, and navigation after graphical QA.
 - [ ] Approve and implement the 5D's-inspired character/environment art direction with original or properly licensed assets.
+
+## Parallel track — World build-out
+
+**Owner decision, 28 December 2026: the world is built in parallel with the engine from now on, not after it.** The reason is the project's own: a remake's value is the world, and a roadmap that puts every area in Phase 4 puts the thing the player came for last. This is a product decision, not an engineering preference.
+
+This track runs alongside whichever formal phase is current. It does not change the phase gates below, and it does not move the duel-engine work out of the way.
+
+- Deliverable every week: one piece of the world that can be **walked in the game**, not a screenshot and not a greybox nobody can enter.
+- Every piece states its area, its size in the world, what a player can do in it, and which existing systems it touches (quest trigger, dialogue, duel entry, save).
+- The Crash Town mission-to-duel trigger and return point are part of this track, because they are the seam between the world and the engine.
+- World assets live on a working branch until they are reviewed; game-derived reference material never enters `main` and never enters a release.
+- Order: the playable spine of Crash Town first (ground, buildings, landmarks, one NPC, one duel entry), then visual passes, then new areas.
 
 ## Phase 2 — Native Duel Engine and Player-Facing Duel UI
 
@@ -45,9 +59,10 @@ The formal roadmap remains **Phase 1 of 5 — Game Foundation** until the first 
 - [ ] Add local card images only from user-provided or properly licensed assets; no ripped art in Git or releases.
 - [ ] Add collection, rewards, shops, and progression after the first real duel loop is stable.
 
-## Phase 4 — Full Story and World Build-out
+## Phase 4 — Full Story and Expansion
 
-- [ ] Rebuild original areas and connect them through validated area-unlock edges.
+Area and world construction now runs on the parallel track above, so this phase is the story and the content that fills the world rather than the world itself.
+
 - [ ] Implement the original story path and its required characters/events first.
 - [ ] Add explicitly classified expanded-canon material that does not contradict the original.
 - [ ] Add optional side quests, challenges, encounters, and rewards that never block the main story.
