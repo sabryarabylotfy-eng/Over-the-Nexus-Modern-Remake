@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Build a Windows proof that opens a real duel, for a person's own PC.
+# Build the Windows real-duel proof for the owner's own PC.
 #
-# Unlike build_windows_proof.sh this one ships the card database and the Lua
-# card scripts, because a duel cannot start without them, and it reports how
-# many messages the engine returned from the first process() call plus the
-# first message types it saw.
+# Deliberately partial card scripts: only the scripts the two test decks need,
+# plus the support files the engine loads regardless. Nothing here is published
+# publicly; the package is delivered to the owner's own storage.
 set -u
 
 GODOT_VERSION="${GODOT_VERSION:-4.8-stable}"
 P=duelproofsrc
+OUT=proof-duel
 
-rm -rf "$P" proof-duel OCGDuelDuelProof-windows.zip
-mkdir -p "$P/bin"
+rm -rf "$P" "$OUT" OCGDuelDuelProof-windows.zip
+mkdir -p "$P/bin" "$P/scripts"
 
 cp native/ocg_gdextension/project/bin/libocgduel.dll "$P/bin/" || true
 cp native/ocg_bridge/libocgbridge.dll "$P/bin/" || true
@@ -19,7 +19,7 @@ cp core/bin/x64/release/ocgcore.dll "$P/bin/" || true
 if [ -f "$P/bin/ocgcore.dll" ]; then
   x86_64-w64-mingw32-strip --strip-unneeded "$P/bin/ocgcore.dll" || true
 fi
-echo "=== libraries to ship ==="
+echo "=== libraries ==="
 find "$P/bin" -maxdepth 1 -type f -printf "%f %s\n" | sort
 
 cat > "$P/ocgduel.gdextension" <<'GDEXT'
@@ -45,8 +45,8 @@ config/features=PackedStringArray("4.8", "GL Compatibility")
 
 [display]
 
-window/size/viewport_width=960
-window/size/viewport_height=480
+window/size/viewport_width=1000
+window/size/viewport_height=560
 
 [rendering]
 
@@ -57,57 +57,113 @@ PROJ
 cat > "$P/main.gd" <<'MAIN'
 extends Control
 
+const Stream = preload("res://ocg_message_stream.gd")
+const Decoder = preload("res://ocg_prompt_decoder.gd")
+const Session = preload("res://ocg_duel_session.gd")
+
 const DECK := [46986414,46986414,46986414,46986414,46986414, 55144522,55144522,55144522, 83764718,83764718, 26202165,26202165,26202165, 54652250,54652250, 89631139,89631139,89631139,89631139,89631139, 46986414,46986414,46986414,46986414,46986414, 55144522,55144522, 26202165,26202165,26202165, 54652250,54652250,54652250, 89631139,89631139,89631139, 46986414,46986414,46986414, 55144522,55144522,55144522]
+
+var failures := 0
+
+func _say(lines: Array[String], line: String) -> void:
+	lines.append(line)
+	print(line)
+
+func _check(lines: Array[String], ok: bool, line: String) -> void:
+	_say(lines, ("PASS  " if ok else "FAIL  ") + line)
+	if not ok:
+		failures += 1
 
 func _report(lines: Array[String]) -> void:
 	$Label.text = "\n".join(lines)
-	print("\n".join(lines))
+	print("----")
+	print("EXIT=" + str(1 if failures > 0 else 0))
+	print("Godot " + str(Engine.get_version_info().get("string", "?")))
 
 func _ready() -> void:
 	var lines: Array[String] = []
 	var base := OS.get_executable_path().get_base_dir()
+	var cards := base + "/cards.bin"
+	var scripts := base + "/scripts"
+
+	_say(lines, "Godot: " + str(Engine.get_version_info().get("string", "?")))
+	_say(lines, "cards.bin: " + cards + "  ->  " + ("FOUND" if FileAccess.file_exists(cards) else "NOT FOUND"))
+	_say(lines, "scripts:   " + scripts + "  ->  " + ("FOUND" if DirAccess.dir_exists_absolute(scripts) else "NOT FOUND"))
+
 	var registered := ClassDB.class_exists("OCGDuel")
-	lines.append("OCGDuel registered: " + ("YES" if registered else "NO"))
+	_say(lines, "OCGDuel registered: " + ("YES" if registered else "NO"))
 	if not registered:
-		lines.append("")
-		lines.append("The engine did not register, so the DLLs beside this exe did not load.")
-		lines.append("That is the answer to the question, not a crash.")
+		_check(lines, false, "the extension registered")
 		_report(lines)
 		return
 	var duel = ClassDB.instantiate("OCGDuel")
-	lines.append("OCGDuel instantiated: " + ("YES" if duel != null else "NO"))
+	_check(lines, duel != null, "OCGDuel instantiated")
 	if duel == null:
 		_report(lines)
 		return
-	var opened := bool(duel.call("open", 11, base + "/scripts", base + "/cards.bin"))
-	lines.append("engine opened a duel: " + ("YES" if opened else "NO"))
+
+	var opened := bool(duel.call("open", 11, scripts, cards))
+	_check(lines, opened, "engine opened a duel" + ("" if opened else " (" + str(duel.call("last_error")) + ")"))
 	if not opened:
-		lines.append("last error: " + str(duel.call("last_error")))
 		_report(lines)
 		return
+
 	var deck := PackedInt32Array(DECK)
-	lines.append("deck accepted for seat 0: " + str(bool(duel.call("add_deck", 0, deck))))
-	lines.append("deck accepted for seat 1: " + str(bool(duel.call("add_deck", 1, deck))))
+	var seat0 := bool(duel.call("add_deck", 0, deck))
+	var seat1 := bool(duel.call("add_deck", 1, deck))
+	_check(lines, seat0 and seat1, "both decks accepted (" + str(deck.size()) + " cards each)")
+	if not (seat0 and seat1):
+		_report(lines)
+		return
+
 	duel.call("start")
 	var batch: PackedByteArray = duel.call("process")
-	lines.append("first process() returned " + str(batch.size()) + " bytes")
-	var messages := 0
-	var offset := 0
-	var kinds: Array[String] = []
-	while offset + 4 <= batch.size():
-		var length := batch.decode_u32(offset)
-		offset += 4
-		if length == 0 or offset + length > batch.size():
+	_say(lines, "first process() returned " + str(batch.size()) + " bytes")
+
+	var session = Session.new()
+	var ingested: Dictionary = session.ingest_batch(batch)
+	_check(lines, bool(ingested.get("ok", false)), "the first batch was framed and parsed")
+	if not bool(ingested.get("ok", false)):
+		_say(lines, "parse error: " + str(ingested.get("error", "")))
+		_report(lines)
+		return
+
+	var prompt: Dictionary = {}
+	for event in ingested.get("events", []):
+		if str(event.get("kind", "")) == "prompt":
+			prompt = event.get("prompt", {})
 			break
-		messages += 1
-		if kinds.size() < 6:
-			kinds.append(str(batch[offset]))
-		offset += length
-	lines.append("messages in the first batch: " + str(messages))
-	lines.append("first message types: " + ", ".join(kinds))
-	lines.append("script misses: " + str(duel.call("script_misses")))
-	lines.append("")
-	lines.append("PASS means a real duel started on this machine." if messages > 0 else "FAIL means the engine did not start a duel on this machine.")
+	_check(lines, not prompt.is_empty(), "a real engine prompt was decoded")
+	if prompt.is_empty():
+		_report(lines)
+		return
+
+	_say(lines, "prompt kind: " + str(prompt.get("kind", "?")) + "  player: " + str(prompt.get("player", "?")))
+	var response: Dictionary = {}
+	if str(prompt.get("kind", "")) == "idle":
+		for action in [3, 2, 1, 0]:
+			response = session.encode_idle_choice(prompt, action, 0)
+			if bool(response.get("ok", false)):
+				break
+	else:
+		for action in [0, 1, 2]:
+			response = session.encode_battle_choice(prompt, action, 0)
+			if bool(response.get("ok", false)):
+				break
+	_check(lines, bool(response.get("ok", false)), "a valid response was encoded" + ("" if bool(response.get("ok", false)) else " (" + str(response.get("error", "")) + ")"))
+	if not bool(response.get("ok", false)):
+		_report(lines)
+		return
+
+	duel.call("respond", response.get("data", PackedByteArray()))
+	var next_batch: PackedByteArray = duel.call("process")
+	_check(lines, next_batch.size() > 0, "the engine answered the response with " + str(next_batch.size()) + " more bytes")
+	_say(lines, "script misses: " + str(duel.call("script_misses")))
+	_say(lines, "")
+	if failures == 0:
+		_say(lines, "RESULT: a real duel started, a real prompt was decoded and answered on this machine.")
+	else:
+		_say(lines, "RESULT: " + str(failures) + " check(s) failed. Send this screen back as it is.")
 	_report(lines)
 MAIN
 
@@ -125,12 +181,16 @@ script = ExtResource("1")
 
 [node name="Label" type="Label" parent="."]
 layout_mode = 1
-offset_left = 24.0
-offset_top = 24.0
-offset_right = 936.0
-offset_bottom = 456.0
-theme_override_font_sizes/font_size = 20
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 980.0
+offset_bottom = 540.0
+theme_override_font_sizes/font_size = 17
 TSCN
+
+cp scripts/ocg_message_stream.gd "$P/"
+cp scripts/ocg_prompt_decoder.gd "$P/"
+cp scripts/ocg_duel_session.gd "$P/"
 
 cat > "$P/export_presets.cfg" <<'PRESET'
 [preset.0]
@@ -159,22 +219,31 @@ application/product_name="OCG Duel Proof"
 application/file_description="OCG duel start proof"
 PRESET
 
-echo "=== card data ==="
-mkdir -p "$P/scripts"
+echo "=== card data, deliberately partial ==="
+SRC_SCRIPTS=""
+if [ -d ocg/scripts ]; then SRC_SCRIPTS="ocg/scripts"; fi
+if [ -z "$SRC_SCRIPTS" ] && [ -d "$RUNNER_TEMP/cardscripts" ]; then SRC_SCRIPTS="$RUNNER_TEMP/cardscripts"; fi
 if [ -f ocg/cards.bin ]; then cp ocg/cards.bin "$P/cards.bin"; fi
-if [ -d ocg/scripts ]; then cp -r ocg/scripts/. "$P/scripts/" 2>/dev/null || true; fi
-if [ ! -f "$P/cards.bin" ] && [ -d "$RUNNER_TEMP/cardscripts" ]; then
-  cp -r "$RUNNER_TEMP/cardscripts/." "$P/scripts/" 2>/dev/null || true
+
+if [ -n "$SRC_SCRIPTS" ]; then
+  for support in constant.lua utility.lua cards_specific_functions.lua archetype_setcode_constants.lua card_counter_constants.lua deprecated_functions.lua chain.lua; do
+    [ -f "$SRC_SCRIPTS/$support" ] && cp "$SRC_SCRIPTS/$support" "$P/scripts/"
+  done
+  for id in 46986414 55144522 83764718 26202165 54652250 89631139; do
+    for candidate in "$SRC_SCRIPTS/official/c$id.lua" "$SRC_SCRIPTS/c$id.lua" "$SRC_SCRIPTS/pre-errata/c$id.lua"; do
+      if [ -f "$candidate" ]; then cp "$candidate" "$P/scripts/"; break; fi
+    done
+  done
 fi
 echo "cards.bin bytes: $(stat -c%s "$P/cards.bin" 2>/dev/null || echo missing)"
 echo "script files: $(find "$P/scripts" -type f | wc -l)"
+find "$P/scripts" -type f -printf "%f\n" | sort
 
 echo "=== export templates ==="
 TPL_DIR="$HOME/.local/share/godot/export_templates/4.8.stable"
 mkdir -p "$TPL_DIR"
 if [ ! -f "$TPL_DIR/windows_release_x86_64.exe" ]; then
-  curl -sSL --fail --retry 3 -o templates.tpz \
-    "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+  curl -sSL --fail --retry 3 -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
   echo "templates download exit=$?"
   rm -rf /tmp/tpl && mkdir -p /tmp/tpl
   unzip -q -o templates.tpz -d /tmp/tpl
@@ -184,55 +253,57 @@ fi
 echo "=== godot editor ==="
 LINUX_GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
 if [ ! -x "$LINUX_GODOT" ]; then
-  curl -sSL --fail -o godot-linux.zip \
-    "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+  curl -sSL --fail -o godot-linux.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
   unzip -q -o godot-linux.zip
   chmod +x "$LINUX_GODOT"
 fi
 
 echo "=== export ==="
-mkdir -p proof-duel
-timeout 300 "$LINUX_GODOT" --headless --path "$P" --export-release "Windows Desktop" "$PWD/proof-duel/OCGDuelDuelProof.exe" > /tmp/export_duel.log 2>&1
+mkdir -p "$OUT"
+timeout 300 "$LINUX_GODOT" --headless --path "$P" --export-release "Windows Desktop" "$PWD/$OUT/OCGDuelDuelProof.exe" > /tmp/export_duel.log 2>&1
 echo "export exit=$?"
-tail -12 /tmp/export_duel.log
-ls -l proof-duel
+tail -10 /tmp/export_duel.log
 
 echo "=== assemble ==="
-cp "$P/bin/libocgduel.dll" proof-duel/ 2>/dev/null || true
-cp "$P/bin/libocgbridge.dll" proof-duel/ 2>/dev/null || true
-cp "$P/bin/ocgcore.dll" proof-duel/ 2>/dev/null || true
-cp "$P/ocgduel.gdextension" proof-duel/ 2>/dev/null || true
-cp "$P/cards.bin" proof-duel/ 2>/dev/null || true
-cp -r "$P/scripts" proof-duel/ 2>/dev/null || true
+cp "$P/bin/libocgduel.dll" "$OUT/" 2>/dev/null || true
+cp "$P/bin/libocgbridge.dll" "$OUT/" 2>/dev/null || true
+cp "$P/bin/ocgcore.dll" "$OUT/" 2>/dev/null || true
+cp "$P/ocgduel.gdextension" "$OUT/" 2>/dev/null || true
+cp "$P/cards.bin" "$OUT/" 2>/dev/null || true
+cp -r "$P/scripts" "$OUT/" 2>/dev/null || true
 
-cat > proof-duel/READ-ME-FIRST.txt <<'README'
+cat > "$OUT/READ-ME-FIRST.txt" <<'README'
 OCG duel proof
 ==============
 
-Double-click OCGDuelDuelProof.exe. This one opens a real duel, not just the
+Double-click OCGDuelDuelProof.exe. This one starts a real duel, not just the
 engine.
 
-WHAT YOU SHOULD SEE IF IT WORKS
+Every line begins with PASS or FAIL. Read the RESULT line at the bottom.
 
-  OCGDuel registered: YES
-  OCGDuel instantiated: YES
-  engine opened a duel: YES
-  deck accepted for seat 0: True
-  deck accepted for seat 1: True
-  first process() returned <a number> bytes
-  messages in the first batch: <a number, more than zero>
-  first message types: <a few numbers>
-  script misses: <a number>
-  PASS means a real duel started on this machine.
+IF IT WORKED, the screen ends with:
 
-WHAT YOU SHOULD SEE IF IT DOES NOT WORK
+  PASS  both decks accepted (40 cards each)
+  PASS  a real engine prompt was decoded
+  prompt kind: idle  player: 0
+  PASS  a valid response was encoded
+  PASS  the engine answered the response with <a number> more bytes
+  RESULT: a real duel started, a real prompt was decoded and answered on this machine.
 
-  OCGDuel registered: NO
-  or
-  engine opened a duel: NO, with a last error line under it.
+IF IT DID NOT WORK, the first FAIL line says which step failed, and the last
+line says how many checks failed. That is the answer to the question, not a
+fault on your machine.
 
-Either of those is the answer to the question, not a fault on your machine.
-Please send me the text on the screen either way.
+Also check the two data lines near the top. Each shows the full path and then
+FOUND or NOT FOUND:
+
+  cards.bin: C:/.../cards.bin  ->  FOUND
+  scripts:   C:/.../scripts    ->  FOUND
+
+WHAT TO SEND BACK
+
+A photo of the window, or the whole text copied out. Either is fine. The PASS
+and FAIL lines are what matter.
 
 WHAT IS IN THIS FOLDER
 
@@ -240,19 +311,22 @@ WHAT IS IN THIS FOLDER
   libocgduel.dll         the Godot extension
   libocgbridge.dll       the bridge between the extension and the engine
   ocgcore.dll            the duel engine (stripped)
-  cards.bin              the card database it needs
-  scripts/               the Lua card scripts it needs
+  cards.bin              the card database
+  scripts/               a deliberately small set of Lua card scripts
   ocgduel.gdextension    tells Godot which library to load
   READ-ME-FIRST.txt      this file
 
-Keep all of these together. The scripts folder must stay next to the exe this
-time, it is not optional. Windows will warn about an unknown publisher; that is
-expected for an unsigned build.
+The scripts folder is NOT the full card pool. It holds only the scripts these
+two decks need plus the support files the engine always loads, so a missing
+script for some other card is expected and is not a fault.
+
+Keep every file in the same folder. Windows will warn about an unknown
+publisher; that is expected for an unsigned build.
 README
 
 echo "=== sizes ==="
-find proof-duel -maxdepth 1 -type f -printf "%f %s\n" | sort
-echo "scripts bytes: $(du -sb proof-duel/scripts 2>/dev/null | cut -f1)"
-echo "proof total bytes: $(du -sb proof-duel | cut -f1)"
-( cd proof-duel && zip -q -r ../OCGDuelDuelProof-windows.zip . )
+find "$OUT" -maxdepth 1 -type f -printf "%f %s\n" | sort
+echo "scripts bytes: $(du -sb "$OUT/scripts" 2>/dev/null | cut -f1)"
+echo "proof total bytes: $(du -sb "$OUT" | cut -f1)"
+( cd "$OUT" && zip -q -r ../OCGDuelDuelProof-windows.zip . )
 echo "zip bytes: $(stat -c%s OCGDuelDuelProof-windows.zip)"
