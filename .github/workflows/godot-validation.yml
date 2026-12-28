@@ -184,6 +184,23 @@ jobs:
             exit 1
           fi
 
+      - name: Mission loop save tests
+        shell: bash
+        run: |
+          set -o pipefail
+          # The loop across a save and a reload: a duel that was accepted is
+          # still pending afterwards, a finished one is not, the quest state
+          # survives both, and an old save without the marker still loads.
+          godot --headless --path . --script res://tests/mission_loop_save_smoke.gd 2>&1 | tee godot-mission-loop-save-test.log
+          if grep -E '(ERROR|WARNING):' godot-mission-loop-save-test.log; then
+            echo "Godot reported errors or warnings during mission loop save tests."
+            exit 1
+          fi
+          if ! grep -F "MISSION LOOP SAVE TESTS PASSED" godot-mission-loop-save-test.log; then
+            echo "Mission loop save tests did not reach their success marker."
+            exit 1
+          fi
+
       - name: Mission duel flow tests
         shell: bash
         run: |

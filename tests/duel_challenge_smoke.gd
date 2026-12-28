@@ -39,6 +39,7 @@ func _record() -> Dictionary:
 		"player_deck": "Starter Deck",
 		"seed": 11,
 		"quest_id": "quest_crash_town_garage",
+		"return_spawn": "spawn_crash_town_garage_door",
 		"on_win": {"complete_quest": "quest_crash_town_garage"},
 		"on_loss": {"keep_quest_open": true},
 	}

@@ -19,6 +19,7 @@ const REQUIRED_FIELDS := [
 	"player_deck",
 	"seed",
 	"quest_id",
+	"return_spawn",
 ]
 
 ## Both decks are validated against the same card source. The source only has
@@ -71,6 +72,7 @@ static func resolve(record: Variant, decks: Object, cards: Object) -> Dictionary
 			"challenge_id": challenge_id,
 			"opponent_id": str(typed["opponent_id"]),
 			"quest_id": str(typed["quest_id"]),
+			"return_spawn": str(typed["return_spawn"]),
 			"seed": int(typed["seed"]),
 			"opponent_deck_name": str(typed["opponent_deck"]),
 			"player_deck_name": str(typed["player_deck"]),

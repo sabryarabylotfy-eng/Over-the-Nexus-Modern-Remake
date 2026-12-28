@@ -1,9 +1,13 @@
 extends Node
 ## Local, offline save storage for durable story progression.
 ##
-## Only completed quest IDs are persisted in this first slice. Active dialogue,
-## active objectives, player position, and other scene state remain transient so
-## Restart Demo keeps its established "reload this scene, retain progress" rule.
+## Only durable progress is persisted: completed quest IDs, and the marker for a
+## duel that was accepted but not finished. Active dialogue, active objectives,
+## player position, and other scene state remain transient so Restart Demo keeps
+## its established "reload this scene, retain progress" rule. A pending duel is
+## not scene state: it is a promise to the player that a duel they started is
+## still theirs, and on load it resolves to the return spawn the challenge
+## record names rather than to any stored coordinate.
 
 signal save_written(slot_name: String)
 signal save_deleted(slot_name: String)
@@ -15,6 +19,9 @@ const LEGACY_QUEST_ID_ALIASES := {"find_the_garage": "quest.find_the_garage"}
 const SLOT_PATTERN := "^[A-Za-z0-9_-]{1,32}$"
 
 var last_error: String = ""
+## The challenge a duel was accepted for but has not finished, or {} when no
+## duel is pending. Written on accept, cleared on finish.
+var pending_duel: Dictionary = {}
 ## Integration tests can disable automatic checkpoints without disabling
 ## explicit save_game() calls to isolated test slots.
 var automatic_saves_enabled: bool = true
@@ -44,6 +51,7 @@ func save_game(slot_name: String = DEFAULT_SLOT) -> Error:
 	config.set_value("meta", "schema_version", SAVE_SCHEMA_VERSION)
 	config.set_value("meta", "saved_at_unix", int(Time.get_unix_time_from_system()))
 	config.set_value("progress", "completed_quest_ids", QuestManager.completed_quest_ids.duplicate())
+	config.set_value("mission", "pending_duel", pending_duel.duplicate(true))
 
 	var save_error := config.save(_slot_path(slot_name))
 	if save_error != OK:
@@ -78,6 +86,18 @@ func load_game(slot_name: String = DEFAULT_SLOT) -> Error:
 		var quest_id := String(LEGACY_QUEST_ID_ALIASES.get(stored_quest_id, stored_quest_id))
 		if not quest_id.is_empty() and not restored_ids.has(quest_id):
 			restored_ids.append(quest_id)
+
+	var stored_duel: Variant = config.get_value("mission", "pending_duel", {})
+	if typeof(stored_duel) != TYPE_DICTIONARY:
+		return _set_error(ERR_FILE_CORRUPT, "The pending duel marker is not a dictionary.")
+	var restored_duel: Dictionary = {}
+	for key in ["challenge_id", "quest_id", "return_spawn"]:
+		var value: Variant = stored_duel.get(key, "")
+		if typeof(value) != TYPE_STRING:
+			return _set_error(ERR_FILE_CORRUPT, "A pending duel field is not text.")
+		if not str(value).is_empty():
+			restored_duel[key] = str(value)
+	pending_duel = restored_duel
 
 	# Restore only durable progress. Scene-local state is intentionally untouched.
 	QuestManager.completed_quest_ids.clear()

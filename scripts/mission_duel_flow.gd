@@ -123,6 +123,17 @@ func leave() -> Dictionary:
 func outcome() -> String:
 	return _outcome
 
+## The marker the save keeps while a duel is unfinished: the challenge, its
+## quest, and the spawn the player returns to. Empty when nothing is pending.
+func pending_marker() -> Dictionary:
+	if state != STATE_DUEL_PENDING:
+		return {}
+	return {
+		"challenge_id": str(_challenge.get("challenge_id", "")),
+		"quest_id": str(_challenge.get("quest_id", "")),
+		"return_spawn": str(_challenge.get("return_spawn", "")),
+	}
+
 func _hooks_for(result: String) -> Dictionary:
 	var key := "on_win" if result == Seam.OUTCOME_WIN else "on_loss"
 	var hooks: Variant = _challenge.get(key, {})
