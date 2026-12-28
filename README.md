@@ -39,12 +39,15 @@ The project is still a prototype. The headless integration tests validate the pa
 
 ## Windows demo build
 
-The GitHub Actions workflow validates the project and then exports a Windows x86_64 executable. After the build job succeeds:
+The GitHub Actions workflow validates the project and then exports a Windows x86_64 executable with an external data pack. After the build job succeeds:
 
 1. Open the repository's **Actions** tab.
 2. Open the latest successful **Godot validation** run.
 3. Download the `over-the-nexus-windows-demo` artifact.
-4. Extract it and run `OverTheNexusDemo.exe`.
+4. Extract the **entire** artifact.
+5. Keep `OverTheNexusDemo.pck` in the same folder as `OverTheNexusDemo.exe`, then run the executable.
+
+Do not copy or distribute the EXE by itself: the external PCK contains the game resources required at startup.
 
 The Windows artifact is a test build, not a final release. It is produced only after the validation job succeeds.
 
