@@ -25,14 +25,16 @@ const STATE_ERROR := "error"
 const MSG_WIN := 5
 
 ## Prompt types this layer renders. Verified against playerop.cpp in the pinned
-## core revision.
+## core revision. 10 and 11 arrive decoded through OCGDuelSession; the rest are
+## decoded here from the session's raw message events.
 const VERIFIED_PROMPT_TYPES := [10, 11]
+const VERIFIED_EXTRA_PROMPT_TYPES := [13, 14, 16, 19]
 
 ## Message types the pinned core waits on a response for. Any of these that is
 ## not in VERIFIED_PROMPT_TYPES becomes STATE_UNSUPPORTED, and no response is
 ## submitted for it.
 const UNVERIFIED_PROMPT_TYPES := [
-	8, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26,
+	8, 12, 15, 18, 20, 21, 22, 23, 24, 25, 26,
 	132, 140, 141, 142, 143,
 ]
 
@@ -60,6 +62,18 @@ const IDLE_LIST_NAMES := ["summon", "special_summon", "reposition", "set_monster
 const IDLE_LIST_WIDTHS := [10, 10, 7, 10, 10]
 const CHAIN_WIDTH := 19
 const ATTACK_WIDTH := 8
+## MSG_SELECT_CHAIN writes each entry as code + loc_info + description +
+## client mode, and loc_info serializes as controller, location, sequence and
+## position (4 + 10 + 8 + 1). This is wider than the 19-byte idle/battle chain
+## entry and is not interchangeable with it.
+const SELECT_CHAIN_WIDTH := 23
+
+const POSITION_NAMES := {
+	0x1: "faceup_attack",
+	0x2: "facedown_attack",
+	0x4: "faceup_defense",
+	0x8: "facedown_defense",
+}
 
 var state := STATE_UNAVAILABLE
 var message := ""
@@ -120,6 +134,16 @@ func poll() -> Dictionary:
 			prompt_seen = true
 			continue
 		var message_type := int(event.get("type", -1))
+		if VERIFIED_EXTRA_PROMPT_TYPES.has(message_type):
+			var decoded := _decode_extra_prompt(message_type, event.get("body", PackedByteArray()))
+			if decoded.is_empty():
+				_reset_prompt()
+				state = STATE_ERROR
+				message = "Prompt type %d is verified but this message is malformed. Nothing was submitted." % message_type
+				return ui_state()
+			_set_prompt(decoded)
+			prompt_seen = true
+			continue
 		if message_type == MSG_WIN:
 			_reset_prompt()
 			state = STATE_ENDED
@@ -177,10 +201,13 @@ func choose(option_id: String) -> Dictionary:
 		return _choice_failure("That option is not offered by the current prompt.")
 	var option: Dictionary = _option_index[option_id]
 	var encoded: Dictionary
-	if str(_prompt.get("kind", "")) == "idle":
+	var prompt_kind := str(_prompt.get("kind", ""))
+	if prompt_kind == "idle":
 		encoded = _session.encode_idle_choice(_prompt, int(option["action_type"]), int(option["index"]))
-	else:
+	elif prompt_kind == "battle":
 		encoded = _session.encode_battle_choice(_prompt, int(option["action_type"]), int(option["index"]))
+	else:
+		encoded = _encode_int32_response(int(option.get("response_value", 0)))
 	if not bool(encoded.get("ok", false)):
 		return _choice_failure(str(encoded.get("error", "the session rejected the choice")))
 	if _duel == null or not _duel.has_method("respond"):
@@ -224,7 +251,7 @@ func _set_prompt(prompt: Dictionary) -> void:
 			_add_option("to_end", 7, 0, PackedByteArray(), 0)
 		if bool(_prompt.get("can_shuffle", false)):
 			_add_option("shuffle", 8, 0, PackedByteArray(), 0)
-	else:
+	elif str(_prompt.get("kind", "")) == "battle":
 		var battle_chains: Array = _prompt.get("chains", [])
 		for chain_index in range(battle_chains.size()):
 			_add_option("activate", 0, chain_index, battle_chains[chain_index], CHAIN_WIDTH)
@@ -235,7 +262,36 @@ func _set_prompt(prompt: Dictionary) -> void:
 			_add_option("to_main2", 2, 0, PackedByteArray(), 0)
 		if bool(_prompt.get("to_end", false)):
 			_add_option("to_end", 3, 0, PackedByteArray(), 0)
+	elif str(_prompt.get("kind", "")) == "chain":
+		var chain_entries: Array = _prompt.get("chains", [])
+		for chain_index in range(chain_entries.size()):
+			_add_raw_option("activate", chain_index, chain_entries[chain_index], ":%d" % chain_index)
+		if not bool(_prompt.get("forced", false)):
+			_add_raw_option("pass", -1, PackedByteArray())
+	elif str(_prompt.get("kind", "")) == "yesno":
+		_add_raw_option("yes", 1, PackedByteArray())
+		_add_raw_option("no", 0, PackedByteArray())
+	elif str(_prompt.get("kind", "")) == "option":
+		var option_entries: Array = _prompt.get("options", [])
+		for option_index in range(option_entries.size()):
+			_add_raw_option("select", option_index, PackedByteArray(), ":%d" % option_index)
+	elif str(_prompt.get("kind", "")) == "position":
+		var offered: Array = _prompt.get("positions", [])
+		for position_value in offered:
+			_add_raw_option(str(POSITION_NAMES.get(int(position_value), "position_%d" % int(position_value))), int(position_value), PackedByteArray())
 	message = "A verified %s prompt is awaiting a choice from player %d." % [str(_prompt.get("kind", "")), int(_prompt.get("player", -1))]
+
+func _add_raw_option(kind_name: String, response_value: int, entry: Variant, id_suffix: String = "") -> void:
+	var option := {
+		"id": "%s:%s%s" % [str(_prompt.get("kind", "")), kind_name, id_suffix],
+		"kind": kind_name,
+		"action_type": -1,
+		"index": response_value,
+		"response_value": response_value,
+		"entry": _decode_entry(entry, SELECT_CHAIN_WIDTH),
+	}
+	_options.append(option)
+	_option_index[str(option["id"])] = option
 
 func _add_option(kind_name: String, action_type: int, index: int, entry: Variant, width: int) -> void:
 	var option := {
@@ -262,6 +318,11 @@ func _decode_entry(entry: Variant, width: int) -> Dictionary:
 	if width == ATTACK_WIDTH and bytes.size() >= 8:
 		decoded["sequence"] = int(bytes[6])
 		decoded["direct_attackable"] = int(bytes[7])
+	elif width == SELECT_CHAIN_WIDTH and bytes.size() >= 23:
+		decoded["sequence"] = bytes.decode_u32(6)
+		decoded["position"] = bytes.decode_u32(10)
+		decoded["description"] = bytes.decode_u64(14)
+		decoded["client_mode"] = int(bytes[22])
 	elif width == CHAIN_WIDTH and bytes.size() >= 19:
 		decoded["sequence"] = bytes.decode_u32(6)
 		decoded["description"] = bytes.decode_u64(10)
@@ -272,6 +333,91 @@ func _decode_entry(entry: Variant, width: int) -> Dictionary:
 		decoded["sequence"] = int(bytes[6])
 	return decoded
 
+func _decode_extra_prompt(message_type: int, body: PackedByteArray) -> Dictionary:
+	match message_type:
+		16:
+			return _decode_select_chain(body)
+		13:
+			return _decode_select_yesno(body)
+		14:
+			return _decode_select_option(body)
+		19:
+			return _decode_select_position(body)
+	return {}
+
+func _decode_select_chain(body: PackedByteArray) -> Dictionary:
+	# playerid, spe_count, forced, hint_timing for both players, count, then
+	# count entries. Verified against playerop.cpp field::process(SelectChain).
+	if body.size() < 15 or int(body[0]) > 1:
+		return {}
+	var count := body.decode_u32(11)
+	if count > 4096:
+		return {}
+	if 15 + count * SELECT_CHAIN_WIDTH != body.size():
+		return {}
+	var entries: Array[PackedByteArray] = []
+	for index in range(count):
+		var start := 15 + index * SELECT_CHAIN_WIDTH
+		entries.append(body.slice(start, start + SELECT_CHAIN_WIDTH))
+	return {
+		"player": int(body[0]),
+		"kind": "chain",
+		"spe_count": int(body[1]),
+		"forced": int(body[2]) != 0,
+		"chains": entries,
+	}
+
+func _decode_select_yesno(body: PackedByteArray) -> Dictionary:
+	# playerid, then the description the engine wants shown.
+	if body.size() != 9 or int(body[0]) > 1:
+		return {}
+	return {
+		"player": int(body[0]),
+		"kind": "yesno",
+		"description": body.decode_u64(1),
+	}
+
+func _decode_select_option(body: PackedByteArray) -> Dictionary:
+	# playerid, one-byte count, then that many 64-bit option descriptions.
+	if body.size() < 2 or int(body[0]) > 1:
+		return {}
+	var count := int(body[1])
+	if count == 0 or 2 + count * 8 != body.size():
+		return {}
+	var entries: Array[PackedByteArray] = []
+	for index in range(count):
+		var start := 2 + index * 8
+		entries.append(body.slice(start, start + 8))
+	return {
+		"player": int(body[0]),
+		"kind": "option",
+		"options": entries,
+	}
+
+func _decode_select_position(body: PackedByteArray) -> Dictionary:
+	# playerid, card code, then the position bit mask.
+	if body.size() != 6 or int(body[0]) > 1:
+		return {}
+	var positions := int(body[5]) & 0x0f
+	if positions == 0:
+		return {}
+	var offered: Array[int] = []
+	for bit in [0x1, 0x2, 0x4, 0x8]:
+		if positions & bit:
+			offered.append(bit)
+	return {
+		"player": int(body[0]),
+		"kind": "position",
+		"code": body.decode_u32(1),
+		"positions": offered,
+	}
+
+func _encode_int32_response(value: int) -> Dictionary:
+	var response := PackedByteArray()
+	response.resize(4)
+	response.encode_s32(0, value)
+	return {"ok": true, "response": response, "packed_value": value, "error": ""}
+
 func _flags() -> Dictionary:
 	if _prompt.is_empty():
 		return {}
@@ -280,6 +426,11 @@ func _flags() -> Dictionary:
 			"to_battle": bool(_prompt.get("to_battle", false)),
 			"to_end": bool(_prompt.get("to_end", false)),
 			"can_shuffle": bool(_prompt.get("can_shuffle", false)),
+		}
+	if str(_prompt.get("kind", "")) == "chain":
+		return {
+			"forced": bool(_prompt.get("forced", false)),
+			"spe_count": int(_prompt.get("spe_count", 0)),
 		}
 	return {
 		"to_main2": bool(_prompt.get("to_main2", false)),

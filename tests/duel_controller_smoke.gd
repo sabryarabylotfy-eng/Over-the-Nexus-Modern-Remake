@@ -66,10 +66,153 @@ func _battle_body() -> PackedByteArray:
 	body.append_array(PackedByteArray([1, 0]))
 	return body
 
+
+func _chain_body(chain_count: int, forced: bool) -> PackedByteArray:
+	var body := PackedByteArray([0, 0, 1 if forced else 0])
+	body.append_array(PackedByteArray([0, 0, 0, 0]))
+	body.append_array(PackedByteArray([0, 0, 0, 0]))
+	var count := PackedByteArray()
+	count.resize(4)
+	count.encode_u32(0, chain_count)
+	body.append_array(count)
+	for i in range(chain_count):
+		var entry := PackedByteArray()
+		entry.resize(23)
+		entry.encode_u32(0, 55144522 + i)
+		entry.encode_u8(4, 0)
+		entry.encode_u8(5, 1)
+		entry.encode_u32(6, i)
+		entry.encode_u32(10, 1)
+		entry.encode_u64(14, 1000 + i)
+		entry.encode_u8(22, 0)
+		body.append_array(entry)
+	return body
+
+func _yesno_body() -> PackedByteArray:
+	var body := PackedByteArray([0])
+	var desc := PackedByteArray()
+	desc.resize(8)
+	desc.encode_u64(0, 1234)
+	body.append_array(desc)
+	return body
+
+func _option_body(option_count: int) -> PackedByteArray:
+	var body := PackedByteArray([0, option_count])
+	for i in range(option_count):
+		var entry := PackedByteArray()
+		entry.resize(8)
+		entry.encode_u64(0, 5000 + i)
+		body.append_array(entry)
+	return body
+
+func _position_body(positions: int) -> PackedByteArray:
+	var body := PackedByteArray([0])
+	var code := PackedByteArray()
+	code.resize(4)
+	code.encode_u32(0, 89631139)
+	body.append_array(code)
+	body.append(positions)
+	return body
+
+func _test_chain_prompt() -> void:
+	var duel := FakeDuel.new()
+	duel.batches.append(_frame(16, _chain_body(2, false)))
+	var controller = Controller.new()
+	controller.attach(duel)
+	var view: Dictionary = controller.poll()
+	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "chain", "a verified chain prompt becomes awaiting_choice")
+	var ids: Array = controller.option_ids()
+	_expect(ids.size() == 3, "two chains plus the pass option are offered")
+	_expect(ids.has("chain:activate:0") and ids.has("chain:activate:1") and ids.has("chain:pass"), "chain option ids name the entry and the pass")
+	_expect(int(view.options[0].entry.code) == 55144522, "the chain entry keeps the engine's card code")
+	_expect(int(view.options[0].entry.position) == 1, "the chain entry keeps the loc_info position field")
+	var passed: Dictionary = controller.choose("chain:pass")
+	_expect(passed.ok and duel.responses.size() == 1, "passing on a chain submits one response")
+	_expect(duel.responses[0].decode_s32(0) == -1, "passing encodes -1")
+
+	var forced_duel := FakeDuel.new()
+	forced_duel.batches.append(_frame(16, _chain_body(1, true)))
+	var forced_controller = Controller.new()
+	forced_controller.attach(forced_duel)
+	forced_controller.poll()
+	var forced_ids: Array = forced_controller.option_ids()
+	_expect(forced_ids.size() == 1 and forced_ids.has("chain:activate:0"), "a forced chain offers no pass option")
+	_expect(not forced_controller.choose("chain:pass").ok, "passing on a forced chain is refused")
+	_expect(forced_duel.responses.is_empty(), "a refused pass submits nothing")
+
+	var malformed := FakeDuel.new()
+	malformed.batches.append(_frame(16, _chain_body(2, false).slice(0, 20)))
+	var malformed_controller = Controller.new()
+	malformed_controller.attach(malformed)
+	var malformed_view: Dictionary = malformed_controller.poll()
+	_expect(malformed_view.state == Controller.STATE_ERROR, "a truncated chain prompt is an explicit error")
+	_expect(malformed_view.options.is_empty(), "a truncated chain prompt offers no options")
+
+func _test_yesno_prompt() -> void:
+	var duel := FakeDuel.new()
+	duel.batches.append(_frame(13, _yesno_body()))
+	var controller = Controller.new()
+	controller.attach(duel)
+	var view: Dictionary = controller.poll()
+	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "yesno", "a verified yes/no prompt becomes awaiting_choice")
+	_expect(controller.option_ids().size() == 2, "a yes/no prompt offers exactly yes and no")
+	var yes: Dictionary = controller.choose("yesno:yes")
+	_expect(yes.ok and duel.responses.size() == 1, "answering yes submits once")
+	_expect(duel.responses[0].decode_s32(0) == 1, "yes encodes 1")
+
+	var no_duel := FakeDuel.new()
+	no_duel.batches.append(_frame(13, _yesno_body()))
+	var no_controller = Controller.new()
+	no_controller.attach(no_duel)
+	no_controller.poll()
+	var no: Dictionary = no_controller.choose("yesno:no")
+	_expect(no.ok and no_duel.responses.size() == 1, "answering no submits once")
+	_expect(no_duel.responses[0].decode_s32(0) == 0, "no encodes 0")
+
+func _test_option_prompt() -> void:
+	var duel := FakeDuel.new()
+	duel.batches.append(_frame(14, _option_body(3)))
+	var controller = Controller.new()
+	controller.attach(duel)
+	var view: Dictionary = controller.poll()
+	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "option", "a verified option prompt becomes awaiting_choice")
+	_expect(controller.option_ids().size() == 3, "one option per offered entry")
+	var chosen: Dictionary = controller.choose("option:select:2")
+	_expect(chosen.ok and duel.responses.size() == 1, "choosing an offered option submits once")
+	_expect(duel.responses[0].decode_s32(0) == 2, "the option index is encoded")
+
+	var missing_duel := FakeDuel.new()
+	missing_duel.batches.append(_frame(14, _option_body(2)))
+	var missing_controller = Controller.new()
+	missing_controller.attach(missing_duel)
+	missing_controller.poll()
+	_expect(not missing_controller.choose("option:select:2").ok, "an option index the prompt did not offer is refused")
+	_expect(missing_duel.responses.is_empty(), "a refused option submits nothing")
+
+func _test_position_prompt() -> void:
+	var duel := FakeDuel.new()
+	duel.batches.append(_frame(19, _position_body(0x5)))
+	var controller = Controller.new()
+	controller.attach(duel)
+	var view: Dictionary = controller.poll()
+	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "position", "a verified position prompt becomes awaiting_choice")
+	var ids: Array = controller.option_ids()
+	_expect(ids.size() == 2, "only the two positions the mask offers are shown")
+	_expect(ids.has("position:faceup_attack") and ids.has("position:faceup_defense"), "position option ids name the position")
+	_expect(not ids.has("position:facedown_defense"), "a position outside the mask is not offered")
+	var chosen: Dictionary = controller.choose("position:faceup_defense")
+	_expect(chosen.ok and duel.responses.size() == 1, "an offered position submits once")
+	_expect(duel.responses[0].decode_s32(0) == 4, "the position value is encoded")
+	_expect(not controller.choose("position:faceup_attack").ok, "the position prompt cannot be answered twice")
+
 func _run() -> void:
 	_test_unavailable()
 	_test_idle_prompt()
 	_test_battle_prompt()
+	_test_chain_prompt()
+	_test_yesno_prompt()
+	_test_option_prompt()
+	_test_position_prompt()
 	_test_unsupported_and_unknown()
 	_test_malformed_and_end()
 
@@ -164,14 +307,14 @@ func _test_battle_prompt() -> void:
 
 func _test_unsupported_and_unknown() -> void:
 	var chain_duel := FakeDuel.new()
-	chain_duel.batches.append(_frame(16, PackedByteArray([0, 1, 0, 0, 0, 0])))
+	chain_duel.batches.append(_frame(15, PackedByteArray([0, 1, 0, 0, 0, 0])))
 	var controller = Controller.new()
 	controller.attach(chain_duel)
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_UNSUPPORTED, "an unverified prompt type is reported as unsupported")
 	_expect(view.options.is_empty(), "an unsupported prompt offers no options")
 	_expect(not bool(view.engine_actions_available), "an unsupported prompt claims no engine actions")
-	_expect(view.message.find("16") != -1, "the unsupported message names the prompt type")
+	_expect(view.message.find("15") != -1, "the unsupported message names the prompt type")
 	_expect(not controller.choose("battle:attack:0").ok, "nothing can be submitted while the prompt is unsupported")
 	_expect(chain_duel.responses.is_empty(), "an unsupported prompt submits nothing")
 

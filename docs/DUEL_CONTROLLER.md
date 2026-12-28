@@ -72,6 +72,10 @@ prompt currently on screen:
   `idle:set_monster:0`, `idle:set_spell_trap:0`, `idle:activate:0`
 - `idle:to_battle:0`, `idle:to_end:0`, `idle:shuffle:0`
 - `battle:activate:0`, `battle:attack:0`, `battle:to_main2:0`, `battle:to_end:0`
+- `chain:activate:0`, `chain:pass`
+- `yesno:yes`, `yesno:no`
+- `option:select:0`
+- `position:faceup_attack`, `position:facedown_attack`, `position:faceup_defense`, `position:facedown_defense`
 
 The phase, end-phase, shuffle, Main Phase 2 and attack ids exist only when the
 prompt's own flags and lists offer them. `choose()` rejects any id that is not
@@ -89,14 +93,49 @@ client mode. Nothing is resolved into a card identity or a rules claim.
 ## Unsupported prompts
 
 These message types make the engine wait for a response and have no verified
-layout or encoder in this layer: 8, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23,
-24, 25, 26, 132, 140, 141, 142, 143. Any of them produces `unsupported` with
-the type number in the message, no options, and no submission.
+layout or encoder in this layer: 8, 12, 15, 18, 20, 21, 22, 23, 24, 25, 26,
+132, 140, 141, 142, 143. Any of them produces `unsupported` with the type
+number in the message, no options, and no submission.
 
 Any message type outside both the verified prompts and the known
 non-interactive set from `ocgapi_constants.h` also produces `unsupported`
 rather than being ignored, so an unknown message cannot leave the controller
 looking ready while the engine waits.
+
+
+## Verified prompt families beyond idle and battle
+
+Four more families are decoded here rather than in `OCGPromptDecoder`, which
+stays limited to types 10 and 11. Each arrives as a raw message event from the
+session and is decoded from its body, which excludes the leading type byte.
+
+**`MSG_SELECT_CHAIN` (16), kind `chain`.** Body: player id, `spe_count`,
+`forced`, one `uint32` hint timing per player, a `uint32` entry count, then that
+many entries. Each entry is **23 bytes**: a `uint32` card code, a `loc_info`
+(controller, location, `uint32` sequence, `uint32` position), a `uint64`
+description, and the client-mode byte. This is not the 19-byte chain entry used
+by the idle and battle prompts: `playerop.cpp` writes those field by field,
+while this one writes `get_info_location()`, whose writer emits four fields.
+The response is a `int32` entry index, or `-1` to pass, and `-1` is accepted
+only when the prompt is not forced.
+
+**`MSG_SELECT_YESNO` (13), kind `yesno`.** Body: player id and a `uint64`
+description. Response: `int32` 1 or 0.
+
+**`MSG_SELECT_OPTION` (14), kind `option`.** Body: player id, a one-byte count,
+then that many `uint64` descriptions. Response: `int32` index inside the count.
+
+**`MSG_SELECT_POSITION` (19), kind `position`.** Body: player id, `uint32` card
+code, one position bit mask byte. Response: `int32` with exactly one of
+`0x1`, `0x2`, `0x4`, `0x8`, and only a bit the mask offers.
+
+Every decoder rejects a body whose length does not match the verified layout
+exactly, and a rejected body becomes `error` with no options and no submission
+rather than a partial prompt.
+
+`MSG_SELECT_EFFECTYN` (12) is deliberately still unsupported: it carries a card
+reference as well as a description, and its response path has not been verified
+here yet.
 
 ## Lifecycle rules the caller must follow
 
@@ -111,10 +150,11 @@ looking ready while the engine waits.
 
 - `tests/duel_controller_smoke.gd` covers the unavailable, ready,
   awaiting-choice, unsupported, ended and error paths against a fake duel:
-  option enumeration from real frame layouts, refusal of unoffered ids and
-  out-of-range indexes, one submission per prompt, empty batches, malformed
-  verified prompts, unverified prompt types, unknown message types, and the
-  win path.
+  option enumeration from real frame layouts for all six verified families,
+  refusal of unoffered ids and out-of-range indexes, one submission per prompt,
+  empty batches, malformed and truncated prompts, a forced chain with no pass
+  option, unverified prompt types, unknown message types, and the win path. 91
+  assertions.
 - `tests/duel_controller_ui_smoke.gd` covers the scene: one button per
   controller option id, and no buttons for unsupported, unavailable or empty
   states.
