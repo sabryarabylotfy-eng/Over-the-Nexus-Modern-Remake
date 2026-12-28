@@ -113,6 +113,21 @@ func _run() -> void:
 	_expect(not session.encode_battle_choice(battle_actions, 3).ok, "unoffered battle end phase is rejected")
 	_expect(not session.encode_battle_choice(idle_actions, 1, 0).ok, "idle prompt cannot be used for battle response")
 
+	var forged_idle_string := {"kind": "idle", "to_battle": "false"}
+	var forged_idle_number := {"kind": "idle", "to_battle": 2}
+	var forged_idle_array := {"kind": "idle", "to_battle": [true]}
+	_expect(not session.encode_idle_choice(forged_idle_string, 6).ok, "string truthy idle phase flag is rejected")
+	_expect(not session.encode_idle_choice(forged_idle_number, 6).ok, "numeric truthy idle phase flag is rejected")
+	_expect(not session.encode_idle_choice(forged_idle_array, 6).ok, "array truthy idle phase flag is rejected")
+	var forged_battle_string := {"kind": "battle", "to_main2": "true"}
+	var forged_battle_number := {"kind": "battle", "to_main2": 1}
+	_expect(not session.encode_battle_choice(forged_battle_string, 2).ok, "string truthy battle phase flag is rejected")
+	_expect(not session.encode_battle_choice(forged_battle_number, 2).ok, "numeric truthy battle phase flag is rejected")
+	var literal_true_idle := {"kind": "idle", "to_battle": true}
+	var literal_true_battle := {"kind": "battle", "to_main2": true}
+	_expect(session.encode_idle_choice(literal_true_idle, 6).ok, "literal true idle phase flag remains accepted")
+	_expect(session.encode_battle_choice(literal_true_battle, 2).ok, "literal true battle phase flag remains accepted")
+
 	var invalid: Dictionary = session.poll(RefCounted.new())
 	_expect(not invalid.ok and not invalid.error.is_empty(), "invalid duel object fails explicitly")
 
