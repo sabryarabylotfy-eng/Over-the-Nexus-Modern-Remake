@@ -110,6 +110,19 @@ Do not publish an impression-based overall percentage.
 - QA screenshots/recordings may be attached to the AI Team Room or PR comments only. Never commit them or include them in releases/artifacts.
 - No secrets in issues, PRs, commits, or screenshots.
 
+## Known gap: the exported build has no duel engine
+
+The native `OCGDuel` extension now loads in the main project from the generated
+`addons/ocgduel/` directory (PR #79). The Windows export does **not** include it:
+`godot-validation.yml` exports on a fresh checkout where the extension was never
+built, so no descriptor and no DLL exist at that moment. The exported demo
+therefore has no engine-driven duel.
+
+This is recorded, not fixed. A Windows x86_64 build of the extension is tracked
+separately; the `.gdextension` descriptor gains Windows entries only once a real
+DLL exists to point at, because a descriptor naming a missing library is a hard
+error at startup.
+
 ## Update log
 
 - 2026-12-27: Established five-phase baseline; phase 1 recorded as current.

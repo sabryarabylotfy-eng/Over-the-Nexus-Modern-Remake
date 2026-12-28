@@ -50,6 +50,20 @@ The Windows artifact is a test build, not a final release. It is produced only a
 
 See the [Crash Town Playtest Guide](docs/PLAYTEST_GUIDE.md) for a step-by-step test checklist.
 
+## The duel engine in the exported build
+
+The native duel engine (`OCGDuel`, built from `native/ocg_gdextension`) loads in
+the project from `addons/ocgduel/`, which is generated at build time and is not
+committed. See [addons/ocgduel/README.md](addons/ocgduel/README.md).
+
+**The exported Windows demo ships without the duel engine.** The export job runs
+on a fresh checkout where the extension has never been built, so there is no
+descriptor and no DLL at export time. The demo therefore plays the presentation
+prototype only, not a real engine-driven duel. A Windows build of the extension
+is a separate piece of work; until it exists, treat any exported build as
+engine-free. Nothing is shipped to players, so this is a known gap rather than a
+regression.
+
 ## Duel presentation prototype
 
 A separate card-first duel UI prototype is now available at `scenes/duel/duel_prototype.tscn`. Open that scene in Godot 4.8 and press **F6** to run it. It demonstrates placeholder cards, Life Points, phase navigation, a once-per-turn Normal Summon, and a separate Ace Summon presentation overlay. It is not yet a complete duel rules engine.
