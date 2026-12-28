@@ -127,7 +127,7 @@ func _add_road_edges() -> void:
 	var curbs := Node3D.new()
 	curbs.name = "RoadCurbs"
 	add_child(curbs)
-	var curb_color := Color(0.66, 0.64, 0.58)
+	var curb_color := Color(0.55, 0.52, 0.45)
 	for z in range(-23, 15, 4):
 		_box(curbs, "WestCurb_%d" % z, Vector3(-1.25, 0.10, float(z)), Vector3(0.22, 0.2, 3.8), curb_color)
 		_box(curbs, "EastCurb_%d" % z, Vector3(5.25, 0.10, float(z)), Vector3(0.22, 0.2, 3.8), curb_color)
@@ -177,7 +177,7 @@ func _add_landmarks() -> void:
 	var skyline := Node3D.new()
 	skyline.name = "DistantSkyline"
 	landmarks.add_child(skyline)
-	var silhouette := Color(0.16, 0.17, 0.21)
+	var silhouette := Color(0.30, 0.31, 0.35)
 	var blocks := [
 		Vector3(-26, 5.5, -34), Vector3(-17, 8.0, -38), Vector3(-6, 6.5, -35),
 		Vector3(6, 9.0, -39), Vector3(17, 6.0, -34), Vector3(27, 7.5, -37),
@@ -190,7 +190,7 @@ func _add_landmarks() -> void:
 		_box(skyline, "Block_%d" % i, Vector3(block.x, block.y * 0.5 - 4.0, block.z),
 			Vector3(6.5, block.y + 8.0, 6.5), silhouette)
 		_box(skyline, "BlockBase_%d" % i, Vector3(block.x, 0.06, block.z),
-			Vector3(7.4, 0.12, 7.4), Color(0.30, 0.28, 0.25))
+			Vector3(7.4, 0.12, 7.4), Color(0.26, 0.24, 0.21))
 
 func _add_window_light() -> void:
 	var lights := Node3D.new()
