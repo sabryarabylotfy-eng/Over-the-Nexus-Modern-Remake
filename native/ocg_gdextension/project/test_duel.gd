@@ -29,6 +29,16 @@ func _init() -> void:
         return
     duel.start()
 
+    # The AI adapter feasibility path needs the same raw per-player location
+    # snapshots that an external OCG decision policy consumes.
+    const AI_QUERY_FLAGS := 0x1 | 0x2 | 0x10 | 0x40 | 0x80 | 0x100 | 0x200 | 0x4000 | 0x20000 | 0x80000 | 0x100000
+    var player_deck_query := duel.query_location(0, 1, AI_QUERY_FLAGS)
+    var opponent_deck_query := duel.query_location(1, 1, AI_QUERY_FLAGS)
+    if player_deck_query.is_empty() or opponent_deck_query.is_empty():
+        push_error("OCG_DuelQueryLocation did not return deck snapshots for both players")
+        quit(4)
+        return
+
     var msgs := 0
     var acts := 0
     var summons := 0
