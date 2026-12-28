@@ -188,7 +188,7 @@ PackedByteArray OCGDuel::query_location(int64_t viewer, int64_t target, int64_t 
                                                    (uint32_t)location, (uint32_t)flags, &len);
     if (!data || len == 0) {
         const char *native_error = ocg_duel_last_error(duel);
-        if (native_error && native_error[0] != '\\0') err = String(native_error);
+        if (native_error && native_error[0] != '\0') err = String(native_error);
         return out;
     }
     out.resize((int64_t)len);
