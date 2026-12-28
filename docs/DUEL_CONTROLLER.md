@@ -74,6 +74,7 @@ prompt currently on screen:
 - `battle:activate:0`, `battle:attack:0`, `battle:to_main2:0`, `battle:to_end:0`
 - `chain:activate:0`, `chain:pass`
 - `yesno:yes`, `yesno:no`
+- `effectyn:yes`, `effectyn:no`
 - `option:select:0`
 - `place:0_mzone_1`, `place:0_szone_7`, `place:1_mzone_0` (player, zone kind, sequence)
 - `position:faceup_attack`, `position:facedown_attack`, `position:faceup_defense`, `position:facedown_defense`
@@ -94,7 +95,7 @@ client mode. Nothing is resolved into a card identity or a rules claim.
 ## Unsupported prompts
 
 These message types make the engine wait for a response and have no verified
-layout or encoder in this layer: 8, 12, 15, 20, 21, 22, 23, 24, 25, 26,
+layout or encoder in this layer: 8, 15, 20, 21, 22, 23, 24, 25, 26,
 132, 140, 141, 142, 143. Any of them produces `unsupported` with the type
 number in the message, no options, and no submission.
 
@@ -119,6 +120,10 @@ by the idle and battle prompts: `playerop.cpp` writes those field by field,
 while this one writes `get_info_location()`, whose writer emits four fields.
 The response is a `int32` entry index, or `-1` to pass, and `-1` is accepted
 only when the prompt is not forced.
+
+**`MSG_SELECT_EFFECTYN` (12), kind `effectyn`.** Body: player id, card code,
+the card's `loc_info` and a `uint64` description, 23 bytes in all. The response
+is the same 1 or 0 as a plain yes/no prompt.
 
 **`MSG_SELECT_YESNO` (13), kind `yesno`.** Body: player id and a `uint64`
 description. Response: `int32` 1 or 0.
@@ -145,9 +150,9 @@ Every decoder rejects a body whose length does not match the verified layout
 exactly, and a rejected body becomes `error` with no options and no submission
 rather than a partial prompt.
 
-`MSG_SELECT_EFFECTYN` (12) is deliberately still unsupported: it carries a card
-reference as well as a description, and its response path has not been verified
-here yet.
+`MSG_SELECT_CARD` (15) and the multi-card families are still unsupported: their
+responses are selection lists with their own index and count grammar, and none
+of them has been verified here yet.
 
 ## Lifecycle rules the caller must follow
 
@@ -162,10 +167,10 @@ here yet.
 
 - `tests/duel_controller_smoke.gd` covers the unavailable, ready,
   awaiting-choice, unsupported, ended and error paths against a fake duel:
-  option enumeration from real frame layouts for all seven verified families,
+  option enumeration from real frame layouts for all eight verified families,
   refusal of unoffered ids and out-of-range indexes, one submission per prompt,
   empty batches, malformed and truncated prompts, a forced chain with no pass
-  option, unverified prompt types, unknown message types, and the win path. 105
+  option, unverified prompt types, unknown message types, and the win path. 111
   assertions.
 - `tests/duel_controller_ui_smoke.gd` covers the scene: one button per
   controller option id, and no buttons for unsupported, unavailable or empty

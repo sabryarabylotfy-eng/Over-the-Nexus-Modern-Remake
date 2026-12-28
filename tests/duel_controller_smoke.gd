@@ -243,11 +243,46 @@ func _test_place_prompt() -> void:
 	_expect(not multi_controller.choose("place:0_mzone_0").ok, "nothing can be submitted for a multi-placement prompt")
 	_expect(multi_duel.responses.is_empty(), "a multi-placement prompt submits nothing")
 
+
+func _effectyn_body() -> PackedByteArray:
+	var body := PackedByteArray([0])
+	var code := PackedByteArray()
+	code.resize(4)
+	code.encode_u32(0, 26202165)
+	body.append_array(code)
+	var info := PackedByteArray()
+	info.resize(10)
+	info.encode_u8(0, 0)
+	info.encode_u8(1, 4)
+	info.encode_u32(2, 2)
+	info.encode_u32(6, 1)
+	body.append_array(info)
+	var desc := PackedByteArray()
+	desc.resize(8)
+	desc.encode_u64(0, 777)
+	body.append_array(desc)
+	return body
+
+func _test_effectyn_prompt() -> void:
+	var duel := FakeDuel.new()
+	duel.batches.append(_frame(12, _effectyn_body()))
+	var controller = Controller.new()
+	controller.attach(duel)
+	var view: Dictionary = controller.poll()
+	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "effectyn", "a verified effect yes/no prompt becomes awaiting_choice")
+	_expect(controller.option_ids().size() == 2 and controller.option_ids().has("effectyn:yes"), "an effect yes/no prompt offers yes and no")
+	_expect(int(view.prompt.code) == 26202165, "the effect prompt keeps the card code")
+	_expect(int(view.prompt.entry.sequence) == 2 and int(view.prompt.entry.location) == 4, "the effect prompt keeps the card location")
+	var yes: Dictionary = controller.choose("effectyn:yes")
+	_expect(yes.ok and duel.responses.size() == 1, "answering an effect prompt submits once")
+	_expect(duel.responses[0].decode_s32(0) == 1, "an effect yes encodes 1")
+
 func _run() -> void:
 	_test_unavailable()
 	_test_idle_prompt()
 	_test_battle_prompt()
 	_test_chain_prompt()
+	_test_effectyn_prompt()
 	_test_yesno_prompt()
 	_test_option_prompt()
 	_test_place_prompt()

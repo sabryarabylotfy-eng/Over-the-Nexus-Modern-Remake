@@ -28,13 +28,13 @@ const MSG_WIN := 5
 ## core revision. 10 and 11 arrive decoded through OCGDuelSession; the rest are
 ## decoded here from the session's raw message events.
 const VERIFIED_PROMPT_TYPES := [10, 11]
-const VERIFIED_EXTRA_PROMPT_TYPES := [13, 14, 16, 18, 19]
+const VERIFIED_EXTRA_PROMPT_TYPES := [12, 13, 14, 16, 18, 19]
 
 ## Message types the pinned core waits on a response for. Any of these that is
 ## not in VERIFIED_PROMPT_TYPES becomes STATE_UNSUPPORTED, and no response is
 ## submitted for it.
 const UNVERIFIED_PROMPT_TYPES := [
-	8, 12, 15, 20, 21, 22, 23, 24, 25, 26,
+	8, 15, 20, 21, 22, 23, 24, 25, 26,
 	132, 140, 141, 142, 143,
 ]
 
@@ -279,6 +279,9 @@ func _set_prompt(prompt: Dictionary) -> void:
 			_add_raw_option("activate", chain_index, chain_entries[chain_index], ":%d" % chain_index)
 		if not bool(_prompt.get("forced", false)):
 			_add_raw_option("pass", -1, PackedByteArray())
+	elif str(_prompt.get("kind", "")) == "effectyn":
+		_add_raw_option("yes", 1, PackedByteArray())
+		_add_raw_option("no", 0, PackedByteArray())
 	elif str(_prompt.get("kind", "")) == "yesno":
 		_add_raw_option("yes", 1, PackedByteArray())
 		_add_raw_option("no", 0, PackedByteArray())
@@ -376,6 +379,8 @@ func _decode_extra_prompt(message_type: int, body: PackedByteArray) -> Dictionar
 	match message_type:
 		16:
 			return _decode_select_chain(body)
+		12:
+			return _decode_select_effectyn(body)
 		13:
 			return _decode_select_yesno(body)
 		14:
@@ -406,6 +411,24 @@ func _decode_select_chain(body: PackedByteArray) -> Dictionary:
 		"spe_count": int(body[1]),
 		"forced": int(body[2]) != 0,
 		"chains": entries,
+	}
+
+func _decode_select_effectyn(body: PackedByteArray) -> Dictionary:
+	# playerid, card code, the card's loc_info, then the description. The
+	# response is the same 1 or 0 as a plain yes/no prompt.
+	if body.size() != 23 or int(body[0]) > 1:
+		return {}
+	return {
+		"player": int(body[0]),
+		"kind": "effectyn",
+		"code": body.decode_u32(1),
+		"entry": {
+			"controller": int(body[5]),
+			"location": int(body[6]),
+			"sequence": body.decode_u32(7),
+			"position": body.decode_u32(11),
+		},
+		"description": body.decode_u64(15),
 	}
 
 func _decode_select_yesno(body: PackedByteArray) -> Dictionary:
