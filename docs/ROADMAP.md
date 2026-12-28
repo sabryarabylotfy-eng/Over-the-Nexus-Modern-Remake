@@ -6,7 +6,7 @@ A personal, offline, PC-first Godot 4.8 remake inspired by *Yu-Gi-Oh! 5D's: Over
 
 The formal roadmap remains **Phase 1 of 5 — Game Foundation** until the first full Crash Town mission-to-real-duel-to-return-and-save loop is playable.
 
-**World build-out is not a phase any more.** By the owner's decision of 28 December 2026 it runs as a parallel track from now on, described below Phase 1.
+**World build-out is not a phase any more, and it does not start yet.** By the owner's decision of 28 December 2026 it is planned as its own track, gated on the Phase 1 gate below, and described under Phase 1.
 
 ## Phase 1 — Game Foundation
 
@@ -19,11 +19,13 @@ The formal roadmap remains **Phase 1 of 5 — Game Foundation** until the first 
 - [ ] Refine Crash Town lighting, materials, landmarks, atmosphere, and navigation after graphical QA.
 - [ ] Approve and implement the 5D's-inspired character/environment art direction with original or properly licensed assets.
 
-## Parallel track — World build-out
+## World build-out — planned, gated on the Phase 1 gate
 
-**Owner decision, 28 December 2026: the world is built in parallel with the engine from now on, not after it.** The reason is the project's own: a remake's value is the world, and a roadmap that puts every area in Phase 4 puts the thing the player came for last. This is a product decision, not an engineering preference.
+**Owner decision, 28 December 2026: world build-out is no longer part of Phase 4, and it does not run in parallel with the engine either. The whole team finishes Phase 1 first, and once that gate passes the whole team moves to the world in one push.** The reason is the team's: one team working on the world together does better than the same team split across the world and the engine. This is a product decision, not an engineering preference, and it replaced an earlier version of this section that ran the track in parallel from the next day.
 
-This track runs alongside whichever formal phase is current. It does not change the phase gates below, and it does not move the duel-engine work out of the way.
+Until the Phase 1 gate passes, this section is a plan and nothing else. No world work starts, and nothing here changes the phase gates.
+
+When it does start:
 
 - Deliverable every week: one piece of the world that can be **walked in the game**, not a screenshot and not a greybox nobody can enter.
 - Every piece states its area, its size in the world, what a player can do in it, and which existing systems it touches (quest trigger, dialogue, duel entry, save).
@@ -61,7 +63,7 @@ This track runs alongside whichever formal phase is current. It does not change 
 
 ## Phase 4 — Full Story and Expansion
 
-Area and world construction now runs on the parallel track above, so this phase is the story and the content that fills the world rather than the world itself.
+Area and world construction moved out of this phase by the owner's decision of 28 December 2026; it is planned as its own track under Phase 1, gated on that gate. This phase is the story and the content that fills the world rather than the world itself.
 
 - [ ] Implement the original story path and its required characters/events first.
 - [ ] Add explicitly classified expanded-canon material that does not contradict the original.
