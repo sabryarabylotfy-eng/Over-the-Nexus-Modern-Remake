@@ -23,6 +23,34 @@ func query_first_card_has_field(data: PackedByteArray, wanted: int) -> bool:
             break
     return false
 
+func query_entry_count(data: PackedByteArray) -> int:
+    if data.size() < 4 or data.decode_u32(0) != data.size() - 4:
+        return -1
+    var offset := 4
+    var count := 0
+    while offset < data.size():
+        if offset + 2 > data.size():
+            return -1
+        var field_length := data.decode_u16(offset)
+        if field_length == 0:
+            offset += 2
+            count += 1
+            continue
+        var found_end := false
+        while offset + 6 <= data.size():
+            field_length = data.decode_u16(offset)
+            if field_length < 4 or offset + 2 + field_length > data.size():
+                return -1
+            var field := data.decode_u32(offset + 2)
+            offset += 2 + field_length
+            if field == 0x80000000:
+                found_end = true
+                break
+        if not found_end:
+            return -1
+        count += 1
+    return count
+
 func i32v(v: int) -> PackedByteArray:
     var b := PackedByteArray()
     b.resize(4)
@@ -66,6 +94,41 @@ func _init() -> void:
         return
     if not query_first_card_has_field(opponent_deck_query, 0x100000):
         push_error("Opponent's hidden deck query must retain public-state metadata")
+        quit(4)
+        return
+
+    if query_entry_count(own_deck_query) != DECK.size():
+        push_error("Own deck query must preserve every deck slot and a valid length prefix")
+        quit(4)
+        return
+    if query_entry_count(opponent_deck_query) != DECK.size():
+        push_error("Sanitized opponent deck query must preserve slot count")
+        quit(4)
+        return
+    if not query_first_card_has_field(own_deck_query, 1):
+        push_error("A later query must not mutate the previously copied own-deck result")
+        quit(4)
+        return
+
+    var empty_monster_zone := duel.query_location(0, 1, 4, AI_QUERY_FLAGS)
+    if empty_monster_zone.is_empty() or query_entry_count(empty_monster_zone) < 0:
+        push_error("Empty monster-zone query must return a valid length-prefixed slot list")
+        quit(4)
+        return
+
+    var invalid_overlay_query := duel.query_location(0, 1, 0x80, AI_QUERY_FLAGS)
+    if not invalid_overlay_query.is_empty() or duel.last_error().is_empty():
+        push_error("Unsupported overlay location must be rejected with an error")
+        quit(4)
+        return
+    var invalid_combined_query := duel.query_location(0, 1, 0x0c, AI_QUERY_FLAGS)
+    if not invalid_combined_query.is_empty() or duel.last_error().is_empty():
+        push_error("Combined on-field location must be rejected with an error")
+        quit(4)
+        return
+    var valid_after_invalid := duel.query_location(0, 0, 1, AI_QUERY_FLAGS)
+    if valid_after_invalid.is_empty() or not duel.last_error().is_empty():
+        push_error("A valid query after an invalid query must clear the stale error")
         quit(4)
         return
 
