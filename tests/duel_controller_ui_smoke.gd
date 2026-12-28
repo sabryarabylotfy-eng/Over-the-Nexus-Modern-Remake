@@ -20,6 +20,16 @@ func _run() -> void:
 
 	ui.render({
 		"state": "awaiting_choice",
+		"player": 0,
+		"prompt": null,
+		"awaiting_player_input": true,
+		"options": [{"id": "malformed:option", "kind": "action"}],
+	})
+	await process_frame
+	_expect(ui.option_button_ids().is_empty(), "a null prompt fails closed without rendering options")
+
+	ui.render({
+		"state": "awaiting_choice",
 		"message": "A verified idle prompt is awaiting a choice from player 0.",
 		"player": 0,
 		"prompt_kind": "idle",
