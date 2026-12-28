@@ -16,6 +16,7 @@ Formal phase remains **Phase 1 of 5 — Game Foundation** until the first full C
 - [ ] Port DuelController onto `poll_seat()/answer()` with prompt ownership, fixed seats, and UI-safe projections.
 - [ ] Complete Crash Town mission-to-duel-to-return-and-save loop with real engine actions and win/loss.
 - [ ] Graphical QA and polish the full exploration loop; maintain approved art direction.
+  - Approved: direction A ("Denim Duelist"), chosen by the owner on 2026-12-28 (Telegram message 8162867175) from `docs/art/art-direction-sheet.png` and recorded in `docs/art/CHARACTER_DIRECTION_A.md`. Implementation in progress: styled stand-ins and the town palette on `instinct/art-direction-a` (PR #98). Real character models are still ahead, so the item stays open.
 
 ## Phase 2 — Native Duel Engine and Player-Facing Duel UI
 - [x] Pin Project Ignis ocgcore, CardScripts, BabelCDB, and godot-cpp revisions.
