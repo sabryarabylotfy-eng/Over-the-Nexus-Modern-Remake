@@ -17,6 +17,7 @@ struct ocg_duel {
     uint16_t setcodes[8];
     int script_misses;
     int card_lookup_failed;
+    char fatal_error[1200];
     char last_error[1200];
 };
 
@@ -88,8 +89,9 @@ static void card_reader(void *payload, uint32_t code, OCG_CardData *out) {
     d->lookup(d->user, code, &c);
     if (code != 0 && (c.code != code || c.type == 0)) {
         d->card_lookup_failed = 1;
-        snprintf(d->last_error, sizeof d->last_error,
-                 "card lookup failed during duel processing: code=%u", code);
+        if (!d->fatal_error[0])
+            snprintf(d->fatal_error, sizeof d->fatal_error,
+                     "fatal card lookup failure during duel processing: code=%u", code);
     }
     out->code = code;
     out->alias = c.alias;
@@ -239,9 +241,10 @@ void ocg_duel_start(ocg_duel *d) {
 
 const uint8_t *ocg_duel_process(ocg_duel *d, uint32_t *len) {
     if (len) *len = 0;
-    if (!d || !d->duel) return NULL;
+    if (!d || !d->duel || d->fatal_error[0]) return NULL;
+    d->last_error[0] = '\\0';
     OCG_DuelProcess(d->duel);
-    if (d->card_lookup_failed) return NULL;
+    if (d->fatal_error[0] || d->card_lookup_failed) return NULL;
     uint32_t n = 0;
     const uint8_t *buf = (const uint8_t *)OCG_DuelGetMessage(d->duel, &n);
     if (len) *len = n;
@@ -249,7 +252,9 @@ const uint8_t *ocg_duel_process(ocg_duel *d, uint32_t *len) {
 }
 
 void ocg_duel_respond(ocg_duel *d, const void *data, uint32_t len) {
-    if (d && d->duel) OCG_DuelSetResponse(d->duel, data, len);
+    if (!d || !d->duel || d->fatal_error[0]) return;
+    d->last_error[0] = '\\0';
+    OCG_DuelSetResponse(d->duel, data, len);
 }
 
 static int sanitize_location_view(uint8_t *buffer, uint32_t *length, int viewer, int target) {
@@ -338,7 +343,7 @@ static int is_supported_query_location(uint32_t location) {
 const uint8_t *ocg_duel_query_location(ocg_duel *d, int viewer, int target,
                                         uint32_t location, uint32_t flags, uint32_t *len) {
     if (len) *len = 0;
-    if (!d || !d->duel) return NULL;
+    if (!d || !d->duel || d->fatal_error[0]) return NULL;
     if (viewer < 0 || viewer > 1 || target < 0 || target > 1 ||
         !is_supported_query_location(location) || flags == 0) {
         snprintf(d->last_error, sizeof d->last_error,
@@ -366,4 +371,7 @@ const uint8_t *ocg_duel_query_location(ocg_duel *d, int viewer, int target,
 }
 
 int ocg_duel_script_misses(const ocg_duel *d) { return d ? d->script_misses : 0; }
-const char *ocg_duel_last_error(const ocg_duel *d) { return d ? d->last_error : ""; }
+const char *ocg_duel_last_error(const ocg_duel *d) {
+    if (!d) return "";
+    return d->fatal_error[0] ? d->fatal_error : d->last_error;
+}
