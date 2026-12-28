@@ -106,17 +106,6 @@ func _init() -> void:
         quit(4)
         return
 
-    var own_hand_query := duel.query_location(0, 0, 2, AI_QUERY_FLAGS)
-    var opponent_hand_query := duel.query_location(0, 1, 2, AI_QUERY_FLAGS)
-    if own_hand_query.is_empty() or opponent_hand_query.is_empty():
-        push_error("Viewer-relative hand queries must return both hands")
-        quit(4)
-        return
-    if not query_has_field(own_hand_query, 1) or query_has_field(opponent_hand_query, 1):
-        push_error("AI must see its own hand but never opponent hidden-hand card codes")
-        quit(4)
-        return
-
     if query_entry_count(own_deck_query) != DECK.size():
         push_error("Own deck query must preserve every deck slot and a valid length prefix")
         quit(4)
@@ -177,6 +166,7 @@ func _init() -> void:
     var last_prompt := 0
     var winner := -1
     var reason := -1
+    var hand_redaction_tested := false
 
     for step in range(200000):
         if ended:
@@ -339,7 +329,20 @@ func _init() -> void:
             elif t == 142 or t == 143:
                 duel.respond(i32v(0))
             off += ml
+            if t == 90 and not hand_redaction_tested:
+                var own_hand_query := duel.query_location(0, 0, 2, AI_QUERY_FLAGS)
+                var opponent_hand_query := duel.query_location(0, 1, 2, AI_QUERY_FLAGS)
+                if query_entry_count(own_hand_query) > 0 and query_entry_count(opponent_hand_query) > 0:
+                    if not query_has_field(own_hand_query, 1) or query_has_field(opponent_hand_query, 1):
+                        push_error("AI must see its own hand but never opponent hidden-hand card codes")
+                        quit(5)
+                        return
+                    hand_redaction_tested = true
 
+    if not hand_redaction_tested:
+        push_error("The real duel never exercised viewer-relative hidden-hand redaction")
+        quit(5)
+        return
     print("messages=%d activations=%d summons=%d attacks=%d script_misses=%d" % [msgs, acts, summons, attacks, duel.script_misses()])
     if ended:
         print("WIN player=%d reason=%d" % [winner, reason])
