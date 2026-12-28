@@ -194,15 +194,25 @@ question. Each needs its own verification before it is answered here.
 - Submit only through `choose()`. Do not call `respond()` directly while a
   controller owns the duel.
 
-## Seat ownership boundary
+## Fixed seat ownership and coin toss
 
-The controller is intentionally seat-neutral: it reports the `player` field
-from the engine prompt and can enumerate options for either player. It does not
-know which seat belongs to the human or the CPU. **A caller must map each seat
-to its owner and filter prompts before exposing the controller UI or sending
-choices.** Do not connect `DuelControllerUI` directly to a live duel until that
-seat-ownership gate exists. This boundary is required for the future offline
-AI and is not optional UI polish.
+`scripts/duel_seat_router.gd` defines the fixed 1v1 ownership policy:
+
+- Engine player/seat **0 is always the human user**.
+- Engine player/seat **1 is always the opponent** (future offline AI).
+- The opening coin toss changes **who takes the first turn only**. It never
+  swaps seat identity or ownership. The OCG core remains authoritative for
+  turn order; the seat router does not simulate or override the coin toss.
+
+`DuelController` remains protocol-focused and seat-neutral. `DuelControllerUI`
+uses `DuelSeatRouter` to show actionable buttons only for a valid seat-0
+prompt. A seat-1 prompt is shown as waiting for the opponent, with no human
+buttons and no fabricated response. Invalid/missing seat ids fail closed.
+
+This is only the ownership gate. The opponent AI is not connected yet, and
+there is no complete playable duel flow. The future AI must receive only its
+seat-authorized messages and viewer-scoped query data; the hidden-information
+query sanitizer does not by itself make raw OCG message batches safe to expose.
 
 ## Tests
 
@@ -215,7 +225,9 @@ AI and is not optional UI polish.
   safety, sticky unsupported/error states, and explicit `MSG_RETRY` handling.
   137 assertions (verified on the consolidated poll-safety implementation).
 - `tests/duel_controller_ui_smoke.gd` covers the scene: one button per
-  controller option id, and no buttons for unsupported, unavailable or empty
-  states.
+  seat-0 controller option id, no human buttons for seat 1, and no buttons for
+  unsupported, unavailable or empty states.
+- `tests/duel_seat_router_smoke.gd` covers fixed seat ownership and fail-closed
+  handling of missing, malformed and unknown player ids.
 
 Both run headless in the `Godot validation` workflow.
