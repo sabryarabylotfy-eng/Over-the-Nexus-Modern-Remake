@@ -358,17 +358,13 @@ WHAT IS IN THIS FOLDER
   libocgduel.dll         the Godot extension
   libocgbridge.dll       the bridge between the extension and the engine
   ocgcore.dll            the duel engine (stripped)
-  scripts/               the proof's own decoder scripts
   ocgduel.gdextension    tells Godot which library to load
   READ-ME-FIRST.txt      this file
 
-The "script misses" line counts scripts the engine looked for and did not find.
-It is expected to be a nonzero number here, because the folder holds only the
-scripts these two decks need.
-
-The scripts folder is NOT the full card pool. It holds only the scripts these
-two decks need plus the support files the engine always loads, so a missing
-script for some other card is expected and is not a fault.
+The "script misses" line counts Lua scripts the engine looked for and did not find.
+It is expected to be nonzero in this data-free package: no Lua card scripts are
+shipped. Supply the scripts directory from your own pinned data alongside the
+executable before expecting the duel proof to pass.
 
 Keep every file in the same folder. Windows will warn about an unknown
 publisher; that is expected for an unsigned build.
