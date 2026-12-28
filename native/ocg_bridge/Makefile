@@ -26,7 +26,7 @@ libocgbridge_test.so: ocg_bridge.c ocg_bridge.h
 	$(CC) $(CFLAGS) -DOCG_BRIDGE_TESTING -I$(OCG_DIR) -shared -o $@ ocg_bridge.c -L$(OCG_LIB) -locgcore -Wl,-rpath,$(OCG_LIB)
 
 test_bridge: test_bridge.c libocgbridge_test.so
-	$(CC) $(CFLAGS) -DOCG_BRIDGE_TESTING -I$(OCG_DIR) -I. -o $@ test_bridge.c -L. -locgbridge_test -Wl,-rpath,'$ORIGIN'
+	$(CC) $(CFLAGS) -DOCG_BRIDGE_TESTING -I$(OCG_DIR) -I. -o $@ test_bridge.c -L. -locgbridge_test -Wl,-rpath,'$$ORIGIN'
 
 clean:
 all: libocgbridge.so libocgbridge_test.so test_bridge test_shuffle test_audience test_seat test_host
