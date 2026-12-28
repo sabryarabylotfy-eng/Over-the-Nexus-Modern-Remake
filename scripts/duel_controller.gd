@@ -252,6 +252,7 @@ func _viewer_safe_prompt(prompt: Dictionary) -> Dictionary:
 			var safe_candidate: PackedByteArray = candidate.duplicate()
 			if _entry_hidden_from_viewer(entry, viewer_seat):
 				safe_candidate = candidate.slice(4, 14)
+				safe_candidate.encode_u32(2, 0)
 			else:
 				# Keep the authorized card code, but hide its exact deck position.
 				safe_candidate.encode_u32(6, 0)
