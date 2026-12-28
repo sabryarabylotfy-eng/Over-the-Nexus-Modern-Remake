@@ -166,6 +166,24 @@ jobs:
             exit 1
           fi
 
+      - name: Duel challenge tests
+        shell: bash
+        run: |
+          set -o pipefail
+          # A challenge is data: opponent, both decks, seed, quest and outcome
+          # hooks. These tests fail if a challenge can start with a card the
+          # card source does not know, or if the refusal does not name the
+          # challenge, the deck and the card.
+          godot --headless --path . --script res://tests/duel_challenge_smoke.gd 2>&1 | tee godot-duel-challenge-test.log
+          if grep -E '(ERROR|WARNING):' godot-duel-challenge-test.log; then
+            echo "Godot reported errors or warnings during duel challenge tests."
+            exit 1
+          fi
+          if ! grep -F "DUEL CHALLENGE TESTS PASSED" godot-duel-challenge-test.log; then
+            echo "Duel challenge tests did not reach their success marker."
+            exit 1
+          fi
+
       - name: Duel seam tests
         shell: bash
         run: |
