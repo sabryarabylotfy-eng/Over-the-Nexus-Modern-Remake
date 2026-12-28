@@ -17,6 +17,9 @@ env = SConscript("godot-cpp/SConstruct")
 ocg_dir = ARGUMENTS.get("ocg_dir", os.environ.get("OCG_DIR", "third_party/ygopro-core"))
 ocg_lib = ARGUMENTS.get("ocg_lib", os.environ.get("OCG_LIB", os.path.join(ocg_dir, "bin/release")))
 bridge_dir = ARGUMENTS.get("bridge_dir", os.environ.get("BRIDGE_DIR", "native/ocg_bridge"))
+expose_raw_api = ARGUMENTS.get("expose_raw_api", "no").lower() in ("1", "yes", "true")
+if expose_raw_api:
+    env.Append(CPPDEFINES=["OCGDUEL_EXPOSE_RAW_GDSCRIPT_API"])
 
 env.Append(CPPPATH=["src/", os.path.abspath(bridge_dir), os.path.abspath(ocg_dir)])
 env.Append(LIBPATH=[os.path.abspath(bridge_dir), os.path.abspath(ocg_lib)])
