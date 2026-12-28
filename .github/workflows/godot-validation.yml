@@ -225,11 +225,15 @@ jobs:
           mkdir -p build/windows
           godot --headless --path . --export-release "Windows Desktop" build/windows/OverTheNexusDemo.exe
           test -s build/windows/OverTheNexusDemo.exe
+          # With embed_pck=false the data pack must ship beside the executable.
+          test -s build/windows/OverTheNexusDemo.pck
 
       - name: Upload Windows demo artifact
         uses: actions/upload-artifact@v4
         with:
           name: over-the-nexus-windows-demo
-          path: build/windows/OverTheNexusDemo.exe
+          path: |
+            build/windows/OverTheNexusDemo.exe
+            build/windows/OverTheNexusDemo.pck
           if-no-files-found: error
           retention-days: 14
