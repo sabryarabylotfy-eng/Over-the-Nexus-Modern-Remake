@@ -5,6 +5,24 @@ const DECK := [46986414,46986414,46986414,46986414,46986414, 55144522,55144522,5
 func u32(b: PackedByteArray, o: int) -> int:
     return b.decode_u32(o)
 
+func query_first_card_has_field(data: PackedByteArray, wanted: int) -> bool:
+    if data.size() < 6:
+        return false
+    var offset := 4
+    if data.decode_u16(offset) == 0:
+        return false
+    while offset + 6 <= data.size():
+        var field_length := data.decode_u16(offset)
+        if field_length < 4 or offset + 2 + field_length > data.size():
+            return false
+        var field := data.decode_u32(offset + 2)
+        if field == wanted:
+            return true
+        offset += 2 + field_length
+        if field == 0x80000000:
+            break
+    return false
+
 func i32v(v: int) -> PackedByteArray:
     var b := PackedByteArray()
     b.resize(4)
@@ -29,13 +47,25 @@ func _init() -> void:
         return
     duel.start()
 
-    # The AI adapter feasibility path needs the same raw per-player location
-    # snapshots that an external OCG decision policy consumes.
+    # Viewer-relative AI queries must retain the AI's own hidden cards while
+    # stripping identities from the opponent's non-public cards.
     const AI_QUERY_FLAGS := 0x1 | 0x2 | 0x10 | 0x40 | 0x80 | 0x100 | 0x200 | 0x4000 | 0x20000 | 0x80000 | 0x100000
-    var player_deck_query := duel.query_location(0, 1, AI_QUERY_FLAGS)
-    var opponent_deck_query := duel.query_location(1, 1, AI_QUERY_FLAGS)
-    if player_deck_query.is_empty() or opponent_deck_query.is_empty():
-        push_error("OCG_DuelQueryLocation did not return deck snapshots for both players")
+    var own_deck_query := duel.query_location(0, 0, 1, AI_QUERY_FLAGS)
+    var opponent_deck_query := duel.query_location(0, 1, 1, AI_QUERY_FLAGS)
+    if own_deck_query.is_empty() or opponent_deck_query.is_empty():
+        push_error("OCG_DuelQueryLocation did not return viewer-relative deck snapshots")
+        quit(4)
+        return
+    if not query_first_card_has_field(own_deck_query, 1):
+        push_error("AI's own deck query must retain card codes")
+        quit(4)
+        return
+    if query_first_card_has_field(opponent_deck_query, 1):
+        push_error("Opponent's hidden deck query leaked a card code")
+        quit(4)
+        return
+    if not query_first_card_has_field(opponent_deck_query, 0x100000):
+        push_error("Opponent's hidden deck query must retain public-state metadata")
         quit(4)
         return
 
