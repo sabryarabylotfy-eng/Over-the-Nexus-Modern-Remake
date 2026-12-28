@@ -134,7 +134,7 @@ static void test_unknown_types_are_counted(void) {
 
 static void test_classification_table(void) {
     /* Every type the three real duels in CI actually emit, classified. */
-    const uint8_t public_types[] = {1, 5, 18, 32, 33, 40, 41, 60, 61, 63,
+    const uint8_t public_types[] = {1, 5, 32, 33, 40, 41, 60, 61, 63,
                                     70, 71, 72, 73, 74, 83, 91, 110, 111, 113, 114};
     for (unsigned i = 0; i < sizeof public_types; i++)
         assert(ocg_audience_classify(public_types[i]) == OCG_AUD_PUBLIC);
@@ -142,13 +142,13 @@ static void test_classification_table(void) {
     assert(ocg_audience_classify(50) == OCG_AUD_MOVE);
     /* Identity-bearing types this slice does not redact yet. */
     /* Nothing observed in play is refused any more. */
-    const uint8_t refused[] = {};
+    const uint8_t refused[] = {2, 31};
     const uint8_t location_redacted[] = {53, 54, 160};
     for (unsigned i = 0; i < sizeof location_redacted; i++)
         assert(ocg_audience_classify(location_redacted[i]) == OCG_AUD_LOCATION);
     assert(ocg_audience_classify(62) == OCG_AUD_PUBLIC);
-    const uint8_t addressed[] = {2, 10, 11, 12, 13, 14, 15, 16, 19, 20, 21,
-                                 22, 23, 24, 25, 26, 31, 140, 141, 142, 143};
+    const uint8_t addressed[] = {10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21,
+                                 22, 23, 24, 25, 26, 140, 141, 142, 143};
     for (unsigned i = 0; i < sizeof addressed; i++)
         assert(ocg_audience_classify(addressed[i]) == OCG_AUD_ADDRESSED);
     for (unsigned i = 0; i < sizeof refused; i++)
@@ -227,22 +227,32 @@ static uint32_t put_hint(uint8_t *out, uint8_t hint_type, uint8_t player, uint64
     return put_frame(out, 2, body, 10);
 }
 
-static void test_hint_reaches_only_the_seat_it_names(void) {
+static void test_ambiguous_hint_and_confirm_fail_closed(void) {
+    uint8_t view[256]; uint32_t vlen = 99; uint8_t refused_type = 0;
+    const uint32_t hint = put_hint(in, 10 /* HINT_CARD */, 1, 89631139ull);
+    assert(ocg_duel_view_batch(in, hint, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_REFUSED);
+    assert(vlen == 0 && refused_type == 2);
+
+    const uint8_t confirm_body[8] = {1, 0, 0, 0, 0, 0, 0, 0};
+    const uint32_t confirm = put_frame(in, 31 /* MSG_CONFIRM_CARDS */, confirm_body, sizeof confirm_body);
+    vlen = 99; refused_type = 0;
+    assert(ocg_duel_view_batch(in, confirm, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_REFUSED);
+    assert(vlen == 0 && refused_type == 31);
+}
+
+static void test_card_hint_dropped_for_every_opponent_location(void) {
     uint8_t view[256]; uint32_t vlen = 0; uint8_t refused_type = 0;
-    const uint32_t len = put_hint(in, 10 /* HINT_CARD */, 1, 89631139ull);
-    /* Addressed to seat 1: seat 1 receives it, seat 0 receives nothing. */
-    assert(ocg_duel_view_batch(in, len, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
-    assert(vlen == len);
-    uint64_t seen = 0; memcpy(&seen, view + 5 + 2, sizeof seen);
-    assert(seen == 89631139ull);
+    uint8_t body[19] = {0};
+    body[0] = 1;
+    body[1] = 0x04;
+    body[10] = 7;
+    const uint64_t value = 89631139ull;
+    memcpy(body + 11, &value, sizeof value);
+    const uint32_t len = put_frame(in, 160, body, sizeof body);
     assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
     assert(vlen == 0);
-
-    /* A hint with an impossible player byte is malformed, not guessed at. */
-    const uint32_t bad = put_hint(in, 10, 2, 1ull);
-    vlen = 999;
-    assert(ocg_duel_view_batch(in, bad, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
-    assert(vlen == 0);
+    assert(ocg_duel_view_batch(in, len, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == len);
 }
 
 static void test_prompt_reaches_only_the_asked_seat(void) {
@@ -261,6 +271,13 @@ static void test_prompt_reaches_only_the_asked_seat(void) {
     assert(ocg_duel_view_batch(in, len0, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
     assert(vlen == len0);
     assert(ocg_duel_view_batch(in, len0, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == 0);
+    /* SELECT_PLACE is a prompt too: only its addressed seat receives it. */
+    const uint8_t place_body[3] = {1, 0x34, 0x12};
+    const uint32_t place_len = put_frame(in, 18, place_body, sizeof place_body);
+    assert(ocg_duel_view_batch(in, place_len, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == place_len);
+    assert(ocg_duel_view_batch(in, place_len, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
     assert(vlen == 0);
     /* A prompt with an impossible player byte is malformed. */
     const uint8_t bad[6] = {0x02, 0x00, 0x00, 0x00, 0x00, 0x00};
@@ -323,7 +340,8 @@ int main(void) {
     test_classification_table();
     test_strict_view_refuses_unclassified_types();
     test_strict_view_redacts_draw_and_move();
-    test_hint_reaches_only_the_seat_it_names();
+    test_ambiguous_hint_and_confirm_fail_closed();
+    test_card_hint_dropped_for_every_opponent_location();
     test_prompt_reaches_only_the_asked_seat();
     test_set_and_position_redaction();
     printf("AUDIENCE TESTS PASSED\n");
