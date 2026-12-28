@@ -7,6 +7,9 @@ func _ready() -> void:
 	_add_street_furniture()
 	_add_scattered_debris()
 	_add_road_edges()
+	_add_landmarks()
+	_add_window_light()
+	_add_road_markings()
 
 func _material(color: Color, roughness: float = 0.9, metallic: float = 0.0, emission: bool = false) -> StandardMaterial3D:
 	var result := StandardMaterial3D.new()
@@ -120,3 +123,94 @@ func _add_road_edges() -> void:
 		_box(curbs, "EastCurb_%d" % z, Vector3(5.25, 0.10, float(z)), Vector3(0.22, 0.2, 3.8), curb_color)
 	for x in range(7, 20, 4):
 		_box(curbs, "CrossCurb_%d" % x, Vector3(float(x), 0.10, -8.25), Vector3(3.8, 0.2, 0.22), curb_color)
+
+func _add_landmarks() -> void:
+	var landmarks := Node3D.new()
+	landmarks.name = "Landmarks"
+	add_child(landmarks)
+
+	# Water tower: the tallest silhouette on the west side, readable from the road.
+	var tower := Node3D.new()
+	tower.name = "WaterTower"
+	tower.position = Vector3(-14.5, 0, -17.5)
+	landmarks.add_child(tower)
+	var steel := Color(0.26, 0.29, 0.32)
+	for i in range(4):
+		var offset := Vector3(-1.1 if i < 2 else 1.1, 0, -1.1 if i % 2 == 0 else 1.1)
+		_box(tower, "Leg_%d" % i, offset + Vector3(0, 3.1, 0), Vector3(0.16, 6.2, 0.16), steel, 0.35)
+	_box(tower, "BraceLow", Vector3(0, 2.0, 0), Vector3(2.5, 0.12, 0.12), steel, 0.35)
+	_box(tower, "BraceHigh", Vector3(0, 4.6, 0), Vector3(2.5, 0.12, 0.12), steel, 0.35)
+	_cylinder(tower, "Tank", Vector3(0, 7.1, 0), 2.05, 2.6, Color(0.33, 0.30, 0.27))
+	_cylinder(tower, "TankCap", Vector3(0, 8.55, 0), 1.05, 0.5, Color(0.22, 0.24, 0.26))
+
+	# Town gate: a readable landmark at the north end of the road.
+	var gate := Node3D.new()
+	gate.name = "TownGate"
+	gate.position = Vector3(2, 0, -21.5)
+	landmarks.add_child(gate)
+	var rust := Color(0.32, 0.20, 0.14)
+	_box(gate, "PostWest", Vector3(-3.1, 2.6, 0), Vector3(0.24, 5.2, 0.24), rust, 0.3)
+	_box(gate, "PostEast", Vector3(3.1, 2.6, 0), Vector3(0.24, 5.2, 0.24), rust, 0.3)
+	_box(gate, "Beam", Vector3(0, 5.1, 0), Vector3(6.6, 0.34, 0.3), rust, 0.3)
+	var sign_text := Label3D.new()
+	sign_text.name = "GateSign"
+	sign_text.text = "CRASH TOWN"
+	sign_text.font_size = 96
+	sign_text.pixel_size = 0.0055
+	sign_text.outline_size = 18
+	sign_text.modulate = Color(0.95, 0.78, 0.42)
+	sign_text.outline_modulate = Color(0.06, 0.05, 0.05)
+	sign_text.position = Vector3(0, 4.35, 0.2)
+	gate.add_child(sign_text)
+
+	# Distant silhouettes: depth behind the fog without inventing walkable space.
+	var skyline := Node3D.new()
+	skyline.name = "DistantSkyline"
+	landmarks.add_child(skyline)
+	var silhouette := Color(0.16, 0.17, 0.21)
+	var blocks := [
+		Vector3(-26, 5.5, -34), Vector3(-17, 8.0, -38), Vector3(-6, 6.5, -35),
+		Vector3(6, 9.0, -39), Vector3(17, 6.0, -34), Vector3(27, 7.5, -37),
+		Vector3(-31, 6.0, -18), Vector3(31, 6.5, -20),
+	]
+	for i in range(blocks.size()):
+		var block: Vector3 = blocks[i]
+		_box(skyline, "Block_%d" % i, block, Vector3(6.5, block.y, 6.5), silhouette)
+
+func _add_window_light() -> void:
+	var lights := Node3D.new()
+	lights.name = "WindowLights"
+	add_child(lights)
+	var warm := Color(1.0, 0.76, 0.44)
+	var windows := [
+		Vector3(-8.0 + 1.45, 1.35, -7.0 + 2.45),
+		Vector3(-8.0 - 1.45, 1.35, -7.0 + 2.45),
+		Vector3(9.0 - 2.5, 1.35, -10.0 + 2.45),
+	]
+	for i in range(windows.size()):
+		var glow := OmniLight3D.new()
+		glow.name = "WindowGlow_%d" % i
+		glow.position = windows[i]
+		glow.light_color = warm
+		glow.light_energy = 0.9
+		glow.omni_range = 5.5
+		glow.omni_attenuation = 1.4
+		lights.add_child(glow)
+
+func _add_road_markings() -> void:
+	var markings := Node3D.new()
+	markings.name = "RoadMarkings"
+	add_child(markings)
+	var paint := Color(0.88, 0.80, 0.52)
+	# Dashed edge line guiding the eye from the town gate toward the garage turn.
+	for i in range(7):
+		_box(markings, "EdgeDash_%d" % i, Vector3(-0.75, 0.058, -19.0 + i * 3.4), Vector3(0.14, 0.014, 1.7), paint)
+	# A single painted turn arrow pointing at the garage entrance.
+	var arrow := Node3D.new()
+	arrow.name = "TurnArrow"
+	arrow.position = Vector3(5.6, 0.058, -8.2)
+	arrow.rotation = Vector3(0, -0.72, 0)
+	markings.add_child(arrow)
+	_box(arrow, "Shaft", Vector3(0, 0, 0), Vector3(0.32, 0.014, 3.4), paint)
+	_box(arrow, "HeadLeft", Vector3(-0.42, 0, 1.86), Vector3(0.3, 0.014, 0.95), paint).rotation = Vector3(0, 0.6, 0)
+	_box(arrow, "HeadRight", Vector3(0.42, 0, 1.86), Vector3(0.3, 0.014, 0.95), paint).rotation = Vector3(0, -0.6, 0)
