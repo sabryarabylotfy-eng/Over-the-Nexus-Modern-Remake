@@ -375,3 +375,14 @@ const char *ocg_duel_last_error(const ocg_duel *d) {
     if (!d) return "";
     return d->fatal_error[0] ? d->fatal_error : d->last_error;
 }
+
+#ifdef OCG_BRIDGE_TESTING
+/* Test-only injection: exercise the exact native card-reader callback without
+ * relying on the core to request a cache miss at a deterministic duel step. */
+void ocg_duel_test_force_lookup_failure(ocg_duel *d, uint32_t code) {
+    if (!d) return;
+    OCG_CardData out;
+    memset(&out, 0, sizeof out);
+    card_reader(d, code, &out);
+}
+#endif
