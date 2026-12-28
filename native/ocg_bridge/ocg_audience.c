@@ -6,8 +6,10 @@
 
 #include <string.h>
 
+#define OCG_MSG_HINT 2
 #define OCG_MSG_MOVE 50
 #define OCG_MSG_DRAW 90
+#define OCG_HINT_EVENT 1
 
 #define OCG_LOC_GRAVE 0x10u
 #define OCG_POS_FACEUP 0x1u
@@ -97,6 +99,8 @@ int ocg_duel_filter_batch(const uint8_t *in, uint32_t in_len, int seat,
 int ocg_audience_classify(uint8_t type) {
     switch (type) {
     /* --- redacted per seat ------------------------------------------------ */
+    case OCG_MSG_HINT: /* only HINT_EVENT is seat-addressed */
+        return OCG_AUD_HINT;
     case 90: /* MSG_DRAW: operations.cpp:482 writes each drawn code */
         return OCG_AUD_DRAW;
     case 50: /* MSG_MOVE: field.cpp/processor.cpp write the moved code */
@@ -184,6 +188,25 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
         if (cls == OCG_AUD_REFUSE) {
             if (refused_type) *refused_type = type;
             return OCG_AUDIENCE_REFUSED;
+        }
+
+        if (cls == OCG_AUD_HINT) {
+            /* MSG_HINT payload: type, subtype, player, u64 value.
+             * HINT_EVENT contains only an event/timing id, not a card code;
+             * route it to the named seat. Every other subtype remains refused. */
+            if (frame_len != 11u) return OCG_AUDIENCE_MALFORMED;
+            if (in[read + 5u] != OCG_HINT_EVENT) {
+                if (refused_type) *refused_type = type;
+                return OCG_AUDIENCE_REFUSED;
+            }
+            const uint8_t addressed = in[read + 6u];
+            if (addressed > 1u) return OCG_AUDIENCE_MALFORMED;
+            const uint32_t keep_from = read;
+            read += 4u + frame_len;
+            if (addressed != (uint8_t)seat) continue;
+            memcpy(out + write, in + keep_from, 4u + frame_len);
+            write += 4u + frame_len;
+            continue;
         }
 
         if (cls == OCG_AUD_ADDRESSED) {
