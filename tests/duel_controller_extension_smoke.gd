@@ -96,9 +96,30 @@ func _init() -> void:
 				_expect(repeated_view.get("prompt", {}) == view.get("prompt", {}), "a repeated poll preserves the complete real-engine prompt payload")
 				_expect(repeated_view.get("flags", {}) == view.get("flags", {}), "a repeated poll preserves the prompt flags")
 				_expect(controller.option_ids(active_seat) == ids, "a repeated poll preserves the exact real-engine option list")
-				var result: Dictionary = controller.choose_for_seat(active_seat, str(ids[0]))
+				var result: Dictionary
+				if str(view.get("prompt_kind", "")) == "select_card" and int(view.get("flags", {}).get("max", 1)) > 1:
+					# Multi-card prompts are toggles until the minimum is met;
+					# submit the complete selection, never a one-card partial.
+					for option_id in ids:
+						if str(option_id) == "select_card:submit" or str(option_id) == "select_card:cancel":
+							continue
+						result = controller.choose_for_seat(active_seat, str(option_id))
+						if not bool(result.get("ok", false)):
+							break
+						if controller.option_ids(active_seat).has("select_card:submit"):
+							break
+					if controller.option_ids(active_seat).has("select_card:submit"):
+						result = controller.choose_for_seat(active_seat, "select_card:submit")
+					else:
+						result = {"ok": false, "error": "multi-card prompt could not reach its required minimum"}
+				else:
+					result = controller.choose_for_seat(active_seat, str(ids[0]))
 				if not bool(result.get("ok", false)):
-					push_error("FAIL: the controller refused an option it had offered: " + str(result.get("error", "")))
+					push_error("FAIL: the controller refused an offered/complete selection: " + str(result.get("error", "")))
+					failures += 1
+					break
+				if bool(result.get("toggled", false)):
+					push_error("FAIL: the smoke ended on a selection toggle instead of submitting a complete response")
 					failures += 1
 					break
 				submissions += 1
