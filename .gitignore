@@ -16,3 +16,12 @@ native/ocg_bridge/test_bridge
 
 # Godot-generated extension project metadata
 native/ocg_gdextension/project/*.uid
+
+# Generated GDExtension descriptor and binaries for the main project.
+# Both are produced by the build, never committed: a descriptor naming a missing
+# library makes Godot error on every startup.
+addons/ocgduel/bin/
+addons/ocgduel/ocgduel.gdextension
+
+# Duel data staged by CI for the main project (pinned upstream artifacts)
+/ocg/

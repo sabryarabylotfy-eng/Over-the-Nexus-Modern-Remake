@@ -174,6 +174,47 @@ jobs:
           if [ "$VALIDATION_EXIT" -ne 0 ] || [ "$DUEL_EXIT" -ne 0 ]; then
             exit 1
           fi
+      - name: Load the extension from the main game project
+        run: |
+          set -euo pipefail
+          GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
+
+          mkdir -p addons/ocgduel/bin
+          cp native/ocg_gdextension/project/bin/libocgduel.so addons/ocgduel/bin/
+          python3 tools/write_gdextension_descriptor.py \
+            --bin-dir addons/ocgduel/bin \
+            --out addons/ocgduel/ocgduel.gdextension
+          echo "=== generated descriptor ==="
+          cat addons/ocgduel/ocgduel.gdextension
+          ls -l addons/ocgduel/bin/
+
+          # The pinned duel data lives under ocg/, never under res://scripts:
+          # res://scripts is the GDScript folder in the main project.
+          mkdir -p ocg
+          cp native/ocg_gdextension/project/cards.bin ocg/cards.bin
+          rm -f ocg/scripts
+          ln -s "$RUNNER_TEMP/cardscripts" ocg/scripts
+          echo "cards.bin: $(ls -l ocg/cards.bin)"
+          echo "scripts:   $(readlink -f ocg/scripts)"
+
+          # Same import workaround as the nested harness: Godot 4.8's import
+          # pass aborts in this environment after GDExtension registration, so
+          # only the generated extension registry file is recreated.
+          rm -rf .godot
+          mkdir -p .godot
+          printf 'res://addons/ocgduel/ocgduel.gdextension\n' > .godot/extension_list.cfg
+          cat .godot/extension_list.cfg
+
+          set +e
+          "$GODOT" --headless --path . --script res://tests/ocgduel_extension_load_smoke.gd
+          LOAD_EXIT=$?
+          set -e
+          echo "MAIN_PROJECT_LOAD EXIT=$LOAD_EXIT"
+          if [ "$LOAD_EXIT" -ne 0 ]; then
+            echo "The main project could not load the duel extension."
+            exit 1
+          fi
+
       - name: Diagnose extension import crash
         if: failure()
         run: |
