@@ -260,8 +260,20 @@ jobs:
           set +e
           bash tools/build_windows_duel_proof.sh
 
+      - name: Assert the duel proof carries no card data
+        run: |
+          set -euo pipefail
+          if [ ! -f OCGDuelDuelProof-windows.zip ]; then
+            echo "no duel proof package was built, so there is nothing to upload"
+            exit 0
+          fi
+          if unzip -l OCGDuelDuelProof-windows.zip | awk '{print $4}' | grep -qiE '(^|/)cards\.bin$|\.lua$'; then
+            echo "the duel proof package contains card data; refusing to upload it"
+            exit 1
+          fi
+          echo "checked: the package carries no cards.bin and no .lua script"
+
       - name: Upload the Windows duel proof
-        if: always()
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
@@ -273,6 +285,7 @@ jobs:
       - name: Record what was and was not proven
         if: always()
         run: |
-          echo "This job cross-compiles only. No Windows binary is executed here."
-          echo "A green run proves the chain compiles and links for Windows x86_64;"
-          echo "it does not prove the DLL loads in a Windows Godot build."
+          echo "This job cross-compiles, and probes the DLL once under wine on this runner."
+          echo "A green run proves the chain compiles and links for Windows x86_64, and"
+          echo "that the DLL registers under wine here. It does not prove the DLL loads"
+          echo "in a real Windows Godot build; only a Windows machine can show that."

@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Build the Windows real-duel proof for the owner's own PC.
 #
-# Deliberately partial card scripts: only the scripts the two test decks need,
-# plus the support files the engine loads regardless. Nothing here is published
-# publicly; the package is delivered to the owner's own storage.
+# The package ships without card data by default: no cards.bin, no Lua scripts,
+# so it is safe to upload as a CI artifact or attach to a release. A local build
+# that needs a duel to actually run sets DUEL_PROOF_INCLUDE_DATA=1 and gets the
+# deliberately partial script set (the support files the engine always loads
+# plus the scripts the two test decks need). That package stays on the machine
+# that built it and is never uploaded.
 set -u
 
 GODOT_VERSION="${GODOT_VERSION:-4.8-stable}"
@@ -284,8 +287,17 @@ cp "$P/bin/libocgduel.dll" "$OUT/" 2>/dev/null || true
 cp "$P/bin/libocgbridge.dll" "$OUT/" 2>/dev/null || true
 cp "$P/bin/ocgcore.dll" "$OUT/" 2>/dev/null || true
 cp "$P/ocgduel.gdextension" "$OUT/" 2>/dev/null || true
-cp "$P/cards.bin" "$OUT/" 2>/dev/null || true
-cp -r "$P/scripts" "$OUT/" 2>/dev/null || true
+# Card data is opt-in and the default is the safe one. A package built without
+# it still loads the engine and still prints the two data lines; it cannot start
+# a duel until cards.bin and scripts/ are placed beside the exe.
+INCLUDE_DATA="${DUEL_PROOF_INCLUDE_DATA:-0}"
+if [ "$INCLUDE_DATA" = "1" ]; then
+  cp "$P/cards.bin" "$OUT/" 2>/dev/null || true
+  cp -r "$P/scripts" "$OUT/" 2>/dev/null || true
+  echo "card data INCLUDED: this package is for a local machine and must not be uploaded"
+else
+  echo "card data left OUT: the package loads the engine but cannot duel until data is added"
+fi
 
 cat > "$OUT/READ-ME-FIRST.txt" <<'README'
 OCG duel proof
@@ -329,6 +341,12 @@ FOUND or NOT FOUND:
   cards.bin: C:/.../cards.bin  ->  FOUND
   scripts:   C:/.../scripts    ->  FOUND
 
+This package ships WITHOUT the card database and the card scripts, so both
+lines say NOT FOUND and the duel cannot start yet. That is deliberate: the card
+data is not published. To run a real duel, put cards.bin and a scripts/ folder
+beside OCGDuelDuelProof.exe from your own copy of the pinned data, then start it
+again. The two lines should then say FOUND and the PASS lines should follow.
+
 WHAT TO SEND BACK
 
 A photo of the window, or the whole text copied out. Either is fine. The PASS
@@ -340,9 +358,7 @@ WHAT IS IN THIS FOLDER
   libocgduel.dll         the Godot extension
   libocgbridge.dll       the bridge between the extension and the engine
   ocgcore.dll            the duel engine (stripped)
-  cards.bin              the card database
-  scripts/               the small Lua script set these decks need, plus the
-                         proof's own decoder scripts
+  scripts/               the proof's own decoder scripts
   ocgduel.gdextension    tells Godot which library to load
   READ-ME-FIRST.txt      this file
 
@@ -364,3 +380,13 @@ echo "scripts bytes: $(du -sb "$OUT/scripts" 2>/dev/null | cut -f1)"
 echo "proof total bytes: $(du -sb "$OUT" | cut -f1)"
 ( cd "$OUT" && zip -q -r ../OCGDuelDuelProof-windows.zip . )
 echo "zip bytes: $(stat -c%s OCGDuelDuelProof-windows.zip)"
+
+# The invariant, enforced where the package is made: a package that leaves this
+# machine carries no card data. Only a local build that asked for it may.
+if [ "${INCLUDE_DATA:-0}" != "1" ]; then
+  if unzip -l OCGDuelDuelProof-windows.zip | awk '{print $4}' | grep -qiE '(^|/)cards\.bin$|\.lua$'; then
+    echo "REFUSING: the package contains card data. Build without DUEL_PROOF_INCLUDE_DATA for anything that leaves this machine."
+    exit 1
+  fi
+  echo "checked: the package carries no cards.bin and no .lua script"
+fi
