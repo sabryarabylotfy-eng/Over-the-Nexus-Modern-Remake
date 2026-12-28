@@ -124,9 +124,14 @@ func _on_option_pressed(option_id: String) -> void:
 	if not SeatRouter.is_human_prompt(current_view.get("prompt", {"player": current_view.get("player", -1)})):
 		return
 	var result: Dictionary = controller.choose(option_id)
+	var rejected_message := ""
 	if not bool(result.get("ok", false)):
-		_message_label.text = "The engine did not accept that choice: " + str(result.get("error", "unknown error"))
+		rejected_message = "The engine did not accept that choice: " + str(result.get("error", "unknown error"))
 	render(controller.ui_state())
+	if not rejected_message.is_empty():
+		# render() refreshes the controller's canonical state; apply the
+		# rejection feedback afterwards so it is not immediately overwritten.
+		_message_label.text = rejected_message
 
 func _clear_options() -> void:
 	if _options_box == null:
