@@ -1,4 +1,6 @@
 #include "ocg_bridge.h"
+#include "ocg_seat.h"
+#include "ocg_audience.h"
 #include "ocgapi_constants.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,6 +25,15 @@ static void lookup(void *user, uint32_t code, ocg_card *out) {
     out->lscale = r->lscale; out->rscale = r->rscale; out->link_marker = r->link;
     out->setcodes[0] = r->setcode;
 }
+static uint32_t g_log_prompt;
+static void log_respond(ocg_duel *d, const void *data, uint32_t len) {
+    int32_t v = 0;
+    if (len >= 4) memcpy(&v, data, 4); else if (len >= 1) v = *(const uint8_t *)data;
+    if (getenv("OCG_TRACE")) fprintf(stderr, "ANS t=%u v=%d len=%u\n", g_log_prompt, (int)v, len);
+    ocg_duel_respond(d, data, len);
+}
+#define ocg_duel_respond log_respond
+
 static uint32_t rd32(const uint8_t *b, uint32_t o) { uint32_t v; memcpy(&v, b + o, 4); return v; }
 static uint32_t deck[] = {
     46986414,46986414,46986414,46986414,46986414, 55144522,55144522,55144522,
@@ -57,6 +68,192 @@ static uint32_t battle_retry_choice(void) {
     return battle_first != 0xff ? battle_first : 3u;
 }
 
+
+/* ---- host mode: same policy, driven only through the seat surface -------- */
+static int host_send(ocg_seat_host *host, uint64_t token, uint32_t pid,
+                     uint8_t type, const void *data, uint32_t len) {
+    int32_t v = 0;
+    if (len >= 4) memcpy(&v, data, 4); else if (len >= 1) v = *(const uint8_t *)data;
+    if (getenv("OCG_TRACE")) fprintf(stderr, "ANS t=%u v=%d len=%u\n", type, (int)v, len);
+    return ocg_duel_answer(host, token, pid, data, len);
+}
+
+static int host_answer(ocg_seat_host *host, uint64_t token, uint32_t pid,
+                       const uint8_t *m, uint32_t ml) {
+    const uint8_t t = m[0];
+    if (t == 10) {
+        uint32_t o = 2;
+        uint32_t act = rd32(m, o); o += 4 + act * 19u;
+        uint32_t atk = rd32(m, o); o += 4 + atk * 8u;
+        uint8_t to_m2 = (o < ml) ? m[o] : 0;
+        uint8_t to_ep = (o + 1 < ml) ? m[o + 1] : 0;
+        uint32_t v = (act > 0) ? 5u : (atk > 0) ? 1u : (to_m2 ? 2u : 3u);
+        if (act > 0) v = 5u;
+        (void)to_ep;
+        return host_send(host, token, pid, t, &v, 4);
+    }
+    if (t == 11) {
+        uint32_t o = 2, cnt[5];
+        for (int k = 0; k < 5; k++) { cnt[k] = rd32(m, o); o += 4 + cnt[k] * ((k == 2) ? 7u : 10u); }
+        uint32_t act = rd32(m, o); o += 4 + act * 19u;
+        uint8_t to_bp = (o < ml) ? m[o] : 0;
+        uint8_t to_ep = (o + 1 < ml) ? m[o + 1] : 0;
+        uint32_t v;
+        if (act > 0) v = 5u;
+        else if (cnt[0] > 0) v = 0u;
+        else if (cnt[4] > 0) v = 4u;
+        else if (cnt[2] > 0) v = 3u;
+        else if (to_bp) v = 6u;
+        else if (to_ep) v = 7u;
+        else v = 0u;
+        return host_send(host, token, pid, t, &v, 4);
+    }
+    if (t == 16) {
+        uint8_t forced = m[3]; uint32_t c = rd32(m, 12);
+        int32_t r = (forced && c > 0) ? 0 : -1;
+        return host_send(host, token, pid, t, &r, 4);
+    }
+    if (t == 15 || t == 20) {
+        uint32_t mn = rd32(m, 3), mx = rd32(m, 7), cntc = rd32(m, 11);
+        uint32_t k = mn ? mn : (mx ? 1u : 0u);
+        if (k > cntc) k = cntc;
+        uint32_t resp[66]; resp[0] = 0; resp[1] = k;
+        for (uint32_t i = 0; i < k; i++) resp[2 + i] = i;
+        return host_send(host, token, pid, t, resp, 4 * (2 + k));
+    }
+    if (t == 26) {
+        int32_t r[2]; r[0] = (m[2] || m[3]) ? -1 : 1; r[1] = 0;
+        return host_send(host, token, pid, t, r, 8);
+    }
+    if (t == 21 || t == 25) {
+        uint32_t c = rd32(m, 2); uint8_t r[64];
+        if (c > 64u) c = 64u;
+        for (uint32_t i = 0; i < c; i++) r[i] = (uint8_t)i;
+        return host_send(host, token, pid, t, r, c);
+    }
+    if (t == 18 || t == 24) {
+        uint8_t pl = m[1], cntp = m[2]; uint32_t flag = rd32(m, 3);
+        uint8_t resp[32]; int pt = 0;
+        for (uint8_t k = 0; k < cntp && k < 10; k++) {
+            int found = 0;
+            for (int sq = 0; sq < 8 && !found; sq++) {
+                uint32_t bit = (1u << sq) << 8;
+                if (!(flag & bit)) { resp[pt] = pl; resp[pt+1] = 0x08; resp[pt+2] = (uint8_t)sq; pt += 3; flag |= bit; found = 1; }
+            }
+            for (int sq = 0; sq < 7 && !found; sq++) {
+                uint32_t bit = 1u << sq;
+                if (!(flag & bit)) { resp[pt] = pl; resp[pt+1] = 0x04; resp[pt+2] = (uint8_t)sq; pt += 3; flag |= bit; found = 1; }
+            }
+        }
+        return host_send(host, token, pid, t, resp, (uint32_t)pt);
+    }
+    if (t == 19) { uint8_t positions = m[6]; uint32_t v = 0x1;
+        if (positions & 0x1) v = 0x1; else if (positions & 0x4) v = 0x4;
+        else if (positions & 0x8) v = 0x8; else v = 0x2;
+        return host_send(host, token, pid, t, &v, 4); }
+    if (t == 12 || t == 13) { uint32_t v = 0; return host_send(host, token, pid, t, &v, 4); }
+    if (t == 14) { uint8_t v = 0; return host_send(host, token, pid, t, &v, 1); }
+    if (t == 23) { uint32_t nmust = rd32(m, 15); uint32_t o = 19 + nmust * 14u; uint32_t nsel = rd32(m, o);
+        uint32_t k = (nsel > 0) ? 1u : 0u; uint32_t r[3] = {0, k, 0};
+        return host_send(host, token, pid, t, r, 4 * (2 + k)); }
+    if (t == 22) { uint32_t r[4] = {0, 1, 0, 0}; return host_send(host, token, pid, t, r, 16); }
+    if (t == 140 || t == 141) { uint32_t r[2] = {1, 1}; return host_send(host, token, pid, t, r, 8); }
+    if (t == 142 || t == 143) { uint32_t r = 0; return host_send(host, token, pid, t, &r, 4); }
+    return 99;
+}
+
+static int host_answer_retry(ocg_seat_host *host, uint64_t token, uint32_t pid,
+                             const uint8_t *m, uint32_t ml) {
+    if (m[0] == 11) {
+        uint32_t o = 2, cnt[5];
+        for (int k = 0; k < 5; k++) { cnt[k] = rd32(m, o); o += 4 + cnt[k] * ((k == 2) ? 7u : 10u); }
+        uint32_t act = rd32(m, o); o += 4 + act * 19u;
+        uint8_t to_bp = (o < ml) ? m[o] : 0;
+        uint8_t to_ep = (o + 1 < ml) ? m[o + 1] : 0;
+        uint32_t v;
+        if (to_ep) v = 7u;
+        else if (to_bp) v = 6u;
+        else if (act > 0) v = 5u;
+        else if (cnt[0] > 0) v = 0u;
+        else v = 7u;
+        return host_send(host, token, pid, m[0], &v, 4);
+    }
+    if (m[0] == 10) {
+        uint32_t o = 2;
+        uint32_t act = rd32(m, o); o += 4 + act * 19u;
+        uint32_t atk = rd32(m, o); o += 4 + atk * 8u;
+        uint8_t to_m2 = (o < ml) ? m[o] : 0;
+        uint8_t to_ep = (o + 1 < ml) ? m[o + 1] : 0;
+        uint32_t v;
+        if (to_ep) v = 3u;
+        else if (to_m2) v = 2u;
+        else if (atk > 0) v = 1u;
+        else v = 3u;
+        return host_send(host, token, pid, m[0], &v, 4);
+    }
+    return host_answer(host, token, pid, m, ml);
+}
+
+static int run_host_mode(ocg_duel *d, unsigned long seed) {
+    ocg_seat_host host;
+    if (ocg_seat_open(&host, seed ? seed : 1ull) != OCG_SEAT_OK) { printf("host open failed\n"); return 1; }
+    if (ocg_seat_host_bind(&host, d) != OCG_SEAT_OK) { printf("host bind failed\n"); return 1; }
+    static uint8_t probe[64]; uint32_t plen = 0, ppid = 0; uint8_t prtype = 0; int pretry = 0;
+    if (ocg_duel_view(&host, 0x5EED1234ull, probe, sizeof probe, &plen, &prtype, &ppid, &pretry) != OCG_SEAT_BAD_TOKEN) {
+        printf("forged token was accepted\n"); return 5;
+    }
+    static uint8_t view[1 << 16];
+    long turns = 0, answered = 0, retries = 0;
+    long seat0_opp = 0, seat0_own = 0;
+    int ended = 0; uint8_t winner = 0;
+    for (int step = 0; step < 200000 && !ended; step++) {
+        int did = 0;
+        for (int s = 0; s < 2 && !ended; s++) {
+            uint32_t vlen = 0, pid = 0; uint8_t rtype = 0; int is_retry = 0;
+            int rc = ocg_duel_view(&host, host.token[s], view, sizeof view, &vlen, &rtype, &pid, &is_retry);
+            if (rc != OCG_SEAT_OK) { printf("view failed rc=%d type=%u\n", rc, rtype); return 3; }
+            const uint8_t *pm = NULL; uint32_t pml = 0;
+            uint32_t off = 0;
+            while (off + 4 <= vlen) {
+                uint32_t ml = rd32(view, off); off += 4;
+                if (!ml || off + ml > vlen) break;
+                const uint8_t *m = view + off;
+                if (m[0] == 5) { ended = 1; winner = m[1]; }
+                else if (m[0] == 40) turns++;
+                else if (m[0] == 90 && s == 0) {
+                    uint8_t owner = m[1]; uint32_t cnt = rd32(m, 2);
+                    int any = 0;
+                    for (uint32_t i = 0; i < cnt; i++) if (rd32(m, 6u + i * 8u)) any = 1;
+                    if (owner == 0) { if (any) seat0_own++; } else { if (any) seat0_opp++; }
+                }
+                if ((m[0] >= 10 && m[0] <= 16) || (m[0] >= 18 && m[0] <= 26) || (m[0] >= 140 && m[0] <= 143)) { pm = m; pml = ml; }
+                off += ml;
+            }
+            if (pm && getenv("OCG_TRACE")) fprintf(stderr, "SEEN seat=%d type=%u pid=%u retry=%d vlen=%u\n", s, pm[0], pid, is_retry, vlen);
+            if (pid) {
+                if (!pm) { printf("prompt id with no prompt frame\n"); return 6; }
+                int r = is_retry ? host_answer_retry(&host, host.token[s], pid, pm, pml)
+                                 : host_answer(&host, host.token[s], pid, pm, pml);
+                if (r != OCG_SEAT_OK) { printf("answer refused rc=%d type=%u\n", r, pm[0]); return 4; }
+                answered++;
+                if (is_retry) retries++;
+                did = 1;
+            }
+        }
+        if (!did && !ended && turns == 0 && step > 2000) break;
+    }
+    printf("host mode: seed=%lu turns=%ld answered=%ld retries=%ld refused=%u forged=%u\n",
+           seed, turns, answered, retries,
+           ocg_seat_refusals(&host, OCG_SEAT_STALE_PROMPT) + ocg_seat_refusals(&host, OCG_SEAT_ALREADY_ANSWERED),
+           ocg_seat_refusals(&host, OCG_SEAT_BAD_TOKEN));
+    if (ended) printf("  WIN player=%u through the seat surface\n", winner);
+    else printf("  no winner through the seat surface\n");
+    printf("  seat0 view: own_draws_with_codes=%ld opponent_draws_with_codes=%ld\n", seat0_own, seat0_opp);
+    if (seat0_opp != 0) { fprintf(stderr, "seat view leaked an opponent draw identity\n"); return 8; }
+    if (seat0_own == 0) { fprintf(stderr, "seat view hid the owner's own draws; the test proves nothing\n"); return 9; }
+    return ended ? 0 : 2;
+}
+
 int main(int argc, char **argv) {
     unsigned long seed = (argc > 1) ? strtoul(argv[1], NULL, 10) : 11;
     const char *cards_path = getenv("OCG_CARDS_BIN");
@@ -82,6 +279,12 @@ int main(int argc, char **argv) {
         return 1;
     }
     ocg_duel_start(d);
+    if (argc > 2 && strcmp(argv[2], "host") == 0) {
+        int rc = run_host_mode(d, seed);
+        ocg_duel_free(d);
+        free(g_cards);
+        return rc;
+    }
     long msgs = 0, turns = 0, acts = 0, summons = 0, attacks = 0, retries = 0;
     long own_draws_with_codes = 0, opponent_draws = 0, opponent_draws_with_codes = 0;
     int ended = 0, force_ep = 0; uint8_t winner = 0, reason = 0; uint32_t last_prompt = 0;
@@ -140,7 +343,7 @@ int main(int argc, char **argv) {
         while (off + 4 <= len) {
             uint32_t ml = rd32(buf, off); off += 4;
             if (!ml || off + ml > len) break;
-            const uint8_t *m = buf + off; uint8_t t = m[0]; msgs++;
+            const uint8_t *m = buf + off; uint8_t t = m[0]; msgs++; g_log_prompt = t;
             if (t == MSG_NEW_TURN) { turns++; idle_streak = 0; }
             else if (t == MSG_WIN) { ended = 1; winner = m[1]; reason = m[2]; }
             else if (t == MSG_RETRY) {

@@ -7,8 +7,8 @@ OCG_LIB ?= $(OCG_DIR)/build
 CFLAGS ?= -O2 -fPIC -Wall
 all: libocgbridge.so test_bridge test_shuffle test_audience test_seat
 
-libocgbridge.so: ocg_bridge.c ocg_audience.c ocg_audience.h ocg_seat.c ocg_seat.h ocg_bridge.h ocg_shuffle.h
-	$(CC) $(CFLAGS) -I$(OCG_DIR) -I. -shared -o $@ ocg_bridge.c ocg_audience.c ocg_seat.c -L$(OCG_LIB) -locgcore -Wl,-rpath,$(OCG_LIB)
+libocgbridge.so: ocg_bridge.c ocg_audience.c ocg_audience.h ocg_seat.c ocg_seat.h ocg_host.c ocg_bridge.h ocg_shuffle.h
+	$(CC) $(CFLAGS) -I$(OCG_DIR) -I. -shared -o $@ ocg_bridge.c ocg_audience.c ocg_seat.c ocg_host.c -L$(OCG_LIB) -locgcore -Wl,-rpath,$(OCG_LIB)
 
 test_audience: test_audience.c ocg_audience.c ocg_audience.h ocg_bridge.h
 	$(CC) $(CFLAGS) -I. -o $@ test_audience.c ocg_audience.c
