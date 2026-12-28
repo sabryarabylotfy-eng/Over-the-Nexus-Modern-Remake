@@ -237,22 +237,99 @@ void ocg_duel_respond(ocg_duel *d, const void *data, uint32_t len) {
     if (d && d->duel) OCG_DuelSetResponse(d->duel, data, len);
 }
 
-const uint8_t *ocg_duel_query_location(ocg_duel *d, int team, uint32_t location,
-                                        uint32_t flags, uint32_t *len) {
+static int sanitize_location_view(uint8_t *buffer, uint32_t *length, int viewer, int target) {
+    if (!buffer || !length || *length < sizeof(uint32_t)) return 0;
+    uint32_t declared_payload = 0;
+    memcpy(&declared_payload, buffer, sizeof declared_payload);
+    if (declared_payload != *length - sizeof(uint32_t)) return 0;
+
+    uint32_t read_offset = sizeof(uint32_t);
+    uint32_t write_offset = sizeof(uint32_t);
+    while (read_offset < *length) {
+        if (read_offset + sizeof(uint16_t) > *length) return 0;
+        uint16_t first_length = 0;
+        memcpy(&first_length, buffer + read_offset, sizeof first_length);
+        if (first_length == 0) {
+            memmove(buffer + write_offset, buffer + read_offset, sizeof(uint16_t));
+            read_offset += sizeof(uint16_t);
+            write_offset += sizeof(uint16_t);
+            continue;
+        }
+
+        const uint32_t card_start = read_offset;
+        int is_public = 0;
+        int found_end = 0;
+        while (read_offset < *length) {
+            if (read_offset + sizeof(uint16_t) > *length) return 0;
+            uint16_t field_length = 0;
+            memcpy(&field_length, buffer + read_offset, sizeof field_length);
+            if (field_length < sizeof(uint32_t) ||
+                (uint64_t)read_offset + sizeof(uint16_t) + field_length > *length) return 0;
+            uint32_t field = 0;
+            memcpy(&field, buffer + read_offset + sizeof(uint16_t), sizeof field);
+            if (field == QUERY_IS_PUBLIC && field_length >= sizeof(uint32_t) + sizeof(uint8_t))
+                is_public = buffer[read_offset + sizeof(uint16_t) + sizeof(uint32_t)] != 0;
+            read_offset += sizeof(uint16_t) + field_length;
+            if (field == QUERY_END) { found_end = 1; break; }
+        }
+        if (!found_end) return 0;
+        const uint32_t card_end = read_offset;
+
+        if (viewer == target || is_public) {
+            const uint32_t bytes = card_end - card_start;
+            memmove(buffer + write_offset, buffer + card_start, bytes);
+            write_offset += bytes;
+        } else {
+            /* Preserve only non-identifying placement/public-state metadata for
+             * an opponent's hidden card. Strip code, stats, counters, targets,
+             * overlays, owner and all other private fields. */
+            uint32_t field_offset = card_start;
+            while (field_offset < card_end) {
+                uint16_t field_length = 0;
+                memcpy(&field_length, buffer + field_offset, sizeof field_length);
+                uint32_t field = 0;
+                memcpy(&field, buffer + field_offset + sizeof(uint16_t), sizeof field);
+                const uint32_t bytes = sizeof(uint16_t) + field_length;
+                if (field == QUERY_POSITION || field == QUERY_IS_PUBLIC || field == QUERY_END) {
+                    memmove(buffer + write_offset, buffer + field_offset, bytes);
+                    write_offset += bytes;
+                }
+                field_offset += bytes;
+            }
+        }
+    }
+
+    const uint32_t new_payload = write_offset - sizeof(uint32_t);
+    memcpy(buffer, &new_payload, sizeof new_payload);
+    *length = write_offset;
+    return 1;
+}
+
+const uint8_t *ocg_duel_query_location(ocg_duel *d, int viewer, int target,
+                                        uint32_t location, uint32_t flags, uint32_t *len) {
     if (len) *len = 0;
     if (!d || !d->duel) return NULL;
-    if (team < 0 || team > 1 || location == 0 || (location & (location - 1u)) != 0 || flags == 0) {
+    if (viewer < 0 || viewer > 1 || target < 0 || target > 1 ||
+        location == 0 || (location & (location - 1u)) != 0 || flags == 0) {
         snprintf(d->last_error, sizeof d->last_error,
-                 "invalid query arguments: team=%d location=%u flags=%u", team, location, flags);
+                 "invalid query arguments: viewer=%d target=%d location=%u flags=%u",
+                 viewer, target, location, flags);
         return NULL;
     }
     OCG_QueryInfo info;
     memset(&info, 0, sizeof info);
-    info.flags = flags;
-    info.con = (uint8_t)team;
+    info.flags = flags | QUERY_POSITION | QUERY_IS_PUBLIC;
+    info.con = (uint8_t)target;
     info.loc = location;
     uint32_t size = 0;
-    const uint8_t *result = (const uint8_t *)OCG_DuelQueryLocation(d->duel, &size, &info);
+    uint8_t *result = (uint8_t *)OCG_DuelQueryLocation(d->duel, &size, &info);
+    if (!result || size == 0) return NULL;
+    if (!sanitize_location_view(result, &size, viewer, target)) {
+        snprintf(d->last_error, sizeof d->last_error,
+                 "malformed OCG location query buffer: viewer=%d target=%d location=%u",
+                 viewer, target, location);
+        return NULL;
+    }
     if (len) *len = size;
     return result;
 }
