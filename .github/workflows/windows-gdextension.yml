@@ -1,0 +1,106 @@
+name: Windows extension build (cross-compile)
+
+# Cross-compiles the duel extension for Windows x86_64 on a Linux runner with
+# mingw-w64, instead of adding a Windows runner and a second toolchain to keep
+# alive. This job builds only. It does not run the DLL: nothing here executes a
+# Windows binary, so a green run means "it compiles and links", not "it works".
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "native/ocg_gdextension/**"
+      - "native/ocg_bridge/**"
+      - ".github/workflows/windows-gdextension.yml"
+
+permissions:
+  contents: read
+
+env:
+  GODOT_CPP_SHA: 27d9dd23c83871e0619fca5dc2cddfbfd69e926a
+  OCG_REPO: https://github.com/edo9300/ygopro-core
+  OCG_COMMIT: e09e644dc833a73aec384355e7d2bc9187c4d329
+
+jobs:
+  cross-compile:
+    name: Cross-compile for Windows x86_64
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Install mingw-w64
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mingw-w64
+          x86_64-w64-mingw32-gcc --version | head -1
+          x86_64-w64-mingw32-g++ --version | head -1
+
+      - name: Fetch the pinned core
+        run: |
+          set -euo pipefail
+          git clone --quiet "$OCG_REPO" core
+          cd core
+          git checkout --quiet "$OCG_COMMIT"
+          git submodule update --init --recursive --quiet
+          echo "core $(git rev-parse HEAD)"
+
+      - name: Cross-compile the core for Windows
+        run: |
+          set -euo pipefail
+          curl -sSL -o premake.tar.gz \
+            https://github.com/premake/premake-core/releases/download/v5.0.0-beta2/premake-5.0.0-beta2-linux.tar.gz
+          tar xzf premake.tar.gz
+          chmod +x premake5
+          cd core
+          ../premake5 --os=windows --cc=gcc gmake2
+          ls build
+          make -C build config=release_x64 ocgcoreshared \
+            CC=x86_64-w64-mingw32-gcc CXX=x86_64-w64-mingw32-g++ -j"$(nproc)" \
+            || make -C build config=release ocgcoreshared \
+                 CC=x86_64-w64-mingw32-gcc CXX=x86_64-w64-mingw32-g++ -j"$(nproc)"
+          echo "=== windows core artifacts ==="
+          find . -maxdepth 4 -type f \( -name '*.dll' -o -name '*.dll.a' -o -name '*.a' \) | head -20
+
+      - name: Cross-compile the bridge for Windows
+        run: |
+          set -euo pipefail
+          cd native/ocg_bridge
+          make windows OCG_DIR="$PWD/../../core" OCG_LIB="$PWD/../../core/bin/release" \
+            CC=x86_64-w64-mingw32-gcc -j"$(nproc)"
+          ls -l libocgbridge.dll
+          file libocgbridge.dll
+
+      - name: Fetch and cross-compile godot-cpp for Windows
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet scons
+          git clone --quiet https://github.com/godotengine/godot-cpp
+          cd godot-cpp
+          git checkout --quiet "$GODOT_CPP_SHA"
+          git submodule update --init --recursive --quiet
+          python3 -m SCons platform=windows target=template_release arch=x86_64 \
+            use_mingw=yes -j"$(nproc)"
+          ls -l bin/*windows*
+
+      - name: Cross-compile the extension for Windows
+        run: |
+          set -euo pipefail
+          cd native/ocg_gdextension
+          ln -s "$PWD/../../godot-cpp" godot-cpp
+          export OCG_DIR="$PWD/../../core"
+          export OCG_LIB="$PWD/../../core/bin/release"
+          export BRIDGE_DIR="$PWD/../ocg_bridge"
+          python3 -m SCons build_library=no platform=windows target=template_release \
+            arch=x86_64 use_mingw=yes -j"$(nproc)"
+          echo "=== windows extension artifact ==="
+          ls -l project/bin/
+          file project/bin/ocgduel.dll
+          echo "extension bytes: $(stat -c%s project/bin/ocgduel.dll)"
+
+      - name: Record what was and was not proven
+        if: always()
+        run: |
+          echo "This job cross-compiles only. No Windows binary is executed here."
+          echo "A green run proves the chain compiles and links for Windows x86_64;"
+          echo "it does not prove the DLL loads in a Windows Godot build."
