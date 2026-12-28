@@ -18,6 +18,8 @@ func _ready() -> void:
 	_add_scattered_debris()
 	_add_road_edges()
 	_add_landmarks()
+	_add_desert_terrain()
+	_add_road_continuation()
 	_add_window_light()
 	_add_road_markings()
 
@@ -212,6 +214,18 @@ func _add_window_light() -> void:
 		glow.omni_attenuation = 1.4
 		lights.add_child(glow)
 
+func _add_road_continuation() -> void:
+	# The road used to stop at the world boundary, so the street ended in
+	# nothing. Continue it well past the bounds and let the haze close it.
+	var road := Node3D.new()
+	road.name = "RoadContinuation"
+	add_child(road)
+	var asphalt := Color(0.153, 0.161, 0.196)
+	_box(road, "NorthStretch", Vector3(2, 0.025, -58.0), Vector3(6, 0.05, 72), asphalt)
+	_box(road, "SouthStretch", Vector3(2, 0.025, 44.0), Vector3(6, 0.05, 56), asphalt)
+	_box(road, "NorthCenterLine", Vector3(2, 0.056, -58.0), Vector3(0.12, 0.012, 72), A_GOLD)
+	_box(road, "SouthCenterLine", Vector3(2, 0.056, 44.0), Vector3(0.12, 0.012, 56), A_GOLD)
+
 func _add_road_markings() -> void:
 	var markings := Node3D.new()
 	markings.name = "RoadMarkings"
@@ -229,3 +243,152 @@ func _add_road_markings() -> void:
 	_box(arrow, "Shaft", Vector3(0, 0, 0), Vector3(0.32, 0.014, 3.4), paint)
 	_box(arrow, "HeadLeft", Vector3(-0.42, 0, 1.86), Vector3(0.3, 0.014, 0.95), paint).rotation = Vector3(0, 0.6, 0)
 	_box(arrow, "HeadRight", Vector3(0.42, 0, 1.86), Vector3(0.3, 0.014, 0.95), paint).rotation = Vector3(0, -0.6, 0)
+
+func _add_desert_terrain() -> void:
+	# Crash Town is a western mining town in barren country. A single flat
+	# plane to the horizon made it read as dropped into a void, so the ground
+	# gets a silhouette: dunes near, ridges and mesas behind them, ranges
+	# layered into the haze. Everything here is low-poly and static - a few
+	# dozen meshes with low segment counts - so the Compatibility renderer
+	# still holds its frame rate on integrated graphics.
+	var terrain := Node3D.new()
+	terrain.name = "DesertTerrain"
+	add_child(terrain)
+
+	var sand := Color(0.478, 0.435, 0.361)
+	var sand_light := Color(0.545, 0.494, 0.404)
+	var rock := Color(0.361, 0.318, 0.278)
+	var rock_dark := Color(0.290, 0.251, 0.216)
+	var far_haze := Color(0.478, 0.447, 0.396)
+
+	# Dunes: flattened spheres. The road corridor stays clear.
+	var dunes := [
+		Vector3(-34, 0, -26), Vector3(-46, 0, -58), Vector3(-22, 0, -74),
+		Vector3(24, 0, -62), Vector3(42, 0, -34), Vector3(58, 0, -70),
+		Vector3(-58, 0, 18), Vector3(-40, 0, 52), Vector3(34, 0, 44),
+		Vector3(52, 0, 12), Vector3(-70, 0, -14), Vector3(70, 0, -40),
+	]
+	for i in range(dunes.size()):
+		var dune: Vector3 = dunes[i]
+		var mesh := SphereMesh.new()
+		mesh.radius = 1.0
+		mesh.height = 2.0
+		mesh.radial_segments = 12
+		mesh.rings = 4
+		var item := MeshInstance3D.new()
+		item.name = "Dune_%d" % i
+		item.mesh = mesh
+		var scale_x := 16.0 + float(i % 4) * 5.0
+		var scale_z := 11.0 + float(i % 3) * 6.0
+		item.scale = Vector3(scale_x, 3.0 + float(i % 3) * 1.6, scale_z)
+		item.position = Vector3(dune.x, -0.6, dune.z)
+		item.material_override = _material(sand_light if i % 2 == 0 else sand, 1.0)
+		terrain.add_child(item)
+
+	# Rock ridges: long, low, rotated boxes that break the horizon line.
+	var ridges := [
+		{"pos": Vector3(-62, 0, -46), "size": Vector3(34, 5.0, 9.0), "yaw": 0.5},
+		{"pos": Vector3(46, 0, -84), "size": Vector3(40, 6.0, 10.0), "yaw": -0.35},
+		{"pos": Vector3(-30, 0, 74), "size": Vector3(30, 4.5, 8.0), "yaw": 0.2},
+		{"pos": Vector3(66, 0, 40), "size": Vector3(26, 5.5, 9.0), "yaw": 0.9},
+		{"pos": Vector3(-84, 0, 6), "size": Vector3(22, 4.0, 7.0), "yaw": -0.6},
+	]
+	for i in range(ridges.size()):
+		var spec: Dictionary = ridges[i]
+		var pos: Vector3 = spec["pos"]
+		var size_3d: Vector3 = spec["size"]
+		var ridge := MeshInstance3D.new()
+		ridge.name = "Ridge_%d" % i
+		var mesh := BoxMesh.new()
+		mesh.size = size_3d
+		ridge.mesh = mesh
+		ridge.position = Vector3(pos.x, size_3d.y * 0.5 - 1.0, pos.z)
+		ridge.rotation = Vector3(0, float(spec["yaw"]), 0)
+		ridge.material_override = _material(rock, 1.0)
+		terrain.add_child(ridge)
+
+	# Mesas: flat-topped, wide, and far enough back to sit in the haze.
+	var mesas := [
+		{"pos": Vector3(-120, 0, -110), "radius": 26.0, "height": 13.0},
+		{"pos": Vector3(96, 0, -150), "radius": 32.0, "height": 16.0},
+		{"pos": Vector3(150, 0, 30), "radius": 24.0, "height": 11.0},
+	]
+	for i in range(mesas.size()):
+		var spec: Dictionary = mesas[i]
+		var pos: Vector3 = spec["pos"]
+		var radius: float = spec["radius"]
+		var height: float = spec["height"]
+		var mesa := MeshInstance3D.new()
+		mesa.name = "Mesa_%d" % i
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = radius * 0.86
+		mesh.bottom_radius = radius
+		mesh.height = height
+		mesh.radial_segments = 9
+		mesa.mesh = mesh
+		mesa.position = Vector3(pos.x, height * 0.5 - 1.5, pos.z)
+		mesa.material_override = _material(rock_dark, 1.0)
+		terrain.add_child(mesa)
+
+	# Far ranges: a broken ring of wide, low boxes layered into the fog.
+	for i in range(14):
+		var angle := TAU * float(i) / 14.0
+		var radius := 240.0 + float(i % 3) * 40.0
+		var range_box := MeshInstance3D.new()
+		range_box.name = "Range_%d" % i
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(70.0, 11.0 + float(i % 4) * 5.0, 26.0)
+		range_box.mesh = mesh
+		range_box.position = Vector3(cos(angle) * radius, mesh.size.y * 0.5 - 3.0, sin(angle) * radius)
+		range_box.rotation = Vector3(0, -angle, 0)
+		range_box.material_override = _material(far_haze, 1.0)
+		terrain.add_child(range_box)
+
+	# Near field: rocks, dry brush and a wreck, so the ground the player walks
+	# on is not empty.
+	var near := [
+		Vector3(-9.5, 0, 2.0), Vector3(-13.0, 0, -6.0), Vector3(11.5, 0, 3.0),
+		Vector3(14.0, 0, -12.0), Vector3(-6.0, 0, 9.0), Vector3(8.5, 0, 10.0),
+		Vector3(-16.5, 0, -16.0), Vector3(16.5, 0, -18.0), Vector3(-3.5, 0, -14.0),
+		Vector3(6.5, 0, -20.0), Vector3(-18.0, 0, 6.0), Vector3(18.5, 0, 14.0),
+	]
+	for i in range(near.size()):
+		var p: Vector3 = near[i]
+		var rock_mesh := SphereMesh.new()
+		rock_mesh.radius = 1.0
+		rock_mesh.height = 1.6
+		rock_mesh.radial_segments = 7
+		rock_mesh.rings = 3
+		var stone := MeshInstance3D.new()
+		stone.name = "FieldRock_%d" % i
+		stone.mesh = rock_mesh
+		stone.scale = Vector3(0.55 + float(i % 3) * 0.25, 0.35 + float(i % 2) * 0.2, 0.5 + float(i % 4) * 0.2)
+		stone.position = Vector3(p.x, 0.12, p.z)
+		stone.rotation = Vector3(0, float(i) * 0.7, 0)
+		stone.material_override = _material(rock if i % 2 == 0 else rock_dark, 1.0)
+		terrain.add_child(stone)
+
+	# Dry brush: a couple of thin cones, cheap and readable at a distance.
+	for i in range(8):
+		var brush := MeshInstance3D.new()
+		brush.name = "DryBrush_%d" % i
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = 0.02
+		mesh.bottom_radius = 0.26
+		mesh.height = 0.62
+		mesh.radial_segments = 5
+		brush.mesh = mesh
+		brush.position = Vector3(-20.0 + float(i) * 5.6, 0.29, 6.0 - float(i % 3) * 5.0)
+		brush.material_override = _material(Color(0.451, 0.404, 0.278), 1.0)
+		terrain.add_child(brush)
+
+	# A wrecked car body: the one man-made silhouette in the near field.
+	var wreck := Node3D.new()
+	wreck.name = "WreckedCar"
+	wreck.position = Vector3(-11.5, 0, 8.5)
+	wreck.rotation = Vector3(0, 0.5, 0)
+	terrain.add_child(wreck)
+	_box(wreck, "Body", Vector3(0, 0.55, 0), Vector3(3.6, 0.7, 1.7), Color(0.325, 0.290, 0.255), 0.3)
+	_box(wreck, "Cabin", Vector3(-0.2, 1.05, 0), Vector3(1.7, 0.6, 1.5), Color(0.290, 0.259, 0.231), 0.3)
+	_box(wreck, "WheelFront", Vector3(1.15, 0.28, 0.85), Vector3(0.6, 0.55, 0.2), Color(0.157, 0.149, 0.141))
+	_box(wreck, "WheelRear", Vector3(-1.15, 0.28, 0.85), Vector3(0.6, 0.55, 0.2), Color(0.157, 0.149, 0.141))
