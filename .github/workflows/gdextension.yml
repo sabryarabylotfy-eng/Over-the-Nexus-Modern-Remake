@@ -13,6 +13,12 @@ on:
       - "data/cards/**"
       - "data/legacy/card_pool.json"
       - "tools/verify_card_catalog.py"
+      - "tools/write_gdextension_descriptor.py"
+      - "scripts/ocg_duel_session.gd"
+      - "scripts/ocg_prompt_decoder.gd"
+      - "scripts/ocg_message_stream.gd"
+      - "tests/ocgduel_extension_load_smoke.gd"
+      - "tests/ocgduel_real_duel_in_project.gd"
       - ".github/workflows/gdextension.yml"
   push:
     branches: [main]
@@ -22,6 +28,12 @@ on:
       - "data/cards/**"
       - "data/legacy/card_pool.json"
       - "tools/verify_card_catalog.py"
+      - "tools/write_gdextension_descriptor.py"
+      - "scripts/ocg_duel_session.gd"
+      - "scripts/ocg_prompt_decoder.gd"
+      - "scripts/ocg_message_stream.gd"
+      - "tests/ocgduel_extension_load_smoke.gd"
+      - "tests/ocgduel_real_duel_in_project.gd"
       - ".github/workflows/gdextension.yml"
   workflow_dispatch:
 
@@ -223,12 +235,25 @@ jobs:
           # check below is the assertion that matters.
           rm -rf .godot
           set +e
-          "$GODOT" --headless --path . --import
-          IMPORT_EXIT=$?
+          "$GODOT" --headless --path . --import 2>&1 | tee main-project-import.log
+          IMPORT_EXIT=${PIPESTATUS[0]}
           set -e
           echo "IMPORT EXIT=$IMPORT_EXIT"
           cat .godot/extension_list.cfg
           grep -qx 'res://addons/ocgduel/ocgduel.gdextension' .godot/extension_list.cfg
+          # A clean import may not report an error. The known 134 abort on Godot
+          # 4.8 Linux is allowed, because it happens after the registry is
+          # written; in that case the errors are printed for the record instead
+          # of failing the step, and the load smoke below is what proves the
+          # extension really works.
+          if grep -qE '^ERROR:' main-project-import.log; then
+            grep -E '^ERROR:' main-project-import.log | head -10
+            if [ "$IMPORT_EXIT" -eq 0 ]; then
+              echo "the main-project import exited 0 but reported errors."
+              exit 1
+            fi
+            echo "import reported errors and exited $IMPORT_EXIT (known abort); continuing to the load smoke."
+          fi
 
           # The smoke exits 0 with a SKIPPED line when the extension is absent, so
           # its exit code alone cannot tell "loaded" from "not built". This step

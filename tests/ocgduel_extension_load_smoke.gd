@@ -12,7 +12,20 @@ extends SceneTree
 const CARDS_BIN := "res://ocg/cards.bin"
 const CARD_SCRIPTS := "res://ocg/scripts"
 const DESCRIPTOR := "res://addons/ocgduel/ocgduel.gdextension"
-const LIBRARY := "res://addons/ocgduel/bin/libocgduel.so"
+## The built library, whichever platform this checkout was built for. The
+## descriptor generator already emits windows/macos entries when those binaries
+## exist, so a Windows or macOS build must not be reported as missing.
+const LIBRARY_CANDIDATES := [
+	"res://addons/ocgduel/bin/libocgduel.so",
+	"res://addons/ocgduel/bin/libocgduel.dll",
+	"res://addons/ocgduel/bin/libocgduel.dylib",
+]
+
+func _library_present() -> bool:
+	for path in LIBRARY_CANDIDATES:
+		if FileAccess.file_exists(path):
+			return true
+	return false
 
 func _init() -> void:
 	if not ClassDB.class_exists("OCGDuel"):
@@ -25,7 +38,7 @@ func _init() -> void:
 	# The class existing is not proof that it came from this project: another
 	# extension on the machine could register the same name. Require the
 	# descriptor and the library that this project ships before claiming it.
-	var from_this_project := FileAccess.file_exists(DESCRIPTOR) and FileAccess.file_exists(LIBRARY)
+	var from_this_project := FileAccess.file_exists(DESCRIPTOR) and _library_present()
 	if not from_this_project:
 		push_error("FAIL: OCGDuel is registered but this project's descriptor or library is missing, so the class did not come from res://addons/ocgduel.")
 		print("OCGDUEL EXTENSION LOAD TESTS FAILED")
