@@ -31,7 +31,7 @@ These are the types that actually appeared in the three real duels CI plays
 | Type | Name | Class | Why |
 |---|---|---|---|
 | 1 | MSG_RETRY | PUBLIC | no payload beyond the type |
-| 2 | MSG_HINT | **REFUSE** | `u64 value` carries card codes for some hint types; per-hint audit not done |
+| 2 | MSG_HINT | **ADDRESSED** | `u8 hint_type, u8 player, u64 value`; HINT_CARD and HINT_CODE carry a card code in `value`, so the frame goes only to the seat named in `player` and is dropped from the other seat's view |
 | 5 | MSG_WIN | PUBLIC | player and reason |
 | 10 | MSG_SELECT_BATTLECMD | **REFUSE** | `playerop.cpp:18` writes activatable card codes, which can be hand cards |
 | 11 | MSG_SELECT_IDLECMD | **REFUSE** | `playerop.cpp:72` writes hand summon/set candidate codes |
@@ -67,7 +67,7 @@ These are the types that actually appeared in the three real duels CI plays
 | 114 | MSG_DAMAGE_STEP_END | PUBLIC | no codes |
 | 160 | MSG_CARD_HINT | **REFUSE** | location + `u64 value`; payload not verified |
 
-Result on today's stream: 21 types public, 2 redacted, 13 refused.
+Result on today's stream: 21 types public, 2 redacted, 1 addressed, 12 refused.
 
 ## Everything else
 
@@ -89,9 +89,13 @@ Done:
 - A classification table whose every entry points at a writer.
 
 Not done, and the reason the raw surface is still reachable:
-- 13 observed types are refused, so a strict view of a real batch is refused
-  almost every time (MSG_HINT alone appears 154 to 399 times per duel). Until
-  those are redacted, `ocg_duel_view_batch` cannot drive a game, which is why
+- 12 observed types are refused. Measured on seed 22 against the real core, the
+  strict view now accepts 764 of 1,593 batches and refuses 829. The refusals, by
+  type, in the order they matter: 16 SELECT_CHAIN 305, 11 SELECT_IDLECMD 261,
+  26 SELECT_UNSELECT_CARD 200, 15 SELECT_CARD 24, 10 SELECT_BATTLECMD 12,
+  160 CARD_HINT 12, 20 SELECT_TRIBUTE 3, and one or two each of 19, 31, 53, 54,
+  62. The select prompts are 805 of the 829, so they are the whole next step; until
+  they are redacted `ocg_duel_view_batch` cannot drive a game, which is why
   `process()`, `respond()` and `query_location(viewer, ...)` are still exported.
 - Seat tokens and prompt-bound answers (the host-bound authority half of slice
   3) are not written yet.

@@ -141,7 +141,8 @@ static void test_classification_table(void) {
     assert(ocg_audience_classify(90) == OCG_AUD_DRAW);
     assert(ocg_audience_classify(50) == OCG_AUD_MOVE);
     /* Identity-bearing types this slice does not redact yet. */
-    const uint8_t refused[] = {2, 10, 11, 15, 16, 19, 20, 26, 31, 53, 54, 62, 160};
+    const uint8_t refused[] = {10, 11, 15, 16, 19, 20, 26, 31, 53, 54, 62, 160};
+    assert(ocg_audience_classify(2) == OCG_AUD_HINT);
     for (unsigned i = 0; i < sizeof refused; i++)
         assert(ocg_audience_classify(refused[i]) == OCG_AUD_REFUSE);
     /* Types never observed in play and never verified: refused, not passed. */
@@ -161,12 +162,12 @@ static void test_strict_view_refuses_unclassified_types(void) {
     assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
     assert(vlen == len && refused_type == 0);
 
-    /* MSG_HINT is refused, and nothing is written. */
-    len = put_frame(in, 2, hint_body, 9);
+    /* A select prompt is refused, and nothing is written. */
+    len = put_frame(in, 15, hint_body, 9);
     vlen = 12345; refused_type = 0;
     assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_REFUSED);
     assert(vlen == 0);
-    assert(refused_type == 2);
+    assert(refused_type == 15);
 
     /* An unclassified type is refused too, and it names itself. */
     const uint8_t one[1] = {0};
@@ -177,10 +178,10 @@ static void test_strict_view_refuses_unclassified_types(void) {
 
     /* A public message followed by a refused one refuses the whole batch. */
     uint32_t l1 = put_frame(in, 41, phase_body, 2);
-    uint32_t l2 = put_frame(in + l1, 2, hint_body, 9);
+    uint32_t l2 = put_frame(in + l1, 15, hint_body, 9);
     vlen = 12345;
     assert(ocg_duel_view_batch(in, l1 + l2, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_REFUSED);
-    assert(vlen == 0 && refused_type == 2);
+    assert(vlen == 0 && refused_type == 15);
 }
 
 static void test_strict_view_redacts_draw_and_move(void) {
@@ -209,6 +210,33 @@ static void test_strict_view_redacts_draw_and_move(void) {
     assert(rd(view + 5) == 12345678u);
 }
 
+static uint32_t put_hint(uint8_t *out, uint8_t hint_type, uint8_t player, uint64_t value) {
+    uint8_t body[10];
+    memset(body, 0, sizeof body);
+    body[0] = hint_type;
+    body[1] = player;
+    memcpy(body + 2, &value, sizeof value);
+    return put_frame(out, 2, body, 10);
+}
+
+static void test_hint_reaches_only_the_seat_it_names(void) {
+    uint8_t view[256]; uint32_t vlen = 0; uint8_t refused_type = 0;
+    const uint32_t len = put_hint(in, 10 /* HINT_CARD */, 1, 89631139ull);
+    /* Addressed to seat 1: seat 1 receives it, seat 0 receives nothing. */
+    assert(ocg_duel_view_batch(in, len, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == len);
+    uint64_t seen = 0; memcpy(&seen, view + 5 + 2, sizeof seen);
+    assert(seen == 89631139ull);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == 0);
+
+    /* A hint with an impossible player byte is malformed, not guessed at. */
+    const uint32_t bad = put_hint(in, 10, 2, 1ull);
+    vlen = 999;
+    assert(ocg_duel_view_batch(in, bad, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+    assert(vlen == 0);
+}
+
 int main(void) {
     test_draw_redacted_for_the_other_seat();
     test_move_visibility();
@@ -217,6 +245,7 @@ int main(void) {
     test_classification_table();
     test_strict_view_refuses_unclassified_types();
     test_strict_view_redacts_draw_and_move();
+    test_hint_reaches_only_the_seat_it_names();
     printf("AUDIENCE TESTS PASSED\n");
     return 0;
 }

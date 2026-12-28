@@ -33,7 +33,9 @@ extern "C" {
 #define OCG_AUD_PUBLIC 0  /* same payload for both seats; no card identity */
 #define OCG_AUD_DRAW   1  /* MSG_DRAW: drawn codes belong to the drawing seat */
 #define OCG_AUD_MOVE   2  /* MSG_MOVE: code only when public at either end */
-#define OCG_AUD_REFUSE 3  /* not classified yet, or known to carry private
+#define OCG_AUD_HINT   3  /* MSG_HINT: addressed to one seat; the other seat
+                             does not receive it at all */
+#define OCG_AUD_REFUSE 4  /* not classified yet, or known to carry private
                              identities this slice does not redact: fail closed */
 
 /* Result codes shared with ocg_bridge.h. */
@@ -51,6 +53,8 @@ int ocg_audience_classify(uint8_t type);
  *   - OCG_AUD_DRAW    codes kept for the drawing seat, zeroed for the other
  *   - OCG_AUD_MOVE    code kept when the card is face-up at either end or lands
  *                     in the graveyard, zeroed otherwise
+ *   - OCG_AUD_HINT    delivered only to the seat the hint names; the other
+ *                     seat's view omits the frame entirely
  *   - OCG_AUD_REFUSE  the whole batch is refused: nothing is written, *out_len
  *                     stays 0, and *refused_type names the first type that
  *                     stopped it.

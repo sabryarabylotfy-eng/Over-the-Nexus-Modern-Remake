@@ -126,8 +126,14 @@ int ocg_audience_classify(uint8_t type) {
     case 114: /* MSG_DAMAGE_STEP_END */
         return OCG_AUD_PUBLIC;
 
+    /* --- addressed: only the named seat receives it ----------------------- */
+    case 2:   /* MSG_HINT: u8 hint_type, u8 player, u64 value. Several hint types
+                 carry a card code in value (HINT_CARD, HINT_CODE, and one
+                 HINT_SELECTMSG site), so the hint is delivered to the seat it
+                 names and dropped for the other one. */
+        return OCG_AUD_HINT;
+
     /* --- refused: identity-bearing, redaction not implemented yet --------- */
-    case 2:   /* MSG_HINT: u64 value carries codes for some hint types */
     case 10:  /* MSG_SELECT_BATTLECMD: codes of activatable cards, can be hand */
     case 11:  /* MSG_SELECT_IDLECMD: codes of hand summon/set candidates */
     case 15:  /* MSG_SELECT_CARD: candidate codes and their order */
@@ -168,6 +174,19 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
         if (cls == OCG_AUD_REFUSE) {
             if (refused_type) *refused_type = type;
             return OCG_AUDIENCE_REFUSED;
+        }
+
+        if (cls == OCG_AUD_HINT) {
+            /* u8 hint_type, u8 player, u64 value. */
+            if (frame_len < 11u) return OCG_AUDIENCE_MALFORMED;
+            /* frame: u32 len, u8 type, u8 hint_type, u8 player, u64 value */
+            const uint8_t addressed = in[read + 6u];
+            if (addressed > 1u) return OCG_AUDIENCE_MALFORMED;
+            read += 4u + frame_len;
+            if (addressed != (uint8_t)seat) continue; /* not this seat's hint */
+            memcpy(out + write, in + read - 4u - frame_len, 4u + frame_len);
+            write += 4u + frame_len;
+            continue;
         }
 
         memcpy(out + write, in + read, 4u + frame_len);
