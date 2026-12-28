@@ -240,6 +240,18 @@ jobs:
             exit 1
           fi
 
+      - name: Drive a real duel from the main game project
+        run: |
+          set -euo pipefail
+          GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
+
+          # Not a load check: the game project opens a duel from its own data
+          # paths, processes the engine until it asks for something, decodes
+          # that prompt with the project's own decoder, answers it, and requires
+          # the engine to accept the answer and continue. The script exits
+          # non-zero on any shortfall, so the step fails with it.
+          "$GODOT" --headless --path . --script res://tests/ocgduel_real_duel_in_project.gd
+
       - name: Diagnose extension import crash
         if: failure()
         run: |
