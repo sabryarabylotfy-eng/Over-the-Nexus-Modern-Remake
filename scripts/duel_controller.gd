@@ -28,13 +28,13 @@ const MSG_WIN := 5
 ## core revision. 10 and 11 arrive decoded through OCGDuelSession; the rest are
 ## decoded here from the session's raw message events.
 const VERIFIED_PROMPT_TYPES := [10, 11]
-const VERIFIED_EXTRA_PROMPT_TYPES := [13, 14, 16, 19]
+const VERIFIED_EXTRA_PROMPT_TYPES := [13, 14, 16, 18, 19]
 
 ## Message types the pinned core waits on a response for. Any of these that is
 ## not in VERIFIED_PROMPT_TYPES becomes STATE_UNSUPPORTED, and no response is
 ## submitted for it.
 const UNVERIFIED_PROMPT_TYPES := [
-	8, 12, 15, 18, 20, 21, 22, 23, 24, 25, 26,
+	8, 12, 15, 20, 21, 22, 23, 24, 25, 26,
 	132, 140, 141, 142, 143,
 ]
 
@@ -67,6 +67,9 @@ const ATTACK_WIDTH := 8
 ## position (4 + 10 + 8 + 1). This is wider than the 19-byte idle/battle chain
 ## entry and is not interchangeable with it.
 const SELECT_CHAIN_WIDTH := 23
+
+const LOCATION_MZONE := 0x04
+const LOCATION_SZONE := 0x08
 
 const POSITION_NAMES := {
 	0x1: "faceup_attack",
@@ -141,6 +144,11 @@ func poll() -> Dictionary:
 				state = STATE_ERROR
 				message = "Prompt type %d is verified but this message is malformed. Nothing was submitted." % message_type
 				return ui_state()
+			if str(decoded.get("kind", "")) == "place" and int(decoded.get("count", 0)) != 1:
+				_reset_prompt()
+				state = STATE_UNSUPPORTED
+				message = "The engine is asking for %d placements in one prompt. This controller only answers single-placement prompts, so nothing was submitted." % int(decoded.get("count", 0))
+				return ui_state()
 			_set_prompt(decoded)
 			prompt_seen = true
 			continue
@@ -206,6 +214,9 @@ func choose(option_id: String) -> Dictionary:
 		encoded = _session.encode_idle_choice(_prompt, int(option["action_type"]), int(option["index"]))
 	elif prompt_kind == "battle":
 		encoded = _session.encode_battle_choice(_prompt, int(option["action_type"]), int(option["index"]))
+	elif option.has("response_bytes"):
+		var bytes: PackedByteArray = option["response_bytes"]
+		encoded = {"ok": true, "response": bytes, "packed_value": 0, "error": ""}
 	else:
 		encoded = _encode_int32_response(int(option.get("response_value", 0)))
 	if not bool(encoded.get("ok", false)):
@@ -275,11 +286,39 @@ func _set_prompt(prompt: Dictionary) -> void:
 		var option_entries: Array = _prompt.get("options", [])
 		for option_index in range(option_entries.size()):
 			_add_raw_option("select", option_index, PackedByteArray(), ":%d" % option_index)
+	elif str(_prompt.get("kind", "")) == "place":
+		var mask := int(_prompt.get("mask", 0))
+		var prompting_player := int(_prompt.get("player", 0))
+		for side in [prompting_player, 1 - prompting_player]:
+			for location in [LOCATION_MZONE, LOCATION_SZONE]:
+				var highest_sequence := 6 if location == LOCATION_MZONE else 7
+				for sequence in range(highest_sequence + 1):
+					var bit := 1 << sequence
+					if location == LOCATION_SZONE:
+						bit <<= 8
+					if side != prompting_player:
+						bit <<= 16
+					if mask & bit:
+						continue
+					_add_place_option(side, location, sequence)
 	elif str(_prompt.get("kind", "")) == "position":
 		var offered: Array = _prompt.get("positions", [])
 		for position_value in offered:
 			_add_raw_option(str(POSITION_NAMES.get(int(position_value), "position_%d" % int(position_value))), int(position_value), PackedByteArray())
 	message = "A verified %s prompt is awaiting a choice from player %d." % [str(_prompt.get("kind", "")), int(_prompt.get("player", -1))]
+
+func _add_place_option(side: int, location: int, sequence: int) -> void:
+	var zone_name := "mzone" if location == LOCATION_MZONE else "szone"
+	var option := {
+		"id": "place:%d_%s_%d" % [side, zone_name, sequence],
+		"kind": zone_name,
+		"action_type": -1,
+		"index": sequence,
+		"entry": {"player": side, "location": location, "sequence": sequence},
+		"response_bytes": PackedByteArray([side, location, sequence]),
+	}
+	_options.append(option)
+	_option_index[str(option["id"])] = option
 
 func _add_raw_option(kind_name: String, response_value: int, entry: Variant, id_suffix: String = "") -> void:
 	var option := {
@@ -341,6 +380,8 @@ func _decode_extra_prompt(message_type: int, body: PackedByteArray) -> Dictionar
 			return _decode_select_yesno(body)
 		14:
 			return _decode_select_option(body)
+		18:
+			return _decode_select_place(body)
 		19:
 			return _decode_select_position(body)
 	return {}
@@ -394,6 +435,19 @@ func _decode_select_option(body: PackedByteArray) -> Dictionary:
 		"options": entries,
 	}
 
+func _decode_select_place(body: PackedByteArray) -> Dictionary:
+	# playerid, one-byte count, then the 32-bit zone mask the core uses:
+	# bits 0-7 the prompting player's monster zones, 8-15 their spell and trap
+	# zones, and the same two ranges again at +16 for the other player.
+	if body.size() != 6 or int(body[0]) > 1:
+		return {}
+	return {
+		"player": int(body[0]),
+		"kind": "place",
+		"count": int(body[1]),
+		"mask": body.decode_u32(2),
+	}
+
 func _decode_select_position(body: PackedByteArray) -> Dictionary:
 	# playerid, card code, then the position bit mask.
 	if body.size() != 6 or int(body[0]) > 1:
@@ -427,6 +481,8 @@ func _flags() -> Dictionary:
 			"to_end": bool(_prompt.get("to_end", false)),
 			"can_shuffle": bool(_prompt.get("can_shuffle", false)),
 		}
+	if str(_prompt.get("kind", "")) == "place":
+		return {"count": int(_prompt.get("count", 0)), "mask": int(_prompt.get("mask", 0))}
 	if str(_prompt.get("kind", "")) == "chain":
 		return {
 			"forced": bool(_prompt.get("forced", false)),

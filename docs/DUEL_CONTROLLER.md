@@ -75,6 +75,7 @@ prompt currently on screen:
 - `chain:activate:0`, `chain:pass`
 - `yesno:yes`, `yesno:no`
 - `option:select:0`
+- `place:0_mzone_1`, `place:0_szone_7`, `place:1_mzone_0` (player, zone kind, sequence)
 - `position:faceup_attack`, `position:facedown_attack`, `position:faceup_defense`, `position:facedown_defense`
 
 The phase, end-phase, shuffle, Main Phase 2 and attack ids exist only when the
@@ -93,7 +94,7 @@ client mode. Nothing is resolved into a card identity or a rules claim.
 ## Unsupported prompts
 
 These message types make the engine wait for a response and have no verified
-layout or encoder in this layer: 8, 12, 15, 18, 20, 21, 22, 23, 24, 25, 26,
+layout or encoder in this layer: 8, 12, 15, 20, 21, 22, 23, 24, 25, 26,
 132, 140, 141, 142, 143. Any of them produces `unsupported` with the type
 number in the message, no options, and no submission.
 
@@ -125,6 +126,17 @@ description. Response: `int32` 1 or 0.
 **`MSG_SELECT_OPTION` (14), kind `option`.** Body: player id, a one-byte count,
 then that many `uint64` descriptions. Response: `int32` index inside the count.
 
+**`MSG_SELECT_PLACE` (18), kind `place`.** Body: player id, a one-byte
+placement count, and a `uint32` zone mask. The mask uses bits 0-7 for the
+prompting player's monster zones, 8-15 for their spell and trap zones, and the
+same two ranges again at +16 for the other player. The response is not an
+integer: it is `count` three-byte triples of player, location and sequence, and
+the core rejects a triple that is out of range, names a zone that is not a
+monster or spell/trap zone, or repeats a zone already set in the mask. This
+controller answers single-placement prompts only. A prompt asking for more than
+one placement becomes `unsupported` with the count in the message rather than a
+partial selection.
+
 **`MSG_SELECT_POSITION` (19), kind `position`.** Body: player id, `uint32` card
 code, one position bit mask byte. Response: `int32` with exactly one of
 `0x1`, `0x2`, `0x4`, `0x8`, and only a bit the mask offers.
@@ -150,10 +162,10 @@ here yet.
 
 - `tests/duel_controller_smoke.gd` covers the unavailable, ready,
   awaiting-choice, unsupported, ended and error paths against a fake duel:
-  option enumeration from real frame layouts for all six verified families,
+  option enumeration from real frame layouts for all seven verified families,
   refusal of unoffered ids and out-of-range indexes, one submission per prompt,
   empty batches, malformed and truncated prompts, a forced chain with no pass
-  option, unverified prompt types, unknown message types, and the win path. 91
+  option, unverified prompt types, unknown message types, and the win path. 105
   assertions.
 - `tests/duel_controller_ui_smoke.gd` covers the scene: one button per
   controller option id, and no buttons for unsupported, unavailable or empty

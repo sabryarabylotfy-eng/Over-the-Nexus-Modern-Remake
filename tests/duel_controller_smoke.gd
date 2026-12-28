@@ -205,6 +205,44 @@ func _test_position_prompt() -> void:
 	_expect(duel.responses[0].decode_s32(0) == 4, "the position value is encoded")
 	_expect(not controller.choose("position:faceup_attack").ok, "the position prompt cannot be answered twice")
 
+
+func _place_body(count: int, mask: int) -> PackedByteArray:
+	var body := PackedByteArray([0, count])
+	var mask_bytes := PackedByteArray()
+	mask_bytes.resize(4)
+	mask_bytes.encode_u32(0, mask)
+	body.append_array(mask_bytes)
+	return body
+
+func _test_place_prompt() -> void:
+	var duel := FakeDuel.new()
+	duel.batches.append(_frame(18, _place_body(1, 0x1)))
+	var controller = Controller.new()
+	controller.attach(duel)
+	var view: Dictionary = controller.poll()
+	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "place", "a verified place prompt becomes awaiting_choice")
+	var ids: Array = controller.option_ids()
+	_expect(ids.size() == 29, "every free zone on both sides is offered once")
+	_expect(not ids.has("place:0_mzone_0"), "the zone the mask marks as used is not offered")
+	_expect(ids.has("place:0_mzone_1"), "a free monster zone on the prompting side is offered")
+	_expect(ids.has("place:0_szone_0"), "a free spell and trap zone is offered")
+	_expect(ids.has("place:1_mzone_0") and ids.has("place:1_szone_7"), "the other player's free zones are offered")
+	var chosen: Dictionary = controller.choose("place:0_mzone_1")
+	_expect(chosen.ok and duel.responses.size() == 1, "an offered placement submits once")
+	_expect(duel.responses[0].size() == 3, "the place response is a three-byte position triple")
+	_expect(duel.responses[0][0] == 0 and duel.responses[0][1] == 4 and duel.responses[0][2] == 1, "the triple carries player, location and sequence")
+	_expect(not controller.choose("place:0_mzone_1").ok, "the place prompt cannot be answered twice")
+
+	var multi_duel := FakeDuel.new()
+	multi_duel.batches.append(_frame(18, _place_body(2, 0)))
+	var multi_controller = Controller.new()
+	multi_controller.attach(multi_duel)
+	var multi_view: Dictionary = multi_controller.poll()
+	_expect(multi_view.state == Controller.STATE_UNSUPPORTED, "a prompt asking for several placements is unsupported rather than half-answered")
+	_expect(multi_view.options.is_empty(), "a multi-placement prompt offers no options")
+	_expect(not multi_controller.choose("place:0_mzone_0").ok, "nothing can be submitted for a multi-placement prompt")
+	_expect(multi_duel.responses.is_empty(), "a multi-placement prompt submits nothing")
+
 func _run() -> void:
 	_test_unavailable()
 	_test_idle_prompt()
@@ -212,6 +250,7 @@ func _run() -> void:
 	_test_chain_prompt()
 	_test_yesno_prompt()
 	_test_option_prompt()
+	_test_place_prompt()
 	_test_position_prompt()
 	_test_unsupported_and_unknown()
 	_test_malformed_and_end()
