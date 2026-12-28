@@ -350,6 +350,7 @@ func _run() -> void:
 	_test_position_prompt()
 	_test_unsupported_and_unknown()
 	_test_malformed_and_end()
+	_test_poll_safety_and_retry()
 
 	if failures == 0:
 		print("DUEL CONTROLLER TESTS PASSED")
@@ -481,6 +482,56 @@ func _test_malformed_and_end() -> void:
 	end_controller.poll()
 	_expect(end_duel.process_calls == calls_after_end, "a finished duel is not polled again")
 	_expect(not end_controller.choose("idle:summon:0").ok, "a finished duel accepts no choices")
+
+func _test_poll_safety_and_retry() -> void:
+	# A second poll while a prompt is waiting must be a pure UI-state read.
+	var waiting_duel := FakeDuel.new()
+	waiting_duel.batches.append(_frame(11, _idle_body()))
+	var waiting_controller = Controller.new()
+	waiting_controller.attach(waiting_duel)
+	var first_view: Dictionary = waiting_controller.poll()
+	var calls_after_prompt: int = waiting_duel.process_calls
+	var repeated_view: Dictionary = waiting_controller.poll()
+	_expect(first_view.state == Controller.STATE_AWAITING_CHOICE, "the initial prompt enters awaiting_choice")
+	_expect(waiting_duel.process_calls == calls_after_prompt, "polling again while awaiting a choice does not call process()")
+	_expect(repeated_view.state == Controller.STATE_AWAITING_CHOICE and repeated_view.options.size() == first_view.options.size(), "a repeated poll preserves the exact waiting prompt")
+
+	# Unsupported and malformed states are sticky; polling cannot erase them.
+	var unsupported_duel := FakeDuel.new()
+	unsupported_duel.batches.append(_frame(20, PackedByteArray([0, 1, 0, 0, 0, 0])))
+	var unsupported_controller = Controller.new()
+	unsupported_controller.attach(unsupported_duel)
+	unsupported_controller.poll()
+	var unsupported_calls: int = unsupported_duel.process_calls
+	_expect(unsupported_controller.poll().state == Controller.STATE_UNSUPPORTED, "polling does not clear an unsupported prompt")
+	_expect(unsupported_duel.process_calls == unsupported_calls, "polling an unsupported state does not call process()")
+
+	var malformed_duel := FakeDuel.new()
+	malformed_duel.batches.append(_frame(11, PackedByteArray([2])))
+	var malformed_controller = Controller.new()
+	malformed_controller.attach(malformed_duel)
+	malformed_controller.poll()
+	var malformed_calls: int = malformed_duel.process_calls
+	_expect(malformed_controller.poll().state == Controller.STATE_ERROR, "polling does not clear a malformed-prompt error")
+	_expect(malformed_duel.process_calls == malformed_calls, "polling an error state does not call process()")
+
+	# MSG_RETRY means the core rejected the response and still needs one; do
+	# not mislabel it as an ordinary notification or return to READY.
+	var retry_duel := FakeDuel.new()
+	retry_duel.batches.append(_frame(13, PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0, 0])))
+	var retry_controller = Controller.new()
+	retry_controller.attach(retry_duel)
+	var yesno_view: Dictionary = retry_controller.poll()
+	_expect(yesno_view.state == Controller.STATE_AWAITING_CHOICE, "a valid yes/no prompt is accepted before retry test")
+	var yes_id := retry_controller.option_ids()[0]
+	_expect(retry_controller.choose(yes_id).ok, "the test submits one yes/no response")
+	retry_duel.batches.append(_frame(1, PackedByteArray()))
+	var retry_view: Dictionary = retry_controller.poll()
+	_expect(retry_view.state == Controller.STATE_ERROR, "MSG_RETRY becomes an explicit error instead of READY")
+	_expect(retry_view.options.is_empty(), "MSG_RETRY exposes no stale or invented options")
+	var retry_calls: int = retry_duel.process_calls
+	_expect(retry_controller.poll().state == Controller.STATE_ERROR, "MSG_RETRY error remains visible")
+	_expect(retry_duel.process_calls == retry_calls, "polling after MSG_RETRY does not consume another core step")
 
 func _expect(condition: bool, description: String) -> void:
 	if condition:
