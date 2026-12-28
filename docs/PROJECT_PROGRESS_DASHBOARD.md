@@ -105,13 +105,14 @@ Do not publish an impression-based overall percentage.
 
 - Active repository only: `sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake`.
 - The legacy repository is read/copy-only; never modify it.
-- Keep the repository private. Do not change visibility, permissions, or team settings without explicit approval.
+- Repository visibility: **public**, by the owner's decision on 28 December 2026. Sabry made both repositories public himself to stop consuming private-repository Actions minutes, and they stay public until the project is finished. This is a deliberate decision, not an accident or an oversight; the earlier "keep the repository private" instruction is superseded. Do not change visibility, permissions, or team settings without explicit approval.
 - Work on branches and PRs; no direct commits to `main`.
 - QA screenshots/recordings may be attached to the AI Team Room or PR comments only. Never commit them or include them in releases/artifacts.
 - No secrets in issues, PRs, commits, or screenshots.
 
 ## Update log
 
+- 2026-12-28: Recorded the owner's decision to keep both repositories public until the project is finished (supersedes the earlier instruction to keep the repository private).
 - 2026-12-27: Established five-phase baseline; phase 1 recorded as current.
 - 2026-12-27: Merged PR #14 (`0b997cec00a958601573e827bcad548446251b35`) after native bridge and Godot validation passed. Superseded stale PR #16 with fresh-base GDExtension PR #31; superseded PR #28 with #32 and PR #30 with #33 to avoid stale bases. Independent three-profile save QA remains open.
 - 2026-12-27: Merged PR #35 to scope progress-report workflow concurrency per PR/ref, preventing unrelated PRs from cancelling each other's report checks. Closed PR #32 after its path-only cleanup repeatedly stalled CI; retained the functional-flow coverage verified by PR #33 instead.
