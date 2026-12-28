@@ -242,7 +242,7 @@ void ocg_duel_start(ocg_duel *d) {
 const uint8_t *ocg_duel_process(ocg_duel *d, uint32_t *len) {
     if (len) *len = 0;
     if (!d || !d->duel || d->fatal_error[0]) return NULL;
-    d->last_error[0] = '\\0';
+    d->last_error[0] = '\0';
     OCG_DuelProcess(d->duel);
     if (d->fatal_error[0] || d->card_lookup_failed) return NULL;
     uint32_t n = 0;
@@ -253,7 +253,7 @@ const uint8_t *ocg_duel_process(ocg_duel *d, uint32_t *len) {
 
 void ocg_duel_respond(ocg_duel *d, const void *data, uint32_t len) {
     if (!d || !d->duel || d->fatal_error[0]) return;
-    d->last_error[0] = '\\0';
+    d->last_error[0] = '\0';
     OCG_DuelSetResponse(d->duel, data, len);
 }
 
