@@ -150,8 +150,8 @@ func _init() -> void:
         return
     duel.start()
 
-    # Viewer-relative AI queries must retain the AI's own hidden cards while
-    # stripping identities from the opponent's non-public cards.
+    # Deck order and identities are private even to the owning viewer.
+    # Face-up/public cards remain identifiable in supported locations.
     const AI_QUERY_FLAGS := 0x1 | 0x2 | 0x10 | 0x40 | 0x80 | 0x100 | 0x200 | 0x4000 | 0x20000 | 0x80000 | 0x100000
     var own_deck_query := duel.query_location(0, 0, 1, AI_QUERY_FLAGS)
     var opponent_deck_query := duel.query_location(0, 1, 1, AI_QUERY_FLAGS)
@@ -159,8 +159,8 @@ func _init() -> void:
         push_error("OCG_DuelQueryLocation did not return viewer-relative deck snapshots")
         quit(4)
         return
-    if not query_has_field(own_deck_query, 1):
-        push_error("AI's own deck query must retain card codes")
+    if query_has_field(own_deck_query, 1):
+        push_error("Owning viewer deck query leaked a private card code")
         quit(4)
         return
     if query_has_field(opponent_deck_query, 1):
@@ -180,8 +180,8 @@ func _init() -> void:
         push_error("Sanitized opponent deck query must preserve slot count")
         quit(4)
         return
-    if not query_has_field(own_deck_query, 1):
-        push_error("A later query must not mutate the previously copied own-deck result")
+    if query_has_field(own_deck_query, 1):
+        push_error("A later query must not restore private codes in the copied own-deck result")
         quit(4)
         return
 
