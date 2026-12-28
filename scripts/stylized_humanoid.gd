@@ -115,6 +115,10 @@ func _build_character() -> void:
 	_part("Head", _sphere_mesh(0.225), Vector3(0, 1.70, 0), skin_color)
 	# Hair: a swept cap with a front fringe, ink.
 	_part("Hair", _sphere_mesh(0.235), Vector3(0, 1.76, 0.02), hair_color, Vector3.ZERO, Vector3(1.0, 0.85, 1.0))
+	# The cap is squashed and sits high, which left the back of the head bare
+	# skin between the hair and the collar - it read as a white patch on the
+	# player's back. This fills the occiput without reaching the face.
+	_part("HairBack", _sphere_mesh(0.215), Vector3(0, 1.66, 0.04), hair_color, Vector3.ZERO, Vector3(1.1, 1.0, 1.0))
 	_part("HairFringe", _box_mesh(Vector3(0.36, 0.11, 0.13)), Vector3(0, 1.79, -0.19), hair_color, Vector3(0.12, 0, 0))
 	_part("HairSpike", _box_mesh(Vector3(0.10, 0.16, 0.10)), Vector3(0.12, 1.88, 0.02), hair_color, Vector3(0, 0, -0.35))
 
