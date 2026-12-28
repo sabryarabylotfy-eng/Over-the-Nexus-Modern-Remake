@@ -189,6 +189,7 @@ void OCGDuel::_bind_methods() {
     ClassDB::bind_method(D_METHOD("start"), &OCGDuel::start);
     ClassDB::bind_method(D_METHOD("process"), &OCGDuel::process);
     ClassDB::bind_method(D_METHOD("respond", "data"), &OCGDuel::respond);
+    ClassDB::bind_method(D_METHOD("query_location", "team", "location", "flags"), &OCGDuel::query_location);
     ClassDB::bind_method(D_METHOD("script_misses"), &OCGDuel::script_misses);
     ClassDB::bind_method(D_METHOD("missing_cards"), &OCGDuel::missing_cards);
     ClassDB::bind_method(D_METHOD("last_error"), &OCGDuel::last_error);
