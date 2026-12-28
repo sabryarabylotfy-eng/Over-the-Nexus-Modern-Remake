@@ -201,7 +201,7 @@ func ui_state(viewer_seat: int = SeatRouter.HUMAN_SEAT) -> Dictionary:
 	var safe_options: Array[Dictionary] = []
 	var safe_flags: Dictionary = {}
 	if owns_prompt:
-		safe_prompt = _prompt.duplicate(true)
+		safe_prompt = _viewer_safe_prompt(_prompt)
 		safe_options = _options.duplicate(true)
 		safe_flags = _flags()
 	elif SeatRouter.is_valid_seat(prompt_player):
@@ -222,6 +222,21 @@ func ui_state(viewer_seat: int = SeatRouter.HUMAN_SEAT) -> Dictionary:
 		"events": [],
 		"prompt": safe_prompt,
 	}
+
+func _viewer_safe_prompt(prompt: Dictionary) -> Dictionary:
+	var safe_prompt := prompt.duplicate(true)
+	if str(safe_prompt.get("kind", "")) == "select_card":
+		# Each SELECT_CARD candidate is card-code (4 bytes) + loc_info (10).
+		# Keep location metadata for presentation, but remove identity even for
+		# the prompt owner until visibility has been independently established.
+		var source_cards: Array = safe_prompt.get("cards", [])
+		var safe_cards: Array[PackedByteArray] = []
+		for candidate in source_cards:
+			if typeof(candidate) != TYPE_PACKED_BYTE_ARRAY or candidate.size() != 14:
+				return {"player": int(prompt.get("player", -1)), "kind": "invalid_prompt"}
+			safe_cards.append(candidate.slice(4, 14))
+		safe_prompt["cards"] = safe_cards
+	return safe_prompt
 
 func is_awaiting_choice() -> bool:
 	return state == STATE_AWAITING_CHOICE
