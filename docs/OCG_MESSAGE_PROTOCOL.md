@@ -45,7 +45,7 @@ For the same pinned core revision, `field::process(SelectIdleCmd)` and `field::p
 - Battle command kinds 0 and 1 select an activation or attack entry.
 - Battle kinds 2 and 3 request Main Phase 2 or End Phase; each is accepted only when its prompt flag permits it.
 
-`OCGDuelSession` packs this as a little-endian signed 32-bit value `kind | (index << 16)`. It checks the decoded prompt kind, list bounds, and phase/end/shuffle flags before returning four response bytes. It does not submit the response automatically; the caller must bind a real user choice to a currently displayed prompt. These menu responses do not cover chain selection, card selection, yes/no, option, place, or other prompt types; those remain unsupported until separately decoded and tested.
+`OCGDuelSession` packs this as a little-endian signed 32-bit value `kind | (index << 16)`. It checks the decoded prompt kind, list bounds, and phase/end/shuffle flags before returning four response bytes. Phase/end/shuffle flags must be literal booleans (`true`); truthy strings, numbers, arrays, and other coercible values are rejected. It does not submit the response automatically; the caller must bind a real user choice to a currently displayed prompt. These menu responses do not cover chain selection, card selection, yes/no, option, place, or other prompt types; those remain unsupported until separately decoded and tested.
 
 ## Process-buffer lifetime
 
