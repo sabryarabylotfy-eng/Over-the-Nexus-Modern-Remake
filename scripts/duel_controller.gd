@@ -2,11 +2,11 @@ extends RefCounted
 class_name DuelController
 ## Owns the player-facing duel interaction lifecycle on top of OCGDuelSession.
 ##
-## Scope: this layer renders exactly two prompt types, MSG_SELECT_IDLECMD (11)
-## and MSG_SELECT_BATTLECMD (10), whose layouts are verified against the pinned
-## core revision e09e644dc833a73aec384355e7d2bc9187c4d329 in
-## docs/OCG_MESSAGE_PROTOCOL.md. Every other message the engine can wait on is
-## reported as an explicit unsupported state, and nothing is submitted for it.
+## Scope: this layer renders nine verified prompt families: MSG_SELECT_IDLECMD
+## (11), MSG_SELECT_BATTLECMD (10), and types 12, 13, 14, 15, 16, 18 and 19.
+## Layouts and response contracts are verified against the pinned core revision
+## e09e644dc833a73aec384355e7d2bc9187c4d329. Other response-bearing messages
+## fail closed as unsupported. This is not a complete playable duel controller.
 ##
 ## Legal actions are enumerated one-to-one from decoded prompt entries. The
 ## controller never adds an action the engine did not offer, and a UI can only
@@ -25,15 +25,13 @@ const STATE_ERROR := "error"
 const MSG_RETRY := 1
 const MSG_WIN := 5
 
-## Prompt types this layer renders. Verified against playerop.cpp in the pinned
-## core revision. 10 and 11 arrive decoded through OCGDuelSession; the rest are
-## decoded here from the session's raw message events.
+## Prompt types decoded by OCGDuelSession's verified idle/battle decoders.
+## Additional verified prompt families are listed separately below.
 const VERIFIED_PROMPT_TYPES := [10, 11]
 const VERIFIED_EXTRA_PROMPT_TYPES := [12, 13, 14, 15, 16, 18, 19]
 
-## Message types the pinned core waits on a response for. Any of these that is
-## not in VERIFIED_PROMPT_TYPES becomes STATE_UNSUPPORTED, and no response is
-## submitted for it.
+## Response-bearing message types not handled by either verified prompt list
+## fail closed as STATE_UNSUPPORTED; no response is submitted for them.
 const UNVERIFIED_PROMPT_TYPES := [
 	8, 20, 21, 22, 23, 24, 25, 26,
 	132, 140, 141, 142, 143,
