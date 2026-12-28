@@ -305,17 +305,33 @@ static int sanitize_location_view(uint8_t *buffer, uint32_t *length, int viewer,
     return 1;
 }
 
+static int is_supported_query_location(uint32_t location) {
+    switch (location) {
+        case LOCATION_DECK:
+        case LOCATION_HAND:
+        case LOCATION_MZONE:
+        case LOCATION_SZONE:
+        case LOCATION_GRAVE:
+        case LOCATION_REMOVED:
+        case LOCATION_EXTRA:
+            return 1;
+        default:
+            return 0;
+    }
+}
+
 const uint8_t *ocg_duel_query_location(ocg_duel *d, int viewer, int target,
                                         uint32_t location, uint32_t flags, uint32_t *len) {
     if (len) *len = 0;
     if (!d || !d->duel) return NULL;
     if (viewer < 0 || viewer > 1 || target < 0 || target > 1 ||
-        location == 0 || (location & (location - 1u)) != 0 || flags == 0) {
+        !is_supported_query_location(location) || flags == 0) {
         snprintf(d->last_error, sizeof d->last_error,
                  "invalid query arguments: viewer=%d target=%d location=%u flags=%u",
                  viewer, target, location, flags);
         return NULL;
     }
+    d->last_error[0] = '\\0';
     OCG_QueryInfo info;
     memset(&info, 0, sizeof info);
     info.flags = flags | QUERY_POSITION | QUERY_IS_PUBLIC;
