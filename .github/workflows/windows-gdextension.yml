@@ -238,6 +238,22 @@ jobs:
             proof/
           if-no-files-found: warn
 
+      - name: Build the Windows duel proof
+        continue-on-error: true
+        run: |
+          set +e
+          bash tools/build_windows_duel_proof.sh
+
+      - name: Upload the Windows duel proof
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ocgduel-windows-duel-proof
+          path: |
+            OCGDuelDuelProof-windows.zip
+          if-no-files-found: warn
+
       - name: Record what was and was not proven
         if: always()
         run: |
