@@ -55,8 +55,10 @@ The response is prompt-family-specific and was checked against the pinned
   `kind | (index << 16)` by `OCGDuelSession`.
 - Chain, effect-yes/no, yes/no, option and position (12/13/14/16/19):
   four-byte little-endian signed `int32` with the verified value/index.
-- Single-card selection (15): twelve bytes for selection type 0, count 1 and
-  one 32-bit index; the optional cancel response is a four-byte `int32 -1`.
+- Card selection (15): type 0 with a `uint32` count followed by that many
+  32-bit candidate indices; the optional cancel response is a four-byte
+  `int32 -1`. Multi-card selections are staged as UI toggles and submitted
+  only after the engine's minimum/maximum range is satisfied.
 - Single-place selection (18): one three-byte player/location/sequence tuple.
 
 The controller submits only responses built for the active option. It does
@@ -86,7 +88,8 @@ prompt currently on screen:
 - `yesno:yes`, `yesno:no`
 - `effectyn:yes`, `effectyn:no`
 - `option:select:0`
-- `select_card:0`, `select_card:cancel`
+- `select_card:0`, `select_card:submit`, `select_card:cancel` (submit is
+  available only after the selected count reaches the prompt's minimum)
 - `place:0_mzone_1`, `place:0_szone_7`, `place:1_mzone_0` (player, zone kind, sequence)
 - `position:faceup_attack`, `position:facedown_attack`, `position:faceup_defense`, `position:facedown_defense`
 
@@ -148,10 +151,15 @@ card code and a `loc_info`, 14 bytes each. The response is the core's card
 selection grammar: an `int32` selection type, then for types 0, 1 and 2 a
 `uint32` count followed by indices in 32, 16 or 8 bits, or for type 3 a bitmask
 starting at bit 32. A `-1` type cancels and is accepted only when the prompt is
-cancelable. This controller sends type 0 with one index, and adds a cancel
-option only when the prompt allows it. A prompt whose minimum is above one or
-whose maximum is below one becomes `unsupported` with the range in the message,
-so a multi-card selection is never half-answered.
+cancelable. For a single-card prompt, choosing a candidate sends type 0 with
+count 1 and its 32-bit index. When the maximum is greater than one, candidate
+options are selection toggles: the controller tracks selected indices, exposes
+the selected list only to the owning seat, refuses selections above the maximum,
+and exposes `select_card:submit` only when the minimum/maximum range is met.
+Submission sends type 0, the selected count, and each 32-bit index. A malformed
+range (`max < 1` or `min > max`) becomes `unsupported`; no partial response
+is submitted. The optional cancel action is offered only when the prompt is
+cancelable.
 
 **`MSG_SELECT_PLACE` (18), kind `place`.** Body: player id, a one-byte
 placement count, and a `uint32` zone mask. The mask uses bits 0-7 for the
