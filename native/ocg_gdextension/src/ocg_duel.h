@@ -30,6 +30,7 @@ public:
     void start();
     PackedByteArray process();
     void respond(const PackedByteArray &data);
+    PackedByteArray query_location(int64_t team, int64_t location, int64_t flags);
     int64_t script_misses() const;
     int64_t missing_cards() const;
     String last_error() const;
