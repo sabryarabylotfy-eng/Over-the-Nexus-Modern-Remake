@@ -201,7 +201,8 @@ jobs:
           # project at run time so the extension can be driven by the same code
           # the game project uses. Nothing is added to the proof project itself.
           mkdir -p "$PROJECT/scripts"
-          cp scripts/duel_controller.gd scripts/ocg_duel_session.gd \
+          cp scripts/duel_controller.gd scripts/duel_seat_router.gd \\
+             scripts/ocg_duel_session.gd \
              scripts/ocg_message_stream.gd scripts/ocg_prompt_decoder.gd "$PROJECT/scripts/"
           cp tests/duel_controller_extension_smoke.gd "$PROJECT/duel_controller_extension_smoke.gd"
           set +e
