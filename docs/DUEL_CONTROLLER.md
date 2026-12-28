@@ -210,6 +210,7 @@ only in the UI:
 - `ui_state(viewer_seat)` returns prompt/options/flags only when that viewer
   owns the active prompt. The other seat sees only a generic
   `opponent_turn` marker. Invalid viewer ids receive no prompt or options.
+- Status messages are scoped to the seat that owns the current/most recent prompt; the other seat receives generic text, so submitted option ids and prompt-specific status do not cross seats. Invalid viewers receive neither a prompt marker nor a player id.
 - `option_ids(viewer_seat)` follows the same ownership check.
 - `choose()` is permanently bound to human seat 0.
   `choose_for_seat(seat, option_id)` accepts only the seat that owns the
