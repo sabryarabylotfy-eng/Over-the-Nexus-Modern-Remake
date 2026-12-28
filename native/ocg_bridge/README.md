@@ -11,9 +11,9 @@ build and duel proof are scoped to Linux. A separate Windows build of
 on Windows; Windows bridge support remains unclaimed until it has its own
 build, load, and duel proof.
 
-## Raw location queries
+## Viewer-relative location queries
 
-`ocg_duel_query_location(team, location, flags, &len)` exposes the pinned core's `OCG_DuelQueryLocation` result for one player and one `LOCATION_*` bit. The returned pointer is core-owned and is valid only until the next core query/process call, so callers must copy it immediately. The Godot wrapper does that and returns a `PackedByteArray`. This API exists to let an external decision policy inspect both players' public/visible board state without duplicating card rules.
+`ocg_duel_query_location(viewer, target, location, flags, &len)` exposes a sanitized view of one player's `OCG_DuelQueryLocation` result. When querying the viewer's own zones, requested card fields are retained. When querying the opponent, cards the core marks non-public retain only position and public-state metadata; card identity, stats, counters, targets, overlay identities, owner and other private fields are stripped. The bridge sanitizes the core-owned buffer in place before returning it; the Godot wrapper copies it immediately into a `PackedByteArray`. The viewer seat and target seat are explicit so an AI policy cannot accidentally treat raw opponent hidden-zone data as public.
 
 ## Why this exists
 
