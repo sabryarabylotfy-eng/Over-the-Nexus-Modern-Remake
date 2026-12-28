@@ -5,22 +5,31 @@ const DECK := [46986414,46986414,46986414,46986414,46986414, 55144522,55144522,5
 func u32(b: PackedByteArray, o: int) -> int:
     return b.decode_u32(o)
 
-func query_first_card_has_field(data: PackedByteArray, wanted: int) -> bool:
-    if data.size() < 6:
+func query_has_field(data: PackedByteArray, wanted: int) -> bool:
+    if data.size() < 4 or data.decode_u32(0) != data.size() - 4:
         return false
     var offset := 4
-    if data.decode_u16(offset) == 0:
-        return false
-    while offset + 6 <= data.size():
-        var field_length := data.decode_u16(offset)
-        if field_length < 4 or offset + 2 + field_length > data.size():
+    while offset < data.size():
+        if offset + 2 > data.size():
             return false
-        var field := data.decode_u32(offset + 2)
-        if field == wanted:
-            return true
-        offset += 2 + field_length
-        if field == 0x80000000:
-            break
+        var field_length := data.decode_u16(offset)
+        if field_length == 0:
+            offset += 2
+            continue
+        var found_end := false
+        while offset + 6 <= data.size():
+            field_length = data.decode_u16(offset)
+            if field_length < 4 or offset + 2 + field_length > data.size():
+                return false
+            var field := data.decode_u32(offset + 2)
+            if field == wanted:
+                return true
+            offset += 2 + field_length
+            if field == 0x80000000:
+                found_end = true
+                break
+        if not found_end:
+            return false
     return false
 
 func query_entry_count(data: PackedByteArray) -> int:
@@ -84,7 +93,7 @@ func _init() -> void:
         push_error("OCG_DuelQueryLocation did not return viewer-relative deck snapshots")
         quit(4)
         return
-    if not query_first_card_has_field(own_deck_query, 1):
+    if not query_has_field(own_deck_query, 1):
         push_error("AI's own deck query must retain card codes")
         quit(4)
         return
@@ -113,6 +122,22 @@ func _init() -> void:
     var empty_monster_zone := duel.query_location(0, 1, 4, AI_QUERY_FLAGS)
     if empty_monster_zone.is_empty() or query_entry_count(empty_monster_zone) < 0:
         push_error("Empty monster-zone query must return a valid length-prefixed slot list")
+        quit(4)
+        return
+
+    var invalid_viewer_query := duel.query_location(-1, 1, 1, AI_QUERY_FLAGS)
+    if not invalid_viewer_query.is_empty() or duel.last_error().is_empty():
+        push_error("Invalid viewer seat must be rejected")
+        quit(4)
+        return
+    var invalid_target_query := duel.query_location(0, 2, 1, AI_QUERY_FLAGS)
+    if not invalid_target_query.is_empty() or duel.last_error().is_empty():
+        push_error("Invalid target seat must be rejected")
+        quit(4)
+        return
+    var invalid_flags_query := duel.query_location(0, 1, 1, 0)
+    if not invalid_flags_query.is_empty() or duel.last_error().is_empty():
+        push_error("Empty query flags must be rejected")
         quit(4)
         return
 
