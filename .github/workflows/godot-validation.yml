@@ -180,6 +180,20 @@ jobs:
             exit 1
           fi
 
+      - name: Fixed duel seat ownership tests
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/duel_seat_router_smoke.gd 2>&1 | tee godot-duel-seat-router-test.log
+          if grep -E '(ERROR|WARNING):' godot-duel-seat-router-test.log; then
+            echo "Godot reported errors or warnings during duel seat router tests."
+            exit 1
+          fi
+          if ! grep -F "DUEL SEAT ROUTER TESTS PASSED" godot-duel-seat-router-test.log; then
+            echo "Duel seat router tests did not reach their success marker."
+            exit 1
+          fi
+
       - name: Duel controller UI tests
         shell: bash
         run: |
