@@ -8,7 +8,7 @@
 
 typedef struct { uint32_t code, alias, type, level, attribute; uint64_t race;
     int32_t atk, def; uint32_t lscale, rscale, link; uint16_t setcode; } __attribute__((packed)) REC;
-typedef struct { int force_failure; } LOOKUP_STATE;
+typedef struct { int force_failure; int calls; int fail_after; } LOOKUP_STATE;
 static REC *g_cards; static uint32_t g_n;
 static REC *find_card(uint32_t code) {
     uint32_t lo = 0, hi = g_n;
@@ -20,7 +20,10 @@ static REC *find_card(uint32_t code) {
 static void lookup(void *user, uint32_t code, ocg_card *out) {
     LOOKUP_STATE *state = (LOOKUP_STATE *)user;
     memset(out, 0, sizeof *out);
-    if (state && state->force_failure) return;
+    if (state) {
+        state->calls++;
+        if (state->force_failure || (state->fail_after > 0 && state->calls > state->fail_after)) return;
+    }
     REC *r = find_card(code);
     if (!r) { out->code = code; return; }
     out->code = r->code; out->alias = r->alias; out->type = r->type; out->level = r->level;
@@ -269,7 +272,7 @@ int main(int argc, char **argv) {
     g_cards = malloc((size_t)g_n * sizeof(REC));
     if (fread(g_cards, sizeof(REC), g_n, f) != g_n) return 1;
     fclose(f);
-    LOOKUP_STATE lookup_state = {0};
+    LOOKUP_STATE lookup_state = {0, 0, 0};
     ocg_duel *d = ocg_duel_new(seed, getenv("OCG_SCRIPTS_DIR") ? getenv("OCG_SCRIPTS_DIR") : "/tmp/scripts/CardScripts-master", lookup, &lookup_state);
     if (!d) { printf("duel create failed\n"); return 1; }
     int n = (int)(sizeof deck / sizeof deck[0]);
@@ -283,7 +286,10 @@ int main(int argc, char **argv) {
         return 1;
     }
     if (getenv("OCG_TEST_FORCE_CARD_LOOKUP_FAILURE")) {
-        lookup_state.force_failure = 1;
+        /* add_deck validates 42 cards for each seat before the core receives
+           the cards. Fail on the first subsequent callback, whether it occurs
+           during NewCard, start, or process. */
+        lookup_state.fail_after = lookup_state.calls;
         ocg_duel_start(d);
         uint32_t failed_len = 0;
         const uint8_t *failed_buf = ocg_duel_process(d, &failed_len);
