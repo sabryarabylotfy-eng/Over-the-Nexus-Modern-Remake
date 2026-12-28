@@ -184,6 +184,23 @@ jobs:
             exit 1
           fi
 
+      - name: Mission duel flow tests
+        shell: bash
+        run: |
+          set -o pipefail
+          # Offer, accept, choose, finish, leave. These tests fail if the flow
+          # lets a duel be left half-written, counts an unfinished duel as a
+          # win, or lets the mission layer see raw engine state.
+          godot --headless --path . --script res://tests/mission_duel_flow_smoke.gd 2>&1 | tee godot-mission-duel-flow-test.log
+          if grep -E '(ERROR|WARNING):' godot-mission-duel-flow-test.log; then
+            echo "Godot reported errors or warnings during mission duel flow tests."
+            exit 1
+          fi
+          if ! grep -F "MISSION DUEL FLOW TESTS PASSED" godot-mission-duel-flow-test.log; then
+            echo "Mission duel flow tests did not reach their success marker."
+            exit 1
+          fi
+
       - name: Duel seam tests
         shell: bash
         run: |
