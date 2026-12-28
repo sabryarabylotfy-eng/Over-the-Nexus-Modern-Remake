@@ -54,15 +54,22 @@ See the [Crash Town Playtest Guide](docs/PLAYTEST_GUIDE.md) for a step-by-step t
 
 The native duel engine (`OCGDuel`, built from `native/ocg_gdextension`) loads in
 the project from `addons/ocgduel/`, which is generated at build time and is not
-committed. See [addons/ocgduel/README.md](addons/ocgduel/README.md).
+committed. See [addons/ocgduel/README.md](addons/ocgduel/README.md). This is
+pending PR #79, an open draft: until it merges, main does not load the extension
+in the main project.
 
 **The exported Windows demo ships without the duel engine.** The export job runs
 on a fresh checkout where the extension has never been built, so there is no
-descriptor and no DLL at export time. The demo therefore plays the presentation
-prototype only, not a real engine-driven duel. A Windows build of the extension
-is a separate piece of work; until it exists, treat any exported build as
-engine-free. Nothing is shipped to players, so this is a known gap rather than a
-regression.
+descriptor and no library at export time.
+
+**If you build the extension locally and export, the export still will not load
+it.** `export_presets.cfg` sets `binary_format/embed_pck=true`, so the
+`.gdextension` descriptor is written inside the pck, and a native library cannot
+be loaded from a pck. The build looks finished and then fails at startup with
+`GDExtension dynamic library not found`. To get a working export you need
+`binary_format/embed_pck=false` and the library beside the executable. Adding an
+include filter does not help: the exporter takes the library from the
+`[libraries]` entry, not from the filter.
 
 ## Duel presentation prototype
 

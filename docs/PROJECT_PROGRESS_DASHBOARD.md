@@ -110,18 +110,31 @@ Do not publish an impression-based overall percentage.
 - QA screenshots/recordings may be attached to the AI Team Room or PR comments only. Never commit them or include them in releases/artifacts.
 - No secrets in issues, PRs, commits, or screenshots.
 
-## Known gap: the exported build has no duel engine
+## Known gap: the exported build has no duel engine, and the export preset would break one anyway
 
-The native `OCGDuel` extension now loads in the main project from the generated
-`addons/ocgduel/` directory (PR #79). The Windows export does **not** include it:
-`godot-validation.yml` exports on a fresh checkout where the extension was never
-built, so no descriptor and no DLL exist at that moment. The exported demo
-therefore has no engine-driven duel.
+The native `OCGDuel` extension loads in the main project from the generated
+`addons/ocgduel/` directory. **That is pending PR #79, which is an open draft and
+not merged**; until it merges, main has no extension loading in the main project.
 
-This is recorded, not fixed. A Windows x86_64 build of the extension is tracked
-separately; the `.gdextension` descriptor gains Windows entries only once a real
-DLL exists to point at, because a descriptor naming a missing library is a hard
-error at startup.
+The Windows export does **not** include the extension: `godot-validation.yml`
+exports on a fresh checkout where the extension was never built, so no descriptor
+and no library exist at that moment. The exported demo therefore has no
+engine-driven duel.
+
+**There is a second trap, and it is worse because it looks like success.**
+`export_presets.cfg` sets `binary_format/embed_pck=true`. With the pck embedded,
+the `.gdextension` descriptor ends up inside the pck, and a native library cannot
+be loaded from a pck. A developer who builds the extension locally and exports
+today gets a build that looks finished and then dies at startup with
+`GDExtension dynamic library not found`. Fixing that needs
+`binary_format/embed_pck=false` (the pck as a separate file beside the executable)
+and the library beside the executable, which is the arrangement the Windows proof
+used and which works.
+
+Adding an include filter would **not** fix it: the exporter takes the library from
+the matching `[libraries]` line, not from the filter.
+
+This is recorded, not fixed.
 
 ## Update log
 

@@ -11,6 +11,8 @@ extends SceneTree
 
 const CARDS_BIN := "res://ocg/cards.bin"
 const CARD_SCRIPTS := "res://ocg/scripts"
+const DESCRIPTOR := "res://addons/ocgduel/ocgduel.gdextension"
+const LIBRARY := "res://addons/ocgduel/bin/libocgduel.so"
 
 func _init() -> void:
 	if not ClassDB.class_exists("OCGDuel"):
@@ -20,20 +22,33 @@ func _init() -> void:
 		quit(0)
 		return
 
-	print("PASS: the main project loaded the OCGDuel extension from res://")
-
-	var cards_path: String = ProjectSettings.globalize_path(CARDS_BIN)
-	var scripts_path: String = ProjectSettings.globalize_path(CARD_SCRIPTS)
-	print("card database opened from: ", cards_path)
-	print("card scripts opened from:  ", scripts_path)
+	# The class existing is not proof that it came from this project: another
+	# extension on the machine could register the same name. Require the
+	# descriptor and the library that this project ships before claiming it.
+	var from_this_project := FileAccess.file_exists(DESCRIPTOR) and FileAccess.file_exists(LIBRARY)
+	if not from_this_project:
+		push_error("FAIL: OCGDuel is registered but this project's descriptor or library is missing, so the class did not come from res://addons/ocgduel.")
+		print("OCGDUEL EXTENSION LOAD TESTS FAILED")
+		quit(1)
+		return
+	print("PASS: the main project loaded the OCGDuel extension from res://addons/ocgduel")
 
 	var ok := true
+	var cards_path: String = ProjectSettings.globalize_path(CARDS_BIN)
+	var scripts_path: String = ProjectSettings.globalize_path(CARD_SCRIPTS)
+
+	# Validate first, print second: a failing run must not print a path it has
+	# not yet shown to exist.
 	if not FileAccess.file_exists(CARDS_BIN):
 		push_error("FAIL: the card database is missing at " + cards_path)
 		ok = false
 	if not DirAccess.dir_exists_absolute(scripts_path):
 		push_error("FAIL: the card scripts directory is missing at " + scripts_path)
 		ok = false
+
+	if ok:
+		print("card database opened from: ", cards_path)
+		print("card scripts opened from:  ", scripts_path)
 
 	var duel = ClassDB.instantiate("OCGDuel")
 	if duel == null:
