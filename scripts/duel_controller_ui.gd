@@ -82,8 +82,10 @@ func render(view: Dictionary) -> void:
 	var state := str(view.get("state", "unavailable"))
 	_state_label.text = "STATE: " + state.to_upper()
 	_message_label.text = str(view.get("message", ""))
-	var human_prompt := SeatRouter.is_human_prompt(view.get("prompt", {"player": view.get("player", -1)}))
-	var opponent_prompt := SeatRouter.is_opponent_prompt(view.get("prompt", {"player": view.get("player", -1)}))
+	var prompt_value: Variant = view.get("prompt", {"player": view.get("player", -1)})
+	var prompt: Dictionary = prompt_value if typeof(prompt_value) == TYPE_DICTIONARY else {}
+	var human_prompt := SeatRouter.is_human_prompt(prompt)
+	var opponent_prompt := SeatRouter.is_opponent_prompt(prompt)
 	if opponent_prompt and state == Controller.STATE_AWAITING_CHOICE:
 		_message_label.text = "Opponent seat 1 must answer this prompt. The AI opponent is not connected yet; no response was submitted."
 	elif bool(view.get("awaiting_player_input", false)) and not human_prompt:
