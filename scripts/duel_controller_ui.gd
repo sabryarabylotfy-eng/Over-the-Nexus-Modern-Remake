@@ -7,6 +7,7 @@ extends Control
 ## extension, this scene shows that state and offers no action buttons at all.
 
 const Controller = preload("res://scripts/duel_controller.gd")
+const SeatRouter = preload("res://scripts/duel_seat_router.gd")
 
 var controller: RefCounted = null
 
@@ -81,6 +82,12 @@ func render(view: Dictionary) -> void:
 	var state := str(view.get("state", "unavailable"))
 	_state_label.text = "STATE: " + state.to_upper()
 	_message_label.text = str(view.get("message", ""))
+	var human_prompt := SeatRouter.is_human_prompt(view.get("prompt", {"player": view.get("player", -1)}))
+	var opponent_prompt := SeatRouter.is_opponent_prompt(view.get("prompt", {"player": view.get("player", -1)}))
+	if opponent_prompt and bool(view.get("awaiting_player_input", false)):
+		_message_label.text = "Opponent seat 1 must answer this prompt. The AI opponent is not connected yet; no response was submitted."
+	elif bool(view.get("awaiting_player_input", false)) and not human_prompt:
+		_message_label.text = "The engine prompt has no valid owner seat. Input is blocked."
 
 	if bool(view.get("awaiting_player_input", false)):
 		_prompt_label.text = "%s prompt  |  player %d" % [str(view.get("prompt_kind", "")), int(view.get("player", -1))]
@@ -89,7 +96,7 @@ func render(view: Dictionary) -> void:
 
 	_clear_options()
 	var options: Array = view.get("options", [])
-	if not bool(view.get("awaiting_player_input", false)):
+	if not bool(view.get("awaiting_player_input", false)) or not human_prompt:
 		options = []
 	for option in options:
 		_add_option_button(option)
@@ -110,6 +117,9 @@ func _add_option_button(option: Dictionary) -> void:
 
 func _on_option_pressed(option_id: String) -> void:
 	if controller == null:
+		return
+	var current_view: Dictionary = controller.ui_state()
+	if not SeatRouter.is_human_prompt(current_view.get("prompt", {"player": current_view.get("player", -1)})):
 		return
 	var result: Dictionary = controller.choose(option_id)
 	if not bool(result.get("ok", false)):
