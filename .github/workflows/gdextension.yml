@@ -230,11 +230,23 @@ jobs:
           cat .godot/extension_list.cfg
           grep -qx 'res://addons/ocgduel/ocgduel.gdextension' .godot/extension_list.cfg
 
+          # The smoke exits 0 with a SKIPPED line when the extension is absent, so
+          # its exit code alone cannot tell "loaded" from "not built". This step
+          # exists to prove the main project loads the extension, so a skip is a
+          # failure here, and the success marker has to be there too.
           set +e
-          "$GODOT" --headless --path . --script res://tests/ocgduel_extension_load_smoke.gd
-          LOAD_EXIT=$?
+          "$GODOT" --headless --path . --script res://tests/ocgduel_extension_load_smoke.gd 2>&1 | tee main-project-load.log
+          LOAD_EXIT=${PIPESTATUS[0]}
           set -e
           echo "MAIN_PROJECT_LOAD EXIT=$LOAD_EXIT"
+          if grep -q '^SKIPPED:' main-project-load.log; then
+            echo "The load smoke skipped: the extension is not loaded in the main project."
+            exit 1
+          fi
+          if ! grep -q 'OCGDUEL EXTENSION LOAD TESTS PASSED' main-project-load.log; then
+            echo "The load smoke did not reach its success marker."
+            exit 1
+          fi
           if [ "$LOAD_EXIT" -ne 0 ]; then
             echo "The main project could not load the duel extension."
             exit 1
@@ -249,8 +261,26 @@ jobs:
           # paths, processes the engine until it asks for something, decodes
           # that prompt with the project's own decoder, answers it, and requires
           # the engine to accept the answer and continue. The script exits
-          # non-zero on any shortfall, so the step fails with it.
-          "$GODOT" --headless --path . --script res://tests/ocgduel_real_duel_in_project.gd
+          # non-zero on any shortfall, so the step fails with it. It also exits 0
+          # with a SKIPPED line when the extension is absent, which for this step
+          # is a failure rather than a pass: a skipped proof proves nothing.
+          set +e
+          "$GODOT" --headless --path . --script res://tests/ocgduel_real_duel_in_project.gd 2>&1 | tee main-project-duel.log
+          DUEL_EXIT=${PIPESTATUS[0]}
+          set -e
+          echo "MAIN_PROJECT_DUEL EXIT=$DUEL_EXIT"
+          if grep -q '^SKIPPED:' main-project-duel.log; then
+            echo "The real-duel proof skipped: the extension is not loaded in the main project."
+            exit 1
+          fi
+          if ! grep -q 'RESULT: the game project opened a real duel' main-project-duel.log; then
+            echo "The real-duel proof did not reach its success line."
+            exit 1
+          fi
+          if [ "$DUEL_EXIT" -ne 0 ]; then
+            echo "The real-duel proof failed."
+            exit 1
+          fi
 
       - name: Diagnose extension import crash
         if: failure()
