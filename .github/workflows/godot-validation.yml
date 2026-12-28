@@ -180,6 +180,20 @@ jobs:
             exit 1
           fi
 
+      - name: Duel controller hidden identity tests
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/duel_controller_hidden_identity_smoke.gd 2>&1 | tee godot-duel-controller-hidden-identity-test.log
+          if grep -E '(ERROR|WARNING):' godot-duel-controller-hidden-identity-test.log; then
+            echo "Godot reported errors or warnings during hidden identity tests."
+            exit 1
+          fi
+          if ! grep -F "HIDDEN IDENTITY TESTS PASSED" godot-duel-controller-hidden-identity-test.log; then
+            echo "Hidden identity test did not reach its success marker."
+            exit 1
+          fi
+
       - name: Fixed duel seat ownership tests
         shell: bash
         run: |
