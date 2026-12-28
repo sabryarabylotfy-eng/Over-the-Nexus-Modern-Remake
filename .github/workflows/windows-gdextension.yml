@@ -221,6 +221,23 @@ jobs:
           x86_64-w64-mingw32-strip --strip-unneeded /tmp/core-stripped.dll; echo "strip exit=$?"
           echo "after:  $(stat -c%s /tmp/core-stripped.dll) bytes"
 
+      - name: Build the Windows proof for a real PC
+        continue-on-error: true
+        run: |
+          set +e
+          bash tools/build_windows_proof.sh
+
+      - name: Upload the Windows proof
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ocgduel-windows-proof
+          path: |
+            OCGDuelProof-windows.zip
+            proof/
+          if-no-files-found: warn
+
       - name: Record what was and was not proven
         if: always()
         run: |
