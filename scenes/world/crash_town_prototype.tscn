@@ -29,7 +29,7 @@ roughness = 1.0
 uv1_scale = Vector3(14, 14, 1)
 
 [sub_resource type="StandardMaterial3D" id="DistantGround_material"]
-albedo_color = Color(0.34, 0.31, 0.26, 1)
+albedo_color = Color(0.44, 0.40, 0.32, 1)
 roughness = 1.0
 
 [sub_resource type="PlaneMesh" id="Plane_distant_ground"]

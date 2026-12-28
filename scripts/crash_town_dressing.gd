@@ -333,11 +333,11 @@ func _add_desert_terrain() -> void:
 	# Far ranges: a broken ring of wide, low boxes layered into the fog.
 	for i in range(14):
 		var angle := TAU * float(i) / 14.0
-		var radius := 240.0 + float(i % 3) * 40.0
+		var radius := 320.0 + float(i % 3) * 50.0
 		var range_box := MeshInstance3D.new()
 		range_box.name = "Range_%d" % i
 		var mesh := BoxMesh.new()
-		mesh.size = Vector3(70.0, 11.0 + float(i % 4) * 5.0, 26.0)
+		mesh.size = Vector3(90.0, 9.0 + float(i % 4) * 4.0, 30.0)
 		range_box.mesh = mesh
 		range_box.position = Vector3(cos(angle) * radius, mesh.size.y * 0.5 - 3.0, sin(angle) * radius)
 		range_box.rotation = Vector3(0, -angle, 0)
