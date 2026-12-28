@@ -371,11 +371,16 @@ func _add_select_card_option(card_index: int, entry: PackedByteArray) -> void:
 		"index": card_index,
 		# SELECT_CARD candidates may include hidden opponent card codes.
 		# The response uses only the candidate index, so never expose code here.
-		"entry": _decode_entry(entry, 14).filter(func(key): return key != "code"),
+		"entry": _redact_card_code(_decode_entry(entry, 14)),
 		"response_bytes": response,
 	}
 	_options.append(option)
 	_option_index[str(option["id"])] = option
+
+func _redact_card_code(entry: Dictionary) -> Dictionary:
+	var safe_entry := entry.duplicate(true)
+	safe_entry.erase("code")
+	return safe_entry
 
 func _add_cancel_option() -> void:
 	var response := PackedByteArray()
