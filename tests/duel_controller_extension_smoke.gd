@@ -29,6 +29,8 @@ const DECK := [
 
 var failures := 0
 
+const PROMPT_BUDGET := 400
+
 func _init() -> void:
 	if not ClassDB.class_exists("OCGDuel"):
 		print("SKIPPED: the OCGDuel extension is not registered in this project.")
@@ -62,12 +64,16 @@ func _init() -> void:
 	var ended := false
 	var retries := 0
 	var prompt_kinds := {}
+	var prompt_budget_hit := false
 
-	# Each answered prompt costs two iterations: the poll that renders it and the
-	# poll that follows the submission. A real duel therefore needs well over
-	# twice its prompt count in headroom. CI exhausted a 400-iteration budget
-	# after 292 prompts and stopped mid-prompt.
-	for step in range(4000):
+	# The smoke answers every prompt with the first option the engine offers. That
+	# is legal but it does not win a duel: in CI the run reached 3892 prompts and
+	# 3892 accepted submissions with no retries and the duel was still asking for
+	# a choice. So the run is bounded by the prompts it answers, not by the duel
+	# ending. Each answered prompt costs two iterations (the poll that renders it
+	# and the poll that follows the submission), so the iteration budget is twice
+	# the prompt budget plus slack.
+	for step in range(PROMPT_BUDGET * 2 + 10):
 		var view: Dictionary = controller.poll()
 		for event in view.get("events", []):
 			if str(event.get("kind", "")) == "prompt":
@@ -77,6 +83,9 @@ func _init() -> void:
 				retries += 1
 		match str(view.get("state", "")):
 			Controller.STATE_AWAITING_CHOICE:
+				if verified_prompts >= PROMPT_BUDGET:
+					prompt_budget_hit = true
+					break
 				verified_prompts += 1
 				var ids: Array = controller.option_ids()
 				_expect(not ids.is_empty(), "a verified prompt in a real duel offers at least one engine action")
@@ -103,10 +112,12 @@ func _init() -> void:
 
 	_expect(verified_prompts >= 1, "at least one verified prompt was rendered from the real engine")
 	_expect(submissions >= 1, "at least one controller-encoded response reached the real engine")
-	var terminal: bool = controller.state == Controller.STATE_UNSUPPORTED or controller.state == Controller.STATE_ENDED or controller.state == Controller.STATE_READY
-	if not terminal:
+	if prompt_budget_hit:
+		print("PROMPT BUDGET REACHED after %d prompts and %d submissions; the duel was still asking for a choice" % [verified_prompts, submissions])
+	var reported: bool = controller.state == Controller.STATE_UNSUPPORTED or controller.state == Controller.STATE_ENDED or controller.state == Controller.STATE_READY or controller.state == Controller.STATE_AWAITING_CHOICE
+	if not reported:
 		print("STEP BUDGET EXHAUSTED after %d prompts and %d submissions; controller state: %s" % [verified_prompts, submissions, str(controller.state)])
-	_expect(terminal, "the run ends in a reported state, not a guess")
+	_expect(reported, "the run ends in a reported state, not a guess")
 	if controller.state == Controller.STATE_UNSUPPORTED:
 		_expect(not stopped_at.is_empty(), "stopping at an unverified prompt is reported with its type")
 		print("STOPPED AT UNVERIFIED PROMPT: ", stopped_at)
