@@ -174,7 +174,7 @@ void ocg_duel_free(ocg_duel *d) {
 }
 
 int ocg_duel_add_deck(ocg_duel *d, int team, const uint32_t *cards, int count) {
-    if (!d || !d->duel || !cards || team < 0 || team > 1 || count <= 0) {
+    if (!d || !d->duel || d->fatal_error[0] || !cards || team < 0 || team > 1 || count <= 0) {
         if (d) snprintf(d->last_error, sizeof d->last_error, "invalid deck arguments");
         return 0;
     }
@@ -236,7 +236,7 @@ int ocg_duel_add_deck(ocg_duel *d, int team, const uint32_t *cards, int count) {
 }
 
 void ocg_duel_start(ocg_duel *d) {
-    if (d && d->duel) OCG_StartDuel(d->duel);
+    if (d && d->duel && !d->fatal_error[0]) OCG_StartDuel(d->duel);
 }
 
 const uint8_t *ocg_duel_process(ocg_duel *d, uint32_t *len) {
