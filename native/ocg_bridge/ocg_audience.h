@@ -35,7 +35,10 @@ extern "C" {
 #define OCG_AUD_MOVE   2  /* MSG_MOVE: code only when public at either end */
 #define OCG_AUD_ADDRESSED 3 /* addressed to one seat (every prompt, and every
                              hint): the other seat does not receive it at all */
-#define OCG_AUD_REFUSE 4  /* not classified yet, or known to carry private
+#define OCG_AUD_LOCATION 4 /* MSG_SET, MSG_POS_CHANGE, MSG_CARD_HINT: the code
+                             belongs to one seat, or the frame names a private
+                             zone of the other seat */
+#define OCG_AUD_REFUSE 5  /* not classified yet, or known to carry private
                              identities this slice does not redact: fail closed */
 
 /* Result codes shared with ocg_bridge.h. */
@@ -58,6 +61,9 @@ int ocg_audience_classify(uint8_t type);
  *                     addressed to the player who must answer it, and a prompt
  *                     never reaches the opponent, which is also what stops the
  *                     candidate order in the select prompts from leaking.
+ *   - OCG_AUD_LOCATION the code is kept for the seat that controls the card and
+ *                     zeroed for the other seat; a CARD_HINT that names the
+ *                     other seat's hand or deck is dropped entirely
  *   - OCG_AUD_REFUSE  the whole batch is refused: nothing is written, *out_len
  *                     stays 0, and *refused_type names the first type that
  *                     stopped it.

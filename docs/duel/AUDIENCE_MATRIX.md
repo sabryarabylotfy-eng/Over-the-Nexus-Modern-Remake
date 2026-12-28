@@ -47,11 +47,11 @@ These are the types that actually appeared in the three real duels CI plays
 | 40 | MSG_NEW_TURN | PUBLIC | no codes |
 | 41 | MSG_NEW_PHASE | PUBLIC | phase only |
 | 50 | MSG_MOVE | **REDACTED** | code kept only when face-up at either end or landing in the graveyard |
-| 53 | MSG_POS_CHANGE | **REFUSE** | carries the code; a face-down position change must not reveal it, not verified |
-| 54 | MSG_SET | **REFUSE** | a set card's identity is not public |
+| 53 | MSG_POS_CHANGE | **LOCATION** | code kept for the controller; zeroed for the other seat when both the previous and the current position are face-down (`operations.cpp:5278`) |
+| 54 | MSG_SET | **LOCATION** | code kept for the seat that controls the card, zeroed for the other; location and sequence stay (`operations.cpp:2742`) |
 | 60 | MSG_SUMMONING | PUBLIC | a normal summon is face-up |
 | 61 | MSG_SUMMONED | PUBLIC | no payload |
-| 62 | MSG_SPSUMMONING | **REFUSE** | a face-down special summon must not reveal its code |
+| 62 | MSG_SPSUMMONING | PUBLIC | the core already writes a zero code when the special summon is face-down (`operations.cpp:3144`, `:3361`), so nothing is left to redact |
 | 63 | MSG_SPSUMMONED | PUBLIC | no payload |
 | 70 | MSG_CHAINING | PUBLIC | a chain link is revealed by rule |
 | 71 | MSG_CHAINED | PUBLIC | index only |
@@ -65,9 +65,9 @@ These are the types that actually appeared in the three real duels CI plays
 | 111 | MSG_BATTLE | PUBLIC | locations only |
 | 113 | MSG_DAMAGE_STEP_START | PUBLIC | no codes |
 | 114 | MSG_DAMAGE_STEP_END | PUBLIC | no codes |
-| 160 | MSG_CARD_HINT | **REFUSE** | location + `u64 value`; payload not verified |
+| 160 | MSG_CARD_HINT | **LOCATION** | loc_info + `u8 type` + `u64 value`; dropped entirely when it names the other seat's hand or deck |
 
-Result on today's stream: 21 types public, 2 redacted, 21 addressed, 4 refused.
+Result on today's stream: 22 types public, 2 redacted per seat, 21 addressed, 3 redacted by location, 0 refused.
 
 ## Everything else
 
@@ -89,12 +89,16 @@ Done:
 - A classification table whose every entry points at a writer.
 
 Not done, and the reason the raw surface is still reachable:
-- 4 observed types are refused: POS_CHANGE, SET, SPSUMMONING and CARD_HINT.
-  Measured against the real core and card data after the prompt rule landed:
-  seed 11 accepts 848 batches and refuses 10, seed 22 accepts 1,575 and refuses
-  18, seed 33 accepts 653 and refuses 13. Every refusal is one of those four
-  types. Redacting them is what lets the strict view drive a game, and until it
-  can, `process()`, `respond()` and `query_location(viewer, ...)` stay exported.
+- Nothing observed in play is refused any more. Measured against the real core
+  and card data: seed 11 accepts 858 of 858 batches, seed 22 accepts 1,593 of
+  1,593, seed 33 accepts 666 of 666, zero refusals on all three. What is still
+  refused is everything nobody has classified, which is the point of the default
+  arm.
+- What the strict view still cannot do is drive a game, because the seat layer
+  is not wired to a duel yet. Until `ocg_duel_view(host, token)` and
+  `ocg_duel_answer(host, token, prompt_id, bytes)` exist and the raw surface is
+  withheld from GDScript, `process()`, `respond()` and `query_location(viewer,
+  ...)` stay exported.
 
 ## Why prompts are addressed rather than redacted
 

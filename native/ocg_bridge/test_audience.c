@@ -141,7 +141,12 @@ static void test_classification_table(void) {
     assert(ocg_audience_classify(90) == OCG_AUD_DRAW);
     assert(ocg_audience_classify(50) == OCG_AUD_MOVE);
     /* Identity-bearing types this slice does not redact yet. */
-    const uint8_t refused[] = {53, 54, 62, 160};
+    /* Nothing observed in play is refused any more. */
+    const uint8_t refused[] = {};
+    const uint8_t location_redacted[] = {53, 54, 160};
+    for (unsigned i = 0; i < sizeof location_redacted; i++)
+        assert(ocg_audience_classify(location_redacted[i]) == OCG_AUD_LOCATION);
+    assert(ocg_audience_classify(62) == OCG_AUD_PUBLIC);
     const uint8_t addressed[] = {2, 10, 11, 12, 13, 14, 15, 16, 19, 20, 21,
                                  22, 23, 24, 25, 26, 31, 140, 141, 142, 143};
     for (unsigned i = 0; i < sizeof addressed; i++)
@@ -165,12 +170,12 @@ static void test_strict_view_refuses_unclassified_types(void) {
     assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
     assert(vlen == len && refused_type == 0);
 
-    /* MSG_SET is refused, and nothing is written. */
-    len = put_frame(in, 54, hint_body, 9);
+    /* An unclassified type is refused, and nothing is written. */
+    len = put_frame(in, 163, hint_body, 9);
     vlen = 12345; refused_type = 0;
     assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_REFUSED);
     assert(vlen == 0);
-    assert(refused_type == 54);
+    assert(refused_type == 163);
 
     /* An unclassified type is refused too, and it names itself. */
     const uint8_t one[1] = {0};
@@ -181,10 +186,10 @@ static void test_strict_view_refuses_unclassified_types(void) {
 
     /* A public message followed by a refused one refuses the whole batch. */
     uint32_t l1 = put_frame(in, 41, phase_body, 2);
-    uint32_t l2 = put_frame(in + l1, 54, hint_body, 9);
+    uint32_t l2 = put_frame(in + l1, 163, hint_body, 9);
     vlen = 12345;
     assert(ocg_duel_view_batch(in, l1 + l2, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_REFUSED);
-    assert(vlen == 0 && refused_type == 54);
+    assert(vlen == 0 && refused_type == 163);
 }
 
 static void test_strict_view_redacts_draw_and_move(void) {
@@ -265,6 +270,51 @@ static void test_prompt_reaches_only_the_asked_seat(void) {
     assert(vlen == 0);
 }
 
+static uint32_t put_set(uint8_t *out, uint32_t code, uint8_t controler, uint8_t location, uint32_t sequence) {
+    uint8_t body[14];
+    memset(body, 0, sizeof body);
+    memcpy(body, &code, 4);
+    body[4] = controler;
+    body[5] = location;
+    memcpy(body + 6, &sequence, 4);
+    return put_frame(out, 54, body, 14);
+}
+
+static uint32_t put_pos_change(uint8_t *out, uint32_t code, uint8_t controler,
+                               uint8_t prev_pos, uint8_t cur_pos) {
+    uint8_t body[9];
+    memset(body, 0, sizeof body);
+    memcpy(body, &code, 4);
+    body[4] = controler;
+    body[5] = 0x08; /* szone */
+    body[6] = 0;
+    body[7] = prev_pos;
+    body[8] = cur_pos;
+    return put_frame(out, 53, body, 9);
+}
+
+static void test_set_and_position_redaction(void) {
+    uint8_t view[256]; uint32_t vlen = 0; uint8_t refused_type = 0;
+    /* Seat 1 sets a card: seat 1 keeps the code, seat 0 sees a set card. */
+    const uint32_t len = put_set(in, 12345678u, 1, 0x08, 2);
+    assert(ocg_duel_view_batch(in, len, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(rd(view + 5) == 12345678u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == len);
+    assert(rd(view + 5) == 0u);
+    /* Location and sequence still reach the other seat. */
+    assert(view[5 + 5] == 0x08);
+
+    /* A face-down position change keeps its code private. */
+    const uint32_t flip = put_pos_change(in, 87654321u, 1, 0x08, 0x08);
+    assert(ocg_duel_view_batch(in, flip, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(rd(view + 5) == 0u);
+    /* A reveal (face-down to face-up) is public for both seats. */
+    const uint32_t reveal = put_pos_change(in, 87654321u, 1, 0x08, 0x04);
+    assert(ocg_duel_view_batch(in, reveal, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(rd(view + 5) == 87654321u);
+}
+
 int main(void) {
     test_draw_redacted_for_the_other_seat();
     test_move_visibility();
@@ -275,6 +325,7 @@ int main(void) {
     test_strict_view_redacts_draw_and_move();
     test_hint_reaches_only_the_seat_it_names();
     test_prompt_reaches_only_the_asked_seat();
+    test_set_and_position_redaction();
     printf("AUDIENCE TESTS PASSED\n");
     return 0;
 }

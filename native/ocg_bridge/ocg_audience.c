@@ -112,6 +112,8 @@ int ocg_audience_classify(uint8_t type) {
     case 41:  /* MSG_NEW_PHASE */
     case 60:  /* MSG_SUMMONING: a normal summon is face-up */
     case 61:  /* MSG_SUMMONED */
+    case 62:  /* MSG_SPSUMMONING: operations.cpp:3144 and :3361 already write a
+                 zero code when the special summon is face-down */
     case 63:  /* MSG_SPSUMMONED */
     case 70:  /* MSG_CHAINING: a chain link is revealed by rule */
     case 71:  /* MSG_CHAINED */
@@ -156,11 +158,10 @@ int ocg_audience_classify(uint8_t type) {
         return OCG_AUD_ADDRESSED;
 
     /* --- refused: identity-bearing, redaction not implemented yet --------- */
-    case 53:  /* MSG_POS_CHANGE: carries the code; a face-down change must not */
+    case 53:  /* MSG_POS_CHANGE: a face-down change must not reveal the code */
     case 54:  /* MSG_SET: a set card's identity is not public */
-    case 62:  /* MSG_SPSUMMONING: a face-down special summon must not reveal */
-    case 160: /* MSG_CARD_HINT: location + u64 value, payload unverified */
-        return OCG_AUD_REFUSE;
+    case 160: /* MSG_CARD_HINT: a hint about a private zone is not public */
+        return OCG_AUD_LOCATION;
 
     /* --- everything else: not classified, so not passed ------------------ */
     default:
@@ -215,6 +216,38 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
             if ((uint64_t)6u + (uint64_t)count * 8u != frame_len) return OCG_AUDIENCE_MALFORMED;
             if (owner != (uint8_t)seat) {
                 for (uint32_t i = 0; i < count; ++i) wr_u32(payload + 6u + i * 8u, 0u);
+            }
+        } else if (cls == OCG_AUD_LOCATION) {
+            /* POS_FACEUP_ATTACK 0x1, POS_FACEDOWN_ATTACK 0x2,
+             * POS_FACEUP_DEFENSE 0x4, POS_FACEDOWN_DEFENSE 0x8. */
+            if (type == 53u) {
+                /* u32 code, u8 controler, u8 location, u8 sequence,
+                 * u8 previous_position, u8 current_position */
+                if (frame_len != 10u) return OCG_AUDIENCE_MALFORMED;
+                /* payload points at the type byte: code at +1, controler at +5,
+                 * location +6, sequence +7, previous +8, current +9. */
+                const uint8_t controler = payload[5];
+                if (controler > 1u) return OCG_AUDIENCE_MALFORMED;
+                const uint8_t prev = payload[8], cur = payload[9];
+                if (controler != (uint8_t)seat && (prev & 0x0Au) && (cur & 0x0Au))
+                    wr_u32(payload + 1, 0u);
+            } else if (type == 54u) {
+                /* u32 code, then loc_info(10) */
+                if (frame_len != 15u) return OCG_AUDIENCE_MALFORMED;
+                /* code at +1, then loc_info: controler +5, location +6. */
+                const uint8_t controler = payload[5];
+                if (controler > 1u) return OCG_AUDIENCE_MALFORMED;
+                if (controler != (uint8_t)seat) wr_u32(payload + 1, 0u);
+            } else { /* 160 MSG_CARD_HINT: loc_info(10), u8 type, u64 value */
+                if (frame_len != 20u) return OCG_AUDIENCE_MALFORMED;
+                /* loc_info starts at +1: controler +1, location +2. */
+                const uint8_t controler = payload[1];
+                const uint8_t location = payload[2];
+                if (controler > 1u) return OCG_AUDIENCE_MALFORMED;
+                if (controler != (uint8_t)seat && (location == 0x01u || location == 0x02u)) {
+                    read += 4u + frame_len;
+                    continue; /* names the other seat's hand or deck */
+                }
             }
         } else if (cls == OCG_AUD_MOVE) {
             if (frame_len != 29u) return OCG_AUDIENCE_MALFORMED;
