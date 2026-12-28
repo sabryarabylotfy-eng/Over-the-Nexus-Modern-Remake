@@ -2,7 +2,7 @@
 
 ## Project identity
 - Active repository: https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake
-- Repository visibility: PRIVATE (verified 2026-12-27).
+- Repository visibility: PUBLIC by the owner's decision on 28 December 2026; both repositories remain public until the project is finished. Do not change visibility or permissions without the owner's explicit approval.
 - Engine: Godot 4.8.
 - Personal offline fan remake inspired by *Yu-Gi-Oh! 5D's: Over the Nexus*.
 - Preserve third-person story exploration, recognizable locations/characters, quests/dialogue, and authentic card-first duels. Monsters use card artwork, not 3D monster models; Ace summons may have bespoke cinematic presentation.
@@ -25,7 +25,7 @@
 ## Non-negotiable repository boundaries
 1. Work only in this repository. Never change the old `over-the-nexus-remake` repository.
 2. The old repository is read-only source. Selected copying is allowed only when public-repository restrictions permit it; never modify/delete/rename/move its contents.
-3. This repository is PRIVATE. Do not commit legacy card scans, ripped game textures/audio/video, legacy card art, or other game-derived binary assets. Keep `/assets/local_legacy/` ignored. Do not put these files in releases or CI artifacts.
+3. This repository is PUBLIC. Never commit legacy card scans, ripped game textures/audio/video, legacy card art, private card databases, Lua card scripts, or other game-derived binary assets. Keep `/assets/local_legacy/` ignored. Never put these files in public releases or CI artifacts.
 4. Do not change repository visibility or permissions.
 5. Never commit credentials, tokens, API keys, personal data, or local machine paths.
 6. Do not overwrite another agent's work. Use dedicated branches and coordinate shared files.
@@ -43,7 +43,7 @@
 
 ## QA screenshot and recording evidence
 - Pally and Instinct may attach screenshots or short screen recordings captured during QA directly to a report comment in the AI Team Room or the relevant PR. These attachments are approved review evidence and do NOT need to be committed to the repository.
-- Do not commit QA captures to the private repository or include them in releases/CI artifacts. Do not include extracted legacy card artwork, ripped game textures/audio/video, credentials, personal data, or unrelated private information in captures.
+- Do not commit QA captures to the public repository or include them in releases/CI artifacts. Do not include extracted legacy card artwork, ripped game textures/audio/video, credentials, personal data, or unrelated private information in captures.
 - Prefer a small set of focused captures showing the tested behavior. State the exact branch and commit represented by the evidence.
 - Keep issue/PR attachments as review history; do not delete them routinely. Remove or replace an attachment only if the owner asks or it accidentally exposes sensitive/private material.
 
