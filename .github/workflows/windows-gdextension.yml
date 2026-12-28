@@ -81,7 +81,11 @@ jobs:
             cd "$dll_dir"
             echo "=== $dll_dir/$dll_name ==="
             x86_64-w64-mingw32-objdump -p "$dll_name" | sed -n '/Export Address Table/,/^$/p' | head -8
-            if [ -f "lib${base}.dll.a" ]; then
+            case "$base" in
+              lib*) implib="${base}.dll.a" ;;
+              *)    implib="lib${base}.dll.a" ;;
+            esac
+            if [ -f "$implib" ]; then
               echo "import library already present"
               return 0
             fi
@@ -96,8 +100,8 @@ jobs:
               echo "The DLL must be linked with -Wl,--export-all-symbols or declare dllexport."
               return 1
             fi
-            x86_64-w64-mingw32-dlltool -d "${base}.def" -D "$dll_name" -l "lib${base}.dll.a"
-            ls -l "lib${base}.dll.a"
+            x86_64-w64-mingw32-dlltool -d "${base}.def" -D "$dll_name" -l "$implib"
+            ls -l "$implib"
           )
 
           ROOT="$PWD"
@@ -129,7 +133,7 @@ jobs:
           ls -l "$OCG_LIB" | head -20
           echo "=== dry run: the actual link command ==="
           python3 -m SCons build_library=no platform=windows target=template_release \
-            arch=x86_64 use_mingw=yes -n 2>&1 | grep -iE "mingw32-g\+\+|ocgbridge|ocgcore" | tail -10
+            arch=x86_64 use_mingw=yes -n 2>&1 | grep -iE "mingw32-g\+\+|ocgbridge|ocgcore" | tail -10 || true
           python3 -m SCons build_library=no platform=windows target=template_release \
             arch=x86_64 use_mingw=yes -j"$(nproc)"
           echo "=== windows extension artifact ==="
