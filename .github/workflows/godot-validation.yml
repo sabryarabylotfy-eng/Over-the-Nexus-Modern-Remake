@@ -166,6 +166,34 @@ jobs:
             exit 1
           fi
 
+      - name: Duel controller boundary tests
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/duel_controller_smoke.gd 2>&1 | tee godot-duel-controller-test.log
+          if grep -E '(ERROR|WARNING):' godot-duel-controller-test.log; then
+            echo "Godot reported errors or warnings during duel controller tests."
+            exit 1
+          fi
+          if ! grep -F "DUEL CONTROLLER TESTS PASSED" godot-duel-controller-test.log; then
+            echo "Duel controller tests did not reach their success marker."
+            exit 1
+          fi
+
+      - name: Duel controller UI tests
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/duel_controller_ui_smoke.gd 2>&1 | tee godot-duel-controller-ui-test.log
+          if grep -E '(ERROR|WARNING):' godot-duel-controller-ui-test.log; then
+            echo "Godot reported errors or warnings during duel controller UI tests."
+            exit 1
+          fi
+          if ! grep -F "DUEL CONTROLLER UI TESTS PASSED" godot-duel-controller-ui-test.log; then
+            echo "Duel controller UI tests did not reach their success marker."
+            exit 1
+          fi
+
       - name: Card catalog smoke tests
         shell: bash
         run: |
