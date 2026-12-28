@@ -166,6 +166,24 @@ jobs:
             exit 1
           fi
 
+      - name: Duel seam tests
+        shell: bash
+        run: |
+          set -o pipefail
+          # The seam is the only path between the mission layer and a duel
+          # driver. These tests fail if a driver can hand the mission layer a
+          # raw engine batch, a card identity, or a state name the seam does not
+          # define.
+          godot --headless --path . --script res://tests/duel_seam_smoke.gd 2>&1 | tee godot-duel-seam-test.log
+          if grep -E '(ERROR|WARNING):' godot-duel-seam-test.log; then
+            echo "Godot reported errors or warnings during duel seam tests."
+            exit 1
+          fi
+          if ! grep -F "DUEL SEAM TESTS PASSED" godot-duel-seam-test.log; then
+            echo "Duel seam tests did not reach their success marker."
+            exit 1
+          fi
+
       - name: Card catalog smoke tests
         shell: bash
         run: |
