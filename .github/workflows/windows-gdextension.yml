@@ -221,6 +221,22 @@ jobs:
           x86_64-w64-mingw32-strip --strip-unneeded /tmp/core-stripped.dll; echo "strip exit=$?"
           echo "after:  $(stat -c%s /tmp/core-stripped.dll) bytes"
 
+      - name: Fetch the pinned card data for the proofs
+        run: |
+          set -euo pipefail
+          curl -sSL -o cards.cdb "https://raw.githubusercontent.com/ProjectIgnis/BabelCDB/9dca79decba18fb0cdd1fa036867945b6a5c915e/cards.cdb"
+          python3 native/ocg_bridge/cards_bin.py --cdb cards.cdb --out cards.bin
+          mkdir -p ocg
+          cp cards.bin ocg/cards.bin
+          rm -rf "$RUNNER_TEMP/cardscripts"
+          mkdir -p "$RUNNER_TEMP/cardscripts"
+          curl -sSL -o "$RUNNER_TEMP/scripts.tar.gz" "https://codeload.github.com/ProjectIgnis/CardScripts/tar.gz/247f3ba97eb1e163a64d8cb7c45262254b7db6a2"
+          tar xzf "$RUNNER_TEMP/scripts.tar.gz" -C "$RUNNER_TEMP/cardscripts" --strip-components=1
+          rm -rf ocg/scripts
+          ln -s "$RUNNER_TEMP/cardscripts" ocg/scripts
+          echo "cards.bin: $(stat -c%s ocg/cards.bin) bytes"
+          echo "scripts: $(find -L ocg/scripts -type f | wc -l) files"
+
       - name: Build the Windows proof for a real PC
         continue-on-error: true
         run: |
