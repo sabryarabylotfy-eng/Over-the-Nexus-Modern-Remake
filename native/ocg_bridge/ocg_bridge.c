@@ -331,7 +331,7 @@ const uint8_t *ocg_duel_query_location(ocg_duel *d, int viewer, int target,
                  viewer, target, location, flags);
         return NULL;
     }
-    d->last_error[0] = '\\0';
+    d->last_error[0] = '\0';
     OCG_QueryInfo info;
     memset(&info, 0, sizeof info);
     info.flags = flags | QUERY_POSITION | QUERY_IS_PUBLIC;
