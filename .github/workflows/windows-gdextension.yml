@@ -140,8 +140,21 @@ jobs:
             arch=x86_64 use_mingw=yes -j"$(nproc)"
           echo "=== windows extension artifact ==="
           ls -l project/bin/
-          file project/bin/ocgduel.dll
-          echo "extension bytes: $(stat -c%s project/bin/ocgduel.dll)"
+          DLL=""
+          for candidate in project/bin/libocgduel.dll project/bin/ocgduel.dll; do
+            if [ -f "$candidate" ]; then DLL="$candidate"; fi
+          done
+          if [ -z "$DLL" ]; then
+            echo "no extension DLL was produced"
+            exit 1
+          fi
+          file "$DLL"
+          echo "extension file: $DLL"
+          echo "extension bytes: $(stat -c%s "$DLL")"
+          echo "=== exported symbols in the extension ==="
+          x86_64-w64-mingw32-objdump -p "$DLL" | sed -n '/Export Address Table/,/^$/p' | head -8
+          echo "ocg_library_init exported:"
+          x86_64-w64-mingw32-objdump -p "$DLL" | grep -c "ocg_library_init" || true
 
       - name: Record what was and was not proven
         if: always()
