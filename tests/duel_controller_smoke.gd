@@ -340,7 +340,8 @@ func _test_select_card_prompt() -> void:
 	_expect(multi_duel.responses.is_empty(), "a multi-card selection submits nothing")
 
 func _run() -> void:
-	if not Controller.can_instantiate():
+	var controller_script: Script = load("res://scripts/duel_controller.gd")
+	if controller_script == null or not controller_script.can_instantiate():
 		push_error("DuelController failed to compile; refusing a false-green smoke run.")
 		quit(1)
 		return
