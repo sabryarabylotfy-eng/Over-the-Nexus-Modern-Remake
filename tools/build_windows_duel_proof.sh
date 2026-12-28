@@ -81,6 +81,21 @@ func _check(lines: Array[String], ok: bool, line: String) -> void:
 		failures += 1
 
 ## The message types in one process() batch, in order.
+## The first choice the session will encode for this prompt, whichever kind it is.
+func _first_legal_choice(session, prompt: Dictionary) -> Dictionary:
+	var encoded: Dictionary = {"ok": false, "error": "no choice was offered"}
+	if str(prompt.get("kind", "")) == "idle":
+		for action in [7, 6, 3, 2, 1, 0, 8]:
+			encoded = session.encode_idle_choice(prompt, action, 0)
+			if bool(encoded.get("ok", false)):
+				return encoded
+	else:
+		for action in [2, 3, 1, 0]:
+			encoded = session.encode_battle_choice(prompt, action, 0)
+			if bool(encoded.get("ok", false)):
+				return encoded
+	return encoded
+
 func _frame_types(batch: PackedByteArray) -> Array[String]:
 	var kinds: Array[String] = []
 	var offset := 0
@@ -182,42 +197,60 @@ func _ready() -> void:
 	# The session returns the encoded bytes under "response". Reading "data" sent
 	# an empty answer, which the core rejects with MSG_RETRY, and the old check
 	# counted that retry as acceptance.
-	var response_bytes: PackedByteArray = response.get("response", PackedByteArray())
-	_check(lines, response_bytes.size() == 4, "the encoded response is exactly four bytes")
-	if response_bytes.size() != 4:
-		_report(lines)
-		return
-
-	var accepted := false
+	# One accepted response is not the duel advancing. After an answer the core
+	# emits a stream of batches and a new prompt can take several process() calls
+	# to arrive, so this keeps calling until the engine asks for something again,
+	# refusing a retry anywhere in between.
+	var accepted_responses := 0
 	var retried := false
+	var advanced := false
+	var current: Dictionary = response
 	for round_index in range(3):
+		var response_bytes: PackedByteArray = current.get("response", PackedByteArray())
+		_check(lines, response_bytes.size() == 4, "response " + str(round_index + 1) + " is exactly four bytes")
+		if response_bytes.size() != 4:
+			break
 		duel.call("respond", response_bytes)
-		var next_batch: PackedByteArray = duel.call("process")
-		var kinds := _frame_types(next_batch)
-		_say(lines, "after response " + str(round_index + 1) + ": " + str(next_batch.size()) + " bytes, types " + (", ".join(kinds) if kinds.size() > 0 else "none"))
-		if kinds.has(str(MSG_RETRY)):
-			retried = true
-			break
-		_check(lines, kinds.size() > 0, "the engine sent a frame after response " + str(round_index + 1))
-		if kinds.is_empty():
-			break
-		accepted = true
-		var follow_prompt: Dictionary = {}
-		for event in session.ingest_batch(next_batch).get("events", []):
-			if str(event.get("kind", "")) == "prompt":
-				follow_prompt = event.get("prompt", {})
+		var next_prompt: Dictionary = {}
+		var saw_frame := false
+		for step in range(40):
+			var batch: PackedByteArray = duel.call("process")
+			var kinds := _frame_types(batch)
+			if not kinds.is_empty():
+				saw_frame = true
+				_say(lines, "  after response " + str(round_index + 1) + ", call " + str(step + 1) + ": " + str(batch.size()) + " bytes, types " + ", ".join(kinds))
+			if kinds.has(str(MSG_RETRY)):
+				retried = true
 				break
-		if follow_prompt.is_empty():
+			if batch.is_empty():
+				continue
+			var ingested: Dictionary = session.ingest_batch(batch)
+			if not bool(ingested.get("ok", false)):
+				_check(lines, false, "the proof decoded the engine's messages after response " + str(round_index + 1) + " (" + str(ingested.get("error", "")) + ")")
+				break
+			for event in ingested.get("events", []):
+				if str(event.get("kind", "")) == "prompt":
+					next_prompt = event.get("prompt", {})
+					break
+			if not next_prompt.is_empty():
+				break
+		if retried:
 			break
-		var follow: Dictionary = session.encode_idle_choice(follow_prompt, 7, 0)
-		if not bool(follow.get("ok", false)):
+		_check(lines, saw_frame, "the engine sent something after response " + str(round_index + 1))
+		if not saw_frame:
 			break
-		var follow_bytes: PackedByteArray = follow.get("response", PackedByteArray())
-		if follow_bytes.size() != 4:
+		accepted_responses += 1
+		if next_prompt.is_empty():
 			break
-		response_bytes = follow_bytes
-	_check(lines, not retried, "the engine did not answer the response with MSG_RETRY")
-	_check(lines, accepted, "the engine accepted the response and continued the duel")
+		advanced = true
+		_say(lines, "  the duel asked for something new after response " + str(round_index + 1) + ": " + str(next_prompt.get("kind", "?")))
+		current = _first_legal_choice(session, next_prompt)
+		if not bool(current.get("ok", false)):
+			break
+
+	_check(lines, not retried, "the engine did not answer any response with MSG_RETRY")
+	_check(lines, accepted_responses >= 1, "the engine accepted a response")
+	_check(lines, advanced, "the duel advanced to a new prompt after an accepted response, which is what a working duel does")
 	_say(lines, "script misses: " + str(duel.call("script_misses")))
 	_say(lines, "")
 	if failures == 0:
