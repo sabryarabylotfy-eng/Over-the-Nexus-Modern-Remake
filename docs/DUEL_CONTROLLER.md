@@ -76,7 +76,7 @@ prompt currently on screen:
 - `yesno:yes`, `yesno:no`
 - `effectyn:yes`, `effectyn:no`
 - `option:select:0`
-- `select_card:0`, `select_card:cancel`
+- `select_card:0`, `select_card:submit`, `select_card:cancel`
 - `place:0_mzone_1`, `place:0_szone_7`, `place:1_mzone_0` (player, zone kind, sequence)
 - `position:faceup_attack`, `position:facedown_attack`, `position:faceup_defense`, `position:facedown_defense`
 
@@ -138,10 +138,16 @@ card code and a `loc_info`, 14 bytes each. The response is the core's card
 selection grammar: an `int32` selection type, then for types 0, 1 and 2 a
 `uint32` count followed by indices in 32, 16 or 8 bits, or for type 3 a bitmask
 starting at bit 32. A `-1` type cancels and is accepted only when the prompt is
-cancelable. This controller sends type 0 with one index, and adds a cancel
-option only when the prompt allows it. A prompt whose minimum is above one or
-whose maximum is below one becomes `unsupported` with the range in the message,
-so a multi-card selection is never half-answered.
+cancelable.
+
+A prompt that accepts exactly one card is answered in one step: choosing a card
+submits type 0 with that single index. A prompt that accepts more than one card
+switches to an accumulating selection: each card toggles in or out without
+submitting anything, `select_card:submit` appears only once the selection is
+inside the engine's range, and submitting sends type 0 with the whole list of
+indices in the order they were chosen. A card beyond the maximum is refused
+without disturbing the selection, and a range the engine cannot satisfy (a
+minimum above the maximum, or a maximum of zero) becomes `unsupported`.
 
 **`MSG_SELECT_PLACE` (18), kind `place`.** Body: player id, a one-byte
 placement count, and a `uint32` zone mask. The mask uses bits 0-7 for the
@@ -185,8 +191,9 @@ question. Each needs its own verification before it is answered here.
   option enumeration from real frame layouts for all nine verified families,
   refusal of unoffered ids and out-of-range indexes, one submission per prompt,
   empty batches, malformed and truncated prompts, a forced chain with no pass
-  option, unverified prompt types, unknown message types, and the win path. 124
-  assertions.
+  option, unverified prompt types, unknown message types, and the win path.
+  138 assertions, including the accumulating multi-card selection: toggling,
+  the submit threshold, the maximum refusal, and the encoded index list.
 - `tests/duel_controller_ui_smoke.gd` covers the scene: one button per
   controller option id, and no buttons for unsupported, unavailable or empty
   states.

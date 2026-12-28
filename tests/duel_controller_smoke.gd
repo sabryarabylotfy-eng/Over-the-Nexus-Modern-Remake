@@ -328,14 +328,44 @@ func _test_select_card_prompt() -> void:
 	strict_controller.poll()
 	_expect(not strict_controller.option_ids().has("select_card:cancel"), "a non-cancelable selection offers no cancel")
 
-	var multi_duel := FakeDuel.new()
-	multi_duel.batches.append(_frame(15, _select_card_body(3, false, 2, 3)))
-	var multi_controller = Controller.new()
-	multi_controller.attach(multi_duel)
-	var multi_view: Dictionary = multi_controller.poll()
-	_expect(multi_view.state == Controller.STATE_UNSUPPORTED, "a multi-card selection is unsupported rather than half-answered")
-	_expect(multi_view.options.is_empty(), "a multi-card selection offers no options")
-	_expect(multi_duel.responses.is_empty(), "a multi-card selection submits nothing")
+
+
+func _test_multi_card_selection() -> void:
+	var duel := FakeDuel.new()
+	duel.batches.append(_frame(15, _select_card_body(4, false, 2, 3)))
+	var controller = Controller.new()
+	controller.attach(duel)
+	var view: Dictionary = controller.poll()
+	_expect(view.state == Controller.STATE_AWAITING_CHOICE, "a multi-card selection is answered instead of refused")
+	_expect(controller.option_ids().size() == 4, "every card is offered as a toggle and no submit yet")
+	_expect(not controller.option_ids().has("select_card:submit"), "no submit is offered before the minimum is met")
+
+	var first: Dictionary = controller.choose("select_card:0")
+	_expect(first.ok and bool(first.get("toggled", false)) and not bool(first.get("submitted", true)), "choosing a card toggles it without submitting")
+	_expect(duel.responses.is_empty(), "a toggle submits nothing to the engine")
+	_expect(not controller.option_ids().has("select_card:submit"), "one card is still below a minimum of two")
+
+	controller.choose("select_card:2")
+	_expect(controller.option_ids().has("select_card:submit"), "submit appears once the minimum is met")
+	_expect(controller.ui_state().selection == [0, 2], "the pending selection is exposed to a UI")
+
+	controller.choose("select_card:2")
+	_expect(not controller.option_ids().has("select_card:submit"), "toggling a card off drops back below the minimum")
+	controller.choose("select_card:2")
+	controller.choose("select_card:1")
+	_expect(controller.ui_state().selection.size() == 3, "three cards can be selected within the maximum")
+	var over: Dictionary = controller.choose("select_card:3")
+	_expect(not over.ok, "a fourth card is refused once the maximum of three is reached")
+	_expect(duel.responses.is_empty(), "a refused toggle still submits nothing")
+
+	controller.choose("select_card:1")
+	var submitted: Dictionary = controller.choose("select_card:submit")
+	_expect(submitted.ok and duel.responses.size() == 1, "submitting the selection sends exactly one response")
+	var response: PackedByteArray = duel.responses[0]
+	_expect(response.size() == 16, "a two-card response is type, count and two indices")
+	_expect(response.decode_s32(0) == 0 and response.decode_u32(4) == 2, "the response declares type 0 and a count of two")
+	_expect(response.decode_u32(8) == 0 and response.decode_u32(12) == 2, "the response carries the selected indices")
+	_expect(controller.state == Controller.STATE_READY, "a submitted selection returns the controller to ready")
 
 func _run() -> void:
 	_test_unavailable()
@@ -346,6 +376,7 @@ func _run() -> void:
 	_test_yesno_prompt()
 	_test_option_prompt()
 	_test_select_card_prompt()
+	_test_multi_card_selection()
 	_test_place_prompt()
 	_test_position_prompt()
 	_test_unsupported_and_unknown()

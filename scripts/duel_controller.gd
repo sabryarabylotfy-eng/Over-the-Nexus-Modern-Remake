@@ -87,6 +87,7 @@ var _prompt: Dictionary = {}
 var _options: Array[Dictionary] = []
 var _option_index: Dictionary = {}
 var _events: Array = []
+var _selection: Array[int] = []
 
 func attach(duel: Object) -> bool:
 	_duel = null
@@ -144,10 +145,10 @@ func poll() -> Dictionary:
 				state = STATE_ERROR
 				message = "Prompt type %d is verified but this message is malformed. Nothing was submitted." % message_type
 				return ui_state()
-			if str(decoded.get("kind", "")) == "select_card" and (int(decoded.get("min", 0)) > 1 or int(decoded.get("max", 0)) < 1):
+			if str(decoded.get("kind", "")) == "select_card" and (int(decoded.get("max", 0)) < 1 or int(decoded.get("min", 0)) > int(decoded.get("max", 0))):
 				_reset_prompt()
 				state = STATE_UNSUPPORTED
-				message = "The engine is asking for %d to %d cards in one prompt. This controller only answers single-card selections, so nothing was submitted." % [int(decoded.get("min", 0)), int(decoded.get("max", 0))]
+				message = "The engine sent a card selection range that cannot be satisfied (%d to %d). Nothing was submitted." % [int(decoded.get("min", 0)), int(decoded.get("max", 0))]
 				return ui_state()
 			if str(decoded.get("kind", "")) == "place" and int(decoded.get("count", 0)) != 1:
 				_reset_prompt()
@@ -194,6 +195,7 @@ func ui_state() -> Dictionary:
 		"flags": _flags(),
 		"awaiting_player_input": state == STATE_AWAITING_CHOICE,
 		"engine_actions_available": state == STATE_AWAITING_CHOICE and not _options.is_empty(),
+		"selection": _selection.duplicate(),
 		"events": _events.duplicate(true),
 		"prompt": _prompt.duplicate(true),
 	}
@@ -213,8 +215,13 @@ func choose(option_id: String) -> Dictionary:
 	if not _option_index.has(option_id):
 		return _choice_failure("That option is not offered by the current prompt.")
 	var option: Dictionary = _option_index[option_id]
-	var encoded: Dictionary
 	var prompt_kind := str(_prompt.get("kind", ""))
+	if prompt_kind == "select_card" and bool(_prompt.get("multi", false)):
+		if str(option.get("kind", "")) == "card":
+			return _toggle_selection(int(option["index"]))
+		if str(option.get("kind", "")) == "submit":
+			return _submit_selection()
+	var encoded: Dictionary
 	if prompt_kind == "idle":
 		encoded = _session.encode_idle_choice(_prompt, int(option["action_type"]), int(option["index"]))
 	elif prompt_kind == "battle":
@@ -226,12 +233,14 @@ func choose(option_id: String) -> Dictionary:
 		encoded = _encode_int32_response(int(option.get("response_value", 0)))
 	if not bool(encoded.get("ok", false)):
 		return _choice_failure(str(encoded.get("error", "the session rejected the choice")))
+	return _submit_response(encoded.get("response", PackedByteArray()), option, option_id)
+
+func _submit_response(response: PackedByteArray, option: Dictionary, option_id: String) -> Dictionary:
 	if _duel == null or not _duel.has_method("respond"):
 		state = STATE_UNAVAILABLE
 		message = "The OCG duel extension is no longer available."
 		return _choice_failure("The OCG duel extension is no longer available.")
-
-	_duel.call("respond", encoded.get("response", PackedByteArray()))
+	_duel.call("respond", response)
 	var submitted: Dictionary = option.duplicate(true)
 	_reset_prompt()
 	state = STATE_READY
@@ -239,9 +248,67 @@ func choose(option_id: String) -> Dictionary:
 	return {
 		"ok": true,
 		"option": submitted,
-		"response": encoded.get("response", PackedByteArray()),
+		"response": response,
 		"error": "",
 	}
+
+func _refresh_select_card_options() -> void:
+	_options.clear()
+	_option_index.clear()
+	var cards: Array = _prompt.get("cards", [])
+	for card_index in range(cards.size()):
+		_add_select_card_option(card_index, cards[card_index])
+	var minimum := int(_prompt.get("min", 1))
+	var maximum := int(_prompt.get("max", 1))
+	if _selection.size() >= minimum and _selection.size() <= maximum:
+		_add_submit_selection_option()
+	if bool(_prompt.get("cancelable", false)):
+		_add_cancel_option()
+
+func _add_submit_selection_option() -> void:
+	var option := {
+		"id": "select_card:submit",
+		"kind": "submit",
+		"action_type": -1,
+		"index": -1,
+		"entry": {},
+	}
+	_options.append(option)
+	_option_index[str(option["id"])] = option
+
+func _toggle_selection(card_index: int) -> Dictionary:
+	var existing := _selection.find(card_index)
+	if existing == -1:
+		if _selection.size() >= int(_prompt.get("max", 1)):
+			return _choice_failure("That many cards is already the maximum this prompt accepts.")
+		_selection.append(card_index)
+	else:
+		_selection.remove_at(existing)
+	_refresh_select_card_options()
+	message = "Selected %d card(s) of the %d to %d the engine asked for. Submit when the selection is complete." % [_selection.size(), int(_prompt.get("min", 1)), int(_prompt.get("max", 1))]
+	return {
+		"ok": true,
+		"toggled": true,
+		"submitted": false,
+		"selected": _selection.duplicate(),
+		"option": {},
+		"response": PackedByteArray(),
+		"error": "",
+	}
+
+func _submit_selection() -> Dictionary:
+	var minimum := int(_prompt.get("min", 1))
+	var maximum := int(_prompt.get("max", 1))
+	if _selection.size() < minimum or _selection.size() > maximum:
+		return _choice_failure("The selection holds %d cards, outside the %d to %d the engine asked for." % [_selection.size(), minimum, maximum])
+	var response := PackedByteArray()
+	response.resize(8 + 4 * _selection.size())
+	response.encode_s32(0, 0)
+	response.encode_u32(4, _selection.size())
+	for index in range(_selection.size()):
+		response.encode_u32(8 + 4 * index, _selection[index])
+	var submitted := {"id": "select_card:submit", "kind": "submit", "indices": _selection.duplicate()}
+	return _submit_response(response, submitted, "select_card:submit")
 
 func reset() -> void:
 	_session.reset()
@@ -295,11 +362,8 @@ func _set_prompt(prompt: Dictionary) -> void:
 		for option_index in range(option_entries.size()):
 			_add_raw_option("select", option_index, PackedByteArray(), ":%d" % option_index)
 	elif str(_prompt.get("kind", "")) == "select_card":
-		var cards: Array = _prompt.get("cards", [])
-		for card_index in range(cards.size()):
-			_add_select_card_option(card_index, cards[card_index])
-		if bool(_prompt.get("cancelable", false)):
-			_add_cancel_option()
+		_prompt["multi"] = int(_prompt.get("max", 1)) > 1
+		_refresh_select_card_options()
 	elif str(_prompt.get("kind", "")) == "place":
 		var mask := int(_prompt.get("mask", 0))
 		var prompting_player := int(_prompt.get("player", 0))
@@ -336,6 +400,7 @@ func _add_select_card_option(card_index: int, entry: PackedByteArray) -> void:
 		"action_type": -1,
 		"index": card_index,
 		"entry": _decode_entry(entry, 14),
+		"selected": _selection.has(card_index),
 		"response_bytes": response,
 	}
 	_options.append(option)
@@ -597,6 +662,7 @@ func _reset_prompt() -> void:
 	_prompt = {}
 	_options.clear()
 	_option_index.clear()
+	_selection.clear()
 
 func _choice_failure(reason: String) -> Dictionary:
 	return {"ok": false, "option": {}, "response": PackedByteArray(), "error": reason}
