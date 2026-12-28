@@ -8,6 +8,9 @@ const SHOTS := [
 	{"name": "street", "position": Vector3(2.0, 2.6, 16.0), "look_at": Vector3(3.0, 1.6, -14.0)},
 	{"name": "garage", "position": Vector3(-1.5, 2.4, -1.0), "look_at": Vector3(9.0, 1.9, -8.0)},
 	{"name": "overview", "position": Vector3(-14.0, 11.0, 12.0), "look_at": Vector3(4.0, 0.0, -12.0)},
+	# Wide: low and far back, aimed slightly up, so the desert silhouette
+	# (dunes, mesas, far ranges) reads against the sky.
+	{"name": "wide", "position": Vector3(7.0, 4.5, 36.0), "look_at": Vector3(-4.0, 13.0, -70.0)},
 ]
 
 func _initialize() -> void:
