@@ -91,6 +91,12 @@ jobs:
           export OCG_DIR="$PWD/../../core"
           export OCG_LIB="$PWD/../../core/bin/x64/release"
           export BRIDGE_DIR="$PWD/../ocg_bridge"
+          echo "=== what the linker will be pointed at ==="
+          ls -l "$BRIDGE_DIR" | head -20
+          ls -l "$OCG_LIB" | head -20
+          echo "=== dry run: the actual link command ==="
+          python3 -m SCons build_library=no platform=windows target=template_release \
+            arch=x86_64 use_mingw=yes -n 2>&1 | grep -iE "mingw32-g\+\+|ocgbridge|ocgcore" | tail -10
           python3 -m SCons build_library=no platform=windows target=template_release \
             arch=x86_64 use_mingw=yes -j"$(nproc)"
           echo "=== windows extension artifact ==="
