@@ -60,17 +60,24 @@ the package says so.
 
 ## 3. Known issues in the demo
 
-1. **Cream patch on the player's back.** Visible in the gameplay frames as a
-   light rectangle with a dark shape above it, roughly at shoulder-blade height.
-   Reported by the owner's coordinator from the frames, and I can see it too.
-   Checked by eye only. Hypothesis, unproven: the `ShirtPanel` (cream,
-   `trim_color`) at `z = -0.255` in `scripts/stylized_humanoid.gd` is inside the
-   jacket capsule and the inverted-hull outline lets it read through from
-   behind. It needs a render check with the model rotated before anyone calls
-   that the cause.
-2. The demo has no duel. No cards, no OCG engine, no `cards.bin`. Stated in the
+1. **The player's chest reads as a bib from the front.** The cream shirt panel
+   is a flat rectangle stuck on the torso with a gold bar in the middle, and the
+   two red collar tabs float slightly above the shoulder line instead of sitting
+   on it. From the gameplay camera you never see the front, but the player sees
+   an NPC's front when talking to one, so it shows in play. Art pass, not a demo
+   blocker. Reported by the coordinator from the front render at 23:54 on
+   2026-12-28.
+2. **Cream patch on the player's back - fixed in `4928d85`.** It was not the
+   outline and not the shirt panel: the hair is a squashed sphere sitting high on
+   the skull, so the occiput below it was bare skin, and from the gameplay
+   camera that skin under the black hair read as a white patch with a dark shape
+   over it. A second hair piece covers the occiput and stops short of the face.
+   Diagnosed by rendering the model from four angles at close range, then checked
+   the same way after the fix. My earlier guess in this file (the shirt panel
+   showing through the jacket) was wrong.
+3. The demo has no duel. No cards, no OCG engine, no `cards.bin`. Stated in the
    package README in Arabic and English.
-3. The exported pack excludes `tests/`, `tools/` and `docs/` by design
+4. The exported pack excludes `tests/`, `tools/` and `docs/` by design
    (`a1b951c`). Anything that later needs a test scene inside a shipped build
    has to be moved out of those folders first.
 
