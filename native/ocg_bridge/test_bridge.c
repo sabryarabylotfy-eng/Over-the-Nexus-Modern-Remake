@@ -72,7 +72,19 @@ int main(int argc, char **argv) {
             static uint8_t filtered[1 << 16];
             uint32_t flen = 0, unknown = 0;
             if (ocg_duel_filter_batch(buf, len, 0, filtered, sizeof filtered, &flen, &unknown) != OCG_AUDIENCE_OK) {
-                fprintf(stderr, "audience filter rejected a real batch\n");
+                fprintf(stderr, "audience filter rejected a real batch (len=%u)\n", len);
+                {
+                    uint32_t o = 0; int idx = 0;
+                    while (o + 4 <= len && idx < 12) {
+                        uint32_t ml = rd32(buf, o); o += 4;
+                        if (!ml || o + ml > len) { fprintf(stderr, "  frame %d: bad length %u\n", idx, ml); break; }
+                        const uint8_t *m = buf + o;
+                        fprintf(stderr, "  frame %d: type=%u len=%u hex=", idx, m[0], ml);
+                        for (uint32_t b = 0; b < ml && b < 40u; ++b) fprintf(stderr, "%02x", m[b]);
+                        fprintf(stderr, "\n");
+                        o += ml; idx++;
+                    }
+                }
                 ocg_duel_free(d); free(g_cards); return 1;
             }
             if (flen != len) {
