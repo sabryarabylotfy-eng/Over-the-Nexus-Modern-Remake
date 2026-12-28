@@ -70,6 +70,14 @@ func _init() -> void:
 				_expect(not ids.is_empty(), "a verified prompt in a real duel offers at least one engine action")
 				if ids.is_empty():
 					break
+				# A second UI/frame poll before choosing must not advance the core or
+				# consume its implicit default response.
+				var prompt_kind_before := str(view.get("prompt_kind", ""))
+				var player_before := int(view.get("player", -1))
+				var repeated_view: Dictionary = controller.poll()
+				_expect(repeated_view.state == Controller.STATE_AWAITING_CHOICE, "a repeated poll leaves the real engine prompt awaiting input")
+				_expect(str(repeated_view.get("prompt_kind", "")) == prompt_kind_before and int(repeated_view.get("player", -1)) == player_before, "a repeated poll preserves the real prompt identity")
+				_expect(controller.option_ids() == ids, "a repeated poll preserves the exact real-engine option list")
 				var result: Dictionary = controller.choose(str(ids[0]))
 				if not bool(result.get("ok", false)):
 					push_error("FAIL: the controller refused an option it had offered: " + str(result.get("error", "")))
