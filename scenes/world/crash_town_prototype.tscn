@@ -5,9 +5,9 @@
 [ext_resource type="Script" path="res://scripts/crash_town_dressing.gd" id="3_dressing"]
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_world"]
 sky_top_color = Color(0.235, 0.451, 0.769, 1)
-sky_horizon_color = Color(0.741, 0.827, 0.886, 1)
-ground_bottom_color = Color(0.45, 0.43, 0.38, 1)
-ground_horizon_color = Color(0.70, 0.68, 0.62, 1)
+sky_horizon_color = Color(0.71, 0.78, 0.80, 1)
+ground_bottom_color = Color(0.34, 0.31, 0.26, 1)
+ground_horizon_color = Color(0.42, 0.39, 0.33, 1)
 [sub_resource type="Sky" id="Sky_world"]
 sky_material = SubResource("SkyMaterial_world")
 [sub_resource type="Environment" id="Environment_world"]
@@ -15,25 +15,25 @@ background_mode = 2
 sky = SubResource("Sky_world")
 ambient_light_source = 3
 ambient_light_color = Color(0.55, 0.66, 0.85, 1)
-ambient_light_energy = 0.45
+ambient_light_energy = 0.32
 tonemap_mode = 3
-tonemap_exposure = 0.9
+tonemap_exposure = 0.72
 fog_enabled = true
-fog_light_color = Color(0.74, 0.81, 0.89, 1)
+fog_light_color = Color(0.70, 0.68, 0.63, 1)
 fog_light_energy = 0.7
-fog_density = 0.006
-fog_sky_affect = 0.45
+fog_density = 0.0045
+fog_sky_affect = 0.2
 [sub_resource type="StandardMaterial3D" id="Ground_material"]
-albedo_color = Color(0.44, 0.41, 0.35, 1)
+albedo_color = Color(0.44, 0.40, 0.32, 1)
 roughness = 1.0
 uv1_scale = Vector3(14, 14, 1)
 
 [sub_resource type="StandardMaterial3D" id="DistantGround_material"]
-albedo_color = Color(0.40, 0.38, 0.33, 1)
+albedo_color = Color(0.34, 0.31, 0.26, 1)
 roughness = 1.0
 
 [sub_resource type="PlaneMesh" id="Plane_distant_ground"]
-size = Vector2(420, 420)
+size = Vector2(1500, 1500)
 
 [sub_resource type="PlaneMesh" id="Plane_ground"]
 size = Vector2(50, 50)
@@ -44,7 +44,7 @@ size = Vector3(5, 4, 5)
 [sub_resource type="BoxShape3D" id="Box_building_collision"]
 size = Vector3(5, 4, 5)
 [sub_resource type="StandardMaterial3D" id="Material_building"]
-albedo_color = Color(0.72, 0.69, 0.62, 1)
+albedo_color = Color(0.72, 0.66, 0.55, 1)
 roughness = 0.95
 [sub_resource type="BoxMesh" id="Road_main_mesh"]
 size = Vector3(6, 0.05, 40)
@@ -87,8 +87,8 @@ script = ExtResource("3_dressing")
 environment = SubResource("Environment_world")
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
 rotation = Vector3(-1.02, -0.72, 0)
-light_color = Color(1, 0.972, 0.925, 1)
-light_energy = 1.0
+light_color = Color(1, 0.957, 0.898, 1)
+light_energy = 0.85
 shadow_enabled = true
 shadow_bias = 0.04
 shadow_blur = 1.4
