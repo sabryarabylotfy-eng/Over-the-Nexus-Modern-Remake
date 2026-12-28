@@ -16,6 +16,7 @@ The formal roadmap remains **Phase 1 of 5 — Game Foundation** until the first 
 - [ ] Complete the Crash Town mission-to-duel-to-return-and-save loop with the native engine driving actual player actions.
 - [ ] Refine Crash Town lighting, materials, landmarks, atmosphere, and navigation after graphical QA.
 - [ ] Approve and implement the 5D's-inspired character/environment art direction with original or properly licensed assets.
+  - Approved: direction A ("Denim Duelist"), chosen by the owner on 2026-12-28 from `docs/art/art-direction-sheet.png` and recorded in `docs/art/CHARACTER_DIRECTION_A.md`. Implementation in progress: styled stand-ins and the town palette on `instinct/art-direction-a` (PR #98). Real character models are still ahead, so the item stays open.
 
 ## Phase 2 — Native Duel Engine and Player-Facing Duel UI
 

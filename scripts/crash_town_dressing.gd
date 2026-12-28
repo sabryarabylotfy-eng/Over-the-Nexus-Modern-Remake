@@ -127,7 +127,7 @@ func _add_road_edges() -> void:
 	var curbs := Node3D.new()
 	curbs.name = "RoadCurbs"
 	add_child(curbs)
-	var curb_color := Color(0.78, 0.76, 0.70)
+	var curb_color := Color(0.66, 0.64, 0.58)
 	for z in range(-23, 15, 4):
 		_box(curbs, "WestCurb_%d" % z, Vector3(-1.25, 0.10, float(z)), Vector3(0.22, 0.2, 3.8), curb_color)
 		_box(curbs, "EastCurb_%d" % z, Vector3(5.25, 0.10, float(z)), Vector3(0.22, 0.2, 3.8), curb_color)
@@ -185,7 +185,12 @@ func _add_landmarks() -> void:
 	]
 	for i in range(blocks.size()):
 		var block: Vector3 = blocks[i]
-		_box(skyline, "Block_%d" % i, block, Vector3(6.5, block.y, 6.5), silhouette)
+		# Sink each block well below the ground plane. A base sitting exactly at
+		# y = 0, with no contact shadow at that distance, reads as floating.
+		_box(skyline, "Block_%d" % i, Vector3(block.x, block.y * 0.5 - 4.0, block.z),
+			Vector3(6.5, block.y + 8.0, 6.5), silhouette)
+		_box(skyline, "BlockBase_%d" % i, Vector3(block.x, 0.06, block.z),
+			Vector3(7.4, 0.12, 7.4), Color(0.30, 0.28, 0.25))
 
 func _add_window_light() -> void:
 	var lights := Node3D.new()
