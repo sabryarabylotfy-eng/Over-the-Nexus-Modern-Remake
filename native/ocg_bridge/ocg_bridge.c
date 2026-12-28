@@ -237,5 +237,25 @@ void ocg_duel_respond(ocg_duel *d, const void *data, uint32_t len) {
     if (d && d->duel) OCG_DuelSetResponse(d->duel, data, len);
 }
 
+const uint8_t *ocg_duel_query_location(ocg_duel *d, int team, uint32_t location,
+                                        uint32_t flags, uint32_t *len) {
+    if (len) *len = 0;
+    if (!d || !d->duel) return NULL;
+    if (team < 0 || team > 1 || location == 0 || (location & (location - 1u)) != 0 || flags == 0) {
+        snprintf(d->last_error, sizeof d->last_error,
+                 "invalid query arguments: team=%d location=%u flags=%u", team, location, flags);
+        return NULL;
+    }
+    OCG_QueryInfo info;
+    memset(&info, 0, sizeof info);
+    info.flags = flags;
+    info.con = (uint8_t)team;
+    info.loc = location;
+    uint32_t size = 0;
+    const uint8_t *result = (const uint8_t *)OCG_DuelQueryLocation(d->duel, &size, &info);
+    if (len) *len = size;
+    return result;
+}
+
 int ocg_duel_script_misses(const ocg_duel *d) { return d ? d->script_misses : 0; }
 const char *ocg_duel_last_error(const ocg_duel *d) { return d ? d->last_error : ""; }
