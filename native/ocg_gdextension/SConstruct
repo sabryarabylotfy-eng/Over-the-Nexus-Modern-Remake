@@ -20,7 +20,14 @@ bridge_dir = ARGUMENTS.get("bridge_dir", os.environ.get("BRIDGE_DIR", "native/oc
 
 env.Append(CPPPATH=["src/", os.path.abspath(bridge_dir), os.path.abspath(ocg_dir)])
 env.Append(LIBPATH=[os.path.abspath(bridge_dir), os.path.abspath(ocg_lib)])
-env.Append(LIBS=["ocgbridge", "ocgcore"])
+# On Windows the mingw link does not resolve the -L paths for these two
+# libraries, so the caller can pass the import libraries by absolute path
+# in EXTRA_LIBS (semicolon separated). Linux keeps the name-based form.
+extra_libs = ARGUMENTS.get("extra_libs", os.environ.get("EXTRA_LIBS", ""))
+if extra_libs:
+    env.Append(LIBS=[p for p in extra_libs.split(";") if p])
+else:
+    env.Append(LIBS=["ocgbridge", "ocgcore"])
 env.Append(RPATH=[os.path.abspath(bridge_dir), os.path.abspath(ocg_lib)])
 
 env.SharedLibrary("project/bin/ocgduel", source=Glob("src/*.cpp"))
