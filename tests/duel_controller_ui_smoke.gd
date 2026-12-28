@@ -40,15 +40,16 @@ func _run() -> void:
 		"state": "awaiting_choice",
 		"message": "A verified battle prompt is awaiting a choice from player 1.",
 		"player": 1,
-		"prompt_kind": "battle",
-		"awaiting_player_input": true,
-		"engine_actions_available": true,
-		"options": [
-			{"id": "battle:attack:0", "kind": "attack", "action_type": 1, "index": 0, "entry": {"code": 89631139}},
-		],
+		"prompt_kind": "opponent_turn",
+		"prompt": {"player": 1, "kind": "opponent_turn"},
+		"awaiting_player_input": false,
+		"engine_actions_available": false,
+		"events": [],
+		"options": [],
 	})
 	await process_frame
 	_expect(ui.option_button_ids().is_empty(), "seat 1 prompts never create human action buttons")
+	_expect(ui.get_node("Margin/Column/PromptLabel").text == "opponent_turn prompt  |  player 1", "the sanitized opponent prompt remains visible without its payload")
 	_expect(ui.get_node("Margin/Column/MessageLabel").text.find("AI opponent is not connected yet") != -1, "seat 1 clearly reports that opponent AI is not connected")
 
 
