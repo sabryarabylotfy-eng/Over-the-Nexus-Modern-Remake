@@ -1,9 +1,13 @@
 # Duel controller boundary
 
-`DuelController` (`scripts/duel_controller.gd`) is the layer between the OCG
-session adapter that #69 added and any player-facing UI. It owns the interaction
-lifecycle, renders exactly two prompt types, and refuses everything else out
-loud.
+`DuelController` (`scripts/duel_controller.gd`) is the protocol interaction
+boundary between the OCG session adapter from #69 and a future player-facing
+flow. It currently handles nine verified prompt families (10, 11, 12, 13, 14,
+15, 16, 18 and 19) and refuses other response-bearing prompts explicitly.
+
+**This is not a complete playable duel UI.** Several core prompt families remain
+unsupported, the controller is not wired into the main gameplay flow, and no
+AI opponent is included.
 
 Layers, bottom to top:
 
@@ -44,13 +48,19 @@ one message. `docs/OCG_MESSAGE_PROTOCOL.md` carries the measurement.
 
 ## Response contract
 
-The controller submits only the four-byte menu response that
-`OCGDuelSession` encodes: a little-endian signed `int32` of
-`kind | (index << 16)`, which the pinned core reads with
-`returns.at<int32_t>(0)` in `field::process(SelectIdleCmd)` and
-`field::process(SelectBattleCmd)` (`playerop.cpp`). No other response family is
-encoded, and the controller never calls `respond()` with bytes it did not
-receive from the session encoder.
+The response is prompt-family-specific and was checked against the pinned
+`playerop.cpp` implementation:
+
+- Idle/battle menus (10/11): four-byte little-endian signed `int32`, packed as
+  `kind | (index << 16)` by `OCGDuelSession`.
+- Chain, effect-yes/no, yes/no, option and position (12/13/14/16/19):
+  four-byte little-endian signed `int32` with the verified value/index.
+- Single-card selection (15): twelve bytes for selection type 0, count 1 and
+  one 32-bit index; the optional cancel response is a four-byte `int32 -1`.
+- Single-place selection (18): one three-byte player/location/sequence tuple.
+
+The controller submits only responses built for the active option. It does
+not guess response layouts for unsupported prompt families.
 
 ## States
 
@@ -58,7 +68,7 @@ receive from the session encoder.
 | --- | --- | --- |
 | `unavailable` | no duel is attached, or the attached object lacks `process()`/`respond()` | no |
 | `ready` | attached, engine state read, no choice requested | no |
-| `awaiting_choice` | a verified type 10/11 prompt is on screen | yes, exactly the enumerated options |
+| `awaiting_choice` | one of the nine verified prompt families is on screen | yes, exactly the enumerated options |
 | `unsupported` | the engine is waiting on a prompt type this layer has no verified layout for, or sent an unrecognised message type | no |
 | `ended` | `MSG_WIN` was seen | no |
 | `error` | the session rejected a batch, for example a malformed verified prompt | no |
@@ -108,7 +118,7 @@ looking ready while the engine waits.
 
 ## Verified prompt families beyond idle and battle
 
-Four more families are decoded here rather than in `OCGPromptDecoder`, which
+Seven more families are decoded here rather than in `OCGPromptDecoder`, which
 stays limited to types 10 and 11. Each arrives as a raw message event from the
 session and is decoded from its body, which excludes the leading type byte.
 
@@ -171,12 +181,28 @@ question. Each needs its own verification before it is answered here.
 
 ## Lifecycle rules the caller must follow
 
-- Poll once per engine step. A poll with an empty batch keeps the current state
-  and the current prompt; it does not invent or clear one.
-- Do not poll after `ended`. The controller returns its state without calling
-  `process()` again.
+- Call `poll()` only while the controller is `ready`. While it is
+  `awaiting_choice`, `unsupported`, `error` or `ended`, repeated calls are
+  pure state reads and must not advance the core. An extra
+  `OCG_DuelProcess()` while the core awaits a response can consume its default
+  response (including an implicit pass on an optional chain).
+- After `choose()` successfully submits a response, the controller returns to
+  `ready`; then the caller may poll for the next engine batch.
+- `MSG_RETRY` is surfaced as an explicit error because the core rejected the
+  prior response and is waiting for a replacement. This controller does not
+  reconstruct a prompt or invent a replacement response.
 - Submit only through `choose()`. Do not call `respond()` directly while a
   controller owns the duel.
+
+## Seat ownership boundary
+
+The controller is intentionally seat-neutral: it reports the `player` field
+from the engine prompt and can enumerate options for either player. It does not
+know which seat belongs to the human or the CPU. **A caller must map each seat
+to its owner and filter prompts before exposing the controller UI or sending
+choices.** Do not connect `DuelControllerUI` directly to a live duel until that
+seat-ownership gate exists. This boundary is required for the future offline
+AI and is not optional UI polish.
 
 ## Tests
 
