@@ -216,8 +216,9 @@ only in the UI:
   current engine prompt. The future AI must use seat 1 explicitly.
 - Raw OCG events are omitted from every viewer state until a writer-by-writer
   audience/privacy filter is implemented and audited.
-- `SELECT_CARD` candidate card codes are redacted from viewer options. The
-  response is index-based, so removing the code does not alter response bytes.
+- `SELECT_CARD` candidate card codes are redacted from both the prompt payload
+  and viewer options. Only the 10-byte `loc_info` is retained for presentation.
+  The response is index-based, so removing the code does not alter response bytes.
 
 The controller's internal event batch is not a safe AI input. Claude's
 2026-12-28 audit identified potential cross-seat data in raw OCG messages and
