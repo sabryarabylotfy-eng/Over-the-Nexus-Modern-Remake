@@ -77,6 +77,9 @@ func _init() -> void:
 				var repeated_view: Dictionary = controller.poll()
 				_expect(repeated_view.state == Controller.STATE_AWAITING_CHOICE, "a repeated poll leaves the real engine prompt awaiting input")
 				_expect(str(repeated_view.get("prompt_kind", "")) == prompt_kind_before and int(repeated_view.get("player", -1)) == player_before, "a repeated poll preserves the real prompt identity")
+				_expect(repeated_view.get("prompt", {}) == view.get("prompt", {}), "a repeated poll preserves the complete real-engine prompt payload")
+				_expect(repeated_view.get("flags", {}) == view.get("flags", {}), "a repeated poll preserves the prompt flags")
+				_expect(repeated_view.get("events", []) == view.get("events", []), "a repeated poll does not replace the engine event batch")
 				_expect(controller.option_ids() == ids, "a repeated poll preserves the exact real-engine option list")
 				var result: Dictionary = controller.choose(str(ids[0]))
 				if not bool(result.get("ok", false)):
