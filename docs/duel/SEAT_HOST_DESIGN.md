@@ -79,7 +79,12 @@ strict view (passes every real batch, zero refusals), and the pure seat layer
 is not, and `process()`, `respond()` and `query_location(viewer, ...)` stay
 exported until it is.
 
-## Second attempt, 2026-12-29 00:45 EET: where it actually stalls
+## Second attempt, 2026-12-29 00:45 EET: where it actually stalls (SUPERSEDED - wrong hypothesis)
+
+> **Superseded.** The stall was not retry attribution. It was a prompt for the
+> other seat being dropped from the batch before the reader ever saw it. See
+> "Resolution" at the end of this file. Everything below is kept as the record
+> of a hypothesis that cost a night; do not build on it.
 
 Rewritten with the retry attribution the first attempt lacked (host remembers the
 seat it asked, strips `MSG_RETRY` from every other seat's view, re-presents the
@@ -114,4 +119,40 @@ Next, in this order:
 2. Failing that, compare the raw path and the host path message by message from
    the same seed to find the first divergence.
 
-The work was reverted again rather than pushed. Branch head stays `29906c4`.
+The work was reverted again rather than pushed at the time. Branch head was
+`29906c4` then.
+
+## Resolution, 2026-12-29 00:44 EET: a prompt for the other seat was dropped
+
+The lead at the end of the last section was right, and step 1 confirmed it: the
+dropped frame was a prompt. One pump consumes the whole batch of frames, and the
+reader's view dropped every frame whose player byte was not the seat - prompts
+included. So the seat that owned a prompt never saw it, waited forever, and the
+other seat kept getting answered. That is why it presented as a retry problem
+and why every retry-side fix changed nothing: retries were never the mechanism.
+
+The fix, on `9a4af7b`:
+- the host captures every prompt frame for its own seat out of the raw batch
+  *before* any filtering, copies it per seat, and arms that seat's prompt;
+- the view never pumps while a prompt is unanswered, and a retry only
+  re-presents to the seat the prompt belongs to;
+- re-answering an already answered prompt returns `ALREADY_ANSWERED` rather than
+  `NO_PROMPT`, so the real error is no longer swallowed.
+
+Proof, through the token surface only, nothing calling `process()` or `respond()`
+directly:
+
+| seed | turns | answered | retries | winner | own draws w/ codes | opponent |
+|-----:|------:|---------:|--------:|-------:|-------------------:|---------:|
+| 11 | 11 | 330 | 3 | player 1 | 8 | 0 |
+| 22 | 11 | 366 | 2 | player 0 | 8 | 0 |
+| 33 |  9 | 282 | 2 | player 1 | 7 | 0 |
+
+The raw path produces the same winners on all three seeds. Forged token refused
+and counted; an answer with no prompt refused. CI on `9a4af7b` runs the same
+three duels on the runner (Native bridge, step "Drive real duels through the
+seat surface") and passes.
+
+Still open: `process()`, `respond()` and `query_location(viewer, ...)` are still
+exported, so the raw path is still reachable from GDScript. Withdrawing them is
+the last step before #83 can be described as closable.
