@@ -61,7 +61,8 @@ func encode_idle_choice(prompt: Dictionary, action_type: int, index: int = 0) ->
 	if index != 0:
 		return _response_failure("Phase/end/shuffle choices do not take an entry index.")
 	var flag_name := "to_battle" if action_type == 6 else ("to_end" if action_type == 7 else "can_shuffle")
-	if prompt.get(flag_name, false) != true:
+	var flag_value: Variant = prompt.get(flag_name, false)
+	if typeof(flag_value) != TYPE_BOOL or not flag_value:
 		return _response_failure("The requested idle action is not offered by this prompt.")
 	return _encode_command(action_type, 0)
 
@@ -77,7 +78,8 @@ func encode_battle_choice(prompt: Dictionary, action_type: int, index: int = 0) 
 	if index != 0:
 		return _response_failure("Main 2/end-phase choices do not take an entry index.")
 	var flag_name := "to_main2" if action_type == 2 else "to_end"
-	if not bool(prompt.get(flag_name, false)):
+	var flag_value: Variant = prompt.get(flag_name, false)
+	if typeof(flag_value) != TYPE_BOOL or not flag_value:
 		return _response_failure("The requested battle action is not offered by this prompt.")
 	return _encode_command(action_type, 0)
 
