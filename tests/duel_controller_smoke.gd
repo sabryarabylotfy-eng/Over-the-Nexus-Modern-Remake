@@ -190,6 +190,21 @@ func _test_hidden_prompt_redaction() -> void:
 	var safe_options: Array[Dictionary] = controller._viewer_safe_options(0)
 	_expect(not safe_options[0].entry.has("code") and not safe_options[0].entry.has("description"), "viewer option projections redact opponent identity when position is unavailable")
 
+	var hidden_chain_body := _chain_body(1, true)
+	# The first 23-byte chain entry begins after the 15-byte prompt header.
+	hidden_chain_body.encode_u8(19, 1) # controller = opponent seat
+	hidden_chain_body.encode_u8(20, 4) # monster zone
+	hidden_chain_body.encode_u32(25, 0x2) # facedown defense position
+	var hidden_chain_duel := FakeDuel.new()
+	hidden_chain_duel.batches.append(_frame(16, hidden_chain_body))
+	var hidden_chain_controller = Controller.new()
+	hidden_chain_controller.attach(hidden_chain_duel)
+	hidden_chain_controller.poll()
+	var chosen_hidden_chain: Dictionary = hidden_chain_controller.choose("chain:activate:0")
+	_expect(chosen_hidden_chain.ok, "the owning viewer can submit an offered opponent-card chain action")
+	_expect(not chosen_hidden_chain.option.entry.has("code") and not chosen_hidden_chain.option.entry.has("description"), "choose() returns a sanitized copy for a hidden opponent chain card")
+	_expect(hidden_chain_duel.responses.size() == 1, "sanitizing the returned choice does not block the engine response")
+
 	var missing_owner: Dictionary = controller._viewer_safe_prompt({
 		"player": 0, "kind": "effectyn", "code": 999, "description": 888,
 	})
