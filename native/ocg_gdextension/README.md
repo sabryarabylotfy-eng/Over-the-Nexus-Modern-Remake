@@ -61,6 +61,18 @@ directory without `constant.lua`, team 2, an empty deck, a 201-card deck, and a
 deck entry that is not a card id. Each is rejected with a written reason, and a
 valid deck is accepted.
 
+## Production GDScript boundary
+
+Production builds intentionally do **not** bind these methods to GDScript:
+
+- `process()` — returns the shared raw OCG message batch.
+- `respond(PackedByteArray)` — accepts an unrestricted raw response.
+- `query_location(viewer, target, ...)` — accepts caller-selected viewer/target integers and returns native query bytes.
+
+They remain native C++ methods for the trusted adapter and are exposed to GDScript only in the explicitly opted-in integration-test build (`expose_raw_api=yes`). The GDExtension workflow runs the full native duel harness with that test-only switch, then rebuilds the production extension without it and runs `test_public_api.gd` to assert that all three methods are absent.
+
+This is a fail-closed reduction of the current script surface, **not** the completed per-seat privacy implementation. The production extension does not yet provide typed, seat-authorized duel events, snapshots, or prompt-bound responses. Do not connect the player UI or AI to raw OCG data; the secure native adapter remains tracked by Issue #83.
+
 ## API
 
 ```gdscript
