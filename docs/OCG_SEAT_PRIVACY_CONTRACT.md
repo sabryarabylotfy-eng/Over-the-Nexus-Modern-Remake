@@ -44,7 +44,7 @@ This is an initial source-audit proposal, not a complete protocol specification.
 
 ### HINT subtype proposal
 
-The pinned core revision `e09e644dc833a73aec384355e7d2bc9187c4d329` defines only HINT subtypes 1 through 11 in `ocgapi_constants.h`: EVENT, MESSAGE, SELECTMSG, OPSELECTED, EFFECT, RACE, ATTRIB, CODE, NUMBER, CARD, and ZONE. It does not define HINT_SKILL (200) or subtypes 201–203; do not accept those values for this pinned core unless a different core fork is explicitly pinned and audited.
+The pinned core revision `e09e644dc833a73aec384355e7d2bc9187c4d329` defines HINT subtypes 1 through 11 in `ocgapi_constants.h`: EVENT, MESSAGE, SELECTMSG, OPSELECTED, EFFECT, RACE, ATTRIB, CODE, NUMBER, CARD, and ZONE. The separately pinned CardScripts revision `247f3ba97eb1e163a64d8cb7c45262254b7db6a2` also defines HINT_SKILL (200) and subtypes 201–203 in `constant.lua`, and skill scripts call them. The pinned core's `Duel.Hint` path accepts the subtype byte without an allowlist, so these values may occur at runtime even though they are not core constants. Keep them rejected by the adapter until their exact writers, payloads, and audiences are audited and covered by fixtures.
 
 The core's HINT payload includes a player byte. That byte is written by the processor that generated the hint; it is not, by itself, proof that the core has addressed the message to that player or to the opposite player. In particular, the RACE and CODE writers in `playerop.cpp` write the acting `playerid`. The adapter must define and document its own UI audience policy from each verified writer and script call site. Do not describe a `p` versus `1-p` routing rule as a core guarantee.
 
