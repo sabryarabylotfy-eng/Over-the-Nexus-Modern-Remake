@@ -117,23 +117,33 @@ func _ready() -> void:
 		return
 
 	duel.call("start")
-	var batch: PackedByteArray = duel.call("process")
-	_say(lines, "first process() returned " + str(batch.size()) + " bytes")
-
 	var session = Session.new()
-	var ingested: Dictionary = session.ingest_batch(batch)
-	_check(lines, bool(ingested.get("ok", false)), "the first batch was framed and parsed")
-	if not bool(ingested.get("ok", false)):
-		_say(lines, "parse error: " + str(ingested.get("error", "")))
-		_report(lines)
-		return
-
 	var prompt: Dictionary = {}
-	for event in ingested.get("events", []):
-		if str(event.get("kind", "")) == "prompt":
-			prompt = event.get("prompt", {})
+	var calls := 0
+	for step in range(40):
+		var batch: PackedByteArray = duel.call("process")
+		calls += 1
+		var kinds: Array[String] = []
+		var offset := 0
+		while offset + 4 <= batch.size():
+			var length := batch.decode_u32(offset)
+			offset += 4
+			if length == 0 or offset + length > batch.size():
+				break
+			kinds.append(str(batch[offset]))
+			offset += length
+		_say(lines, "call " + str(calls) + ": " + str(batch.size()) + " bytes, types " + (", ".join(kinds) if kinds.size() > 0 else "none"))
+		var ingested: Dictionary = session.ingest_batch(batch)
+		if not bool(ingested.get("ok", false)):
+			_say(lines, "parse error: " + str(ingested.get("error", "")))
 			break
-	_check(lines, not prompt.is_empty(), "a real engine prompt was decoded")
+		for event in ingested.get("events", []):
+			if str(event.get("kind", "")) == "prompt":
+				prompt = event.get("prompt", {})
+				break
+		if not prompt.is_empty():
+			break
+	_check(lines, not prompt.is_empty(), "a real engine prompt was decoded after " + str(calls) + " process() call(s)")
 	if prompt.is_empty():
 		_report(lines)
 		return
@@ -281,10 +291,21 @@ engine.
 
 Every line begins with PASS or FAIL. Read the RESULT line at the bottom.
 
+The proof calls the engine repeatedly until a prompt arrives. Each call prints
+one line, so you will see a few of these first:
+
+  call 1: 50 bytes, types 90
+  call 2: 50 bytes, types 90
+  ...
+  call 6: 120 bytes, types 11
+
+Type 90 is a draw, type 11 is a prompt. Nothing is wrong while the calls are
+still draws.
+
 IF IT WORKED, the screen ends with:
 
   PASS  both decks accepted (40 cards each)
-  PASS  a real engine prompt was decoded
+  PASS  a real engine prompt was decoded after 6 process() call(s)
   prompt kind: idle  player: 0
   PASS  a valid response was encoded
   PASS  the engine answered the response with <a number> more bytes
