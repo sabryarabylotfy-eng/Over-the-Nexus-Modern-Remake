@@ -237,7 +237,7 @@ void ocg_duel_respond(ocg_duel *d, const void *data, uint32_t len) {
     if (d && d->duel) OCG_DuelSetResponse(d->duel, data, len);
 }
 
-static int sanitize_location_view(uint8_t *buffer, uint32_t *length, int viewer, int target) {
+static int sanitize_location_view(uint8_t *buffer, uint32_t *length, int viewer, int target, uint32_t location) {
     if (!buffer || !length || *length < sizeof(uint32_t)) return 0;
     uint32_t declared_payload = 0;
     memcpy(&declared_payload, buffer, sizeof declared_payload);
@@ -275,7 +275,9 @@ static int sanitize_location_view(uint8_t *buffer, uint32_t *length, int viewer,
         if (!found_end) return 0;
         const uint32_t card_end = read_offset;
 
-        if (viewer == target || is_public) {
+        /* Deck order and identities are private even to the owning viewer.
+         * Face-up/public cards remain identifiable in any supported location. */
+        if ((viewer == target && location != LOCATION_DECK) || is_public) {
             const uint32_t bytes = card_end - card_start;
             memmove(buffer + write_offset, buffer + card_start, bytes);
             write_offset += bytes;
@@ -340,7 +342,7 @@ const uint8_t *ocg_duel_query_location(ocg_duel *d, int viewer, int target,
     uint32_t size = 0;
     uint8_t *result = (uint8_t *)OCG_DuelQueryLocation(d->duel, &size, &info);
     if (!result || size == 0) return NULL;
-    if (!sanitize_location_view(result, &size, viewer, target)) {
+    if (!sanitize_location_view(result, &size, viewer, target, location)) {
         snprintf(d->last_error, sizeof d->last_error,
                  "malformed OCG location query buffer: viewer=%d target=%d location=%u",
                  viewer, target, location);
