@@ -183,6 +183,7 @@ PackedByteArray OCGDuel::query_location(int64_t viewer, int64_t target, int64_t 
         err = "query_location requires an open duel, viewer/target 0 or 1, and positive uint32 location/flags";
         return out;
     }
+    err = String();
     uint32_t len = 0;
     const uint8_t *data = ocg_duel_query_location(duel, (int)viewer, (int)target,
                                                    (uint32_t)location, (uint32_t)flags, &len);
