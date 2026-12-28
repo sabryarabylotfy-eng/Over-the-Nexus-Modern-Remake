@@ -442,6 +442,10 @@ func _test_battle_prompt() -> void:
 	_expect(view.prompt_kind == "opponent_turn", "the non-owner sees only a generic opponent-turn marker")
 	var owner_view: Dictionary = controller.ui_state(1)
 	_expect(owner_view.prompt_kind == "battle" and owner_view.options.size() == 2, "the owning seat receives its own prompt and options")
+	_expect(view.message == "The other seat has an active or most recent engine prompt.", "the non-owner receives no prompt-specific status text")
+	_expect(owner_view.message.find("battle") != -1, "the owning seat receives its own prompt status text")
+	var invalid_view: Dictionary = controller.ui_state(2)
+	_expect(invalid_view.prompt_kind.is_empty() and invalid_view.player == -1, "an invalid viewer receives no prompt marker or player identity")
 	_expect(owner_view.events.is_empty(), "the owning seat still cannot access unfiltered raw events")
 	_expect(controller.ui_state(2).options.is_empty(), "an invalid viewer seat receives no options")
 	_expect(controller.ui_state(0.0).options.is_empty(), "a float viewer seat is rejected without coercion")
@@ -459,6 +463,8 @@ func _test_battle_prompt() -> void:
 	var attack: Dictionary = controller.choose_for_seat(1, "battle:attack:0")
 	_expect(attack.ok and duel.responses.size() == 1, "the owning seat can submit its offered attack once")
 	_expect(duel.responses[0].decode_s32(0) == 1, "the battle attack response packs command 1 with index 0")
+	var non_owner_after_choice: Dictionary = controller.ui_state(0)
+	_expect(non_owner_after_choice.message == "The other seat has an active or most recent engine prompt.", "a non-owner cannot read the opponent's submitted option id")
 	_expect(not controller.choose("battle:to_main2:0").ok, "a submitted battle prompt cannot be answered again")
 
 func _test_unsupported_and_unknown() -> void:
