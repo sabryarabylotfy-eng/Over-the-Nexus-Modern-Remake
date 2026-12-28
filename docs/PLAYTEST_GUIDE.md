@@ -6,7 +6,10 @@
 2. Open the latest successful **Godot validation** run.
 3. Under **Artifacts**, download `over-the-nexus-windows-demo`.
 4. Extract the downloaded artifact.
-5. Run `OverTheNexusDemo.exe`.
+5. Keep `OverTheNexusDemo.pck` beside `OverTheNexusDemo.exe` in the same folder.
+6. Run `OverTheNexusDemo.exe`.
+
+Do not move or copy the EXE on its own. The external PCK contains the game resources the executable needs to start.
 
 The current build is an unsigned prototype. It is not a final release.
 
