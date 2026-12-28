@@ -177,10 +177,14 @@ question. Each needs its own verification before it is answered here.
 
 ## Lifecycle rules the caller must follow
 
-- Poll once per engine step. A poll with an empty batch keeps the current state
-  and the current prompt; it does not invent or clear one.
-- Do not poll after `ended`. The controller returns its state without calling
-  `process()` again.
+- Poll once per engine step, and only from `ready`. `OCG_DuelProcess` is not a
+  read: called while the engine is waiting on a prompt it consumes the core's
+  default response for that prompt and can advance the duel without the player
+  choosing. So `poll()` calls `process()` only in the `ready` state; in
+  `awaiting_choice`, `unsupported`, `ended`, `error` and `unavailable` it
+  returns the current view untouched.
+- A poll in `ready` that comes back with an empty batch keeps the state and
+  does not invent a prompt.
 - Submit only through `choose()`. Do not call `respond()` directly while a
   controller owns the duel.
 
@@ -192,8 +196,10 @@ question. Each needs its own verification before it is answered here.
   refusal of unoffered ids and out-of-range indexes, one submission per prompt,
   empty batches, malformed and truncated prompts, a forced chain with no pass
   option, unverified prompt types, unknown message types, and the win path.
-  138 assertions, including the accumulating multi-card selection: toggling,
-  the submit threshold, the maximum refusal, and the encoded index list.
+  143 assertions, including the accumulating multi-card selection (toggling,
+  the submit threshold, the maximum refusal, the encoded index list) and the
+  poll gate (a pending prompt, an unsupported prompt and a finished duel all
+  leave `process()` uncalled).
 - `tests/duel_controller_ui_smoke.gd` covers the scene: one button per
   controller option id, and no buttons for unsupported, unavailable or empty
   states.

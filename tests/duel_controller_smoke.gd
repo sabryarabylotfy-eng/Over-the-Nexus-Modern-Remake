@@ -367,9 +367,43 @@ func _test_multi_card_selection() -> void:
 	_expect(response.decode_u32(8) == 0 and response.decode_u32(12) == 2, "the response carries the selected indices")
 	_expect(controller.state == Controller.STATE_READY, "a submitted selection returns the controller to ready")
 
+
+func _test_poll_gate() -> void:
+	var duel := FakeDuel.new()
+	duel.batches.append(_frame(11, _idle_body()))
+	var controller = Controller.new()
+	controller.attach(duel)
+	controller.poll()
+	var calls_after_prompt: int = duel.process_calls
+	var ids_before: Array = controller.option_ids()
+	var again: Dictionary = controller.poll()
+	_expect(duel.process_calls == calls_after_prompt, "polling while a prompt is pending does not call process() again")
+	_expect(again.state == Controller.STATE_AWAITING_CHOICE, "the pending prompt survives a repeated poll")
+	_expect(controller.option_ids() == ids_before, "the offered options are unchanged by a repeated poll")
+
+	var unsupported_duel := FakeDuel.new()
+	unsupported_duel.batches.append(_frame(20, PackedByteArray([0])))
+	var unsupported_controller = Controller.new()
+	unsupported_controller.attach(unsupported_duel)
+	unsupported_controller.poll()
+	var calls_after_unsupported: int = unsupported_duel.process_calls
+	unsupported_controller.poll()
+	_expect(unsupported_duel.process_calls == calls_after_unsupported, "polling while a prompt is unsupported does not call process() again")
+
+	var ready_duel := FakeDuel.new()
+	ready_duel.batches.append(_frame(11, _idle_body()))
+	var ready_controller = Controller.new()
+	ready_controller.attach(ready_duel)
+	ready_controller.poll()
+	ready_controller.choose("idle:summon:0")
+	var calls_before_next: int = ready_duel.process_calls
+	ready_controller.poll()
+	_expect(ready_duel.process_calls == calls_before_next + 1, "polling after a submitted choice asks the engine for the next step")
+
 func _run() -> void:
 	_test_unavailable()
 	_test_idle_prompt()
+	_test_poll_gate()
 	_test_battle_prompt()
 	_test_chain_prompt()
 	_test_effectyn_prompt()

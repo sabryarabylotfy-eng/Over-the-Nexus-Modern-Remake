@@ -115,7 +115,12 @@ func poll() -> Dictionary:
 		state = STATE_UNAVAILABLE
 		message = "No duel is attached."
 		return ui_state()
-	if state == STATE_ENDED:
+	# OCG_DuelProcess is not a read. Calling it while the engine is waiting on a
+	# prompt consumes the core's default response for that prompt and can move
+	# the duel on without the player choosing, so the controller polls only when
+	# it is ready for a new engine step. Every other state returns the current
+	# view unchanged.
+	if state != STATE_READY:
 		return ui_state()
 
 	var result: Dictionary = _session.poll(_duel)
