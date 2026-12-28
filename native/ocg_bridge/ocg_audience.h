@@ -33,11 +33,9 @@ extern "C" {
 #define OCG_AUD_PUBLIC 0  /* same payload for both seats; no card identity */
 #define OCG_AUD_DRAW   1  /* MSG_DRAW: drawn codes belong to the drawing seat */
 #define OCG_AUD_MOVE   2  /* MSG_MOVE: code only when public at either end */
-#define OCG_AUD_ADDRESSED 3 /* addressed to one seat (every prompt, and every
-                             hint): the other seat does not receive it at all */
-#define OCG_AUD_LOCATION 4 /* MSG_SET, MSG_POS_CHANGE, MSG_CARD_HINT: the code
-                             belongs to one seat, or the frame names a private
-                             zone of the other seat */
+#define OCG_AUD_ADDRESSED 3 /* addressed prompts only; ambiguous hint/confirm messages are refused */
+#define OCG_AUD_LOCATION 4 /* MSG_SET / MSG_POS_CHANGE redact hidden codes; opponent CARD_HINT
+                             messages are dropped entirely */
 #define OCG_AUD_REFUSE 5  /* not classified yet, or known to carry private
                              identities this slice does not redact: fail closed */
 
@@ -56,14 +54,12 @@ int ocg_audience_classify(uint8_t type);
  *   - OCG_AUD_DRAW    codes kept for the drawing seat, zeroed for the other
  *   - OCG_AUD_MOVE    code kept when the card is face-up at either end or lands
  *                     in the graveyard, zeroed otherwise
- *   - OCG_AUD_ADDRESSED delivered only to the seat the frame names; the other
- *                     seat's view omits the frame entirely. Every prompt is
- *                     addressed to the player who must answer it, and a prompt
- *                     never reaches the opponent, which is also what stops the
- *                     candidate order in the select prompts from leaking.
- *   - OCG_AUD_LOCATION the code is kept for the seat that controls the card and
- *                     zeroed for the other seat; a CARD_HINT that names the
- *                     other seat's hand or deck is dropped entirely
+ *   - OCG_AUD_ADDRESSED delivered only to the seat named by a supported
+ *                     prompt's player byte; the other seat's view omits it.
+ *   - OCG_AUD_LOCATION MSG_SET / MSG_POS_CHANGE codes are redacted for the
+ *                     other seat; opponent-controlled MSG_CARD_HINT frames are
+ *                     dropped for every location. MSG_HINT and MSG_CONFIRM_CARDS
+ *                     are refused because their audience is not yet proven.
  *   - OCG_AUD_REFUSE  the whole batch is refused: nothing is written, *out_len
  *                     stays 0, and *refused_type names the first type that
  *                     stopped it.
