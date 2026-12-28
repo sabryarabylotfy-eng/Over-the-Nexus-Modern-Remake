@@ -156,7 +156,7 @@ count 1 and its 32-bit index. When the maximum is greater than one, candidate
 options are selection toggles: the controller tracks selected indices, exposes
 the selected list only to the owning seat, refuses selections above the maximum,
 and exposes `select_card:submit` only when the minimum/maximum range is met.
-Submission sends type 0, the selected count, and each 32-bit index. A malformed
+The pending selection and its indices are projected only to the prompt-owning seat; the other seat receives no candidate options, selection state, or input authority. Submission sends type 0, the selected count, and each 32-bit index. A malformed
 range (`max < 1` or `min > max`) becomes `unsupported`; no partial response
 is submitted. The optional cancel action is offered only when the prompt is
 cancelable.
