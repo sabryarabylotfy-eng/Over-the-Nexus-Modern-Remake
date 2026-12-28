@@ -40,7 +40,7 @@ const UNVERIFIED_PROMPT_TYPES := [
 ## Non-interactive messages from the pinned ocgapi_constants.h. They are kept in
 ## the event log and never turned into an action.
 const NOTIFICATION_TYPES := [
-	1, 2, 3, 4, 6, 7,
+	2, 3, 4, 6, 7,
 	30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42,
 	50, 53, 54, 55, 56,
 	60, 61, 62, 63, 64, 65,
