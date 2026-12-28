@@ -240,15 +240,22 @@ func _viewer_safe_prompt(prompt: Dictionary) -> Dictionary:
 	var viewer_seat := int(prompt.get("player", -1))
 	var prompt_kind := str(safe_prompt.get("kind", ""))
 	if prompt_kind == "select_card":
-		# Each SELECT_CARD candidate is card-code (4 bytes) + loc_info (10).
-		# Keep location metadata for presentation, but remove identity even for
-		# the prompt owner until visibility has been independently established.
+		# SELECT_CARD is a targeted search prompt: its owner may identify
+		# eligible candidates, including cards in their own deck. Other-seat
+		# hidden candidates are redacted. Never expose deck sequence/order.
 		var source_cards: Array = safe_prompt.get("cards", [])
 		var safe_cards: Array[PackedByteArray] = []
 		for candidate in source_cards:
 			if typeof(candidate) != TYPE_PACKED_BYTE_ARRAY or candidate.size() != 14:
 				return {"player": viewer_seat, "kind": "invalid_prompt"}
-			safe_cards.append(candidate.slice(4, 14))
+			var entry := _decode_entry(candidate, 14)
+			var safe_candidate: PackedByteArray = candidate.duplicate()
+			if _entry_hidden_from_viewer(entry, viewer_seat):
+				safe_candidate = candidate.slice(4, 14)
+			else:
+				# Keep the authorized card code, but hide its exact deck position.
+				safe_candidate.encode_u32(6, 0)
+			safe_cards.append(safe_candidate)
 		safe_prompt["cards"] = safe_cards
 	elif prompt_kind == "chain":
 		# SELECT_CHAIN entries are code + loc_info + description + mode.
@@ -472,17 +479,21 @@ func _add_select_card_option(card_index: int, entry: PackedByteArray) -> void:
 		"kind": "card",
 		"action_type": -1,
 		"index": card_index,
-		# SELECT_CARD candidates may include hidden opponent card codes.
-		# The response uses only the candidate index, so never expose code here.
-		"entry": _redact_card_code(_decode_entry(entry, 14)),
+		# The prompt owner may see eligible candidate identities, but never
+		# their deck sequence. Hidden opponent candidates remain redacted.
+		"entry": _select_card_view_entry(_decode_entry(entry, 14), int(_prompt.get("player", -1))),
 		"response_bytes": response,
 	}
 	_options.append(option)
 	_option_index[str(option["id"])] = option
 
-func _redact_card_code(entry: Dictionary) -> Dictionary:
+func _select_card_view_entry(entry: Dictionary, viewer_seat: int) -> Dictionary:
 	var safe_entry := entry.duplicate(true)
-	safe_entry.erase("code")
+	if _entry_hidden_from_viewer(safe_entry, viewer_seat):
+		safe_entry.erase("code")
+	# Candidate order is private deck information; response indices remain
+	# internal and are retained only in the controller's private option.
+	safe_entry.erase("sequence")
 	return safe_entry
 
 func _add_cancel_option() -> void:
