@@ -57,9 +57,9 @@ PROJ
 cat > "$P/main.gd" <<'MAIN'
 extends Control
 
-const Stream = preload("res://ocg_message_stream.gd")
-const Decoder = preload("res://ocg_prompt_decoder.gd")
-const Session = preload("res://ocg_duel_session.gd")
+const Stream = preload("res://scripts/ocg_message_stream.gd")
+const Decoder = preload("res://scripts/ocg_prompt_decoder.gd")
+const Session = preload("res://scripts/ocg_duel_session.gd")
 
 const DECK := [46986414,46986414,46986414,46986414,46986414, 55144522,55144522,55144522, 83764718,83764718, 26202165,26202165,26202165, 54652250,54652250, 89631139,89631139,89631139,89631139,89631139, 46986414,46986414,46986414,46986414,46986414, 55144522,55144522, 26202165,26202165,26202165, 54652250,54652250,54652250, 89631139,89631139,89631139, 46986414,46986414,46986414, 55144522,55144522,55144522]
 
@@ -151,7 +151,10 @@ func _ready() -> void:
 	_say(lines, "prompt kind: " + str(prompt.get("kind", "?")) + "  player: " + str(prompt.get("player", "?")))
 	var response: Dictionary = {}
 	if str(prompt.get("kind", "")) == "idle":
-		for action in [3, 2, 1, 0]:
+		# The first idle prompt of a fresh duel offers no summon, set or
+		# activation, so the indexed lists are empty. Ask for the end phase
+		# first, then the other flag-only choices, then the lists.
+		for action in [7, 6, 3, 2, 1, 0, 8]:
 			response = session.encode_idle_choice(prompt, action, 0)
 			if bool(response.get("ok", false)):
 				break
@@ -198,9 +201,11 @@ offset_bottom = 540.0
 theme_override_font_sizes/font_size = 17
 TSCN
 
-cp scripts/ocg_message_stream.gd "$P/"
-cp scripts/ocg_prompt_decoder.gd "$P/"
-cp scripts/ocg_duel_session.gd "$P/"
+# The decoder scripts live beside the Lua scripts, which is where
+# ocg_duel_session.gd preloads them from; the engine only ever reads .lua there.
+cp scripts/ocg_message_stream.gd "$P/scripts/"
+cp scripts/ocg_prompt_decoder.gd "$P/scripts/"
+cp scripts/ocg_duel_session.gd "$P/scripts/"
 
 cat > "$P/export_presets.cfg" <<'PRESET'
 [preset.0]
@@ -297,15 +302,18 @@ one line, so you will see a few of these first:
   call 1: 50 bytes, types 90
   call 2: 50 bytes, types 90
   ...
-  call 6: 120 bytes, types 11
+  call 7: 120 bytes, types 11
+
+The call numbers differ from machine to machine and from run to run; what
+matters is that the last one carries type 11.
 
 Type 90 is a draw, type 11 is a prompt. Nothing is wrong while the calls are
 still draws.
 
 IF IT WORKED, the screen ends with:
 
-  PASS  both decks accepted (40 cards each)
-  PASS  a real engine prompt was decoded after 6 process() call(s)
+  PASS  both decks accepted (42 cards each)
+  PASS  a real engine prompt was decoded after 7 process() call(s)
   prompt kind: idle  player: 0
   PASS  a valid response was encoded
   PASS  the engine answered the response with <a number> more bytes
@@ -333,9 +341,14 @@ WHAT IS IN THIS FOLDER
   libocgbridge.dll       the bridge between the extension and the engine
   ocgcore.dll            the duel engine (stripped)
   cards.bin              the card database
-  scripts/               a deliberately small set of Lua card scripts
+  scripts/               the small Lua script set these decks need, plus the
+                         proof's own decoder scripts
   ocgduel.gdextension    tells Godot which library to load
   READ-ME-FIRST.txt      this file
+
+The "script misses" line counts scripts the engine looked for and did not find.
+It is expected to be a nonzero number here, because the folder holds only the
+scripts these two decks need.
 
 The scripts folder is NOT the full card pool. It holds only the scripts these
 two decks need plus the support files the engine always loads, so a missing
