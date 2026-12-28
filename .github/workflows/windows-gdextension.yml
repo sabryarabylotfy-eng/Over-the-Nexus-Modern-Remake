@@ -156,35 +156,69 @@ jobs:
           echo "ocg_library_init exported:"
           x86_64-w64-mingw32-objdump -p "$DLL" | grep -c "ocg_library_init" || true
 
-      - name: Try the DLL in a Windows Godot under wine (one attempt, time-boxed)
+      - name: Probe the Windows DLL under wine
         continue-on-error: true
         run: |
-          set -uo pipefail
-          echo "One attempt only. If this does not work the item stays partially done."
-          sudo apt-get install -y -qq wine64 || sudo apt-get install -y -qq wine || true
-          command -v wine || command -v wine64 || echo "no wine binary found"
+          set +e
+          step() { echo "--- $1"; shift; "$@"; echo "exit=$?"; }
 
-          curl -sSL -o godot-win.zip \
+          sudo apt-get install -y -qq wine64 || true
+          echo "=== wine version ==="
+          wine --version; echo "exit=$?"
+
+          echo "=== download the Windows Godot build ==="
+          curl -sSL --fail -o godot-win.zip \
             "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_win64.exe.zip"
-          unzip -q godot-win.zip
+          echo "download exit=$?"
+          ls -l godot-win.zip
+
+          echo "=== unzip ==="
+          unzip -q -o godot-win.zip; echo "unzip exit=$?"
           WINEXE=$(find . -maxdepth 1 -name 'Godot_v*_win64.exe' -print -quit)
-          echo "windows godot: $WINEXE"
+          echo "winexe=$WINEXE"
+          if [ -z "$WINEXE" ]; then
+            echo "WINE_PROBE_RESULT=no_windows_binary_to_run"
+            exit 0
+          fi
 
           W=/tmp/wineproj
-          rm -rf "$W"
-          mkdir -p "$W/bin"
+          rm -rf "$W"; mkdir -p "$W/bin"
           cp native/ocg_gdextension/project/bin/libocgduel.dll "$W/bin/" || true
           cp native/ocg_bridge/libocgbridge.dll "$W/bin/" || true
           cp core/bin/x64/release/ocgcore.dll "$W/bin/" || true
           find "$W/bin" -maxdepth 1 -type f -printf "%f %s\n" | sort
 
+          echo "=== DLL dependencies of the extension ==="
+          x86_64-w64-mingw32-objdump -p "$W/bin/libocgduel.dll" | grep "DLL Name" | sort
+          echo "=== DLL dependencies of the bridge ==="
+          x86_64-w64-mingw32-objdump -p "$W/bin/libocgbridge.dll" | grep "DLL Name" | sort
+
           printf '[configuration]\nentry_symbol = "ocg_library_init"\ncompatibility_minimum = "4.1"\nreloadable = false\n\n[libraries]\nwindows.editor.x86_64 = "res://bin/libocgduel.dll"\nwindows.debug.x86_64 = "res://bin/libocgduel.dll"\nwindows.release.x86_64 = "res://bin/libocgduel.dll"\n' > "$W/ocgduel.gdextension"
           printf 'config_version=5\n\n[application]\n\nconfig/name="wineprobe"\n' > "$W/project.godot"
           printf 'extends SceneTree\n\nfunc _init() -> void:\n\tprint("OCGDUEL_REGISTERED=", ClassDB.class_exists("OCGDuel"))\n\tquit(0)\n' > "$W/check.gd"
-          cat "$W/ocgduel.gdextension"
 
-          timeout 300 wine "$WINEXE" --headless --path "Z:/tmp/wineproj" --script res://check.gd 2>&1 | tail -40
-          echo "WINE_ATTEMPT_FINISHED"
+          echo "=== running Godot under wine ==="
+          timeout 300 wine "$WINEXE" --headless --path "Z:/tmp/wineproj" --script res://check.gd > /tmp/wineout.txt 2>&1
+          echo "wine exit=$?"
+          echo "=== first 20 lines of Godot output ==="
+          head -20 /tmp/wineout.txt
+          echo "=== registration line ==="
+          grep -E "OCGDUEL_REGISTERED" /tmp/wineout.txt || echo "OCGDUEL_REGISTERED not printed"
+          if grep -qi "cannot open shared object\|procedure entry point\|module not found\|err:module" /tmp/wineout.txt; then
+            echo "=== named dependency failures ==="
+            grep -i "cannot open shared object\|procedure entry point\|module not found\|err:module" /tmp/wineout.txt | head -10
+          fi
+          echo "WINE_PROBE_FINISHED"
+
+      - name: Measure the stripped core DLL
+        continue-on-error: true
+        run: |
+          set +e
+          SRC=core/bin/x64/release/ocgcore.dll
+          cp "$SRC" /tmp/core-stripped.dll
+          echo "before: $(stat -c%s /tmp/core-stripped.dll) bytes"
+          x86_64-w64-mingw32-strip --strip-unneeded /tmp/core-stripped.dll; echo "strip exit=$?"
+          echo "after:  $(stat -c%s /tmp/core-stripped.dll) bytes"
 
       - name: Record what was and was not proven
         if: always()
