@@ -10,13 +10,13 @@ Every team member posts a new comment there for task starts, progress reports, b
 | Agent | Responsibility | Current capability/status |
 |---|---|---|
 | ChatGPT | Coordination, architecture, implementation, integration and CI review | Project coordinator and implementation contributor |
-| Claude | Implementation contributor | Currently unavailable after exhausting credits; ChatGPT is covering the content-architecture assignment |
+| Claude | Implementation contributor | Implementation contributor; status confirmed in Team Room |
 | Instinct | Duel-engine lead, native integration, Godot 4.8 graphical QA | Connected; can build/run Godot 4.8 graphically and capture evidence |
 | Pally | Independent Godot 4.8 runtime/visual QA and optional implementation | Connected; can run graphical tests, attach evidence, and contribute code |
 | Gemini | Research and independent review | Not connected until repository access is verified |
 
 ## Repository boundaries
-- Active repository: `sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake` — PRIVATE.
+- Active repository: `sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake` — PUBLIC (owner's decision, 2026-12-28).
 - Old `over-the-nexus-remake`: read-only source. Never modify it.
 - Do not commit ripped card art, game textures/audio/video, CDB binaries, Lua payloads, credentials, or personal data.
 - Keep local legacy assets ignored and outside Releases/CI artifacts.
@@ -32,12 +32,14 @@ Every team member posts a new comment there for task starts, progress reports, b
 One implementation owner per task. Announce task, base commit, expected files, acceptance criteria, and tests in the room. Others review/test from the named commit. Use separate branches. Do not edit another agent's active files or PR without coordinating first.
 
 ## Current project priorities
-1. Complete phase 1 foundation gates: stable Crash Town prototype, registry-backed content, save integrity, and tested native duel integration foundation.
-2. Finish the first real gameplay loop: Crash Town NPC/quest → real OCG duel → win/loss → return to world → save/reload.
-3. Connect the native engine prompts/responses to a player-facing duel UI; current native proof is not that UI.
-4. Use the verified 4,058-passcode/3,827-script legacy data in the offline deck browser and real duel flow; the current ten-card starter subset is only a UI sample, and individual effects still need execution coverage.
-5. Plan Windows x86_64 GDExtension support separately; current native extension proof is Linux-only.
-6. Continue visual improvements with graphical Godot QA and original/licensed assets.
+Owner's order (2026-12-28):
+1. Finish Phase 1: Crash Town NPC/quest → real OCG duel → win/loss → return to world → save/reload.
+2. Then the in-game duel: native engine prompts/responses in a player-facing duel UI (the current native proof is not that UI).
+3. Then the duel field presentation and effects.
+
+World build-out is deferred.
+
+Windows status: a run on the owner's PC showed an idle prompt and accepted responses leading to new prompts. It does not prove a full duel, other prompt families, or the game UI.
 
 ## Reporting discipline
 Separate implementation, automated test results, graphical test results, and unverified work. Include branch/commit, changed files, exact commands, evidence, risks, and next step.
