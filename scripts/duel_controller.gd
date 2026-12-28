@@ -70,6 +70,8 @@ const SELECT_CHAIN_WIDTH := 23
 
 const LOCATION_MZONE := 0x04
 const LOCATION_SZONE := 0x08
+const LOCATION_OVERLAY := 0x80
+const POSITION_FACEDOWN_MASK := 0x0a
 
 const POSITION_NAMES := {
 	0x1: "faceup_attack",
@@ -205,7 +207,7 @@ func ui_state(viewer_seat: Variant = SeatRouter.HUMAN_SEAT) -> Dictionary:
 	var safe_flags: Dictionary = {}
 	if owns_prompt:
 		safe_prompt = _viewer_safe_prompt(_prompt)
-		safe_options = _options.duplicate(true)
+		safe_options = _viewer_safe_options(viewer_seat)
 		safe_flags = _flags()
 	elif valid_viewer and SeatRouter.is_valid_seat(prompt_player):
 		# Reveal only that the other seat is acting; never expose its prompt
@@ -235,7 +237,9 @@ func _viewer_message(viewer_seat: Variant, valid_viewer: bool) -> String:
 
 func _viewer_safe_prompt(prompt: Dictionary) -> Dictionary:
 	var safe_prompt := prompt.duplicate(true)
-	if str(safe_prompt.get("kind", "")) == "select_card":
+	var viewer_seat := int(prompt.get("player", -1))
+	var prompt_kind := str(safe_prompt.get("kind", ""))
+	if prompt_kind == "select_card":
 		# Each SELECT_CARD candidate is card-code (4 bytes) + loc_info (10).
 		# Keep location metadata for presentation, but remove identity even for
 		# the prompt owner until visibility has been independently established.
@@ -243,10 +247,62 @@ func _viewer_safe_prompt(prompt: Dictionary) -> Dictionary:
 		var safe_cards: Array[PackedByteArray] = []
 		for candidate in source_cards:
 			if typeof(candidate) != TYPE_PACKED_BYTE_ARRAY or candidate.size() != 14:
-				return {"player": int(prompt.get("player", -1)), "kind": "invalid_prompt"}
+				return {"player": viewer_seat, "kind": "invalid_prompt"}
 			safe_cards.append(candidate.slice(4, 14))
 		safe_prompt["cards"] = safe_cards
+	elif prompt_kind == "chain":
+		# SELECT_CHAIN entries are code + loc_info + description + mode.
+		# The prompt is routed to one seat, but an entry can still identify an
+		# opponent's facedown card. Never infer visibility from overlay index.
+		var source_chains: Array = safe_prompt.get("chains", [])
+		var safe_chains: Array[PackedByteArray] = []
+		for candidate in source_chains:
+			if typeof(candidate) != TYPE_PACKED_BYTE_ARRAY or candidate.size() != SELECT_CHAIN_WIDTH:
+				return {"player": viewer_seat, "kind": "invalid_prompt"}
+			var safe_candidate: PackedByteArray = candidate.duplicate()
+			var entry := _decode_entry(safe_candidate, SELECT_CHAIN_WIDTH)
+			if _entry_hidden_from_viewer(entry, viewer_seat):
+				safe_candidate.encode_u32(0, 0)
+				safe_candidate.encode_u64(14, 0)
+			safe_chains.append(safe_candidate)
+		safe_prompt["chains"] = safe_chains
+	elif prompt_kind == "effectyn":
+		var entry_value: Variant = safe_prompt.get("entry", {})
+		if typeof(entry_value) != TYPE_DICTIONARY:
+			return {"player": viewer_seat, "kind": "invalid_prompt"}
+		if _entry_hidden_from_viewer(entry_value, viewer_seat):
+			safe_prompt.erase("code")
+			safe_prompt.erase("description")
+	elif prompt_kind == "position":
+		# SELECT_POSITION carries no loc_info, so visibility cannot be proven.
+		safe_prompt.erase("code")
 	return safe_prompt
+
+func _viewer_safe_options(viewer_seat: int) -> Array[Dictionary]:
+	var safe_options: Array[Dictionary] = []
+	for source_option in _options:
+		var safe_option: Dictionary = source_option.duplicate(true)
+		var entry_value: Variant = safe_option.get("entry", {})
+		if typeof(entry_value) == TYPE_DICTIONARY and _entry_hidden_from_viewer(entry_value, viewer_seat):
+			var safe_entry: Dictionary = entry_value.duplicate(true)
+			safe_entry.erase("code")
+			safe_entry.erase("description")
+			safe_option["entry"] = safe_entry
+		safe_options.append(safe_option)
+	return safe_options
+
+func _entry_hidden_from_viewer(entry: Dictionary, viewer_seat: int) -> bool:
+	if not entry.has("controller") or int(entry.get("controller", -1)) == viewer_seat:
+		return false
+	var location := int(entry.get("location", 0))
+	# Overlay loc_info stores material index in its fourth field, not position.
+	if location & LOCATION_OVERLAY:
+		return false
+	if not entry.has("position"):
+		# Without a position field, visibility cannot be established. Redact
+		# conservatively rather than assuming an opponent card is face-up.
+		return true
+	return (int(entry.get("position", 0)) & POSITION_FACEDOWN_MASK) != 0
 
 func is_awaiting_choice() -> bool:
 	return state == STATE_AWAITING_CHOICE
