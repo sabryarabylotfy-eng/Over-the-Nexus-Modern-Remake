@@ -350,7 +350,7 @@ func _test_effectyn_prompt() -> void:
 	_expect(duel.responses[0].decode_s32(0) == 1, "an effect yes encodes 1")
 
 
-func _select_card_body(card_count: int, cancelable: bool, min_cards: int, max_cards: int) -> PackedByteArray:
+func _select_card_body(card_count: int, cancelable: bool, min_cards: int, max_cards: int, controller: int = 0, position: int = 1) -> PackedByteArray:
 	var body := PackedByteArray([0, 1 if cancelable else 0])
 	for value in [min_cards, max_cards, card_count]:
 		var word := PackedByteArray()
@@ -361,10 +361,10 @@ func _select_card_body(card_count: int, cancelable: bool, min_cards: int, max_ca
 		var entry := PackedByteArray()
 		entry.resize(14)
 		entry.encode_u32(0, 46986414 + i)
-		entry.encode_u8(4, 0)
+		entry.encode_u8(4, controller)
 		entry.encode_u8(5, 1)
 		entry.encode_u32(6, i)
-		entry.encode_u32(10, 1)
+		entry.encode_u32(10, position)
 		body.append_array(entry)
 	return body
 
@@ -378,8 +378,16 @@ func _test_select_card_prompt() -> void:
 	var ids: Array = controller.option_ids()
 	_expect(ids.size() == 4, "three cards plus cancel are offered")
 	_expect(ids.has("select_card:2") and ids.has("select_card:cancel"), "card options carry the index and the cancel")
-	_expect(not view.options[1].entry.has("code"), "select-card candidate codes are redacted from viewer state")
-	_expect(view.prompt.cards[1].size() == 10, "select-card prompt payload strips the four-byte card identity")
+	_expect(int(view.options[1].entry.code) == 46986415, "the prompt owner can identify an eligible own-deck search candidate")
+	_expect(not view.options[1].entry.has("sequence"), "the prompt owner cannot read the candidate's exact deck position")
+	_expect(view.prompt.cards[1].size() == 14 and view.prompt.cards[1].decode_u32(0) == 46986415, "the owner receives eligible candidate identity but not deck sequence")
+	var hidden_duel := FakeDuel.new()
+	hidden_duel.batches.append(_frame(15, _select_card_body(1, false, 1, 1, 1, 0x8)))
+	var hidden_controller = Controller.new()
+	hidden_controller.attach(hidden_duel)
+	var hidden_view: Dictionary = hidden_controller.poll()
+	_expect(not hidden_view.options[0].entry.has("code"), "an opponent facedown SELECT_CARD candidate remains redacted")
+	_expect(hidden_view.prompt.cards[0].size() == 10, "opponent facedown candidate prompt omits its card code")
 	var chosen: Dictionary = controller.choose("select_card:2")
 	_expect(chosen.ok and duel.responses.size() == 1, "an offered card submits once")
 	_expect(duel.responses[0].size() == 12, "a single card response is type, count and index")
