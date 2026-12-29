@@ -3,7 +3,7 @@
 Read `AGENTS.md` and the recent AI Team Room comments before every review. Pally is an independent exact-head runtime/visual reviewer and may contribute focused implementation only when coordinated.
 
 ## Immediate task — PR #104 graphical QA
-Review exact head: `934573b719cede1fdec439ac325f15d408b94843` on branch `claude/duel-field-deck-editor` (not the earlier `f37a830` or `d63552e`).
+Review exact current head: `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc` on `claude/duel-field-deck-editor`. The previous report on `d63552e` found one fail and two low issues; coordinator fixes for the short saved-deck preview and live copy counter are included in this new head. Do not reuse older results as final PASS.
 
 Verify and report PASS/FAIL separately:
 1. Deck Editor opens from the pause menu; Main/Extra/Side decks are visible and usable.
@@ -21,7 +21,9 @@ Use Godot 4.8 graphical runtime, exact SHA. Attach focused screenshots/recording
 - PR #100 / Issue #83: exact-head Pally PASS on `179e367cdfb0a3eceb41623a93f386dc869803bf`; PR merged. Issue #83 closed.
 
 ## Next independent review after PR #104
-When a safe-seat DuelController port is proposed, review its exact final SHA for prompt ownership, seat 0 human / seat 1 AI, prompt_id stale/replay behavior, UI leakage of raw bytes/hidden IDs, unsupported/malformed refusal, poll gating, and real GDExtension/real-duel tests. Do not treat the old raw-API PR #73 as a valid production integration.
+After PR #104 is merged and the field-engine connection is demonstrated, review the offline opponent AI only as the next stage. Do not start AI before both gates pass.
+After the AI implementation is ready, review copy-only legacy card import: the old repo remains unchanged, records/deck definitions are validated, and no CDB binaries/Lua payloads/ripped art enter the public repo.
+Also review the safe-seat DuelController exact-head PR for prompt ownership, seat 0 human / seat 1 AI, prompt_id stale/replay, UI leakage, fail-closed unsupported prompts, and real GDExtension duels.
 
 ## Evidence standard
 For every report include exact branch+SHA, Godot version, OS/renderer, resolution, tested actions, expected vs actual, PASS/FAIL, logs, and remaining risks. Requests do not count as a completed review; a posted report/evidence does.
