@@ -118,12 +118,33 @@ func answer(option_id: String) -> Dictionary:
 	if not bool(result.get("ok", false)):
 		message = str(result.get("error", "the controller refused the choice"))
 		return result
+	var placement: Dictionary = result.get("placement", {})
+	if not placement.is_empty():
+		_apply_placement(placement)
 	prompt = {}
 	options = []
 	prompt_id = 0
 	phase = "ready"
 	message = "Answered prompt %d with %s." % [int(result.get("prompt_id", 0)), option_id]
 	return result
+
+## A card this seat just played goes onto its own board, and one copy leaves the
+## hand. The identity comes from the choice the player made; the zone comes with
+## it, so nothing here is inferred from another seat's data.
+func _apply_placement(placement: Dictionary) -> void:
+	var sequence := int(placement.get("sequence", -1))
+	if sequence < 0 or sequence > 4:
+		return
+	var zone := ("monster%d" % sequence) if int(placement.get("location", 0)) == 0x04 else ("spell%d" % sequence)
+	zones[zone] = {
+		"id": int(placement.get("code", 0)),
+		"face_down": bool(placement.get("face_down", false)),
+		"defense": false,
+	}
+	var code := int(placement.get("code", 0))
+	var at := hand.find(code)
+	if at != -1:
+		hand.remove_at(at)
 
 ## The state dictionary the field draws. Only what this seat may see.
 func field_state() -> Dictionary:
