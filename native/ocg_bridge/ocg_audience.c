@@ -152,6 +152,56 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
         const uint32_t count = rd_u32(payload + 10);
         return (uint64_t)frame_len == 15u + (uint64_t)count * 11u;
     }
+    case 11: { /* MSG_SELECT_IDLECMD (playerop.cpp:72): six u32-counted
+                  groups, then to-BP, to-EP and shuffle flags. */
+        static const uint8_t entry_sizes[6] = {10u, 10u, 7u, 10u, 10u, 19u};
+        const uint32_t payload_len = frame_len - 1u;
+        uint32_t off = 1u; /* player byte */
+        for (uint32_t group = 0; group < 6u; ++group) {
+            if (off > payload_len || payload_len - off < 4u) return 0;
+            const uint32_t count = rd_u32(payload + off);
+            off += 4u;
+            if ((uint64_t)count > ((uint64_t)payload_len - off) / entry_sizes[group]) return 0;
+            off += count * entry_sizes[group];
+        }
+        if (payload_len - off != 3u) return 0;
+        return payload[off] <= 1u && payload[off + 1u] <= 1u && payload[off + 2u] <= 1u;
+    }
+    case 18: /* MSG_SELECT_PLACE (playerop.cpp:16436) */
+    case 24: /* MSG_SELECT_DISFIELD: same writer/layout */
+        return frame_len == 7u; /* type, player, count, u32 flag */
+    case 21: /* MSG_SORT_CHAIN */
+    case 25: { /* MSG_SORT_CARD (playerop.cpp: process SortCard): 13-byte entries */
+        if (frame_len < 6u) return 0;
+        const uint32_t count = rd_u32(payload + 1);
+        return (uint64_t)frame_len == 6u + (uint64_t)count * 13u;
+    }
+    case 22: { /* MSG_SELECT_COUNTER: player, u16 type, u16 required,
+                  u32 count, count x (code4, ctrl1, loc1, seq1, counters2) */
+        if (frame_len < 10u) return 0;
+        const uint32_t count = rd_u32(payload + 5);
+        return (uint64_t)frame_len == 10u + (uint64_t)count * 9u;
+    }
+    case 23: { /* MSG_SELECT_SUM: player, mode, acc/min/max, mandatory count,
+                  mandatory 18-byte entries, optional count, optional 18-byte entries */
+        if (frame_len < 24u) return 0;
+        const uint32_t payload_len = frame_len - 1u;
+        const uint32_t mandatory = rd_u32(payload + 14);
+        const uint64_t optional_count_at = 18u + (uint64_t)mandatory * 18u;
+        if (optional_count_at + 4u > payload_len) return 0;
+        const uint32_t optional = rd_u32(payload + optional_count_at);
+        return optional_count_at + 4u + (uint64_t)optional * 18u == payload_len;
+    }
+    case 26: { /* MSG_SELECT_UNSELECT_CARD: two count-prefixed lists of
+                  (u32 code, loc_info[10]) entries */
+        if (frame_len < 20u) return 0;
+        const uint32_t payload_len = frame_len - 1u;
+        const uint32_t selectable = rd_u32(payload + 11);
+        const uint64_t unselect_count_at = 15u + (uint64_t)selectable * 14u;
+        if (unselect_count_at + 4u > payload_len) return 0;
+        const uint32_t unselectable = rd_u32(payload + unselect_count_at);
+        return unselect_count_at + 4u + (uint64_t)unselectable * 14u == payload_len;
+    }
     case 31: { /* MSG_CONFIRM_CARDS (operations.cpp:490 and :2936):
                   player, u32 count, count x (u32 code, u8 ctrl, u8 loc,
                   u32 seq) */
@@ -159,12 +209,19 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
         const uint32_t count = rd_u32(payload + 1);
         return (uint64_t)frame_len == 6u + (uint64_t)count * 10u;
     }
+    case 140: /* MSG_ANNOUNCE_RACE: player, u8 count, u64 available */
+        return frame_len == 11u;
+    case 141: /* MSG_ANNOUNCE_ATTRIB: player, u8 count, u32 available */
+        return frame_len == 7u;
+    case 142: /* MSG_ANNOUNCE_CARD */
+    case 143: { /* MSG_ANNOUNCE_NUMBER: player, u8 count, count x u64 option */
+        if (frame_len < 3u) return 0;
+        return (uint64_t)frame_len == 3u + (uint64_t)payload[1] * 8u;
+    }
     default:
-        /* No exact shape read yet: 11 MSG_SELECT_IDLECMD, 18 MSG_SELECT_PLACE,
-           21 MSG_SORT_CHAIN, 22 MSG_SELECT_COUNTER, 23 MSG_SELECT_SUM,
-           24 MSG_SELECT_DISFIELD, 25 MSG_SORT_CARD,
-           26 MSG_SELECT_UNSELECT_CARD, 140-143 MSG_ANNOUNCE_*. */
-        return 1;
+        /* Every classified addressed type above has a complete writer-derived
+           shape check. Unknown types never reach this function. */
+        return 0;
     }
 }
 
