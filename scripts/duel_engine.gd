@@ -1,4 +1,5 @@
 extends Control
+const QaCapture = preload("res://scripts/qa_capture.gd")
 ## The garage duel: a real ocgcore duel played through the per-seat surface.
 ##
 ## Every message comes from OCGDuel.seat_view(seat) and every answer goes back
@@ -28,6 +29,7 @@ var _answered := 0
 var _winner := -1
 var _ended := false
 var _failed := ""
+var _smoke_done := false
 
 var _title: Label
 var _you_lp: Label
@@ -191,6 +193,9 @@ func _step_once() -> bool:
 func _refresh() -> void:
 	_you_lp.text = "YUSEI  %d LP" % max(_lp[0], 0)
 	_rival_lp.text = "RIVAL  %d LP" % max(_lp[1], 0)
+	if _ended and _winner >= 0 and OS.get_environment("OTN_LOOP_SMOKE") == "1" and not _smoke_done:
+		_smoke_done = true
+		_run_smoke_finish.call_deferred()
 	if _ended and _winner >= 0:
 		_turn_label.text = "TURN %d  -  %s WINS" % [_turns, "YUSEI" if _winner == 0 else "RIVAL"]
 		_title.text = "DUEL OVER"
@@ -204,3 +209,9 @@ func _refresh() -> void:
 func _on_continue() -> void:
 	LoopState.finish_duel(_winner, _turns)
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+func _run_smoke_finish() -> void:
+	await QaCapture.shot(self, "qa_02_duel_end")
+	print("QA_LOOP_RESULT duel_winner=%d turns=%d answered=%d" % [_winner, _turns, _answered])
+	await get_tree().create_timer(0.3).timeout
+	_on_continue()
