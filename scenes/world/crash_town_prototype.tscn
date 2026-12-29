@@ -13,11 +13,11 @@ sky_material = SubResource("SkyMaterial_world")
 [sub_resource type="Environment" id="Environment_world"]
 background_mode = 2
 sky = SubResource("Sky_world")
-ambient_light_source = 3
-ambient_light_color = Color(0.55, 0.66, 0.85, 1)
-ambient_light_energy = 0.32
+ambient_light_source = 0
+ambient_light_color = Color(0.42, 0.52, 0.72, 1)
+ambient_light_energy = 0.14
 tonemap_mode = 3
-tonemap_exposure = 0.72
+tonemap_exposure = 0.8
 fog_enabled = true
 fog_light_color = Color(0.71, 0.78, 0.80, 1)
 fog_light_energy = 1.0
@@ -88,9 +88,9 @@ script = ExtResource("3_dressing")
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_world")
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
-rotation = Vector3(-1.02, -0.72, 0)
-light_color = Color(1, 0.957, 0.898, 1)
-light_energy = 0.85
+rotation = Vector3(-0.88, -0.72, 0)
+light_color = Color(1, 0.94, 0.86, 1)
+light_energy = 1.25
 shadow_enabled = true
 shadow_bias = 0.015
 shadow_blur = 0.6
