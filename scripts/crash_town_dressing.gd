@@ -64,7 +64,7 @@ func _ink_hull(parent: Node3D, node_name: String, position_3d: Vector3, size_3d:
 	item.position = position_3d
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://shaders/ink_outline.gdshader")
-	material.set_shader_parameter("width_px", 1.8)
+	material.set_shader_parameter("width_px", 2.6)
 	material.set_shader_parameter("screen_size", Vector2(
 		float(ProjectSettings.get_setting("display/window/size/viewport_width", 1280)),
 		float(ProjectSettings.get_setting("display/window/size/viewport_height", 720))))

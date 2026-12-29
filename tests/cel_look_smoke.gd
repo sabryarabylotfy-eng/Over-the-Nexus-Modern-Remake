@@ -46,7 +46,11 @@ func _ink_run(image: Image, column: int, from_y: int, to_y: int) -> int:
 		var dark := _lum(image.get_pixel(column, y)) < 70.0
 		if dark:
 			if run == 0:
-				started_on_bright = _lum(image.get_pixel(column, y - 1)) > 150.0
+				# The pixel before the line has to be clearly lighter than the
+				# line itself, not lighter than some fixed value: on the roof the
+				# ink sits between a dark deck and a shaded wall, and an absolute
+				# threshold called that edge nothing.
+				started_on_bright = _lum(image.get_pixel(column, y - 1)) > _lum(image.get_pixel(column, y)) + 60.0
 			run += 1
 		else:
 			if run > 0 and started_on_bright and run <= 8:
