@@ -7,7 +7,10 @@ extends Node3D
 ## bright daylight, so the town and the characters read as one project.
 
 const A_DENIM := Color(0.173, 0.290, 0.486)
-const A_CREAM := Color(0.910, 0.890, 0.827)
+# Cream sits at 0.82, not 0.91. At 0.91 the lit band on a cream face landed on
+# 255, so the door frame and the wall round it read as white paper and there was
+# nowhere for the high band to go. Same fix as the glass: give the band room.
+const A_CREAM := Color(0.820, 0.800, 0.740)
 const A_RED := Color(0.784, 0.271, 0.184)
 const A_INK := Color(0.106, 0.106, 0.122)
 const A_GOLD := Color(0.949, 0.757, 0.306)
@@ -291,7 +294,12 @@ func _add_window_light() -> void:
 	var windows := [
 		Vector3(-8.0 + 1.45, 1.35, -7.0 + 2.45),
 		Vector3(-8.0 - 1.45, 1.35, -7.0 + 2.45),
-		Vector3(9.0 - 2.5, 1.35, -10.0 + 2.45),
+		# Outside the garage's side window, not on its front wall. This one used
+		# to sit five centimetres inside the front wall carrying the side
+		# window's light, and an omni light without shadows shines through the
+		# wall, so it put a white core on the front elevation instead of a pool
+		# round the window it belongs to.
+		Vector3(9.0 - 2.62, 2.95, -10.0 - 0.7),
 	]
 	for i in range(windows.size()):
 		var glow := OmniLight3D.new()
