@@ -82,12 +82,30 @@ func _battle(ids: Array) -> Dictionary:
 ## answer with in the decks it plays, so it declines rather than spending a card
 ## on a chain it cannot improve.
 func _chain(ids: Array) -> Dictionary:
-	for candidate in ids:
-		if str(candidate).begins_with("chain:pass"):
-			return {"id": str(candidate), "reason": "decline the chain: this seat has no quick effect that improves the outcome"}
+	var activations: Array[String] = []
 	for candidate in ids:
 		if str(candidate).begins_with("chain:activate:"):
-			return {"id": str(candidate), "reason": "no pass is offered, so take the activation that is"}
+			activations.append(str(candidate))
+	var pass_id := ""
+	for candidate in ids:
+		if str(candidate).begins_with("chain:pass"):
+			pass_id = str(candidate)
+	# A chain is worth joining when joining it changes the race: finishing a seat
+	# that is one hit from losing, or answering from behind. Otherwise the card
+	# is worth more in hand than spent on someone else's resolution. The numbers
+	# are printed either way, so a wrong chain is as visible as a wrong pass.
+	var totals: Dictionary = controller.own_life_points()
+	var own := int(totals.get("player", 0))
+	var rival := int(totals.get("rival", 0))
+	if not activations.is_empty():
+		if rival <= 800:
+			return {"id": activations[0], "reason": "chain because the other seat is at %d life and this resolution can finish it (own %d)" % [rival, own]}
+		if own < rival:
+			return {"id": activations[0], "reason": "chain because this seat is behind on life (%d to %d) and the chain is where the race is changed" % [own, rival]}
+	if not pass_id.is_empty():
+		return {"id": pass_id, "reason": "decline the chain: at %d life against %d, this seat is not behind and the card is worth more in hand than spent here" % [own, rival]}
+	if not activations.is_empty():
+		return {"id": activations[0], "reason": "no pass is offered, so take the activation that is"}
 	return {"id": str(ids[0]), "reason": "no known action matched, so take the first offered"}
 
 ## A two-choice effect. The choices are opaque string ids, so the policy is the
