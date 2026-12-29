@@ -61,7 +61,7 @@ func _run() -> void:
 	editor.call("inspect", editor.get("results")[0])
 	editor.call("add_card", first, true)
 	editor.call("save_deck")
-	var reloaded := DeckModel.new(editor.get("model")._cards)
+	var reloaded := DeckModel.new()
 	if reloaded.load_from(SAVE) != OK or reloaded.sections["side"] != [first]:
 		return _fail("The saved deck did not reload.")
 	if reloaded.save_to(SAVE) != OK:
