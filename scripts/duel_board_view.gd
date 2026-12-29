@@ -198,6 +198,10 @@ func _card(code: int, width: float, height: float, back: bool = false) -> Contro
 	holder.add_theme_stylebox_override("panel", style)
 	holder.set_meta("face_code", 0 if (back or code <= 0) else code)
 	if back or code <= 0:
+		# A narrow back has no room for words: it stays a plain card back rather
+		# than printing two clipped letters.
+		if width < 56.0:
+			return holder
 		var mark := Label.new()
 		mark.text = "CARD\nBACK" if back else "FACE\nDOWN"
 		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -316,8 +320,17 @@ func refresh(state: Dictionary) -> void:
 	for child in _opp_hand_row.get_children():
 		_opp_hand_row.remove_child(child)
 		child.queue_free()
+	# The rival's hand backs fan inside the top strip the same way his own hand
+	# fans along the bottom: eleven backs used to run off the right edge.
+	var back_w := 44.0
+	var opp_sep := 2
+	if opp_hand > 1:
+		opp_sep = int(min(2.0, (440.0 - back_w * float(opp_hand)) / float(opp_hand - 1)))
+	_opp_hand_row.add_theme_constant_override("separation", opp_sep)
+	var opp_span := back_w * float(opp_hand) + float(opp_sep) * float(max(0, opp_hand - 1))
+	_opp_hand_row.position.x = max(700.0, 1256.0 - opp_span)
 	for i in range(opp_hand):
-		_opp_hand_row.add_child(_card(0, 44.0, 60.0, true))
+		_opp_hand_row.add_child(_card(0, back_w, 60.0, true))
 
 	var hand: Array = state.get("hand", [])
 	_hand_codes = hand.duplicate()
