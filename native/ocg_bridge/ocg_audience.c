@@ -104,8 +104,8 @@ int ocg_duel_filter_batch(const uint8_t *in, uint32_t in_len, int seat,
  * the addressed player byte. loc_info is 10 bytes on the wire because the core
  * writes its four fields separately (duel.cpp:167).
  *
- * Types with no exact check yet keep the player-byte and minimum-length checks
- * only, and they are named in the default arm so the gap stays visible. */
+ * Every classified addressed type has an exact writer-derived frame check.
+ * The default arm rejects any type not explicitly handled here. */
 static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t frame_len) {
     switch (type) {
     case 10: { /* MSG_SELECT_BATTLECMD (playerop.cpp:21):
