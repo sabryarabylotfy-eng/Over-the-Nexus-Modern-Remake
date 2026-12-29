@@ -673,6 +673,12 @@ func _submit_selection() -> Dictionary:
 	var submitted := {"id": "select_card:submit", "kind": "submit", "indices": _selection.duplicate()}
 	return _submit_response(response, submitted, "select_card:submit")
 
+## How many candidates the current selection holds. A policy needs this to know
+## when a multi-card prompt is ready to submit; counting its own calls drifts the
+## moment one toggle is refused.
+func selection_size() -> int:
+	return _selection.size()
+
 func reset() -> void:
 	_session.reset()
 	_reset_prompt()

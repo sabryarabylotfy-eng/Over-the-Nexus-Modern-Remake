@@ -38,6 +38,7 @@ public:
     int64_t seat_answer(int64_t seat, int64_t prompt_id, const PackedByteArray &data);
     PackedByteArray seat_query_location(int64_t seat, int64_t target, int64_t location, int64_t flags);
     int64_t seat_refusals(int64_t code) const;
+    Dictionary seat_unbound() const;
     int64_t seat_waiting(int64_t seat) const;
     int64_t script_misses() const;
     godot::Array script_miss_names() const;

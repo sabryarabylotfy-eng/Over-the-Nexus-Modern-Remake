@@ -44,6 +44,8 @@ func decide(view: Dictionary) -> Dictionary:
 			decision = _option(ids)
 		"place":
 			decision = _place(ids)
+		"select_card":
+			decision = _select_card(ids, view)
 		_:
 			decision = {"id": str(ids[0]), "reason": "the first offered choice is the only one whose effect is known"}
 	return _note(view, str(decision.get("id", "")), str(decision.get("reason", "")))
@@ -107,6 +109,32 @@ func _chain(ids: Array) -> Dictionary:
 	if not activations.is_empty():
 		return {"id": activations[0], "reason": "no pass is offered, so take the activation that is"}
 	return {"id": str(ids[0]), "reason": "no known action matched, so take the first offered"}
+
+## A card selection. Answering with a card id for ever is a loop, not a decision:
+## the toggle selects and then deselects the same card and the prompt never
+## moves. Choose cards until the engine's minimum is met, then submit. How many
+## are chosen is read from the controller's own selection, so a refused toggle
+## cannot make the policy believe it is further along than it is.
+func _select_card(ids: Array, view: Dictionary) -> Dictionary:
+	var prompt: Dictionary = view.get("prompt", {})
+	var minimum := int(prompt.get("min", 1))
+	var submit := ""
+	var cards: Array[String] = []
+	for candidate in ids:
+		if str(candidate) == "select_card:submit":
+			submit = str(candidate)
+		elif str(candidate).begins_with("select_card:"):
+			cards.append(str(candidate))
+	var chosen := int(controller.selection_size()) if controller.has_method("selection_size") else 0
+	if not submit.is_empty() and chosen >= minimum:
+		return {"id": submit, "reason": "the %d card(s) the engine asked for are chosen, so submit them" % minimum}
+	if cards.is_empty():
+		if not submit.is_empty():
+			return {"id": submit, "reason": "the engine offers no card to choose, so submit what is held"}
+		return {"id": str(ids[0]), "reason": "no card and no submit offered, so take the first"}
+	if chosen >= cards.size():
+		return {"id": submit if not submit.is_empty() else str(cards[0]), "reason": "every offered card is already chosen, so there is nothing left to toggle"}
+	return {"id": cards[chosen], "reason": "choose card %d of the %d the engine asked for" % [chosen + 1, minimum]}
 
 ## A two-choice effect. The choices are opaque string ids, so the policy is the
 ## life totals: ahead means take the aggressive branch (the later choice in this

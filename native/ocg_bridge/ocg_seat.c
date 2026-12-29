@@ -11,7 +11,7 @@ static uint64_t splitmix64(uint64_t *state) {
 }
 
 void ocg_seat_record_refusal(ocg_seat_host *host, int code, int seat) {
-    if (code > 0 && code <= OCG_SEAT_BAD_ARGUMENT) host->refused[code]++;
+    if (code > 0 && code <= OCG_SEAT_UNBOUND_PROMPT) host->refused[code]++;
     if (host->history_len < OCG_SEAT_HISTORY) {
         host->history[host->history_len][0] = (uint8_t)code;
         host->history[host->history_len][1] = (uint8_t)(seat < 0 ? 0xff : seat);
@@ -222,6 +222,22 @@ int ocg_seat_last_asked(const ocg_seat_host *host) {
 }
 
 uint32_t ocg_seat_refusals(const ocg_seat_host *host, int code) {
-    if (!host || code <= 0 || code > OCG_SEAT_BAD_ARGUMENT) return 0;
+    if (!host || code <= 0 || code > OCG_SEAT_UNBOUND_PROMPT) return 0;
     return host->refused[code];
+}
+
+void ocg_seat_note_unbound(ocg_seat_host *host, int seat, uint8_t type) {
+    if (!host) return;
+    ocg_seat_record_refusal(host, OCG_SEAT_UNBOUND_PROMPT, seat);
+    host->unbound_prompt++;
+    host->unbound_last_seat = (uint32_t)(seat < 0 ? 0xFF : seat);
+    host->unbound_last_type = type;
+    host->unbound_last_view = host->views;
+}
+
+uint32_t ocg_seat_unbound_prompt(const ocg_seat_host *host, int *seat, int *type) {
+    if (!host) return 0;
+    if (seat) *seat = host->unbound_last_seat == 0xFFu ? -1 : (int)host->unbound_last_seat;
+    if (type) *type = (int)host->unbound_last_type;
+    return host->unbound_prompt;
 }

@@ -85,9 +85,37 @@ static void test_duplicate_same_seat_prompts_fail_closed(void) {
     assert(duel.response_calls == 0);
 }
 
+/* A view that carries a prompt the host never bound is not emitted. The pending
+ * queue is the one place a frame can outlive the state that produced it, so the
+ * leak is forced here rather than imagined: a prompt frame is put straight into
+ * seat 0's queue, which is exactly what a misrouted public frame would do. */
+static void test_prompt_without_id_is_refused(void) {
+    ocg_duel duel; ocg_seat_host host; init_host(&duel, &host);
+    duel.pumped = 1; /* nothing comes from the core; the frame comes from the queue */
+    host.pending_len[0] = put_prompt(host.pending[0], 0);
+    host.pending_frames[0] = 1;
+
+    uint8_t view[128], refused = 0; uint32_t len = 99, pid = 7; int retry = 0;
+    const int rc = ocg_duel_view(&host, host.token[0], view, sizeof view, &len, &refused, &pid, &retry);
+    assert(rc == OCG_SEAT_UNBOUND_PROMPT);
+    assert(len == 0 && pid == 0);
+    assert(host.pending_len[0] == 0); /* taken off the queue once, never handed over twice */
+    int seat = -1, type = -1;
+    assert(ocg_seat_unbound_prompt(&host, &seat, &type) == 1);
+    assert(seat == 0 && type == 13);
+    assert(ocg_seat_refusals(&host, OCG_SEAT_UNBOUND_PROMPT) == 1);
+    /* Not wedged: the next poll finds nothing to hand over and says so, instead of
+     * re-emitting the refused frame or claiming progress. */
+    len = 99; pid = 7;
+    assert(ocg_duel_view(&host, host.token[0], view, sizeof view, &len, &refused, &pid, &retry) == OCG_SEAT_OK);
+    assert(len == 0 && pid == 0);
+    assert(ocg_seat_refusals(&host, OCG_SEAT_UNBOUND_PROMPT) == 1);
+}
+
 int main(void) {
     test_both_seats_receive_prompts_from_one_batch();
     test_duplicate_same_seat_prompts_fail_closed();
+    test_prompt_without_id_is_refused();
     puts("HOST LIFECYCLE TESTS PASSED");
     return 0;
 }

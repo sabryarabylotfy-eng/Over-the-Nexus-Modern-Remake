@@ -51,6 +51,41 @@ static uint32_t strip_frames(uint8_t *buf, uint32_t len, uint8_t type) {
     return w;
 }
 
+/* The invariant this function exists to hold: a view that carries a prompt for a
+ * seat must carry the prompt id that binds an answer to it. A prompt frame with
+ * no id is not an answerable prompt - the answer would be submitted against
+ * prompt 0 and the core would never hear about it - so the view is refused
+ * rather than handed over. The seat is left waiting on the prompt it already
+ * has, and the caller's next poll re-delivers it with its real id. */
+static int bind_prompt_id(ocg_seat_host *host, int seat, const uint8_t *buf,
+                          uint32_t len, uint32_t *prompt_id) {
+    uint32_t off = 0;
+    while (off + 4u <= len) {
+        uint32_t fl = 0;
+        memcpy(&fl, buf + off, sizeof fl);
+        off += 4u;
+        if (fl < 1u || off + fl > len) break;
+        if (is_prompt_type(buf[off])) {
+            const uint8_t type = buf[off];
+            const int owner = fl >= 2u ? (int)buf[off + 1u] : -1;
+            if (owner != seat || !ocg_seat_waiting(host, seat) ||
+                host->prompt_id[seat] == 0) {
+                ocg_seat_note_unbound(host, seat, type);
+                fprintf(stderr,
+                        "[seat] view %u refused: prompt type %u for seat %d carried no prompt id "
+                        "(frame owner %d, waiting %d, prompt id %u)\n",
+                        host->views, (unsigned)type, seat, owner,
+                        ocg_seat_waiting(host, seat), host->prompt_id[seat]);
+                return OCG_SEAT_UNBOUND_PROMPT;
+            }
+            if (prompt_id) *prompt_id = host->prompt_id[seat];
+            return OCG_SEAT_OK;
+        }
+        off += fl;
+    }
+    return OCG_SEAT_OK;
+}
+
 uint32_t ocg_seat_pending_frames(const ocg_seat_host *host, int seat) {
     if (!host || seat < 0 || seat > 1) return 0;
     return host->pending_frames[seat];
@@ -125,6 +160,8 @@ int ocg_duel_view(ocg_seat_host *host, uint64_t token, uint8_t *out,
         return OCG_SEAT_BAD_TOKEN;
     }
 
+    host->views++;
+
     /* Never pump while a prompt is unanswered: the core would re-run the
      * pending processor with the previous response still in its buffer. */
     int any_waiting = 0;
@@ -138,8 +175,9 @@ int ocg_duel_view(ocg_seat_host *host, uint64_t token, uint8_t *out,
         if (n == 0) return OCG_SEAT_BAD_ARGUMENT;
         if (n > out_capacity) return OCG_AUDIENCE_BUFFER_TOO_SMALL;
         memcpy(out, host->prompt_copy[seat], n);
+        if (bind_prompt_id(host, seat, out, n, prompt_id) != OCG_SEAT_OK)
+            return OCG_SEAT_UNBOUND_PROMPT;
         if (out_len) *out_len = n;
-        if (prompt_id) *prompt_id = host->prompt_id[seat];
         return OCG_SEAT_OK;
     }
     /* Frames owed to this seat from a batch it did not pump. Draining here,
@@ -161,10 +199,14 @@ int ocg_duel_view(ocg_seat_host *host, uint64_t token, uint8_t *out,
         }
         if (n > 0) {
             memcpy(out, host->pending[seat], n);
-            if (out_len) *out_len = n;
+            /* The frames are taken off the queue whether or not they are usable:
+             * a frame that cannot be handed over must not be handed over twice. */
             memmove(host->pending[seat], host->pending[seat] + n, host->pending_len[seat] - n);
             host->pending_len[seat] -= n;
             host->pending_drains[seat]++;
+            if (bind_prompt_id(host, seat, out, n, prompt_id) != OCG_SEAT_OK)
+                return OCG_SEAT_UNBOUND_PROMPT;
+            if (out_len) *out_len = n;
             return OCG_SEAT_OK;
         }
     }
@@ -245,8 +287,9 @@ int ocg_duel_view(ocg_seat_host *host, uint64_t token, uint8_t *out,
             if (n > out_capacity) return OCG_AUDIENCE_BUFFER_TOO_SMALL;
             memcpy(out, host->prompt_copy[seat], n);
             ocg_seat_reopen_retry(host, seat);
+            if (bind_prompt_id(host, seat, out, n, prompt_id) != OCG_SEAT_OK)
+                return OCG_SEAT_UNBOUND_PROMPT;
             if (out_len) *out_len = n;
-            if (prompt_id) *prompt_id = host->prompt_id[seat];
             if (is_retry) *is_retry = 1;
             return OCG_SEAT_OK;
         }
@@ -257,20 +300,8 @@ int ocg_duel_view(ocg_seat_host *host, uint64_t token, uint8_t *out,
         }
     }
 
-    {
-        uint32_t off = 0;
-        while (off + 4u <= view_len) {
-            uint32_t fl = 0;
-            memcpy(&fl, out + off, sizeof fl);
-            off += 4u;
-            if (fl < 1u || off + fl > view_len) break;
-            if (is_prompt_type(out[off])) {
-                if (prompt_id && ocg_seat_waiting(host, seat)) *prompt_id = host->prompt_id[seat];
-                break;
-            }
-            off += fl;
-        }
-    }
+    if (bind_prompt_id(host, seat, out, view_len, prompt_id) != OCG_SEAT_OK)
+        return OCG_SEAT_UNBOUND_PROMPT;
     if (out_len) *out_len = view_len;
     return OCG_SEAT_OK;
 }

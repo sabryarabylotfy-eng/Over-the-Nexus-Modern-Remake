@@ -62,10 +62,12 @@ int ocg_audience_classify(uint8_t type);
  *   - OCG_AUD_LOCATION MSG_SET / MSG_POS_CHANGE codes are redacted for the
  *                     other seat; opponent-controlled MSG_CARD_HINT frames are
  *                     dropped for every location.
- *   - OCG_AUD_HINT   HINT_EVENT and HINT_SELECTMSG are routed to the seat they
- *                     name and to no other; every other MSG_HINT subtype is
- *                     refused until writer-level proof. HINT_SELECTMSG is never
- *                     public: the core writes card codes into its value.
+ *   - OCG_AUD_HINT   every MSG_HINT subtype is routed to the seat it names and
+ *                     to no other seat, which is what keeps HINT_SELECTMSG and
+ *                     HINT_CARD's card codes from crossing. A hint is never
+ *                     public. Refusing the subtypes the field does not draw yet
+ *                     stopped real duels on HINT_RACE and lost the damage frame
+ *                     behind it in the same batch.
  *   - OCG_AUD_REFUSE  the whole batch is refused: nothing is written, *out_len
  *                     stays 0, and *refused_type names the first type that
  *                     stopped it.

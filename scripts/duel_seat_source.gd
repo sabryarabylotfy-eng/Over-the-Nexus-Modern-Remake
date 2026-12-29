@@ -121,6 +121,15 @@ func answer(option_id: String) -> Dictionary:
 	if not bool(result.get("ok", false)):
 		message = str(result.get("error", "the controller refused the choice"))
 		return result
+	# A toggle is not an answer: the prompt is still open, so the id stays bound
+	# and the phase stays awaiting_choice. Reporting a toggle as an answer is how
+	# a selection prompt used to spin: the id was dropped, the same prompt came
+	# back, and the policy toggled the same card again for ever.
+	if bool(result.get("toggled", false)):
+		var selected: Array = result.get("selected", [])
+		message = "Selected %d card(s); prompt %d is still open." % [selected.size(), prompt_id]
+		phase = "awaiting_choice"
+		return result
 	var placement: Dictionary = result.get("placement", {})
 	if not placement.is_empty():
 		_apply_placement(placement)

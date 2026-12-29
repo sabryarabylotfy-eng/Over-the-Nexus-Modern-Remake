@@ -28,6 +28,8 @@ This initial controller does not yet implement a separate offline AI policy for 
 - `tests/duel_controller_smoke.gd`: prompt decoders, option IDs, multi-card selection, seat owner mismatch, stale/replayed prompt IDs, prompt retry marker, poll gate, malformed/unknown/unsupported states, and absence of packed bytes from UI state.
 - `tests/duel_controller_ui_smoke.gd`: button rendering and prompt ID binding.
 - Run with `godot --headless --path . --script res://tests/duel_controller_smoke.gd` and `godot --headless --path . --script res://tests/duel_controller_ui_smoke.gd`.
+- `tests/duel_opponent_select_smoke.gd`: the opponent policy's card-selection branch. It chooses cards until the engine's minimum is met and then submits, because answering with a card id for ever is a toggle loop, not a decision.
+- `native/ocg_bridge/test_host.c`: the seat host refuses a view that carries a prompt with no prompt id (`OCG_SEAT_UNBOUND_PROMPT`), counts it, and takes the frame off the queue instead of handing it over twice.
 
 ## Integration gate
 Do not connect this controller to the main Crash Town scene until the extension is loadable from the main project and the seat-surface controller path passes a real GDExtension duel on exact SHA. The older PR #73 raw-API branch is a code donor only; its `process()/respond()` calls are not production-compatible and must not be reintroduced.

@@ -70,6 +70,9 @@ func _run() -> void:
 	var scripts_dir := OS.get_environment("SCRIPTS_DIR") if OS.get_environment("SCRIPTS_DIR") != "" else ProjectSettings.globalize_path("res://cardscripts")
 	var result: Dictionary = {}
 	var used_seed := -1
+	var unbound_total := 0
+	var refusal_total: Dictionary = {}
+	var stall_seen := ""
 	var seeds: Array = [11, 3, 5, 7, 13, 17, 21, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73]
 	if OS.get_environment("SEED_LIST") != "":
 		seeds = []
@@ -89,9 +92,20 @@ func _run() -> void:
 			duel.use_player_ai = true
 		result = await duel.run_to_end(int(OS.get_environment("MAX_STEPS")) if OS.get_environment("MAX_STEPS") != "" else 2500)
 		used_seed = seed_value
+		unbound_total += int(result.get("unbound_prompt", 0))
+		for code in (result.get("seat_refusals", {}) as Dictionary):
+			refusal_total[str(code)] = int(refusal_total.get(str(code), 0)) + int(result["seat_refusals"][code])
+		if str(result.get("stall", "")).is_empty() == false:
+			stall_seen = str(result["stall"])
 		if bool(result.get("ended", false)) and int(result.get("winner", -1)) == 0:
 			break
 	_check("mission duel ends", bool(result.get("ended", false)), "seed=%s winner=%s lp=%s/%s steps=%s message=%s" % [str(used_seed), str(result.get("winner")), str(result.get("player_lp")), str(result.get("rival_lp")), str(result.get("steps")), str(result.get("message"))])
+
+	# The seat host must not have swallowed a view to get here: a prompt with no
+	# prompt id is unanswerable, so a duel that ends beside one is a duel that
+	# finished by luck rather than by the path a person takes.
+	_check("no view was refused for want of a prompt id", unbound_total == 0, "unbound=%d refusals=%s" % [unbound_total, str(refusal_total)])
+	_check("the loop never stalled", stall_seen.is_empty(), stall_seen if not stall_seen.is_empty() else "no stall")
 
 	# 3. Back into the world: the duel closes the quest, and the result is durable.
 	var record := {
@@ -122,8 +136,8 @@ func _run() -> void:
 	var agrees := (int(restored.get("winner", -1)) == 0) == QuestManager.is_quest_completed(quest_id)
 	_check("quest state and duel result agree", agrees, "winner=%s completed=%s" % [str(restored.get("winner")), str(QuestManager.is_quest_completed(quest_id))])
 
-	print("MISSION SUMMARY quest=%s winner=%s lp=%d/%d steps=%d reload_ok=%s failures=%d" % [
+	print("MISSION SUMMARY quest=%s winner=%s lp=%d/%d steps=%d reload_ok=%s failures=%d unbound=%d refusals=%s" % [
 		quest_id, str(record["winner"]), int(record["player_lp"]), int(record["rival_lp"]),
-		int(record["steps"]), str(failures.is_empty()), failures.size()])
+		int(record["steps"]), str(failures.is_empty()), failures.size(), unbound_total, str(refusal_total)])
 	print("CAPTURE DONE")
 	get_tree().quit(0 if failures.is_empty() else 1)

@@ -250,10 +250,17 @@ static void test_hint_event_is_addressed_and_other_hints_refuse(void) {
     assert(ocg_duel_view_batch(in, selectmsg0, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
     assert(vlen == 0);
 
+    /* HINT_CARD carries a card code in its value. It is addressed like every
+     * other hint: the seat it names receives it, and the other seat receives
+     * nothing. Refusing it outright was the earlier rule and it stopped real
+     * duels on HINT_RACE, losing the damage frame behind it in the same batch. */
     const uint32_t card_hint = put_hint(in, 10 /* HINT_CARD */, 0, 89631139ull);
     vlen = 99; refused_type = 0;
-    assert(ocg_duel_view_batch(in, card_hint, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_REFUSED);
-    assert(vlen == 0 && refused_type == 2);
+    assert(ocg_duel_view_batch(in, card_hint, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == card_hint && view[5] == 10u && view[6] == 0u);
+    vlen = 99;
+    assert(ocg_duel_view_batch(in, card_hint, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == 0); /* the other seat never sees the code */
 
     const uint32_t bad_player = put_hint(in, 1, 2, 27u);
     vlen = 99;
@@ -261,11 +268,15 @@ static void test_hint_event_is_addressed_and_other_hints_refuse(void) {
     assert(vlen == 0);
 }
 
-static void test_ambiguous_hint_fails_closed_and_confirm_is_addressed(void) {
+static void test_hint_is_addressed_and_confirm_is_addressed(void) {
     uint8_t view[256]; uint32_t vlen = 99; uint8_t refused_type = 0;
+    /* A hint for seat 1 goes to seat 1 and stops there, whatever its subtype. */
     const uint32_t hint = put_hint(in, 10 /* HINT_CARD */, 1, 89631139ull);
-    assert(ocg_duel_view_batch(in, hint, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_REFUSED);
-    assert(vlen == 0 && refused_type == 2);
+    assert(ocg_duel_view_batch(in, hint, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == hint && view[6] == 1u);
+    vlen = 99;
+    assert(ocg_duel_view_batch(in, hint, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == 0);
 
     /* MSG_CONFIRM_CARDS: u8 player, u32 count, then count x (code, controler,
      * location, sequence). The named seat sees it, the other seat never does. */
@@ -728,7 +739,7 @@ int main(void) {
     test_strict_view_refuses_unclassified_types();
     test_strict_view_redacts_draw_and_move();
     test_hint_event_is_addressed_and_other_hints_refuse();
-    test_ambiguous_hint_fails_closed_and_confirm_is_addressed();
+    test_hint_is_addressed_and_confirm_is_addressed();
     test_card_hint_dropped_for_every_opponent_location();
     test_prompt_reaches_only_the_asked_seat();
     test_set_and_position_redaction();

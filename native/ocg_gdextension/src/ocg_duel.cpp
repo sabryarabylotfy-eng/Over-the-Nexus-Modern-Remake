@@ -283,8 +283,27 @@ PackedByteArray OCGDuel::seat_query_location(int64_t seat, int64_t target, int64
 }
 
 int64_t OCGDuel::seat_refusals(int64_t code) const {
-    if (!host_open || code < 0 || code > 5) return -1;
+    if (!host_open || code < 0 || code > OCG_SEAT_UNBOUND_PROMPT) return -1;
     return (int64_t)ocg_seat_refusals(&host, (int)code);
+}
+
+/* How many views were refused because they carried a prompt with no prompt id,
+   and the seat and message type of the last one. A normal duel refuses none, so
+   a test can assert zero and a non-zero count names its own cause. */
+Dictionary OCGDuel::seat_unbound() const {
+    Dictionary out;
+    out["count"] = (int64_t)0;
+    out["seat"] = (int64_t)-1;
+    out["type"] = (int64_t)0;
+    out["view"] = (int64_t)0;
+    if (!host_open) return out;
+    int seat = -1, type = 0;
+    const uint32_t count = ocg_seat_unbound_prompt(&host, &seat, &type);
+    out["count"] = (int64_t)count;
+    out["seat"] = (int64_t)seat;
+    out["type"] = (int64_t)type;
+    out["view"] = (int64_t)host.unbound_last_view;
+    return out;
 }
 
 int64_t OCGDuel::seat_waiting(int64_t seat) const {
@@ -320,6 +339,7 @@ void OCGDuel::_bind_methods() {
     ClassDB::bind_method(D_METHOD("seat_answer", "seat", "prompt_id", "data"), &OCGDuel::seat_answer);
     ClassDB::bind_method(D_METHOD("seat_query_location", "seat", "target", "location", "flags"), &OCGDuel::seat_query_location);
     ClassDB::bind_method(D_METHOD("seat_refusals", "code"), &OCGDuel::seat_refusals);
+    ClassDB::bind_method(D_METHOD("seat_unbound"), &OCGDuel::seat_unbound);
     ClassDB::bind_method(D_METHOD("seat_waiting", "seat"), &OCGDuel::seat_waiting);
     ClassDB::bind_method(D_METHOD("script_misses"), &OCGDuel::script_misses);
     ClassDB::bind_method(D_METHOD("script_miss_names"), &OCGDuel::script_miss_names);

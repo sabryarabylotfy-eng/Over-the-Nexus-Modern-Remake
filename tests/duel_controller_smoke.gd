@@ -242,7 +242,7 @@ func _test_option_prompt() -> void:
 	_expect(controller.option_ids().size() == 3, "one option per offered entry")
 	var chosen: Dictionary = _choose(controller, "option:select:2")
 	_expect(chosen.ok and duel.responses.size() == 1, "choosing an offered option submits once")
-	_expect(duel.responses[0].size() == 1 and duel.responses[0][0] == 2, "the option index is encoded as the one byte the core reads")
+	_expect(duel.responses[0].size() == 4 and duel.responses[0].decode_u32(0) == 2, "the option index is encoded as the four-byte int32 the core reads")
 
 	var missing_duel := FakeDuel.new()
 	missing_duel.batches.append(_frame(14, _option_body(2)))
@@ -664,7 +664,9 @@ func _test_malformed_and_end() -> void:
 
 ## The two encoder bugs the fake used to hide, and the rule that hid them.
 func _test_answer_lengths() -> void:
-	# MSG_SELECT_OPTION answers with exactly one byte.
+	# MSG_SELECT_OPTION answers with exactly four bytes: the core reads
+	# returns.at<int32_t>(0), and a one-byte answer left the rest of the int32
+	# zero, so every prompt took option 0 whatever was sent.
 	var option_duel := FakeDuel.new()
 	option_duel.batches.append(_frame(14, _option_body(3)))
 	var option_controller = Controller.new()
@@ -673,8 +675,8 @@ func _test_answer_lengths() -> void:
 	_expect(option_view.prompt_kind == "option", "an option prompt is offered as options")
 	var option_choice: Dictionary = option_controller.choose("option:select:2", int(option_view.prompt_id))
 	_expect(option_choice.ok, "choosing an offered option is accepted by a host that enforces the native length")
-	_expect(option_duel.responses.size() == 1 and option_duel.responses[0].size() == 1, "an option answer is exactly one byte")
-	_expect(option_duel.responses[0][0] == 2, "the option answer carries the chosen index")
+	_expect(option_duel.responses.size() == 1 and option_duel.responses[0].size() == 4, "an option answer is exactly four bytes")
+	_expect(option_duel.responses[0].decode_u32(0) == 2, "the option answer carries the chosen index")
 	_expect(option_duel.refusals == 0, "the native answer-length rule refused nothing on the option path")
 
 	# A min 0 / max 3 MSG_SELECT_CARD may be declined with an empty selection.
@@ -707,8 +709,8 @@ func _test_answer_lengths() -> void:
 	var strict_controller = Controller.new()
 	strict_controller.attach(strict_duel)
 	var strict_view: Dictionary = strict_controller.poll()
-	var wrong := PackedByteArray([0, 0, 0, 0])
-	_expect(strict_duel.seat_answer(0, int(strict_view.prompt_id), wrong) == 1, "the fake refuses a four-byte option answer")
+	var wrong := PackedByteArray([0])
+	_expect(strict_duel.seat_answer(0, int(strict_view.prompt_id), wrong) == 1, "the fake refuses a one-byte option answer")
 	_expect(strict_duel.refusals == 1, "the refusal is counted rather than silently accepted")
 
 func _card_body(minimum: int, maximum: int, count: int) -> PackedByteArray:
