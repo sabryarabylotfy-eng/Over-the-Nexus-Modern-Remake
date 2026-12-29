@@ -35,6 +35,14 @@ jobs:
     name: Build the duel extension
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      # The one list of what goes into the artifact. The guard below audits this
+      # list and the upload uses the same variable, so there is no second copy to
+      # drift out of step with it.
+      UPLOAD_PATHS: |
+        native/ocg_gdextension/project/bin/libocgduel.so
+        native/ocg_bridge/libocgbridge.so
+        core/bin/release/libocgcore.so
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -117,18 +125,37 @@ jobs:
           python3 -m SCons build_library=no platform=linux target=template_release arch=x86_64 -j"$(nproc)"
           ls -l project/bin/libocgduel.so
 
-      - name: Upload the extension and its card data
+      - name: The artifact must not carry card data
+        run: |
+          set -euo pipefail
+          # A public repository makes every run artifact a publication. cards.bin,
+          # the cdb and the card scripts are his data: they are built on this
+          # runner for this run and they never leave it. This step audits the
+          # upload list before the upload happens, because a rule that lives in
+          # someone's memory lasts until the next person edits a step.
+          printf '%s\n' "$UPLOAD_PATHS" | sed '/^$/d' > "$RUNNER_TEMP/upload-list.txt"
+          while IFS= read -r path; do
+            if [ ! -f "$path" ]; then
+              echo "::error::the artifact upload names a file that does not exist: $path"
+              exit 1
+            fi
+            case "$path" in
+              *.bin|*.cdb|*.lua|*/carddata/*|*/cards/*|*/scripts/*)
+                echo "::error::card data in the artifact upload path: $path"
+                exit 1
+                ;;
+            esac
+          done < "$RUNNER_TEMP/upload-list.txt"
+          echo "upload list clean: $(wc -l < "$RUNNER_TEMP/upload-list.txt") files, none of them card data"
+
+      - name: Upload the extension
         uses: actions/upload-artifact@v4
         with:
           name: ocgduel-linux
           # libocgbridge.so as well: the extension links against it, and an
           # artifact with only libocgduel.so loads as "cannot open shared object
           # file: libocgbridge.so", which looks exactly like a missing extension.
-          path: |
-            native/ocg_gdextension/project/bin/libocgduel.so
-            native/ocg_bridge/libocgbridge.so
-            core/bin/release/libocgcore.so
-            cards.bin
+          path: ${{ env.UPLOAD_PATHS }}
           if-no-files-found: error
 
   validate:
@@ -146,14 +173,27 @@ jobs:
         with:
           name: ocgduel-linux
 
-      - name: Place the extension and card data where the project looks for them
+      - name: Build the card data in this job, so it is never an artifact
         run: |
           set -euo pipefail
-          mkdir -p bin carddata
+          # Built here from the pinned upstream commit, not carried between jobs.
+          # The blob hash is checked before anything is generated from it, so this
+          # is the same data the build job validated against and not whatever the
+          # branch happened to hold.
+          curl -sSL -o cards.cdb \
+            "https://raw.githubusercontent.com/ProjectIgnis/BabelCDB/$BABELCDB_COMMIT/cards.cdb"
+          test "$(git hash-object cards.cdb)" = "$BABELCDB_BLOB_SHA1"
+          mkdir -p carddata
+          python3 native/ocg_bridge/cards_bin.py --cdb cards.cdb --out carddata/cards.bin
+          ls -l carddata/cards.bin
+
+      - name: Place the extension where the project looks for it
+        run: |
+          set -euo pipefail
+          mkdir -p bin
           cp native/ocg_gdextension/project/bin/libocgduel.so bin/
           cp native/ocg_bridge/libocgbridge.so bin/
           cp core/bin/release/libocgcore.so bin/
-          cp cards.bin carddata/cards.bin
           ls -l bin/ carddata/cards.bin
 
       - name: Install Godot 4.8
@@ -408,9 +448,50 @@ jobs:
     name: Export Windows demo
     runs-on: ubuntu-latest
     needs: validate
+    permissions:
+      contents: read
+      # Reading the artifact the Windows workflow published needs this; with only
+      # contents:read the download comes back 403 and the job looks like a
+      # missing DLL instead of a missing permission.
+      actions: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Download the extension this run already built
+        uses: actions/download-artifact@v4
+        with:
+          name: ocgduel-linux
+
+      - name: Fetch the Windows extension the Windows workflow already builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The Windows DLL is built by gdextension-windows.yml on a Windows
+          # runner. A second build of the same thing here would be a second thing
+          # with its own way to be wrong, so this takes the one that exists. The
+          # DLL depends only on native/ sources, so the newest successful run on
+          # this branch is the right one; its head is printed so the log says
+          # which commit the DLL came from.
+          run_id=$(gh run list --workflow=gdextension-windows.yml \
+            --branch="$GITHUB_REF_NAME" --status=success --limit=1 \
+            --json databaseId --jq '.[0].databaseId')
+          test -n "$run_id"
+          echo "DLLs from gdextension-windows run $run_id, head:"
+          gh run view "$run_id" --json headSha --jq '.headSha'
+          gh run download "$run_id" -n ocgduel-windows -D "$RUNNER_TEMP/win"
+          ls -l "$RUNNER_TEMP/win"
+
+      - name: Put the libraries where the project looks for them
+        run: |
+          set -euo pipefail
+          mkdir -p bin
+          cp native/ocg_gdextension/project/bin/libocgduel.so bin/
+          cp native/ocg_bridge/libocgbridge.so bin/
+          cp core/bin/release/libocgcore.so bin/
+          cp "$RUNNER_TEMP"/win/*.dll bin/
+          ls -l bin/
 
       - name: Install Godot 4.8 and export templates
         uses: chickensoft-games/setup-godot@v2
@@ -430,10 +511,25 @@ jobs:
           godot --headless --path . --export-release "Windows Desktop" build/windows/OverTheNexusDemo.exe
           test -s build/windows/OverTheNexusDemo.exe
 
+      - name: The demo artifact must not carry card data
+        run: |
+          set -euo pipefail
+          hits=$(find build/windows \( -iname 'cards.bin' -o -iname 'carddata' -o -iname '*.lua' -o -iname '*.cdb' \) || true)
+          if [ -n "$hits" ]; then
+            echo "::error::card data in the Windows demo artifact"
+            echo "$hits"
+            exit 1
+          fi
+          echo "no card data under build/windows"
+
       - name: Upload Windows demo artifact
         uses: actions/upload-artifact@v4
         with:
           name: over-the-nexus-windows-demo
-          path: build/windows/OverTheNexusDemo.exe
+          # The DLLs ship beside the exe, or the exported build is a game with no
+          # duel in it. The card data does not ship: it stays on the runner.
+          path: |
+            build/windows/OverTheNexusDemo.exe
+            build/windows/*.dll
           if-no-files-found: error
           retention-days: 14
