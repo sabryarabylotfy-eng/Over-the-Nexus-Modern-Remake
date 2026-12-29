@@ -847,12 +847,20 @@ static void test_swap_redacts_each_hidden_identity_independently(void) {
      * candidates are conservatively redacted. */
     memset(body, 0, sizeof body);
     body[0] = 0u;
-    const uint32_t sort_candidates = 1u;
+    const uint32_t sort_candidates = 2u;
     memcpy(body + 1u, &sort_candidates, 4u);
-    wr(body + 5u, 666u); body[9] = 1u; /* opponent controller */
-    const uint32_t sort_len = put_frame(in, 25u, body, 18u);
+    /* Own Main Deck card: its identity/order is hidden even from its owner. */
+    wr(body + 5u, 666u); body[9] = 0u;
+    const uint32_t deck_location = 0x01u;
+    memcpy(body + 10u, &deck_location, 4u);
+    /* Opponent MZONE card: no position is present in SORT_CARD, so hide it. */
+    wr(body + 18u, 777u); body[22] = 1u;
+    const uint32_t mzone_location = 0x04u;
+    memcpy(body + 23u, &mzone_location, 4u);
+    const uint32_t sort_len = put_frame(in, 25u, body, 31u);
     assert(ocg_duel_view_batch(in, sort_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(rd(view + 10u) == 0u);
+    assert(rd(view + 23u) == 0u);
 
     /* Invalid controller/location/position data fails closed. */
     body[4] = 2u;
