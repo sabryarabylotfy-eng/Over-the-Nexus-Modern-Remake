@@ -41,6 +41,12 @@ func _ready() -> void:
 	_start_duel()
 
 func _build_ui() -> void:
+	# The duel is its own screen: a solid backdrop keeps the town from showing
+	# through the HUD.
+	var backdrop := ColorRect.new()
+	backdrop.color = Color(0.03, 0.05, 0.10, 1.0)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(backdrop)
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
