@@ -246,7 +246,7 @@ static int public_payload_ok(uint8_t type, const uint8_t *p, uint32_t frame_len)
     case 1: case 61: case 63: case 74: case 113: case 114:
         return frame_len == 1u;
     case 5:
-        return frame_len == 3u && (p[1] <= 1u || p[1] == 5u);
+        return frame_len == 3u && p[1] <= 2u;
     case 32: case 40:
         return frame_len == 2u && p[1] <= 1u;
     case 33: {
@@ -254,13 +254,20 @@ static int public_payload_ok(uint8_t type, const uint8_t *p, uint32_t frame_len)
         const uint32_t count = rd_u32(p + 2);
         return 6u + (uint64_t)count * 4u == frame_len;
     }
-    case 41:
-        return frame_len == 3u;
+    case 41: {
+        if (frame_len != 3u) return 0;
+        uint16_t phase = 0;
+        memcpy(&phase, p + 1, sizeof phase);
+        return phase == 0x01u || phase == 0x02u || phase == 0x04u ||
+               phase == 0x08u || phase == 0x10u || phase == 0x20u ||
+               phase == 0x40u || phase == 0x80u || phase == 0x100u ||
+               phase == 0x200u;
+    }
     case 60: case 62:
-        return frame_len == 15u && p[5] <= 1u;
+        return frame_len == 15u && p[5] <= 1u && is_field_location(p[6]);
     case 70:
-        return frame_len == 33u && p[5] <= 1u && p[15] <= 1u &&
-               rd_u32(p + 29) != 0u;
+        return frame_len == 33u && p[5] <= 1u && is_valid_card_location(p[6]) &&
+               p[15] <= 1u && is_valid_card_location(p[16]) && rd_u32(p + 29) != 0u;
     case 71: case 72: case 73:
         return frame_len == 2u && p[1] != 0u;
     case 83: {
