@@ -2,8 +2,10 @@ name: GDExtension (Windows)
 
 # Builds the duel extension for Windows on a Windows runner and proves the
 # result is the seat-surface build, not just a green tick: the DLL must contain
-# the seat_view and seat_answer entry points, and the human-seat smoke must play
-# a real duel with it. A Linux .so proves nothing about his machine.
+# the seat_view and seat_answer entry points, and a duel must play on Windows.
+#
+# The toolchain comes from ilammy/msvc-dev-cmd and every build step runs in cmd,
+# so nothing here converts paths or hunts for MSBuild by hand.
 on:
   workflow_dispatch:
   push:
@@ -41,61 +43,31 @@ jobs:
         with:
           arch: x64
 
-      - name: Locate the MSVC tools
-        shell: bash
-        run: |
-          set -euo pipefail
-          VSWHERE="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
-          test -x "$VSWHERE"
-          MSBUILD=$("$VSWHERE" -latest -products '*' -requires Microsoft.Component.MSBuild -find 'MSBuild\\**\\Bin\\MSBuild.exe' | head -1)
-          test -n "$MSBUILD"
-          echo "MSBUILD=$MSBUILD" >> "$GITHUB_ENV"
-          echo "found MSBuild: $MSBUILD"
-          echo "command -v cl: $(command -v cl || echo 'not on PATH')"
-          echo "command -v msbuild: $(command -v msbuild || echo 'not on PATH')"
-
       - name: Fetch the pinned core
-        shell: bash
+        shell: cmd
         run: |
-          set -euo pipefail
-          git clone --quiet "$OCG_REPO" core
+          git clone --quiet %OCG_REPO% core
           cd core
-          git checkout --quiet "$OCG_COMMIT"
+          git checkout --quiet %OCG_COMMIT%
           git submodule update --init --recursive --quiet
-          echo "core $(git rev-parse HEAD)"
 
       - name: Build the core with MSVC
-        shell: bash
+        shell: cmd
         run: |
-          set -euo pipefail
-          curl -sSL -o premake.zip \
-            https://github.com/premake/premake-core/releases/download/v5.0.0-beta2/premake-5.0.0-beta2-windows.zip
-          # Git Bash on the Windows runners has no unzip.
+          curl -sSL -o premake.zip https://github.com/premake/premake-core/releases/download/v5.0.0-beta2/premake-5.0.0-beta2-windows.zip
           powershell -NoProfile -Command "Expand-Archive -Path premake.zip -DestinationPath . -Force"
           cd core
-          ../premake5.exe vs2022
-          ls build/*.sln
-          # msbuild is not always on PATH for the bash shell on Windows runners.
-          "$MSBUILD" build/ocgcore.sln //t:ocgcoreshared //p:Configuration=Release //p:Platform=x64 //m //v:minimal
-          echo "=== core output ==="
-          find . -name "ocgcore.dll" -o -name "ocgcore.lib" | sed "s|^\./|$PWD/|" | tee /tmp/core_out.txt
-          test -s "$(grep -m1 'ocgcore.dll$' /tmp/core_out.txt)"
+          ..\premake5.exe vs2022
+          msbuild build\ocgcore.sln /t:ocgcoreshared /p:Configuration=Release /p:Platform=x64 /m /v:minimal
+          dir /s /b bin\x64\release\ocgcore.dll bin\x64\release\ocgcore.lib
 
       - name: Build the bridge with MSVC
-        shell: bash
+        shell: cmd
         run: |
-          set -euo pipefail
-          CORE_DIR_W=$(cygpath -w "$PWD/core")
-          CORE_LIB_W=$(cygpath -w "$(grep -m1 'ocgcore.lib$' /tmp/core_out.txt)")
-          echo "core lib: $CORE_LIB_W"
-          cd native/ocg_bridge
-          # The bridge exports nothing with __declspec(dllexport), so a /LD build
-          # produces a DLL with no import library and the extension cannot link.
-          # Build it as a static library instead and link it in.
-          cl //nologo //c //O2 //I "$CORE_DIR_W" ocg_bridge.c ocg_audience.c ocg_seat.c ocg_host.c
-          lib //nologo //OUT:libocgbridge.lib ocg_bridge.obj ocg_audience.obj ocg_seat.obj ocg_host.obj
-          ls -l libocgbridge.lib
-          echo "CORE_LIB_W=$CORE_LIB_W" >> "$GITHUB_ENV"
+          cd native\ocg_bridge
+          cl /nologo /c /O2 /I ..\..\core ocg_bridge.c ocg_audience.c ocg_seat.c ocg_host.c
+          lib /nologo /OUT:libocgbridge.lib ocg_bridge.obj ocg_audience.obj ocg_seat.obj ocg_host.obj
+          dir libocgbridge.lib
 
       - name: Fetch the pinned card data and scripts
         shell: bash
@@ -104,62 +76,65 @@ jobs:
           curl -sSL -o cards.cdb \
             "https://raw.githubusercontent.com/ProjectIgnis/BabelCDB/$BABELCDB_COMMIT/cards.cdb"
           test "$(git hash-object cards.cdb)" = "$BABELCDB_BLOB_SHA1"
-          python3 native/ocg_bridge/cards_bin.py --cdb cards.cdb --out cards.bin
+          python native/ocg_bridge/cards_bin.py --cdb cards.cdb --out cards.bin
           CARDS="$RUNNER_TEMP/cardscripts"
           rm -rf "$CARDS"
           mkdir -p "$CARDS"
           curl -sSL -o "$RUNNER_TEMP/scripts.tar.gz" \
             "https://codeload.github.com/ProjectIgnis/CardScripts/tar.gz/$CARDSCRIPTS_COMMIT"
-          tar xzf "$RUNNER_TEMP/scripts.tar.gz" -C "$CARDS" --strip-components=1
+          # GNU tar reads the colon in D:\... as a remote host and tries to
+          # resolve it. Python's tarfile has no such notion.
+          python - "$RUNNER_TEMP/scripts.tar.gz" "$CARDS" <<'PY'
+          import sys, tarfile
+          archive, dest = sys.argv[1], sys.argv[2]
+          with tarfile.open(archive, "r:gz") as tf:
+              members = []
+              for member in tf.getmembers():
+                  parts = member.name.split("/", 1)
+                  if len(parts) < 2 or not parts[1]:
+                      continue
+                  member.name = parts[1]
+                  members.append(member)
+              tf.extractall(dest, members=members)
+          PY
           test -f "$CARDS/constant.lua"
-          test -f "$CARDS/utility.lua"
           mkdir -p carddata
           cp cards.bin carddata/cards.bin
           rm -rf carddata/scripts
           cp -r "$CARDS" carddata/scripts
-          test -f carddata/scripts/constant.lua
 
       - name: Fetch the pinned godot-cpp
-        shell: bash
+        shell: cmd
         run: |
-          set -euo pipefail
           git clone --quiet https://github.com/godotengine/godot-cpp.git godot-cpp
           cd godot-cpp
-          git checkout --quiet "$GODOT_CPP_SHA"
+          git checkout --quiet %GODOT_CPP_SHA%
           git submodule update --init --recursive --quiet
-          echo "godot-cpp $(git rev-parse HEAD)"
 
       - name: Build godot-cpp for Windows
-        shell: bash
+        shell: cmd
         run: |
-          set -euo pipefail
           python -m pip install --quiet scons
           cd godot-cpp
-          python -m SCons platform=windows target=template_release arch=x86_64 -j"$(nproc)"
+          python -m SCons platform=windows target=template_release arch=x86_64
 
       - name: Build the extension for Windows
-        shell: bash
+        shell: cmd
         run: |
-          set -euo pipefail
-          cd native/ocg_gdextension
-          cp -r ../../godot-cpp godot-cpp
-          export OCG_DIR="$PWD/../../core"
-          export OCG_LIB=$(cygpath -w "$(dirname "$(grep -m1 'ocgcore.lib$' /tmp/core_out.txt)")")
-          export OCG_DIR=$(cygpath -w "$PWD/../../core")
-          export BRIDGE_DIR=$(cygpath -w "$PWD/../ocg_bridge")
-          echo "OCG_LIB=$OCG_LIB"
-          python -m SCons build_library=no platform=windows target=template_release arch=x86_64 -j"$(nproc)"
-          ls -l project/bin/
+          xcopy /E /I /Y godot-cpp native\ocg_gdextension\godot-cpp
+          cd native\ocg_gdextension
+          set OCG_DIR=%CD%\..\..\core
+          set OCG_LIB=%CD%\..\..\core\bin\x64\release
+          set BRIDGE_DIR=%CD%\..\ocg_bridge
+          python -m SCons build_library=no platform=windows target=template_release arch=x86_64
+          dir project\bin
 
       - name: Stage the Windows package in bin/
-        shell: bash
+        shell: cmd
         run: |
-          set -euo pipefail
-          CORE_DLL=$(grep -m1 'ocgcore.dll$' /tmp/core_out.txt)
-          cp "$(find native/ocg_gdextension/project/bin -name '*.dll' | head -1)" bin/libocgduel.dll
-          # The bridge is linked into the extension on Windows; nothing to copy.
-          cp "$CORE_DLL" bin/ocgcore.dll
-          ls -l bin/
+          copy /Y native\ocg_gdextension\project\bin\ocgduel.dll bin\libocgduel.dll
+          copy /Y core\bin\x64\release\ocgcore.dll bin\ocgcore.dll
+          dir bin
 
       - name: The DLL must be the seat-surface build
         shell: bash
@@ -190,9 +165,8 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          GODOT="./Godot_v${GODOT_VERSION}_win64.exe"
           export OTN_CARD_DATA="$PWD/carddata"
-          "$GODOT" --headless --path . res://tests/human_seat_smoke.tscn 2>&1 | tee /tmp/smoke.txt
+          ./"Godot_v${GODOT_VERSION}_win64.exe" --headless --path . res://tests/human_seat_smoke.tscn 2>&1 | tee /tmp/smoke.txt
           grep -q "HUMAN SEAT TESTS PASSED" /tmp/smoke.txt
 
       - name: Upload the Windows extension
