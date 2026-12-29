@@ -1,0 +1,123 @@
+extends RefCounted
+class_name DuelOpponent
+## A bounded opponent that plays through the same seat surface a person uses.
+##
+## Everything it knows comes from its own controller's ui_state(): the prompt it
+## was given, the choices that prompt offers, and the public life totals. It
+## never reads the other seat's view, never answers a prompt it was not handed,
+## and never takes a path a human could not take - it calls the same choose().
+##
+## Every decision carries a reason, and the reasons are the log: what it saw,
+## what it chose, and why. A reason that cannot be justified is a bug, not a
+## policy.
+
+var controller = null
+var log_lines: Array[String] = []
+
+func _init(seat_controller) -> void:
+	controller = seat_controller
+
+## Decide one prompt. Returns {"id": String, "reason": String}; an empty id means
+## the prompt offers nothing this opponent can take.
+func decide(view: Dictionary) -> Dictionary:
+	var ids: Array = controller.option_ids()
+	if ids.is_empty():
+		return _note(view, "", "the prompt offers nothing it can take")
+	var kind := str(view.get("prompt_kind", ""))
+	var decision: Dictionary
+	match kind:
+		"idle":
+			decision = _idle(ids)
+		"battle":
+			decision = _battle(ids)
+		"chain":
+			decision = _chain(ids)
+		"option":
+			decision = _option(ids)
+		"place":
+			decision = _place(ids)
+		_:
+			decision = {"id": str(ids[0]), "reason": "the first offered choice is the only one whose effect is known"}
+	return _note(view, str(decision.get("id", "")), str(decision.get("reason", "")))
+
+## Main phase: use what is in hand before giving the turn away. Activating first
+## is the aggressive order: a spell that resolves now is damage now.
+func _idle(ids: Array) -> Dictionary:
+	for prefix in ["idle:activate:", "idle:summon:", "idle:set_monster:", "idle:set_spell_trap:"]:
+		for candidate in ids:
+			if str(candidate).begins_with(prefix):
+				return {"id": str(candidate), "reason": "play %s before ending the phase, so the card is used this turn rather than held" % str(candidate)}
+	for candidate in ids:
+		if str(candidate).begins_with("idle:to_battle"):
+			return {"id": str(candidate), "reason": "nothing left to play, so go to the battle phase and use what is on the board"}
+	for candidate in ids:
+		if str(candidate).begins_with("idle:to_end"):
+			return {"id": str(candidate), "reason": "nothing left to play and no battle phase worth entering"}
+	return {"id": str(ids[0]), "reason": "no known action matched, so take the first offered"}
+
+## Battle phase: attack with what can attack. Holding back only makes sense when
+## the attack would be wasted, and this seat cannot see the other side's
+## positions, so it swings and lets the engine decide.
+func _battle(ids: Array) -> Dictionary:
+	for candidate in ids:
+		if str(candidate).begins_with("battle:attack:"):
+			return {"id": str(candidate), "reason": "attack with %s: the board is there to be used, and a card that never attacks deals nothing" % str(candidate)}
+	for candidate in ids:
+		if str(candidate).begins_with("battle:to_main2"):
+			return {"id": str(candidate), "reason": "no attacker left, so return to the main phase"}
+	for candidate in ids:
+		if str(candidate).begins_with("battle:to_end"):
+			return {"id": str(candidate), "reason": "no attacker left and nothing to set, so end the phase"}
+	return {"id": str(ids[0]), "reason": "no known action matched, so take the first offered"}
+
+## A chain is the other seat's card resolving. This seat has nothing quick to
+## answer with in the decks it plays, so it declines rather than spending a card
+## on a chain it cannot improve.
+func _chain(ids: Array) -> Dictionary:
+	for candidate in ids:
+		if str(candidate).begins_with("chain:pass"):
+			return {"id": str(candidate), "reason": "decline the chain: this seat has no quick effect that improves the outcome"}
+	for candidate in ids:
+		if str(candidate).begins_with("chain:activate:"):
+			return {"id": str(candidate), "reason": "no pass is offered, so take the activation that is"}
+	return {"id": str(ids[0]), "reason": "no known action matched, so take the first offered"}
+
+## A two-choice effect. The choices are opaque string ids, so the policy is the
+## life totals: ahead means take the aggressive branch (the later choice in this
+## family of cards), behind means take the defensive one.
+func _option(ids: Array) -> Dictionary:
+	var choices: Array[String] = []
+	for candidate in ids:
+		if str(candidate).begins_with("option:select:"):
+			choices.append(str(candidate))
+	if choices.is_empty():
+		return {"id": str(ids[0]), "reason": "no selectable option matched, so take the first offered"}
+	var totals: Dictionary = controller.own_life_points()
+	var own := int(totals.get("player", 0))
+	var rival := int(totals.get("rival", 0))
+	# A burn effect's two branches are damage to the other seat and life for this
+	# one. Healing while healthy is how a seat decks itself out, so the policy is
+	# aggressive unless this seat is one hit from losing.
+	if own <= 1000:
+		return {"id": str(choices[0]), "reason": "one hit from losing at %d life, so take the defensive branch rather than race" % own}
+	return {"id": str(choices[choices.size() - 1]), "reason": "at %d life against %d, healthy enough to burn rather than heal" % [own, rival]}
+
+## Where a played card goes. The first zone offered is the tidiest and is always
+## legal, because the engine only offers zones that are free.
+func _place(ids: Array) -> Dictionary:
+	for candidate in ids:
+		if str(candidate).begins_with("place:"):
+			return {"id": str(candidate), "reason": "put the card in the first free zone the engine offers"}
+	return {"id": str(ids[0]), "reason": "no placement matched, so take the first offered"}
+
+func _note(view: Dictionary, chosen: String, reason: String) -> Dictionary:
+	var line := "AI seat %d saw %s [%s] and chose %s because %s" % [
+		int(view.get("seat", -1)),
+		str(view.get("prompt_kind", "?")),
+		", ".join(controller.option_ids()),
+		chosen if not chosen.is_empty() else "(nothing)",
+		reason,
+	]
+	log_lines.append(line)
+	print("DECISION " + line)
+	return {"id": chosen, "reason": reason}

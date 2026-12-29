@@ -19,6 +19,8 @@ const CARD_ASPECT := 0.693
 const ZONE_CARD_HEIGHT := 84.0
 const HAND_CARD_SIZE := Vector2(84, 121)
 const HAND_MARGIN_BOTTOM := 16.0
+## The hand row never grows wider than this, whatever the count.
+const HAND_ROW_WIDTH := 620.0
 ## The rival's hidden hand sits right of the status line, clear of it.
 const RIVAL_HAND_X := 968.0
 const RIVAL_COLOR := Color("ff5d6c")
@@ -212,8 +214,16 @@ func set_state(next: Dictionary) -> void:
 				tag.position = Vector2(2, 0)
 				face.add_child(tag)
 	var hand: Array = state.get("player", {}).get("hand", [])
+	# A hand can legally hold a dozen cards, so the row shrinks to fit rather than
+	# overlapping itself: the cards keep their aspect and stay whole, and the row
+	# stays clear of the bottom edge at every count.
+	var hand_size := HAND_CARD_SIZE
+	var needed := hand.size() * (hand_size.x + 6.0)
+	if needed > HAND_ROW_WIDTH and hand.size() > 0:
+		var scale := HAND_ROW_WIDTH / needed
+		hand_size = Vector2(floorf(hand_size.x * scale), floorf(hand_size.y * scale))
 	for i in hand.size():
-		_hand_card(library.get_card(int(hand[i])), false, i, hand.size(), size.y - HAND_CARD_SIZE.y - HAND_MARGIN_BOTTOM, HAND_CARD_SIZE)
+		_hand_card(library.get_card(int(hand[i])), false, i, hand.size(), size.y - hand_size.y - HAND_MARGIN_BOTTOM, hand_size)
 	var rival_count := int(state.get("rival", {}).get("hand_count", 0))
 	for i in rival_count:
 		_hand_card({}, true, i, rival_count, 10.0, Vector2(46, 66), RIVAL_HAND_X)
