@@ -26,6 +26,8 @@ var seat := 0
 var deck_count := 0
 var winner := -1
 var rival_hand := 0
+var life_points := 8000
+var rival_life_points := 8000
 
 var controller = null
 var _duel: Object = null
@@ -81,6 +83,9 @@ func poll() -> void:
 	phase = str(view.get("state", "error"))
 	message = str(view.get("message", ""))
 	winner = int(controller.winner)
+	var lp: Dictionary = controller.own_life_points()
+	life_points = int(lp.get("player", life_points))
+	rival_life_points = int(lp.get("rival", rival_life_points))
 	prompt = view.get("prompt", {})
 	options = view.get("options", [])
 	prompt_id = int(view.get("prompt_id", 0))
@@ -149,8 +154,8 @@ func _apply_placement(placement: Dictionary) -> void:
 ## The state dictionary the field draws. Only what this seat may see.
 func field_state() -> Dictionary:
 	return {
-		"player": {"lp": 4000, "hand": hand.duplicate(), "zones": zones.duplicate(true), "deck": deck_count, "extra": 0},
-		"rival": {"lp": 4000, "hand_count": rival_hand, "zones": {}, "deck": 0, "extra": 0},
+		"player": {"lp": life_points, "hand": hand.duplicate(), "zones": zones.duplicate(true), "deck": deck_count, "extra": 0},
+		"rival": {"lp": rival_life_points, "hand_count": rival_hand, "zones": {}, "deck": 0, "extra": 0},
 	}
 
 func option_ids() -> Array:

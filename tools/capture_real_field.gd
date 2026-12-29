@@ -44,7 +44,7 @@ func _pick(c: Variant, view: Dictionary) -> String:
 	# Play the game rather than pass it: summon, activate, then set, and only
 	# then end a phase. A policy that ends the turn first never puts a card on
 	# the board, which is what made the first full-duel run look static.
-	for prefix in ["idle:summon:", "idle:activate:", "option:select:", "idle:set_monster:", "idle:set_spell_trap:", "chain:activate:"]:
+	for prefix in ["idle:summon:", "idle:activate:", "option:select:", "idle:set_monster:", "idle:set_spell_trap:", "chain:activate:", "battle:attack:", "idle:to_battle:"]:
 		for candidate in ids:
 			if str(candidate).begins_with(prefix):
 				return str(candidate)
@@ -69,7 +69,7 @@ func _run() -> void:
 	await _settle(3)
 
 	var source = Source.new()
-	var opened: bool = source.open(11, DECK, ProjectSettings.globalize_path("res://cardscripts"), ProjectSettings.globalize_path("res://cards.bin"), 0)
+	var opened: bool = source.open(int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 11, DECK, ProjectSettings.globalize_path("res://cardscripts"), ProjectSettings.globalize_path("res://cards.bin"), 0)
 	print("OPEN=%s phase=%s message=%s" % [str(opened), source.phase, source.message])
 	if not opened:
 		quit(1)
@@ -88,6 +88,8 @@ func _run() -> void:
 	var got_option := false
 	var got_chain := false
 	var got_zone := false
+	var rival_hand_cards: Array = []
+	var got_damage := false
 	for step in range(2500):
 		source.poll()                                  # seat 0 first: the batch is built for it
 		var rview: Dictionary = rival.poll()
@@ -97,10 +99,21 @@ func _run() -> void:
 				rival.choose(rpick, int(rview.get("prompt_id", 0)))
 			else:
 				print("RIVAL STUCK kind=%s ids=%s state=%s msg=%s" % [str(rview.get("prompt_kind", "")), str(rival.option_ids()), str(rview.get("state", "")), str(rview.get("message", ""))])
+		for code in rival.own_draw_codes():
+			rival_hand_cards.append(int(code))
+		for placement in rival.own_placements():
+			var at := rival_hand_cards.find(int(placement.get("code", 0)))
+			if at != -1:
+				rival_hand_cards.remove_at(at)
+		source.rival_hand = rival_hand_cards.size()
 		field.set_state(source.field_state())
 		field.set_status(source.message, "alert" if source.phase == "unsupported" else ("ok" if source.phase == "ready" else "info"))
 		print("STEP %d phase=%s hand=%d kind=%s id=%d options=%d" % [step, source.phase, source.hand.size(), str(source.prompt.get("kind", "")), source.prompt_id, source.options.size()])
 
+		if not got_damage and (source.life_points != 8000 or source.rival_life_points != 8000):
+			got_damage = true
+			field.set_status("Life points moved: you %d, rival %d." % [source.life_points, source.rival_life_points], "ok")
+			await _shot("real_damage")
 		if not source.zones.is_empty() and not got_zone:
 			got_zone = true
 			var first_zone: String = str(source.zones.keys()[0])
@@ -136,6 +149,6 @@ func _run() -> void:
 			await _shot("real_ended")
 			break
 	await _shot("real_field_final")
-	print("FINAL phase=%s hand=%s zones=%s lp=%s message=%s" % [source.phase, str(source.hand), str(source.zones), "", source.message])
+	print("FINAL phase=%s hand=%s zones=%d lp=%d/%d rival_hand=%d message=%s" % [source.phase, str(source.hand), source.zones.size(), source.life_points, source.rival_life_points, source.rival_hand, source.message])
 	print("CAPTURE DONE")
 	quit(0)

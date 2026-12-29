@@ -368,6 +368,34 @@ func own_draw_codes() -> Array[int]:
 			codes.append(body.decode_u32(5 + index * 8))
 	return codes
 
+## Both life totals, kept from the frames the host sent this seat. Damage,
+## recovery and a direct LP update are public information, so either seat's
+## controller reads the same numbers.
+var _life_points := {0: 8000, 1: 8000}
+
+func own_life_points() -> Dictionary:
+	for event in _events:
+		var message_type := int(event.get("type", -1))
+		var body_value: Variant = event.get("body", PackedByteArray())
+		if typeof(body_value) != TYPE_PACKED_BYTE_ARRAY:
+			continue
+		var body: PackedByteArray = body_value
+		if body.size() < 5:
+			continue
+		if message_type != 91 and message_type != 92 and message_type != 94:
+			continue
+		var who := int(body[0])
+		if who != 0 and who != 1:
+			continue
+		var amount := body.decode_s32(1)
+		if message_type == 91:
+			_life_points[who] = int(_life_points[who]) - amount
+		elif message_type == 92:
+			_life_points[who] = int(_life_points[who]) + amount
+		else:
+			_life_points[who] = amount
+	return {"player": int(_life_points[_seat]), "rival": int(_life_points[1 - _seat])}
+
 ## Cards this seat moved onto its own field, from MSG_MOVE frames. A move frame
 ## is code(4), from(controller, location, sequence, position), to(the same), and
 ## only a move that ends on this seat's own field is this seat's board
