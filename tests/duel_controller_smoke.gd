@@ -351,6 +351,7 @@ func _test_select_card_prompt() -> void:
 	controller._select_card_rng.seed = 8675309
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "select_card", "a verified card selection becomes awaiting_choice")
+	_expect(not bool(view.prompt.get("multi", true)), "a one-card SELECT_CARD range is treated as a single choice")
 	var ids: Array = controller.option_ids()
 	_expect(ids.size() == 9 and ids.has("select_card:cancel"), "eight randomized cards plus cancel are offered")
 	var wanted_display_index := -1
@@ -396,6 +397,7 @@ func _test_multi_card_selection() -> void:
 	controller._select_card_rng.seed = 424242
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_AWAITING_CHOICE, "a multi-card selection is answered instead of refused")
+	_expect(bool(view.prompt.get("multi", false)), "a SELECT_CARD range above one enables toggle/submit behavior")
 	_expect(controller.option_ids().size() == 4, "every randomized candidate is offered as a toggle and no submit yet")
 	_expect(not controller.option_ids().has("select_card:submit"), "no submit is offered before the minimum is met")
 	var response_index_by_display := {}
