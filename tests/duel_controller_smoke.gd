@@ -5,18 +5,33 @@ extends SceneTree
 
 const Controller = preload("res://scripts/duel_controller.gd")
 
+## A duel-like object speaking the seat surface, which is what the cutover left
+## behind: seat_view(seat) returns {ok, bytes, prompt_id, is_retry} and
+## seat_answer(seat, prompt_id, response) returns a result code. There is no
+## process()/respond() pair to fake any more - the capability moved, it was not
+## deleted, so this fake moved with it.
 class FakeDuel:
 	extends RefCounted
 	var batches: Array[PackedByteArray] = []
 	var responses: Array[PackedByteArray] = []
-	var process_calls := 0
+	var view_calls := 0
+	var _prompt_id := 0
 
-	func process() -> PackedByteArray:
-		process_calls += 1
-		return batches.pop_front() if not batches.is_empty() else PackedByteArray()
+	func seat_view(seat: int) -> Dictionary:
+		if seat != 0:
+			# The seat with nothing to answer still answers: an empty batch with
+			# no events, which the controller reads as "nothing from this seat".
+			return {"ok": true, "bytes": PackedByteArray(), "prompt_id": 0, "is_retry": false}
+		view_calls += 1
+		var bytes: PackedByteArray = batches.pop_front() if not batches.is_empty() else PackedByteArray()
+		if bytes.is_empty():
+			return {"ok": true, "bytes": PackedByteArray(), "prompt_id": 0, "is_retry": false}
+		_prompt_id += 1
+		return {"ok": true, "bytes": bytes, "prompt_id": _prompt_id, "is_retry": false}
 
-	func respond(data: PackedByteArray) -> void:
-		responses.append(data)
+	func seat_answer(seat: int, prompt_id: int, response: PackedByteArray) -> int:
+		responses.append(response)
+		return 0
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -594,15 +609,18 @@ func _test_battle_prompt() -> void:
 	_expect(not controller.choose("battle:to_main2:0").ok, "a submitted battle prompt cannot be answered again")
 
 func _test_unsupported_and_unknown() -> void:
+	# Type 21, not 20: 20 became a verified prompt type, so a malformed body for
+	# it now fails closed as an error rather than as unsupported. 21 is still on
+	# the unverified list, which is the behaviour this asserts.
 	var chain_duel := FakeDuel.new()
-	chain_duel.batches.append(_frame(20, PackedByteArray([0, 1, 0, 0, 0, 0])))
+	chain_duel.batches.append(_frame(21, PackedByteArray([0, 1, 0, 0, 0, 0])))
 	var controller = Controller.new()
 	controller.attach(chain_duel)
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_UNSUPPORTED, "an unverified prompt type is reported as unsupported")
 	_expect(view.options.is_empty(), "an unsupported prompt offers no options")
 	_expect(not bool(view.engine_actions_available), "an unsupported prompt claims no engine actions")
-	_expect(view.message.find("20") != -1, "the unsupported message names the prompt type")
+	_expect(view.message.find("21") != -1, "the unsupported message names the prompt type")
 	_expect(not controller.choose("battle:attack:0").ok, "nothing can be submitted while the prompt is unsupported")
 	_expect(chain_duel.responses.is_empty(), "an unsupported prompt submits nothing")
 
