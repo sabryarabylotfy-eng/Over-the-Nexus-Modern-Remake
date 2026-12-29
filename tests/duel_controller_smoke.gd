@@ -50,16 +50,19 @@ class FakeDuel:
 func _choose(controller: DuelController, option_id: String) -> Dictionary:
 	return controller.choose(option_id, controller.current_prompt_id())
 
-func _contains_packed_bytes(value: Variant) -> bool:
+func _contains_internal_fields(value: Variant) -> bool:
 	if typeof(value) == TYPE_PACKED_BYTE_ARRAY:
 		return true
 	if value is Dictionary:
+		for key in ["response_bytes", "response_index", "sequence", "position", "controller", "location"]:
+			if value.has(key):
+				return true
 		for key in value:
-			if _contains_packed_bytes(value[key]):
+			if _contains_internal_fields(value[key]):
 				return true
 	elif value is Array:
 		for item in value:
-			if _contains_packed_bytes(item):
+			if _contains_internal_fields(item):
 				return true
 	return false
 
@@ -316,8 +319,7 @@ func _test_effectyn_prompt() -> void:
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "effectyn", "a verified effect yes/no prompt becomes awaiting_choice")
 	_expect(controller.option_ids().size() == 2 and controller.option_ids().has("effectyn:yes"), "an effect yes/no prompt offers yes and no")
-	_expect(int(view.prompt.code) == 26202165, "the effect prompt keeps the card code")
-	_expect(int(view.prompt.entry.sequence) == 2 and int(view.prompt.entry.location) == 4, "the effect prompt keeps the card location")
+	_expect(not view.prompt.has("code") and not view.prompt.has("entry"), "the effect prompt projection does not expose raw card references")
 	var yes: Dictionary = _choose(controller, "effectyn:yes")
 	_expect(yes.ok and duel.responses.size() == 1, "answering an effect prompt submits once")
 	_expect(duel.responses[0].decode_s32(0) == 1, "an effect yes encodes 1")
@@ -505,7 +507,7 @@ func _test_idle_prompt() -> void:
 	_expect(view.prompt_kind == "idle", "the prompt kind is reported as idle")
 	_expect(view.player == 0 and view.seat == 0, "the prompt owner and selected seat are reported")
 	_expect(view.prompt_id > 0, "the native host prompt_id is preserved in the UI state")
-	_expect(not _contains_packed_bytes(view), "UI state contains no raw PackedByteArray values")
+	_expect(not _contains_internal_fields(view), "UI state contains no raw bytes, response mappings, or exact zone references")
 	_expect(bool(view.engine_actions_available), "an idle prompt with entries offers engine actions")
 
 	var ids: Array = controller.option_ids()
@@ -519,8 +521,8 @@ func _test_idle_prompt() -> void:
 	var options: Array = view.options
 	var summon: Dictionary = options[0]
 	_expect(int(summon.entry.code) == 46986414, "the offered entry keeps the engine's card code")
-	_expect(int(summon.entry.controller) == 0 and int(summon.entry.location) == 1, "the offered entry keeps controller and location")
-	_expect(int(summon.entry.sequence) == 0, "the offered entry keeps the sequence")
+	_expect(not summon.entry.has("controller") and not summon.entry.has("location"), "the UI projection omits controller and location references")
+	_expect(not summon.entry.has("sequence") and not summon.entry.has("position"), "the UI projection omits exact sequence and position")
 
 	var rejected: Dictionary = _choose(controller, "idle:to_end:0")
 	_expect(not rejected.ok, "an action the prompt does not offer is refused")
