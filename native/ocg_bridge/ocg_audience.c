@@ -257,6 +257,67 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
     }
 }
 
+/* Redact hidden candidate identities inside addressed card-selection prompts.
+ * The prompt itself is private to its addressed seat, but its candidate list can
+ * include cards controlled by the opponent. loc_info is serialized as:
+ * controller:u8, location:u8, sequence:u32, position:u32 (10 bytes).
+ *
+ * SELECT_CARD (15) and SELECT_UNSELECT_CARD (26) carry position, so preserve
+ * public face-up opponent identities and zero hidden/facedown opponent codes.
+ * SELECT_TRIBUTE (20) has no position field; conservatively zero every
+ * opponent-controlled candidate identity. Candidate order/indexes are not
+ * changed: DuelController owns presentation shuffling and the private index map.
+ */
+static int candidate_is_hidden_from_seat(uint8_t controller, uint32_t position,
+                                         int seat) {
+    return controller != (uint8_t)seat &&
+           (position & (OCG_POS_FACEUP_ATTACK | OCG_POS_FACEUP_DEFENSE)) == 0u;
+}
+
+static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
+                                        uint8_t type, int seat) {
+    if (!frame || framed_len < 5u) return;
+    const uint32_t frame_len = rd_u32(frame); /* includes the type byte */
+    if (frame_len + 4u != framed_len) return;
+
+    if (type == 15u) { /* SELECT_CARD: fixed header then 14-byte candidates */
+        if (frame_len < 15u) return;
+        const uint32_t count = rd_u32(frame + 15u);
+        for (uint32_t i = 0; i < count; ++i) {
+            uint8_t *entry = frame + 19u + i * 14u;
+            const uint8_t controller = entry[4];
+            const uint32_t position = rd_u32(entry + 10u);
+            if (candidate_is_hidden_from_seat(controller, position, seat))
+                wr_u32(entry, 0u);
+        }
+    } else if (type == 20u) { /* SELECT_TRIBUTE: 11-byte entries, no position */
+        if (frame_len < 15u) return;
+        const uint32_t count = rd_u32(frame + 15u);
+        for (uint32_t i = 0; i < count; ++i) {
+            uint8_t *entry = frame + 19u + i * 11u;
+            if (entry[4] != (uint8_t)seat) wr_u32(entry, 0u);
+        }
+    } else if (type == 26u) { /* SELECT_UNSELECT_CARD: two 14-byte loc_info lists */
+        if (frame_len < 20u) return;
+        const uint32_t selectable = rd_u32(frame + 16u);
+        uint64_t unselect_count_at = 20u + (uint64_t)selectable * 14u;
+        if (unselect_count_at + 4u > framed_len) return;
+        const uint32_t unselectable = rd_u32(frame + unselect_count_at);
+        uint8_t *entry = frame + 20u;
+        for (uint32_t i = 0; i < selectable; ++i, entry += 14u) {
+            const uint32_t position = rd_u32(entry + 10u);
+            if (candidate_is_hidden_from_seat(entry[4], position, seat))
+                wr_u32(entry, 0u);
+        }
+        entry = frame + (uint32_t)unselect_count_at + 4u;
+        for (uint32_t i = 0; i < unselectable; ++i, entry += 14u) {
+            const uint32_t position = rd_u32(entry + 10u);
+            if (candidate_is_hidden_from_seat(entry[4], position, seat))
+                wr_u32(entry, 0u);
+        }
+    }
+}
+
 /* Exact writer-derived shapes for the currently allowlisted public frames.
  * frame_len includes the type byte. Variable-length messages use 64-bit
  * arithmetic before comparing lengths so hostile counts cannot wrap. */
