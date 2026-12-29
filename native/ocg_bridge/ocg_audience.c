@@ -149,7 +149,14 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
         /* +1 for the type byte: everything above is measured in payload bytes. */
         if (after_chains + 4u + 2u + 1u > (uint64_t)frame_len) return 0;
         const uint32_t attacks = rd_u32(payload + after_chains);
-        return (uint64_t)frame_len == after_chains + 4u + (uint64_t)attacks * 8u + 2u + 1u;
+        if ((uint64_t)frame_len != after_chains + 4u + (uint64_t)attacks * 8u + 2u + 1u) return 0;
+        uint64_t off = 5u;
+        for (uint32_t i = 0; i < chains; ++i, off += 19u)
+            if (payload[off + 4u] > 1u || !is_valid_card_location(payload[off + 5u])) return 0;
+        off = after_chains + 4u;
+        for (uint32_t i = 0; i < attacks; ++i, off += 8u)
+            if (payload[off + 4u] > 1u || !is_valid_card_location(payload[off + 5u])) return 0;
+        return payload[off] <= 1u && payload[off + 1u] <= 1u;
     }
     case 12: /* MSG_SELECT_EFFECTYN (playerop.cpp:169): player, u32 code,
                 loc_info, u64 desc */
@@ -175,7 +182,14 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
                   count x (u32 code, loc_info, u64 desc, u8 client_mode) */
         if (frame_len < 16u) return 0;
         const uint32_t count = rd_u32(payload + 11);
-        return (uint64_t)frame_len == 16u + (uint64_t)count * 23u;
+        if ((uint64_t)frame_len != 16u + (uint64_t)count * 23u) return 0;
+        for (uint32_t i = 0; i < count; ++i) {
+            const uint8_t *entry = payload + 15u + i * 23u;
+            if (entry[4] > 1u || !is_valid_card_location(entry[5])) return 0;
+            const uint32_t position = rd_u32(entry + 10u);
+            if (position != 0u && !is_position_bits((uint8_t)position)) return 0;
+        }
+        return 1;
     }
     case 19: /* MSG_SELECT_POSITION (playerop.cpp:624): player, u32 code,
                 u8 positions */
@@ -200,6 +214,10 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
             const uint32_t count = rd_u32(payload + off);
             off += 4u;
             if ((uint64_t)count > ((uint64_t)payload_len - off) / entry_sizes[group]) return 0;
+            for (uint32_t i = 0; i < count; ++i) {
+                const uint8_t *entry = payload + off + (uint64_t)i * entry_sizes[group];
+                if (entry[4] > 1u || !is_valid_card_location(entry[5])) return 0;
+            }
             off += count * entry_sizes[group];
         }
         if (payload_len - off != 3u) return 0;
