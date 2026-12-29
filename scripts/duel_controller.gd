@@ -477,6 +477,7 @@ func _submit_response(response: PackedByteArray, option: Dictionary, option_id: 
 		message = "The seat host refused seat %d prompt %d: %s" % [_seat, used_prompt_id, reason]
 		return _choice_failure(message)
 	var submitted := _visible_option(option)
+	var placement := _own_placement_of(option)
 	_reset_prompt()
 	state = STATE_READY
 	message = "Response dispatched for seat %d prompt %d. Poll to observe the engine's next state." % [_seat, used_prompt_id]
@@ -485,8 +486,51 @@ func _submit_response(response: PackedByteArray, option: Dictionary, option_id: 
 		"option": submitted,
 		"seat": _seat,
 		"prompt_id": used_prompt_id,
+		"placement": placement,
 		"error": "",
 	}
+
+## What this seat's own action just put on its own field, if anything. A summon,
+## a set or a placement option already names the card and the zone it goes to:
+## the player chose it, so it is this seat's information and not a guess about
+## anyone else's. Empty for every other action.
+var _pending_place_code: int = 0
+var _pending_place_face_down: bool = false
+
+## Where this seat put the card it just chose, as the player chose it: the option
+## the player chose it, so it is this seat's information and not a guess about
+## anyone else's. Empty for every other action.
+func _own_placement_of(option: Dictionary) -> Dictionary:
+	var kind := str(option.get("kind", ""))
+	var entry_value: Variant = option.get("entry", {})
+	if not entry_value is Dictionary:
+		return {}
+	var entry: Dictionary = entry_value
+	# The summon/set entry names the card and the zone it leaves (the hand).
+	# The zone it lands in arrives as the place prompt that follows, so hold the
+	# card here and pair it with the answer the player makes next.
+	if entry.has("code"):
+		var chosen := int(entry.get("code", 0))
+		if chosen > 0 and ["summon", "special_summon", "set_monster", "set_spell_trap"].has(kind):
+			_pending_place_code = chosen
+			_pending_place_face_down = kind == "set_monster" or kind == "set_spell_trap"
+		return {}
+	if _pending_place_code == 0:
+		return {}
+	if not entry.has("location") or not entry.has("sequence"):
+		return {}
+	var location := int(entry.get("location", 0))
+	if location != 0x04 and location != 0x08:
+		return {}
+	var placement := {
+		"code": _pending_place_code,
+		"location": location,
+		"sequence": int(entry.get("sequence", 0)),
+		"face_down": _pending_place_face_down or bool(entry.get("face_down", false)),
+	}
+	_pending_place_code = 0
+	_pending_place_face_down = false
+	return placement
 
 func _visible_option(option: Dictionary) -> Dictionary:
 	var visible: Dictionary = {}
