@@ -4,6 +4,7 @@
 #include "ocg_bridge.h"
 #include "ocg_audience.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #define OCG_MSG_HINT 2
@@ -368,6 +369,21 @@ int ocg_audience_classify(uint8_t type) {
     }
 }
 
+/* A rejected location-bearing frame, reported by field value for CI diagnosis.
+ *
+ * The card code is deliberately not printed. This log is public, and a code is
+ * the identity of a face-down card; a diagnostic that leaks what the validator
+ * refused would be a worse bug than the one it is chasing. Field values and the
+ * frame length are enough to say which check fired. */
+static void report_location_frame(const char *what, uint32_t frame_len,
+                                  uint8_t controler, uint8_t location,
+                                  uint32_t sequence, uint32_t position) {
+    fprintf(stderr,
+            "%s rejected: frame_len=%u controler=%u location=0x%02X sequence=%u position=0x%02X\n",
+            what, frame_len, (unsigned)controler, (unsigned)location,
+            sequence, position);
+}
+
 int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
                         uint8_t *out, uint32_t out_capacity, uint32_t *out_len,
                         uint8_t *refused_type) {
@@ -490,7 +506,12 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
             if (type == 53u) {
                 /* u32 code, u8 controler, u8 location, u8 sequence,
                  * u8 previous_position, u8 current_position */
-                if (frame_len != 10u) { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
+                if (frame_len != 10u)
+                    {
+                        report_location_frame("MSG_POS_CHANGE(len)", frame_len, 0u, 0u, 0u, 0u);
+                        if (refused_type) *refused_type = type;
+                        return OCG_AUDIENCE_MALFORMED;
+                    }
                 /* payload points at the type byte: code at +1, controler at +5,
                  * location +6, sequence +7, previous +8, current +9. */
                 const uint8_t controler = payload[5];
@@ -499,12 +520,21 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
                 const uint8_t prev = payload[8], cur = payload[9];
                 if (controler > 1u || !is_field_location(location) || sequence > 7u ||
                     !is_valid_position(prev) || !is_valid_position(cur))
-                    { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
+                    {
+                        report_location_frame("MSG_POS_CHANGE", frame_len, controler, location, sequence, cur);
+                        if (refused_type) *refused_type = type;
+                        return OCG_AUDIENCE_MALFORMED;
+                    }
                 if (controler != (uint8_t)seat && (prev & 0x0Au) && (cur & 0x0Au))
                     wr_u32(payload + 1, 0u);
             } else if (type == 54u) {
                 /* u32 code, then loc_info(10) */
-                if (frame_len != 15u) { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
+                if (frame_len != 15u)
+                    {
+                        report_location_frame("MSG_SET(len)", frame_len, 0u, 0u, 0u, 0u);
+                        if (refused_type) *refused_type = type;
+                        return OCG_AUDIENCE_MALFORMED;
+                    }
                 /* code at +1, then loc_info: controler +5, location +6. */
                 const uint8_t controler = payload[5];
                 const uint8_t location = payload[6];
@@ -512,7 +542,11 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
                 const uint32_t position = rd_u32(payload + 11);
                 if (controler > 1u || !is_field_location(location) || sequence > 7u ||
                     (position != 0x02u && position != 0x08u))
-                    { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
+                    {
+                        report_location_frame("MSG_SET", frame_len, controler, location, sequence, position);
+                        if (refused_type) *refused_type = type;
+                        return OCG_AUDIENCE_MALFORMED;
+                    }
                 if (controler != (uint8_t)seat) wr_u32(payload + 1, 0u);
             } else { /* 160 MSG_CARD_HINT: loc_info(10), u8 type, u64 value */
                 if (frame_len != 20u) { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
