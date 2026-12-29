@@ -6,7 +6,7 @@ Read `AGENTS.md`, recent Team Room comments, and the current PR list before ever
 Own focused GDScript/Godot/tests, data tooling, and explicitly assigned C++/GDExtension work. You are an implementation contributor, not product owner. Recent deliveries:
 - PR #103 was merged: presentation-only turn counter correction.
 - PR #104 remains Draft: Deck Editor and Duel Field presentation; coordinator added saved Token/malformed-ID guards, short-deck five-card preview fallback, and live copy-count refresh. Current exact head: `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc`, exact-head CI 4/4 PASS; Pally graphical re-review pending.
-- PR #106 is the coordinator's Draft safe-seat DuelController port at `3306c7a06d4b24146d4193f88ab174d8d85ea5c1`. Exact-head workflow lint and Progress passed; Team Room, Godot validation, and GDExtension build/load are running. Prior head `33a2def` passed both controller/UI suites and full headless/Windows export. New head adds a real GDExtension controller smoke via seat_view/seat_answer. It is a bounded test driver, not opponent AI. Pally review is pending; do not duplicate or overwrite its controller/UI/workflow files.
+- PR #106 is the coordinator's Draft safe-seat DuelController port at `9dcb6f07d2f1db5104646c312f7cc1ab6f1e7223`. Previous head `3306c7a` passed Godot validation, controller/UI suites, Windows demo export, Workflow lint, Progress and Team Room. Current head also makes GDExtension workflow watch all session/stream/decoder dependencies; exact-head CI is queued. Real native GDExtension controller proof remains pending; bounded driver is not opponent AI. Do not duplicate/overwrite the controller/UI/workflow files.
 
 Do not assume task receipt, current quota, or availability without a new report/commit.
 
