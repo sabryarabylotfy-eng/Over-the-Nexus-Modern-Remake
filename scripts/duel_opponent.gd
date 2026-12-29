@@ -106,11 +106,15 @@ func _option(ids: Array) -> Dictionary:
 	# A burn effect's two branches are damage to the other seat and life for this
 	# one. Healing while healthy is how a seat decks itself out, so the policy is
 	# aggressive unless this seat is one hit from losing.
+	# The rule, stated so a wrong call is visible: do not heal while ahead. A seat
+	# that is at or above the other seat burns; it heals only when it is behind
+	# and the heal actually changes the race. Finishing a seat that is one hit
+	# from losing comes before both.
 	if rival <= 800:
-		return {"id": str(choices[choices.size() - 1]), "reason": "the other seat is at %d life, one hit from losing, so take the damage branch and finish it" % rival}
-	if own <= 800:
-		return {"id": str(choices[0]), "reason": "one hit from losing at %d life, so take the defensive branch rather than race" % own}
-	return {"id": str(choices[choices.size() - 1]), "reason": "at %d life against %d, healthy enough to burn rather than heal" % [own, rival]}
+		return {"id": str(choices[choices.size() - 1]), "reason": "the other seat is at %d life, one hit from losing, so take the damage branch and finish it (own %d)" % [rival, own]}
+	if own >= rival:
+		return {"id": str(choices[choices.size() - 1]), "reason": "ahead on life (%d to %d), so burn rather than heal: healing while ahead only lengthens a game this seat is winning" % [own, rival]}
+	return {"id": str(choices[0]), "reason": "behind on life (%d to %d), so heal: the heal is what changes the race" % [own, rival]}
 
 ## Where a played card goes. The first zone offered is the tidiest and is always
 ## legal, because the engine only offers zones that are free.

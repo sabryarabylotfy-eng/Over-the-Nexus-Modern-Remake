@@ -59,11 +59,17 @@ func _run() -> void:
 		deck = []
 		for i in range(40):
 			deck.append(8842266)
+	if OS.get_environment("BEATER") != "":
+		# A deck whose damage can outrun a heal: level 4, 2000 ATK, no effect.
+		deck = []
+		for i in range(40):
+			deck.append(69247929)
 	var seed_value := int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 11
 
 	var source = Source.new()
 	var opened: bool = source.open(seed_value, deck, ProjectSettings.globalize_path("res://cardscripts"), ProjectSettings.globalize_path("res://cards.bin"), 0)
-	print("OPEN=%s phase=%s mode=%s deck=%s" % [str(opened), source.phase, mode, "burn" if burn else "mixed"])
+	var deck_label := "beater" if OS.get_environment("BEATER") != "" else ("burn" if burn else "mixed")
+	print("OPEN=%s phase=%s mode=%s deck=%s" % [str(opened), source.phase, mode, deck_label])
 	if not opened:
 		quit(1)
 		return
