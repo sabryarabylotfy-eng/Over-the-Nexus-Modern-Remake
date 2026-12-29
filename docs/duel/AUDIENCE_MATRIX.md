@@ -61,7 +61,7 @@ These are the types that actually appeared in the three real duels CI plays
 | 74 | MSG_CHAIN_END | PUBLIC | no payload |
 | 83 | MSG_BECOME_TARGET | PUBLIC | locations only |
 | 90 | MSG_DRAW | **REDACTED** | codes kept for the drawing seat, zeroed for the other; count and positions kept |
-| 91 | MSG_DAMAGE | PUBLIC | player, amount, position |
+| 91 | MSG_DAMAGE | PUBLIC | `u8 player`, `u32 amount` (`operations.cpp:603`) |
 | 110 | MSG_ATTACK | PUBLIC | locations only |
 | 111 | MSG_BATTLE | PUBLIC | locations only |
 | 113 | MSG_DAMAGE_STEP_START | PUBLIC | no codes |
