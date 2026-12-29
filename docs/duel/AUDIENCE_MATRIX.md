@@ -135,6 +135,25 @@ the initial and repeated seat reads. Candidate order is not rewritten at the
 native boundary; the seat-aware DuelController shuffles the presented
 SELECT_CARD options and keeps the original response-index map private.
 
+### Separate private preflight copy from the redacted seat view
+
+Redaction must not destroy native rule metadata needed to determine whether an
+answer is legal. The host therefore retains two distinct prompt copies:
+- `prompt_copy`: sanitized per-seat frame, returned by `seat_view` and on
+  repeated polls; this is the only prompt buffer that can reach GDScript.
+- `prompt_raw_copy`: original native prompt, stored only inside the native
+  host and used exclusively by `ocg_seat_check_answer_shape`. It is not
+  returned by the view API or exposed through GDExtension bindings.
+
+This matters for `SELECT_COUNTER` (22) and `SELECT_TRIBUTE` (20): the
+redacted UI view zeroes opponent-controlled counter/release metadata, but the
+engine may permit the answering player to distribute counters or tribute an
+opponent's card (e.g. effects that allow opponent cards). Preflight must use
+the original per-candidate amounts while the UI continues to see zeroed hidden
+metadata. Native host regressions verify that both a legal mixed-seat counter
+assignment and selecting an opponent tribute candidate pass preflight without
+restoring the hidden values in either the immediate or cached seat view.
+
 ## Response-shape preflight against the pinned readers
 
 `ocg_seat_check_answer_shape` now follows the response readers in
