@@ -52,9 +52,10 @@ Phase 1 remains in progress until all of these happen in the actual game:
 
 A C harness, native proof, a headless UI prototype, or Windows demo export alone is not completion.
 
-## 6. Next actions
-1. Pally: graphical QA #104 exact SHA, focus on mouse flow, 30-zone layout at 1280×720 and smaller resolution, pause transitions, save/load behavior; attach evidence to PR only.
-2. Instinct: create a new branch from latest main and port the #73 controller donor to `poll_seat()/answer()`, fixed seat 0/1, prompt owner and prompt_id, stale/replay/retry handling, poll gating, UI-safe projections, fail-closed unsupported prompts. Do not use raw API.
-3. Integrate/load extension in main project (PR #79 workstream); prove exact runtime path.
-4. Replace fake driver in #91 with real controller, wire NPC/quest scene flow, prove win/loss/return/save/reload.
-5. Windows x86_64 native GDExtension runtime, then offline opponent AI.
+## 6. Next actions — requested order
+1. Pally: re-run PR #104 graphical QA on exact head `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc`, including the five-card preview fallback and live copy counter. Merge Deck Editor/field presentation only after exact-head CI and QA pass.
+2. Finish the safe DuelController port and connect the Duel Field to real OCG seat state/legal choices through the main-project GDExtension. Until then, the field is preview-only.
+3. **Only after Deck Editor is merged and the field is engine-connected, implement the offline opponent AI** for fixed seat 1; human stays seat 0.
+4. **Only after the AI works, copy selected card records/deck definitions from the old project** into the new project. Use copy-only operations; never modify the old repository. Keep CDB binaries, Lua payloads, ripped artwork and protected game assets out of the public repo.
+5. Complete NPC/quest → real duel → win/loss → return → save/reload/recovery.
+6. Prove Windows x86_64 GDExtension runtime independently.
