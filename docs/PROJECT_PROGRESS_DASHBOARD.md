@@ -22,7 +22,7 @@ Native harness wins, presentation-only UI, and Windows demo export do not satisf
 | OCG per-seat boundary | Merged | PR #100 `adefc943...`; Issue #83 closed. Exact-head CI 6/6, Pally PASS, seeds 11/22/33 through native and GDExtension seat surface, zero opponent draw identities in seat 0, raw production process/respond/query_location(viewer,...) absent. |
 | Post-merge main | Passed | Native bridge, GDExtension, Godot validation, Workflow lint all passed after #100 merge. |
 | Turn counter prototype | Merged | PR #103 `a5c4baa...`; Pally graphical PASS at 1280×720 and 640×360, 25/25 checks per resolution; Turns 1–5 and demo summon reset. Presentation-only. |
-| Deck Editor + Duel Field | Draft / CI green | PR #104 head `934573b...`; 4/4 workflows green including Deck Editor, 30-zone field smoke, Windows demo export. Pally graphical exact-head QA pending. No banlist/effect text; board is preview-only. |
+| Deck Editor + Duel Field | Draft / CI green | PR #104 head `5d10865...`; 4/4 workflows green including short-deck fallback and copy-counter regressions, Deck Editor, 30-zone field smoke, Windows demo export. Pally graphical re-review pending. No banlist/effect text; board is preview-only. |
 | Production duel controller | Not integrated | PR #73 donor supports 9 prompt families but still calls obsolete raw process/respond. Must port onto seat API; do not merge donor as-is. |
 | Main-project GDExtension | Unverified | PR #79 remains Draft. Nested native harness success is not proof that main project loads or exports the extension. |
 | Mission duel seam | Scaffold only | PR #91 uses a fake driver; real controller and NPC/scene wiring are not done. |
@@ -50,4 +50,4 @@ Native harness wins, presentation-only UI, and Windows demo export do not satisf
 ## Recent verified changes
 - 2026-12-29: PR #100 merged; Issue #83 closed after exact-head native/GDExtension/Godot CI and Pally PASS.
 - 2026-12-29: PR #103 merged after exact-head CI and Pally graphical PASS at two resolutions.
-- 2026-12-29: PR #104 received coordinator fixes for saved-deck Token imports and malformed ID validation. Current head `934573b...` passes all four workflows; Pally graphical QA pending.
+- 2026-12-29: PR #104 received coordinator fixes for Token imports, malformed saved IDs, five-card fallback when a saved Main Deck has fewer than five cards, and immediate selected-card copy-count refresh. Current head `5d10865...` passes all four workflows; Pally graphical re-review pending.
