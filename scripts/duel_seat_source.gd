@@ -1,46 +1,42 @@
 extends RefCounted
 class_name DuelSeatSource
-## Real engine state for the duel field, through the sanitized seat surface.
+## Real engine state for the duel field, through the seat-aware controller.
 ##
 ## Seat 0 is the human and seat 1 is the opponent: the seat is fixed at open()
-## and never swapped, whatever the coin toss does. Everything here comes from
-## OCGDuelSession.poll_seat(), so this layer only ever sees the view the host
-## built for its own seat. A prompt is bound to the host's prompt_id; an answer
-## carries that id back, and the host refuses a stale, duplicate, replayed or
-## other-seat submission.
+## and never swapped, whatever the coin toss does. Every read and every answer
+## goes through DuelController, so this layer inherits its guarantees: only this
+## seat's view, a prompt bound to the host's prompt_id, a refusal for a stale,
+## duplicate, replayed or other-seat submission, and a fail-closed state for a
+## prompt family the controller does not render.
 ##
-## What this layer does not do is render every prompt family. It renders the two
-## menu prompts (battle and idle). Any other prompt becomes a fail-closed state:
-## a named message, no options, and no submission. That is deliberate - a field
-## that guessed at an unverified family would answer the engine wrongly.
+## The one thing taken straight from the controller is the draws this seat is
+## allowed to see; everything else here is presentation.
 
-const Session = preload("res://scripts/ocg_duel_session.gd")
-const Shape = preload("res://scripts/ocg_answer_shape.gd")
-
-const MSG_WIN := 5
-const MSG_DRAW := 90
+const Controller = preload("res://scripts/duel_controller.gd")
 
 var available := false
 var message := ""
 var phase := "unavailable"
 var hand: Array[int] = []
+var zones: Dictionary = {}
 var prompt: Dictionary = {}
+var options: Array = []
 var prompt_id := 0
 var seat := 0
-var winner := -1
 var deck_count := 0
+var winner := -1
 var rival_hand := 0
 
+var controller = null
 var _duel: Object = null
-var _session = Session.new()
-var _draw_cursor := 0
 
 func open(seed_value: int, deck: Array, scripts_dir: String, cards_bin: String, play_seat := 0) -> bool:
 	seat = play_seat
 	hand.clear()
+	zones.clear()
 	prompt = {}
+	options = []
 	prompt_id = 0
-	winner = -1
 	if seat != 0 and seat != 1:
 		phase = "unavailable"
 		message = "Seat must be 0 (human) or 1 (opponent)."
@@ -64,137 +60,80 @@ func open(seed_value: int, deck: Array, scripts_dir: String, cards_bin: String, 
 		phase = "error"
 		message = "The seat host refused to open: %s" % str(_duel.call("last_error"))
 		return false
+	controller = Controller.new()
+	if not bool(controller.attach(_duel, seat)):
+		phase = "error"
+		message = "Seat %d could not attach: %s" % [seat, controller.message]
+		return false
 	deck_count = deck.size()
 	available = true
 	phase = "ready"
 	message = "Real duel open, seed %d. Seat %d." % [seed_value, seat]
 	return true
 
-## Reads one seat view. Own draws become the hand; a menu prompt becomes a
-## question; every other prompt family fails closed.
+## One seat view through the controller. Own draws grow the hand; a prompt the
+## controller renders becomes the question; anything else is its fail-closed
+## state, passed through as it stands.
 func poll() -> void:
 	if not available:
 		return
-	var result: Dictionary = _session.poll_seat(_duel, seat)
-	if not bool(result.get("ok", false)):
-		phase = "error"
-		message = "The seat session rejected the view: %s" % str(result.get("error", "unknown error"))
-		return
-	if int(result.get("seat", -1)) != seat:
-		phase = "error"
-		message = "The session returned a view for another seat."
-		return
-	prompt = {}
-	prompt_id = 0
-	var events: Array = result.get("events", [])
-	var saw_prompt := false
-	for event in events:
-		if str(event.get("kind", "")) == "prompt":
-			var decoded: Dictionary = event.get("prompt", {})
-			var owner := int(decoded.get("player", -1))
-			if owner != seat:
-				phase = "error"
-				message = "A prompt owned by player %d reached seat %d. Nothing was shown or submitted." % [owner, seat]
-				return
-			if saw_prompt:
-				phase = "error"
-				message = "More than one prompt reached seat %d in one view." % seat
-				return
-			prompt = decoded.duplicate(true)
-			prompt_id = int(result.get("prompt_id", 0))
-			if prompt_id <= 0:
-				phase = "error"
-				message = "The host supplied no prompt_id for this prompt."
-				return
-			saw_prompt = true
+	var view: Dictionary = controller.poll()
+	phase = str(view.get("state", "error"))
+	message = str(view.get("message", ""))
+	winner = int(controller.winner)
+	prompt = view.get("prompt", {})
+	options = view.get("options", [])
+	prompt_id = int(view.get("prompt_id", 0))
+	for placement in controller.own_placements():
+		var code := int(placement.get("code", 0))
+		var location := int(placement.get("location", 0))
+		var sequence := int(placement.get("sequence", 0))
+		var position := int(placement.get("position", 0))
+		var zone := ("monster%d" % sequence) if location == 0x04 else ("spell%d" % sequence)
+		if sequence < 0 or sequence > 4:
 			continue
-		var message_type := int(event.get("type", -1))
-		if message_type == MSG_WIN:
-			winner = int(_win_player(event))
-			phase = "ended"
-			message = "The duel has ended."
-			prompt = {}
-			prompt_id = 0
-			return
-		if message_type == MSG_DRAW:
-			_collect_draw(event.get("body", PackedByteArray()))
-			continue
-		if Shape.is_prompt_type(message_type):
-			# A prompt family the field does not render. Named, refused, and no
-			# answer is sent: the engine waits rather than receiving a guess.
-			prompt = {"kind": "unsupported", "type": message_type}
-			prompt_id = 0
-			phase = "unsupported"
-			message = "Seat %d was asked prompt type %d, which this field does not render. No answer was submitted." % [seat, message_type]
-			return
-	if saw_prompt:
-		phase = "prompt"
-		message = _prompt_message()
-	else:
-		phase = "ready"
-		message = "Seat %d engine state read; no choice is being requested." % seat
+		zones[zone] = {
+			"id": code,
+			"face_down": (position & 0x8) != 0,
+			"defense": (position & 0x4) != 0,
+		}
+		# The card left the hand: drop one copy, not every copy of that code.
+		var at := hand.find(code)
+		if at != -1:
+			hand.remove_at(at)
+	for code in controller.own_draw_codes():
+		if not hand.has(code):
+			hand.append(code)
+		elif hand.count(code) < 3:
+			# The deck holds duplicates; the hand is a list, not a set, so a
+			# repeated code is a second copy rather than the same card again.
+			hand.append(code)
 
-## Own draws only: a MSG_DRAW frame whose player byte is this seat carries the
-## codes this seat is allowed to see. Anything else is ignored here.
-func _collect_draw(body_value: Variant) -> void:
-	if typeof(body_value) != TYPE_PACKED_BYTE_ARRAY:
-		return
-	var body: PackedByteArray = body_value
-	if body.size() < 5 or int(body[0]) != seat:
-		return
-	var count := body.decode_u32(1)
-	# MSG_DRAW writes a 32-bit code and a 32-bit position for every card, so an
-	# entry is eight bytes. Reading four-byte entries silently found nothing,
-	# which is exactly the sort of guess that makes a hand look empty.
-	if 5 + count * 8 != body.size():
-		return
-	for index in range(count):
-		hand.append(body.decode_u32(5 + index * 8))
-
-func _win_player(event: Dictionary) -> int:
-	var body_value: Variant = event.get("body", PackedByteArray())
-	if typeof(body_value) == TYPE_PACKED_BYTE_ARRAY and (body_value as PackedByteArray).size() >= 1:
-		return int((body_value as PackedByteArray)[0])
-	return -1
-
-func _prompt_message() -> String:
-	var kind := str(prompt.get("kind", ""))
-	if kind == "idle":
-		return "Main phase: your move."
-	if kind == "battle":
-		return "Battle phase: choose an attack, or end the phase."
-	return "Seat %d is being asked a %s prompt." % [seat, kind]
-
-## Idle and battle answers only, and only through the seat API with the prompt id
-## the host handed out. action_type follows the core's command encoding.
-func answer_menu(action_type: int, index := 0) -> Dictionary:
-	if phase != "prompt" or prompt_id <= 0:
+## Answer by option id, with the prompt id the host handed out. The controller
+## refuses a stale or foreign id before anything reaches the engine.
+func answer(option_id: String) -> Dictionary:
+	if phase != "awaiting_choice" or prompt_id <= 0:
 		return {"ok": false, "error": "No prompt is awaiting an answer."}
-	var kind := str(prompt.get("kind", ""))
-	var encoded: Dictionary
-	if kind == "idle":
-		encoded = _session.encode_idle_choice(prompt, action_type, index)
-	elif kind == "battle":
-		encoded = _session.encode_battle_choice(prompt, action_type, index)
-	else:
-		return {"ok": false, "error": "This field does not answer %s prompts." % kind}
-	if not bool(encoded.get("ok", false)):
-		return {"ok": false, "error": str(encoded.get("error", "the session refused the choice"))}
-	var used := prompt_id
-	var result: Dictionary = _session.answer(_duel, seat, used, encoded.get("response", PackedByteArray()))
+	var result: Dictionary = controller.choose(option_id, prompt_id)
 	if not bool(result.get("ok", false)):
-		phase = "error"
-		message = "The seat host refused seat %d prompt %d: %s" % [seat, used, str(result.get("error", ""))]
-		return {"ok": false, "error": message}
+		message = str(result.get("error", "the controller refused the choice"))
+		return result
 	prompt = {}
+	options = []
 	prompt_id = 0
 	phase = "ready"
-	message = "Answer sent for seat %d prompt %d. Poll for the engine's next state." % [seat, used]
-	return {"ok": true, "prompt_id": used, "error": ""}
+	message = "Answered prompt %d with %s." % [int(result.get("prompt_id", 0)), option_id]
+	return result
 
 ## The state dictionary the field draws. Only what this seat may see.
 func field_state() -> Dictionary:
 	return {
-		"player": {"lp": 4000, "hand": hand.duplicate(), "zones": {}, "deck": deck_count, "extra": 0},
+		"player": {"lp": 4000, "hand": hand.duplicate(), "zones": zones.duplicate(true), "deck": deck_count, "extra": 0},
 		"rival": {"lp": 4000, "hand_count": rival_hand, "zones": {}, "deck": 0, "extra": 0},
 	}
+
+func option_ids() -> Array:
+	var ids: Array = []
+	for option in options:
+		ids.append(str(option.get("id", "")))
+	return ids
