@@ -721,6 +721,77 @@ static void test_location_messages_reject_invalid_fields(void) {
     assert(ocg_duel_view_batch(in, put_frame(in, 160, body, 19), 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
 }
 
+static void test_battle_idle_and_chain_prompts_hide_deck_and_opponent_identity(void) {
+    uint8_t view[512]; uint32_t vlen = 0; uint8_t refused = 0;
+    uint8_t body[128];
+
+    /* SELECT_BATTLECMD (10): chain candidate from own Deck and an opponent
+     * attack candidate. Neither identity nor sequence/description escapes. */
+    memset(body, 0, sizeof body);
+    body[0] = 0u;
+    const uint32_t one = 1u;
+    memcpy(body + 1u, &one, 4u); /* one chain candidate */
+    wr(body + 5u, 111u); body[9u] = 0u; body[10u] = 0x01u;
+    const uint32_t seq = 4u, desc = 0xAABBCCDDu;
+    memcpy(body + 11u, &seq, 4u); memcpy(body + 15u, &desc, 4u);
+    memcpy(body + 19u, &desc, 4u); body[23u] = 1u;
+    memcpy(body + 24u, &one, 4u); /* one attack candidate */
+    wr(body + 28u, 222u); body[32u] = 1u; body[33u] = 0x04u; body[34u] = 5u;
+    body[36u] = 1u; body[37u] = 1u;
+    const uint32_t battle_len = put_frame(in, 10u, body, 38u);
+    assert(ocg_duel_view_batch(in, battle_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 10u) == 0u && rd(view + 16u) == 0u && rd(view + 20u) == 0u);
+    assert(rd(view + 33u) == 0u && view[39u] == 0u);
+
+    /* SELECT_IDLECMD (11): group 0 has own Deck card (hidden), group 1 own
+     * hand card (identity retained), and group 5 opponent activation (hidden). */
+    memset(body, 0, sizeof body);
+    body[0] = 0u;
+    memcpy(body + 1u, &one, 4u); /* group 0 */
+    wr(body + 5u, 333u); body[9u] = 0u; body[10u] = 0x01u;
+    memcpy(body + 11u, &seq, 4u);
+    memcpy(body + 15u, &one, 4u); /* group 1 */
+    wr(body + 19u, 444u); body[23u] = 0u; body[24u] = 0x02u;
+    memcpy(body + 25u, &seq, 4u);
+    /* groups 2..4 are empty; group 5 count is after their four-byte counts */
+    const uint32_t group5_count_offset = 37u;
+    memcpy(body + group5_count_offset, &one, 4u);
+    wr(body + 41u, 555u); body[45u] = 1u; body[46u] = 0x04u;
+    memcpy(body + 47u, &seq, 4u); memcpy(body + 51u, &desc, 8u); body[59u] = 1u;
+    /* three trailing boolean flags at body offsets 60..62 */
+    const uint32_t idle_len = put_frame(in, 11u, body, 63u);
+    assert(ocg_duel_view_batch(in, idle_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 10u) == 0u && rd(view + 16u) == 0u);
+    assert(rd(view + 24u) == 444u && rd(view + 30u) == 0u);
+    assert(rd(view + 46u) == 0u && rd(view + 52u) == 0u && rd(view + 56u) == 0u);
+
+    /* SELECT_CHAIN (16): own Deck, opponent-facedown, and own face-up
+     * candidates. Only the face-up own candidate keeps its code; exact
+     * sequence is zeroed for every entry. */
+    memset(body, 0, sizeof body);
+    body[0] = 0u;
+    const uint32_t three = 3u;
+    memcpy(body + 11u, &three, 4u);
+    uint8_t *entry = body + 15u;
+    wr(entry, 666u); entry[4] = 0u; entry[5] = 0x01u;
+    memcpy(entry + 6u, &seq, 4u); memcpy(entry + 14u, &desc, 4u);
+    entry += 23u;
+    wr(entry, 777u); entry[4] = 1u; entry[5] = 0x04u;
+    const uint32_t facedown = 0x02u;
+    memcpy(entry + 6u, &seq, 4u); memcpy(entry + 10u, &facedown, 4u);
+    memcpy(entry + 14u, &desc, 4u); entry[22u] = 1u;
+    entry += 23u;
+    wr(entry, 888u); entry[4] = 0u; entry[5] = 0x04u;
+    const uint32_t faceup = 0x01u;
+    memcpy(entry + 6u, &seq, 4u); memcpy(entry + 10u, &faceup, 4u);
+    memcpy(entry + 14u, &desc, 4u); entry[22u] = 1u;
+    const uint32_t chain_len = put_frame(in, 16u, body, 84u);
+    assert(ocg_duel_view_batch(in, chain_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 20u) == 0u && rd(view + 26u) == 0u && rd(view + 30u) == 0u);
+    assert(rd(view + 43u) == 0u && rd(view + 49u) == 0u && rd(view + 53u) == 0u);
+    assert(rd(view + 66u) == 888u && rd(view + 72u) == 0u);
+}
+
 static void test_effect_and_position_prompts_do_not_leak_hidden_codes(void) {
     uint8_t view[256]; uint32_t vlen = 0; uint8_t refused = 0;
     uint8_t effect_body[23] = {0};
@@ -1004,6 +1075,7 @@ int main(void) {
     test_malformed_public_frames_are_refused();
     test_location_messages_reject_invalid_fields();
     test_hidden_opponent_candidates_are_redacted_in_prompts();
+    test_battle_idle_and_chain_prompts_hide_deck_and_opponent_identity();
     test_effect_and_position_prompts_do_not_leak_hidden_codes();
     test_sum_and_counter_prompts_redact_hidden_opponent_candidates();
     test_swap_redacts_each_hidden_identity_independently();
