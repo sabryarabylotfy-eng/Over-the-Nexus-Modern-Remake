@@ -721,6 +721,39 @@ static void test_location_messages_reject_invalid_fields(void) {
     assert(ocg_duel_view_batch(in, put_frame(in, 160, body, 19), 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
 }
 
+static void test_effect_and_position_prompts_do_not_leak_hidden_codes(void) {
+    uint8_t view[256]; uint32_t vlen = 0; uint8_t refused = 0;
+    uint8_t effect_body[23] = {0};
+    effect_body[0] = 0u; /* prompt owner */
+    wr(effect_body + 1u, 777u);
+    effect_body[5u] = 1u;       /* opponent controller */
+    effect_body[6u] = 0x04u;    /* MZONE */
+    const uint32_t sequence = 0u, facedown = 0x08u;
+    memcpy(effect_body + 7u, &sequence, 4u);
+    memcpy(effect_body + 11u, &facedown, 4u);
+    const uint32_t effect_len = put_frame(in, 12u, effect_body, sizeof effect_body);
+    assert(ocg_duel_view_batch(in, effect_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(vlen == effect_len && rd(view + 6u) == 0u);
+
+    const uint32_t faceup = 0x01u;
+    memcpy(effect_body + 11u, &faceup, 4u);
+    const uint32_t faceup_effect_len = put_frame(in, 12u, effect_body, sizeof effect_body);
+    assert(ocg_duel_view_batch(in, faceup_effect_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 6u) == 777u);
+
+    /* SELECT_POSITION carries no loc_info, so even its addressed seat cannot
+     * establish ownership/visibility from the frame. Hide the code for both
+     * seats instead of guessing from a player byte. */
+    uint8_t position_body[6] = {0};
+    wr(position_body + 1u, 888u);
+    position_body[5u] = 0x05u;
+    const uint32_t position_len = put_frame(in, 19u, position_body, sizeof position_body);
+    assert(ocg_duel_view_batch(in, position_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(vlen == position_len && rd(view + 6u) == 0u);
+    assert(ocg_duel_view_batch(in, position_len, 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(vlen == position_len && rd(view + 6u) == 0u);
+}
+
 static void test_sum_and_counter_prompts_redact_hidden_opponent_candidates(void) {
     uint8_t view[512]; uint32_t vlen = 0; uint8_t refused = 0;
     uint8_t body[128];
@@ -950,6 +983,7 @@ int main(void) {
     test_malformed_public_frames_are_refused();
     test_location_messages_reject_invalid_fields();
     test_hidden_opponent_candidates_are_redacted_in_prompts();
+    test_effect_and_position_prompts_do_not_leak_hidden_codes();
     test_sum_and_counter_prompts_redact_hidden_opponent_candidates();
     test_swap_redacts_each_hidden_identity_independently();
     test_lp_and_flip_messages_are_exact_public_frames();
