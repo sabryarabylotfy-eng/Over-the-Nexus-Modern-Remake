@@ -335,9 +335,9 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         uint64_t off = 10u;
         for (uint32_t i = 0; i < chains; ++i, off += 19u) {
             uint8_t *entry = frame + off;
+            memset(entry + 6u, 0, 4u); /* exact sequence */
             if (candidate_identity_hidden(entry[4], entry[5], 0u, seat)) {
                 wr_u32(entry, 0u);
-                memset(entry + 6u, 0, 4u);  /* exact sequence */
                 memset(entry + 10u, 0, 9u); /* description + client mode */
             }
         }
@@ -345,10 +345,9 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         off += 4u;
         for (uint32_t i = 0; i < attacks; ++i, off += 8u) {
             uint8_t *entry = frame + off;
-            if (candidate_identity_hidden(entry[4], entry[5], 0u, seat)) {
+            entry[6] = 0u; /* exact sequence */
+            if (candidate_identity_hidden(entry[4], entry[5], 0u, seat))
                 wr_u32(entry, 0u);
-                entry[6] = 0u; /* exact sequence */
-            }
         }
     } else if (type == 11u) { /* SELECT_IDLECMD: six count-prefixed groups */
         static const uint8_t entry_sizes[6] = {10u, 10u, 7u, 10u, 10u, 19u};
@@ -359,13 +358,11 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
             off += 4u;
             for (uint32_t i = 0; i < count; ++i) {
                 uint8_t *entry = payload + off + i * entry_sizes[group];
+                if (group == 2u) entry[6] = 0u;
+                else memset(entry + 6u, 0, 4u);
                 if (candidate_identity_hidden(entry[4], entry[5], 0u, seat)) {
                     wr_u32(entry, 0u);
-                    if (group == 2u) entry[6] = 0u;
-                    else memset(entry + 6u, 0, 4u);
-                    if (group == 5u) {
-                        memset(entry + 10u, 0, 9u);
-                    }
+                    if (group == 5u) memset(entry + 10u, 0, 9u);
                 }
             }
             off += count * entry_sizes[group];
@@ -375,9 +372,10 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         for (uint32_t i = 0; i < count; ++i) {
             uint8_t *entry = frame + 20u + i * 23u;
             const uint32_t position = rd_u32(entry + 10u);
+            memset(entry + 6u, 0, 4u); /* exact sequence */
             if (candidate_identity_hidden(entry[4], entry[5], position, seat)) {
                 wr_u32(entry, 0u);
-                memset(entry + 6u, 0, 8u);  /* sequence + position */
+                memset(entry + 10u, 0, 4u); /* hidden position */
                 memset(entry + 14u, 0, 9u); /* description + client mode */
             }
         }
@@ -466,8 +464,11 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         entry = frame + (uint32_t)optional_count_at + 4u;
         for (uint32_t i = 0; i < optional; ++i, entry += 18u) {
             const uint32_t position = rd_u32(entry + 10u);
-            if (candidate_identity_hidden(entry[4], entry[5], position, seat)) {
+            const int hidden = candidate_identity_hidden(entry[4], entry[5], position, seat);
+            memset(entry + 6u, 0, 4u); /* exact sequence */
+            if (hidden) {
                 wr_u32(entry, 0u);
+                memset(entry + 10u, 0, 4u);
                 wr_u32(entry + 14u, 0u);
             }
         }
