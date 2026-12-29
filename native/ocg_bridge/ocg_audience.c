@@ -40,6 +40,19 @@ static int move_is_public(const uint8_t *payload, uint32_t payload_len) {
     return 0;
 }
 
+static int is_field_location(uint8_t location) {
+    return location == 0x04u || location == 0x08u; /* MZONE or SZONE */
+}
+static int is_valid_position(uint8_t position) {
+    return position == 0x01u || position == 0x02u ||
+           position == 0x04u || position == 0x08u;
+}
+static int is_valid_card_location(uint8_t location) {
+    return location == 0x01u || location == 0x02u || location == 0x04u ||
+           location == 0x08u || location == 0x10u || location == 0x20u ||
+           location == 0x40u || location == 0x80u;
+}
+
 int ocg_duel_filter_batch(const uint8_t *in, uint32_t in_len, int seat,
                           uint8_t *out, uint32_t out_capacity, uint32_t *out_len,
                           uint32_t *unknown_types) {
@@ -460,8 +473,12 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
                 /* payload points at the type byte: code at +1, controler at +5,
                  * location +6, sequence +7, previous +8, current +9. */
                 const uint8_t controler = payload[5];
-                if (controler > 1u) return OCG_AUDIENCE_MALFORMED;
+                const uint8_t location = payload[6];
+                const uint8_t sequence = payload[7];
                 const uint8_t prev = payload[8], cur = payload[9];
+                if (controler > 1u || !is_field_location(location) || sequence > 7u ||
+                    !is_valid_position(prev) || !is_valid_position(cur))
+                    return OCG_AUDIENCE_MALFORMED;
                 if (controler != (uint8_t)seat && (prev & 0x0Au) && (cur & 0x0Au))
                     wr_u32(payload + 1, 0u);
             } else if (type == 54u) {
@@ -469,13 +486,21 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
                 if (frame_len != 15u) return OCG_AUDIENCE_MALFORMED;
                 /* code at +1, then loc_info: controler +5, location +6. */
                 const uint8_t controler = payload[5];
-                if (controler > 1u) return OCG_AUDIENCE_MALFORMED;
+                const uint8_t location = payload[6];
+                const uint32_t sequence = rd_u32(payload + 7);
+                const uint32_t position = rd_u32(payload + 11);
+                if (controler > 1u || !is_field_location(location) || sequence > 7u ||
+                    (position != 0x02u && position != 0x08u))
+                    return OCG_AUDIENCE_MALFORMED;
                 if (controler != (uint8_t)seat) wr_u32(payload + 1, 0u);
             } else { /* 160 MSG_CARD_HINT: loc_info(10), u8 type, u64 value */
                 if (frame_len != 20u) return OCG_AUDIENCE_MALFORMED;
                 /* loc_info starts at +1: controler +1, location +2. */
                 const uint8_t controler = payload[1];
-                if (controler > 1u) return OCG_AUDIENCE_MALFORMED;
+                const uint8_t location = payload[2];
+                const uint32_t position = rd_u32(payload + 7);
+                if (controler > 1u || !is_valid_card_location(location) || position > 0x0Fu)
+                    return OCG_AUDIENCE_MALFORMED;
                 if (controler != (uint8_t)seat) {
                     read += 4u + frame_len;
                     continue; /* fail closed: no opponent CARD_HINT crosses the seat boundary */
