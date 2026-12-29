@@ -195,7 +195,7 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
         const uint32_t count = rd_u32(payload + 5u);
         if ((uint64_t)frame_len != 10u + (uint64_t)count * 9u) return 0;
         for (uint32_t i = 0; i < count; ++i)
-            if (payload[10u + i * 9u + 4u] > 1u) return 0;
+            if (payload[9u + i * 9u + 4u] > 1u) return 0;
         return 1;
     }
     case 11: { /* MSG_SELECT_IDLECMD (playerop.cpp:72): six u32-counted
