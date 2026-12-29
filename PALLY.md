@@ -29,7 +29,7 @@ Use Godot 4.8 graphical runtime, exact SHA. Attach focused screenshots/recording
 - Report PASS/FAIL for each item, Godot 4.8 build, OS/renderer, actual input actions and exact SHA. Captures attach to PR/Team Room only.
 
 **PR #106 — seat-aware DuelController**
-- Branch `chatgpt/seat-aware-duel-controller`, exact current head `3306c7a06d4b24146d4193f88ab174d8d85ea5c1`.
+- Branch `chatgpt/seat-aware-duel-controller`, exact current head `9dcb6f07d2f1db5104646c312f7cc1ab6f1e7223`.
 - The previous head `33a2def` passed the full Godot validation, including both controller and UI suites. The current head adds a real GDExtension controller smoke after building/loading the pinned Linux x86_64 extension; exact-head GDExtension build/load and Godot validation are still running.
 - Once those checks finish, review owner/seat binding (seat 0 human, seat 1 opponent), host prompt_id, stale/delayed UI action and replay refusal, poll gate, fail-closed unsupported/malformed prompts, UI projection leakage, and SELECT_CARD display shuffle with its private original-index response mapping.
 - The new extension smoke is a bounded first-legal-option test driver, not opponent AI and not a full-duel win claim. Do not approve or call this production field integration unless the real GDExtension run passes on this exact SHA.
