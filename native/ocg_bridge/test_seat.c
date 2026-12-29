@@ -194,6 +194,10 @@ static void test_response_layouts_match_pinned_core_readers(void) {
     const int32_t mode_bits = 3;
     memcpy(response_bits, &mode_bits, 4); response_bits[4] = 0x05u;
     assert(ocg_seat_check_answer_shape(&host, 0, pid, response_bits, sizeof response_bits) == OCG_SEAT_OK);
+    /* Core selection loops only across the three candidates; unused high bits
+     * in the final byte are ignored by ProgressiveBuffer::bitGet. */
+    response_bits[4] = 0x85u;
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, response_bits, sizeof response_bits) == OCG_SEAT_OK);
     const int32_t cancel = -1;
     assert(ocg_seat_check_answer_shape(&host, 0, pid, &cancel, 4u) == OCG_SEAT_BAD_ARGUMENT);
     const uint32_t duplicate_indexes[2] = {1, 1};
@@ -253,6 +257,17 @@ static void test_response_layouts_match_pinned_core_readers(void) {
     assert(ocg_seat_check_answer_shape(&host, 0, pid, skip_sort, 1u) == OCG_SEAT_OK);
     assert(ocg_seat_check_answer_shape(&host, 0, pid, sort_permutation, 3u) == OCG_SEAT_OK);
     assert(ocg_seat_check_answer_shape(&host, 0, pid, duplicate_sort, 3u) == OCG_SEAT_BAD_ARGUMENT);
+
+    /* Core permutation entries are int8_t; a list with index 128 cannot be
+     * represented as a non-negative response index and must be refused. */
+    uint8_t large_sort_body[1u + 4u + 129u * 13u];
+    memset(large_sort_body, 0, sizeof large_sort_body);
+    const uint32_t large_sort_count = 129u;
+    memcpy(large_sort_body + 1u, &large_sort_count, 4u);
+    pid = install_test_prompt(&host, 0, 25, large_sort_body, sizeof large_sort_body);
+    uint8_t large_sort_answer[129] = {0};
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, large_sort_answer,
+                                       sizeof large_sort_answer) == OCG_SEAT_BAD_ARGUMENT);
 
     /* SELECT_PLACE/DISFIELD and SELECT_POSITION enforce exact bytes/fields. */
     memset(body, 0, sizeof body); body[1] = 2;
