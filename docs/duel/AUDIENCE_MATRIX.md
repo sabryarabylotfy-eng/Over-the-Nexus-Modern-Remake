@@ -181,6 +181,30 @@ The host still cannot claim transactional engine acceptance: the pinned
 `OCG_DuelSetResponse` returns void. This preflight only proves the buffer
 matches the prompt's response contract before dispatch.
 
+### Deck identity/order remains hidden even from its owner
+
+The owner-approved rule is that a player's Deck identity/order is hidden even
+from that player. The explicit exception is an effect-search `SELECT_CARD`
+(15) prompt: its eligible candidate identities are shown to the addressed
+player, while the opponent still receives no hidden candidate identities.
+Other prompt families do not inherit that exception:
+- `SELECT_SUM` (23) hides code and sum parameter for a candidate whose
+  `loc_info.location` is DECK, including the addressed seat's own Deck.
+- `SELECT_UNSELECT_CARD` (26) hides Deck candidates in both lists, including
+  the owner's Deck entries.
+- `SELECT_EFFECTYN` (12) hides the code when loc_info identifies DECK even
+  if the addressed player is the card's controller.
+- `SELECT_TRIBUTE` (20) hides opponent-controlled candidates and any candidate
+  whose location is DECK, plus its release value.
+- `SELECT_COUNTER` (22) hides opponent-controlled candidates and Deck
+  candidates, including their counter amount.
+- `SORT_CARD` (25) hides all Deck candidate codes regardless of controller;
+  other opponent-controlled codes are hidden because this writer carries no
+  position field.
+Native tests cover own-Deck redaction for SELECT_SUM and the second
+SELECT_UNSELECT_CARD list, while retaining the explicit SELECT_CARD effect-
+search exception. This preserves response indices and engine candidate order.
+
 ### Effect and position prompts without safe visible identity
 
 Two additional addressed prompts now receive explicit identity handling:
