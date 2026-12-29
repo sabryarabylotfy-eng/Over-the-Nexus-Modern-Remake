@@ -129,12 +129,35 @@ static void test_answer_shape_is_checked_before_consuming(void) {
     host.prompt_copy_len[0] = 19;
     memset(host.prompt_copy[0] + 7, 0, 12);
     const uint32_t one = 1;
+    const uint32_t zero = 0, three = 3;
     memcpy(host.prompt_copy[0] + 7, &one, 4);   /* minimum */
     memcpy(host.prompt_copy[0] + 11, &one, 4);  /* maximum */
     memcpy(host.prompt_copy[0] + 15, &one, 4);  /* candidate count */
     const uint8_t select_one[12] = {0};
     assert(ocg_seat_check_answer_shape(&host, 0, pid, select_one, 12) == OCG_SEAT_OK);
     assert(ocg_seat_check_answer_shape(&host, 0, pid, select_one, 8) == OCG_SEAT_BAD_ARGUMENT);
+
+    /* The count is the client's choice inside the engine's range, so a min 0 /
+     * max 3 selection accepts declining (8 bytes) and any count up to three. */
+    host.prompt_copy[0][4] = 15;
+    host.prompt_copy_len[0] = 19;
+    memcpy(host.prompt_copy[0] + 7, &zero, 4);   /* minimum */
+    memcpy(host.prompt_copy[0] + 11, &three, 4); /* maximum */
+    memcpy(host.prompt_copy[0] + 15, &three, 4); /* candidate count */
+    {
+        uint8_t decline[8] = {0};
+        uint8_t two_cards[16] = {0};
+        uint8_t three_cards[20] = {0};
+        assert(ocg_seat_check_answer_shape(&host, 0, pid, decline, sizeof decline) == OCG_SEAT_OK);
+        assert(ocg_seat_check_answer_shape(&host, 0, pid, two_cards, sizeof two_cards) == OCG_SEAT_OK);
+        assert(ocg_seat_check_answer_shape(&host, 0, pid, three_cards, sizeof three_cards) == OCG_SEAT_OK);
+        assert(ocg_seat_check_answer_shape(&host, 0, pid, decline, 9) == OCG_SEAT_BAD_ARGUMENT);
+        assert(ocg_seat_check_answer_shape(&host, 0, pid, three_cards, 24) == OCG_SEAT_BAD_ARGUMENT);
+    }
+    /* A range the prompt cannot satisfy is refused rather than guessed. */
+    memcpy(host.prompt_copy[0] + 7, &three, 4);
+    memcpy(host.prompt_copy[0] + 11, &zero, 4);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, select_one, 12) == OCG_SEAT_BAD_ARGUMENT);
 
     /* SORT_CHAIN/SORT_CARD use one byte per candidate, not 32-bit words. */
     host.prompt_copy[0][4] = 21;

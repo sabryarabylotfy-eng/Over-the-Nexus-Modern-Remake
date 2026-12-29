@@ -4,6 +4,7 @@ extends SceneTree
 ## fabricated beyond the documented frame format.
 
 const Controller = preload("res://scripts/duel_controller.gd")
+const Shape = preload("res://scripts/ocg_answer_shape.gd")
 
 class FakeDuel:
 	extends RefCounted
@@ -17,18 +18,25 @@ class FakeDuel:
 	var last_answer_prompt_id := 0
 	var next_is_retry := false
 
+	var pending_type := 0
+	var pending_facts: Dictionary = {}
+	var refusals := 0
+
 	func seat_view(seat: int) -> Dictionary:
 		view_calls += 1
 		var batch: PackedByteArray = batches.pop_front() if not batches.is_empty() else PackedByteArray()
 		var prompt_id := 0
 		if batch.size() >= 6:
 			var message_type := int(batch[4])
-			var prompt_types := [8, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 132, 140, 141, 142, 143]
-			if prompt_types.has(message_type):
+			# The host's own list, not a second copy of it: a type the native host
+			# does not treat as a prompt never gets a prompt_id here either.
+			if Shape.is_prompt_type(message_type):
 				prompt_id = next_prompt_id
 				next_prompt_id += 1
 				pending_prompt_id = prompt_id
 				pending_prompt_seat = int(batch[5])
+				pending_type = message_type
+				pending_facts = Shape.facts_from_body(message_type, batch.slice(5))
 		var retry := next_is_retry
 		next_is_retry = false
 		return {"ok": true, "bytes": batch, "prompt_id": prompt_id, "is_retry": retry, "seat": seat, "error": ""}
@@ -38,6 +46,13 @@ class FakeDuel:
 			return 2
 		if prompt_id <= 0 or prompt_id != pending_prompt_id:
 			return 3
+		# The native answer-length rule, from the same table the host uses. A fake
+		# that accepted any non-empty payload hid two encoder bugs; it no longer
+		# does.
+		var shape := Shape.validate(pending_type, pending_facts, data)
+		if not bool(shape.get("ok", false)):
+			refusals += 1
+			return 1
 		if data.is_empty():
 			return 4
 		last_answer_seat = seat
@@ -227,7 +242,7 @@ func _test_option_prompt() -> void:
 	_expect(controller.option_ids().size() == 3, "one option per offered entry")
 	var chosen: Dictionary = _choose(controller, "option:select:2")
 	_expect(chosen.ok and duel.responses.size() == 1, "choosing an offered option submits once")
-	_expect(duel.responses[0].decode_s32(0) == 2, "the option index is encoded")
+	_expect(duel.responses[0].size() == 1 and duel.responses[0][0] == 2, "the option index is encoded as the one byte the core reads")
 
 	var missing_duel := FakeDuel.new()
 	missing_duel.batches.append(_frame(14, _option_body(2)))
@@ -481,6 +496,7 @@ func _run() -> void:
 	_test_position_prompt()
 	_test_unsupported_and_unknown()
 	_test_malformed_and_end()
+	_test_answer_lengths()
 
 	if failures == 0:
 		print("DUEL CONTROLLER TESTS PASSED")
@@ -645,6 +661,69 @@ func _test_malformed_and_end() -> void:
 	end_controller.poll()
 	_expect(end_duel.view_calls == calls_after_end, "a finished duel is not polled again")
 	_expect(not _choose(end_controller, "idle:summon:0").ok, "a finished duel accepts no choices")
+
+## The two encoder bugs the fake used to hide, and the rule that hid them.
+func _test_answer_lengths() -> void:
+	# MSG_SELECT_OPTION answers with exactly one byte.
+	var option_duel := FakeDuel.new()
+	option_duel.batches.append(_frame(14, _option_body(3)))
+	var option_controller = Controller.new()
+	option_controller.attach(option_duel)
+	var option_view: Dictionary = option_controller.poll()
+	_expect(option_view.prompt_kind == "option", "an option prompt is offered as options")
+	var option_choice: Dictionary = option_controller.choose("option:select:2", int(option_view.prompt_id))
+	_expect(option_choice.ok, "choosing an offered option is accepted by a host that enforces the native length")
+	_expect(option_duel.responses.size() == 1 and option_duel.responses[0].size() == 1, "an option answer is exactly one byte")
+	_expect(option_duel.responses[0][0] == 2, "the option answer carries the chosen index")
+	_expect(option_duel.refusals == 0, "the native answer-length rule refused nothing on the option path")
+
+	# A min 0 / max 3 MSG_SELECT_CARD may be declined with an empty selection.
+	var card_duel := FakeDuel.new()
+	card_duel.batches.append(_frame(15, _card_body(0, 3, 3)))
+	var card_controller = Controller.new()
+	card_controller.attach(card_duel)
+	var card_view: Dictionary = card_controller.poll()
+	_expect(card_controller.option_ids().has("select_card:submit"), "a min 0 selection offers submit with nothing chosen")
+	var decline: Dictionary = card_controller.choose("select_card:submit", int(card_view.prompt_id))
+	_expect(decline.ok, "declining an optional card selection is accepted")
+	_expect(card_duel.responses.size() == 1 and card_duel.responses[0].size() == 8, "declining sends an empty count in eight bytes")
+
+	# Three cards where the engine allowed up to three is legal too.
+	var three_duel := FakeDuel.new()
+	three_duel.batches.append(_frame(15, _card_body(0, 3, 3)))
+	var three_controller = Controller.new()
+	three_controller.attach(three_duel)
+	var three_view: Dictionary = three_controller.poll()
+	_expect(three_controller.choose("select_card:0", int(three_view.prompt_id)).ok, "a multi selection toggles a candidate")
+	_expect(three_controller.choose("select_card:1", int(three_view.prompt_id)).ok, "a second candidate toggles")
+	var three_choice: Dictionary = three_controller.choose("select_card:submit", int(three_view.prompt_id))
+	_expect(three_choice.ok, "a selection of two is accepted when the range allows it")
+	_expect(three_duel.responses[0].size() == 16, "two chosen cards answer in sixteen bytes")
+
+	# The fake now refuses a wrong length, which is what makes the cases above mean
+	# something.
+	var strict_duel := FakeDuel.new()
+	strict_duel.batches.append(_frame(14, _option_body(2)))
+	var strict_controller = Controller.new()
+	strict_controller.attach(strict_duel)
+	var strict_view: Dictionary = strict_controller.poll()
+	var wrong := PackedByteArray([0, 0, 0, 0])
+	_expect(strict_duel.seat_answer(0, int(strict_view.prompt_id), wrong) == 1, "the fake refuses a four-byte option answer")
+	_expect(strict_duel.refusals == 1, "the refusal is counted rather than silently accepted")
+
+func _card_body(minimum: int, maximum: int, count: int) -> PackedByteArray:
+	var body := PackedByteArray([0, 0])
+	for value in [minimum, maximum, count]:
+		var word := PackedByteArray()
+		word.resize(4)
+		word.encode_u32(0, value)
+		body.append_array(word)
+	for i in range(count):
+		var entry := PackedByteArray()
+		entry.resize(14)
+		entry.encode_u32(0, 89631139 + i)
+		body.append_array(entry)
+	return body
 
 func _expect(condition: bool, description: String) -> void:
 	if condition:

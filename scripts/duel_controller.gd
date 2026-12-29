@@ -4,6 +4,7 @@ extends RefCounted
 ## Only verified prompt layouts become choices; unsupported data fails closed.
 
 const Session = preload("res://scripts/ocg_duel_session.gd")
+const Shape = preload("res://scripts/ocg_answer_shape.gd")
 
 const STATE_UNAVAILABLE := "unavailable"
 const STATE_READY := "ready"
@@ -75,6 +76,7 @@ var _session = Session.new()
 var _duel: Object = null
 var _seat := 0
 var _prompt_id := 0
+var _prompt_type := 0
 var _is_retry := false
 var _select_card_rng := RandomNumberGenerator.new()
 var _prompt: Dictionary = {}
@@ -173,6 +175,8 @@ func poll() -> Dictionary:
 				state = STATE_ERROR
 				message = "Prompt type %d is malformed. Nothing was submitted." % message_type
 				return ui_state()
+			# The decoder knows the message type; the answer shape depends on it.
+			decoded["type"] = message_type
 			if prompt_seen:
 				_reset_prompt()
 				state = STATE_ERROR
@@ -363,7 +367,9 @@ func choose(option_id: String, expected_prompt_id: int) -> Dictionary:
 		if str(option.get("kind", "")) == "submit":
 			return _submit_selection()
 	var encoded: Dictionary
-	if prompt_kind == "idle":
+	if prompt_kind == "option":
+		encoded = _session.encode_option_choice(int(option.get("response_value", 0)))
+	elif prompt_kind == "idle":
 		encoded = _session.encode_idle_choice(_prompt, int(option["action_type"]), int(option["index"]))
 	elif prompt_kind == "battle":
 		encoded = _session.encode_battle_choice(_prompt, int(option["action_type"]), int(option["index"]))
@@ -381,6 +387,12 @@ func _submit_response(response: PackedByteArray, option: Dictionary, option_id: 
 		state = STATE_UNAVAILABLE
 		message = "The seat-capable OCG duel is no longer available."
 		return _choice_failure(message)
+	# The host's own answer-length rules, applied before the call: a wrong shape
+	# fails here with a readable reason instead of coming back as a host refusal,
+	# and nothing is submitted. The host still checks, independently.
+	var shape: Dictionary = Shape.validate(_prompt_type, _prompt, response)
+	if not bool(shape.get("ok", false)):
+		return _choice_failure(str(shape.get("error", "the answer does not match this prompt's native shape")))
 	var used_prompt_id := _prompt_id
 	var result: Dictionary = _session.answer(_duel, _seat, used_prompt_id, response)
 	if not bool(result.get("ok", false)):
@@ -509,6 +521,7 @@ func reset() -> void:
 
 func _set_prompt(prompt: Dictionary) -> void:
 	_prompt = prompt.duplicate(true)
+	_prompt_type = int(_prompt.get("type", 0))
 	_options.clear()
 	_option_index.clear()
 	if str(_prompt.get("kind", "")) == "idle":
@@ -842,6 +855,7 @@ func _flags() -> Dictionary:
 
 func _reset_prompt() -> void:
 	_prompt = {}
+	_prompt_type = 0
 	_options.clear()
 	_option_index.clear()
 	_selection.clear()

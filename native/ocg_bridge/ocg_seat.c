@@ -145,18 +145,27 @@ int ocg_seat_check_answer_shape(const ocg_seat_host *host, int seat,
         return len == count * 3u ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
     }
 
-    /* SELECT_TRIBUTE (15) and SELECT_SUM (20) encode a signed response
-     * count followed by that many 32-bit candidate indices. Their expected
-     * answer length depends on the prompt's min/max/count fields. */
+    /* MSG_SELECT_CARD (15) and MSG_SELECT_TRIBUTE (20) answer with a signed
+     * count followed by that many 32-bit candidate indices, and the count is the
+     * client's own choice anywhere inside the range the engine asked for. The
+     * old rule demanded one specific count - min, or 1 when min was 0 - so it
+     * refused every legal answer that was not exactly that long, including
+     * declining an optional selection (min 0) and choosing more than min cards
+     * when max allowed it. Accept the whole range instead, in four-byte steps. */
     if (type == 15u || type == 20u) {
         if (host->prompt_copy_len[seat] < 19u) return OCG_SEAT_BAD_ARGUMENT;
         uint32_t min = 0, max = 0, count = 0;
         memcpy(&min, host->prompt_copy[seat] + 7, 4);
         memcpy(&max, host->prompt_copy[seat] + 11, 4);
         memcpy(&count, host->prompt_copy[seat] + 15, 4);
-        uint32_t chosen = min > 0 ? min : (max > 0 ? 1u : 0u);
-        if (chosen > count) chosen = count;
-        return len == 8u + chosen * 4u ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
+        if (max < min) return OCG_SEAT_BAD_ARGUMENT;
+        if (max > count) return OCG_SEAT_BAD_ARGUMENT;
+        /* A cancelable prompt accepts the bare int32 -1 that declines it. */
+        if (host->prompt_copy[seat][6] != 0u && len == 4u) return OCG_SEAT_OK;
+        if (len < 8u + min * 4u) return OCG_SEAT_BAD_ARGUMENT;
+        if (len > 8u + max * 4u) return OCG_SEAT_BAD_ARGUMENT;
+        if ((len - 8u) % 4u != 0u) return OCG_SEAT_BAD_ARGUMENT;
+        return OCG_SEAT_OK;
     }
     if (type == 21u || type == 25u) {
         if (host->prompt_copy_len[seat] < 10u) return OCG_SEAT_BAD_ARGUMENT;
