@@ -4,10 +4,10 @@
 [ext_resource type="Script" path="res://scripts/quest_trigger.gd" id="2_quest_trigger"]
 [ext_resource type="Script" path="res://scripts/crash_town_dressing.gd" id="3_dressing"]
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_world"]
-sky_top_color = Color(0.035, 0.055, 0.12, 1)
-sky_horizon_color = Color(0.42, 0.53, 0.68, 1)
-ground_bottom_color = Color(0.07, 0.07, 0.08, 1)
-ground_horizon_color = Color(0.15, 0.16, 0.18, 1)
+sky_top_color = Color(0.16, 0.30, 0.55, 1)
+sky_horizon_color = Color(0.62, 0.70, 0.80, 1)
+ground_bottom_color = Color(0.10, 0.09, 0.08, 1)
+ground_horizon_color = Color(0.30, 0.28, 0.25, 1)
 [sub_resource type="Sky" id="Sky_world"]
 sky_material = SubResource("SkyMaterial_world")
 [sub_resource type="Environment" id="Environment_world"]
@@ -22,14 +22,58 @@ size = Vector2(50, 50)
 size = Vector3(50, 0.4, 50)
 [sub_resource type="BoxMesh" id="Box_building"]
 size = Vector3(5, 4, 5)
+[sub_resource type="BoxMesh" id="Box_roof_slab"]
+size = Vector3(5.6, 0.22, 5.6)
+[sub_resource type="BoxMesh" id="Box_plinth"]
+size = Vector3(5.3, 0.35, 5.3)
+[sub_resource type="StandardMaterial3D" id="Material_trim"]
+albedo_color = Color(0.22, 0.21, 0.20, 1)
+roughness = 0.9
 [sub_resource type="BoxShape3D" id="Box_building_collision"]
 size = Vector3(5, 4, 5)
+[sub_resource type="FastNoiseLite" id="Noise_ground"]
+noise_type = 3
+frequency = 0.035
+fractal_octaves = 4
+[sub_resource type="NoiseTexture2D" id="NoiseTex_ground"]
+width = 512
+height = 512
+seamless = true
+noise = SubResource("Noise_ground")
+[sub_resource type="FastNoiseLite" id="Noise_road"]
+noise_type = 3
+frequency = 0.09
+fractal_octaves = 3
+[sub_resource type="NoiseTexture2D" id="NoiseTex_road"]
+width = 256
+height = 256
+seamless = true
+noise = SubResource("Noise_road")
 [sub_resource type="StandardMaterial3D" id="Material_ground"]
-albedo_color = Color(0.24, 0.21, 0.17, 1)
+albedo_color = Color(0.42, 0.36, 0.29, 1)
+albedo_texture = SubResource("NoiseTex_ground")
+uv1_scale = Vector3(14, 14, 14)
 roughness = 1.0
 metallic_specular = 0.15
+[sub_resource type="FastNoiseLite" id="Noise_wall"]
+noise_type = 2
+frequency = 0.12
+fractal_octaves = 5
+[sub_resource type="NoiseTexture2D" id="NoiseTex_wall"]
+width = 256
+height = 256
+seamless = true
+noise = SubResource("Noise_wall")
 [sub_resource type="StandardMaterial3D" id="Material_building"]
-albedo_color = Color(0.18, 0.23, 0.31, 1)
+albedo_color = Color(0.46, 0.42, 0.36, 1)
+albedo_texture = SubResource("NoiseTex_wall")
+uv1_scale = Vector3(3, 3, 3)
+roughness = 0.95
+[sub_resource type="StandardMaterial3D" id="Material_building_b"]
+albedo_color = Color(0.38, 0.40, 0.44, 1)
+albedo_texture = SubResource("NoiseTex_wall")
+uv1_scale = Vector3(3, 3, 3)
+roughness = 0.95
 [sub_resource type="BoxMesh" id="Road_main_mesh"]
 size = Vector3(6, 0.05, 40)
 [sub_resource type="BoxMesh" id="Road_cross_mesh"]
@@ -39,7 +83,9 @@ size = Vector3(0.12, 0.012, 38)
 [sub_resource type="BoxMesh" id="Road_line_cross_mesh"]
 size = Vector3(18, 0.012, 0.12)
 [sub_resource type="StandardMaterial3D" id="Road_asphalt_material"]
-albedo_color = Color(0.075, 0.085, 0.10, 1)
+albedo_color = Color(0.13, 0.135, 0.145, 1)
+albedo_texture = SubResource("NoiseTex_road")
+uv1_scale = Vector3(3, 18, 3)
 roughness = 1.0
 [sub_resource type="StandardMaterial3D" id="Road_line_material"]
 albedo_color = Color(0.92, 0.68, 0.18, 1)
@@ -70,8 +116,16 @@ script = ExtResource("3_dressing")
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_world")
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
-rotation = Vector3(-0.85, -0.55, 0)
+rotation = Vector3(-0.62, -0.55, 0)
+light_color = Color(1, 0.93, 0.82, 1)
+light_energy = 1.7
 shadow_enabled = true
+directional_shadow_max_distance = 60.0
+[node name="FillLight" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.45, 2.6, 0)
+light_color = Color(0.55, 0.64, 0.9, 1)
+light_energy = 0.35
+shadow_enabled = false
 [node name="RoadMain" type="MeshInstance3D" parent="."]
 position = Vector3(2, 0.025, -4)
 mesh = SubResource("Road_main_mesh")
@@ -102,6 +156,14 @@ mesh = SubResource("Box_building")
 material_override = SubResource("Material_building")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Building_A"]
 shape = SubResource("Box_building_collision")
+[node name="RoofSlab" type="MeshInstance3D" parent="Building_A"]
+position = Vector3(0, 2.11, 0)
+mesh = SubResource("Box_roof_slab")
+material_override = SubResource("Material_trim")
+[node name="Plinth" type="MeshInstance3D" parent="Building_A"]
+position = Vector3(0, -1.83, 0)
+mesh = SubResource("Box_plinth")
+material_override = SubResource("Material_trim")
 [node name="Building_B" type="StaticBody3D" parent="."]
 position = Vector3(9, 2, -10)
 [node name="GarageDoor" type="MeshInstance3D" parent="."]
@@ -116,9 +178,17 @@ font_size = 48
 outline_size = 8
 [node name="Mesh" type="MeshInstance3D" parent="Building_B"]
 mesh = SubResource("Box_building")
-material_override = SubResource("Material_building")
+material_override = SubResource("Material_building_b")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Building_B"]
 shape = SubResource("Box_building_collision")
+[node name="RoofSlab" type="MeshInstance3D" parent="Building_B"]
+position = Vector3(0, 2.11, 0)
+mesh = SubResource("Box_roof_slab")
+material_override = SubResource("Material_trim")
+[node name="Plinth" type="MeshInstance3D" parent="Building_B"]
+position = Vector3(0, -1.83, 0)
+mesh = SubResource("Box_plinth")
+material_override = SubResource("Material_trim")
 [node name="WorldBounds" type="Node3D" parent="."]
 [node name="WestBoundary" type="StaticBody3D" parent="WorldBounds"]
 position = Vector3(-24.5, 2, 0)
