@@ -1,37 +1,38 @@
-# Duel presentation prototype
+# Duel Presentation Prototype
 
 ## Purpose
-This isolated scene is the card-first presentation sandbox. It now reads a small, curated set of real card identities from `data/cards/yusei_starter_pool.json` through `scripts/card_catalog.gd`.
+This isolated scene is a card-first presentation sandbox. It reads a curated set of real card identities from `data/cards/yusei_starter_pool.json` through `scripts/card_catalog.gd`.
 
 ## Open it
 1. Open the project in Godot 4.8.
-2. In the FileSystem dock, open `scenes/duel/duel_prototype.tscn`.
+2. Open `scenes/duel/duel_prototype.tscn`.
 3. Press F6 (Run Current Scene).
 
 ## Included
-- Ten real card identities in the initial Yusei starter pool manifest (six Main Deck candidates and four Extra Deck candidates).
-- Card passcodes displayed in the selection UI.
-- Player and rival Life Point readouts.
+- Ten card identities (six Main Deck candidates, four Extra Deck candidates).
+- Card passcodes in the selection UI.
+- Player/rival Life Point readouts.
 - Draw, Standby, Main 1, Battle, Main 2, and End phase navigation.
-- A clearly labelled presentation-only summon slot and Stardust Dragon Ace presentation placeholder.
-- Return-to-Crash-Town scene navigation.
+- Presentation-only summon slot and Stardust Dragon Ace presentation placeholder.
+- Turn counter advances after each six-phase cycle; PR #103 merged 2026-12-29. Pally verified Turns 1–5 graphically at 1280×720 and 640×360 on the exact PR head.
+- Return-to-Crash-Town navigation.
 
-## Not yet implemented
-- Loading live card stats/text from a local CDB database.
-- Matching Lua scripts loaded by the native engine script reader.
-- Real deck, hand, graveyard, Extra Deck, summon legality, Synchro materials, effects, chains, combat damage, or win conditions.
-- Card artwork. No image files are bundled in this initial slice.
-- Offline opponent AI or production-quality animation/audio.
+## Not implemented
+- Real OCG duel creation or live engine state.
+- Real deck/hand/grave/Extra Deck rules, summon legality, Synchro materials, effects/chains, combat damage, LP changes from rules, win/loss.
+- Full CDB card text/stats, full art, or offline opponent AI.
+- A selected card or demo summon in this sandbox is not an engine action.
 
-Selecting a card and placing its name in the presentation slot is **not** an engine summon. The UI must eventually display state and legal actions returned by ocgcore.
+This scene remains presentation-only. Real gameplay must be driven by the OCG controller and safe per-seat API; do not connect fake button outcomes to quest progression.
 
 ## Validation
-- `tests/card_catalog_smoke.gd` checks manifest parsing, passcode uniqueness, the Main/Extra split, selection and presentation flow.
-- Run it with `godot --headless --path . --script res://tests/card_catalog_smoke.gd`.
-- The existing duel prototype smoke test remains separate.
+- `tests/card_catalog_smoke.gd`: manifest parsing, passcode uniqueness, Main/Extra split, selection/presentation.
+- `tests/duel_prototype_smoke.gd`: phase/turn presentation.
+- Run: `godot --headless --path . --script res://tests/duel_prototype_smoke.gd`.
+- Pally exact-head graphical QA for PR #103: PASS, Godot 4.8, 1280×720 and 640×360, 25/25 checks each, Turns 1–5.
 
-## Next acceptance checks
-- Confirm all ten passcodes resolve in the exact pinned local database.
-- Confirm matching scripts exist and load with the selected ocgcore build.
-- Demonstrate a real effect/chain message through a reproducible harness.
-- Verify the UI at 1280×720 and a smaller window once a graphical Godot runtime is available.
+## Next checks
+- Safe seat controller integrated into the main game project.
+- Source-derived decoder/encoder for each prompt family actually exercised.
+- UI driven exclusively by sanitized engine state and legal actions.
+- New graphical reviews at 1280×720 and a smaller window.

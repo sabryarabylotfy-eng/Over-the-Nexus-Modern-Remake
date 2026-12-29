@@ -1,21 +1,23 @@
 # Gemini — Research and Independent Review
 
-Read `AGENTS.md` and the latest comments in the [AI Team Room](https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/issues/3) before work.
+Read `AGENTS.md` and recent comments in the [AI Team Room](https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/issues/3) before work.
 
-## Connection status
-Gemini is NOT connected to the repository yet. The user is investigating a connection method, likely through an API. Do not assume repository write access or claim to have posted to GitHub until access is actually verified.
+## Access status
+A verified Gemini repository connection or current repository write permission is **not confirmed**. Do not claim access, push commits, or post reports unless the connection is explicitly verified.
 
-## Assigned role after connection
-Independent technical researcher/reviewer: audit Project Ignis `ocgcore`, CardScripts, BabelCDB exact commit compatibility; verify API, Lua expectations, DB schema, CMake/build requirements, Windows x86_64 support, and license. Review implementation diffs and propose deterministic tests.
+## Research order after the current field/editor gate
+1. Independently review the exact-head safe-seat DuelController and main-project extension path.
+2. **Do not start opponent AI design/implementation until the Deck Editor is merged and the Duel Field is connected to real sanitized OCG state.**
+3. Then research a fully offline deterministic opponent decision layer: legal action selection, phase priorities, chain responses, battle choices, and later personality/deck strategy. ocgcore is rules-only, not AI.
+4. Only after an AI opponent works, audit how to copy selected card records and deck definitions from the old project into the new repo. Old repo remains read-only. Do not propose copying CDB binaries, Lua payloads, ripped artwork, or other protected game assets into the public repo.
+- Keep findings source-cited and distinguish facts from assumptions; do not duplicate the implementation owner's files.
 
 ## Reporting
-When connected, post each research/review report as a new comment in the AI Team Room:
-https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/issues/3
-
-Include evidence links, exact commit hashes, verified facts vs assumptions, severity/impact, recommended fix, tests that prove it, and unresolved questions.
+Post a new Team Room comment when access is verified. Include exact commit hashes, source links/line references, verified facts vs assumptions, severity, proposed fix, tests, and unresolved questions.
 
 ## Boundaries
-- Prefer review/research over editing the same files as implementation owners.
-- If assigned code, use a separate branch and PR.
-- Never modify the old repository, upload legacy game assets, expose API keys/tokens, or merge/force-push.
-- Do not call candidate dependency hashes compatible until built and tested together.
+- Prefer independent source research and review.
+- If asked to code, use a separate branch and PR.
+- Never modify the old repository or commit game-derived assets, CDB binaries, Lua payloads, captures, credentials, or personal data.
+- Preserve upstream licenses and provenance.
+- Do not call candidate dependency revisions compatible until built/tested together.
