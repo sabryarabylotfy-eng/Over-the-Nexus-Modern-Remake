@@ -181,15 +181,21 @@ func _run_tests() -> void:
 	# WASD movement still moves the player while the HUD is on screen.
 	print("MOUSE QA: dialogue and quest passed; checking WASD movement")
 	var start_position: Vector3 = player.global_position
-	# Forty frames, not twenty: the player accelerates from rest, and at twenty a
-	# slow first frame can leave the run just under the threshold. The check is
-	# "W moves the player", not "W moves them a fifth of a metre in a third of a
-	# second", and a flaky version of it is worse than a loose one.
+	# Hold W until the player has actually moved, up to a generous timeout, then
+	# assert on the displacement measured. A frame count is a guess about timing
+	# that reads like a specification: at twenty frames from rest this check
+	# passed four runs in five, and on a loaded runner it would fail for the
+	# runner's reasons rather than the game's.
 	await _send_key(KEY_W, true)
-	for i in 40:
+	var travelled := Vector3.ZERO
+	for i in range(120):
 		await process_frame
+		travelled = player.global_position - start_position
+		travelled.y = 0.0
+		if travelled.length() >= 0.5:
+			break
 	await _send_key(KEY_W, false)
-	var travelled: Vector3 = player.global_position - start_position
+	travelled = player.global_position - start_position
 	travelled.y = 0.0
 	# W is camera-relative forward: player_controller.gd builds its direction from
 	# -camera_pivot.global_basis.z, so "forward" here means along that axis, not
