@@ -1,0 +1,189 @@
+name: GDExtension (Windows)
+
+# Builds the duel extension for Windows on a Windows runner and proves the
+# result is the seat-surface build, not just a green tick: the DLL must contain
+# the seat_view and seat_answer entry points, and the human-seat smoke must play
+# a real duel with it. A Linux .so proves nothing about his machine.
+on:
+  workflow_dispatch:
+  push:
+    branches: [instinct/controller-unification]
+    paths:
+      - "native/ocg_gdextension/**"
+      - "native/ocg_bridge/**"
+      - "ocgduel.gdextension"
+      - "tests/duel_human_seat_smoke.gd"
+      - "tests/human_seat_smoke.tscn"
+      - ".github/workflows/gdextension-windows.yml"
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.8-stable
+  GODOT_CPP_SHA: 27d9dd23c83871e0619fca5dc2cddfbfd69e926a
+  OCG_REPO: https://github.com/edo9300/ygopro-core
+  OCG_COMMIT: e09e644dc833a73aec384355e7d2bc9187c4d329
+  BABELCDB_COMMIT: 9dca79decba18fb0cdd1fa036867945b6a5c915e
+  CARDSCRIPTS_COMMIT: 247f3ba97eb1e163a64d8cb7c45262254b7db6a2
+  BABELCDB_BLOB_SHA1: f6e9430b95bc3efc6fef521c29d6159ca5f18004
+
+jobs:
+  windows:
+    name: Build and play a duel on Windows
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Put the MSVC toolchain on PATH
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Fetch the pinned core
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --quiet "$OCG_REPO" core
+          cd core
+          git checkout --quiet "$OCG_COMMIT"
+          git submodule update --init --recursive --quiet
+          echo "core $(git rev-parse HEAD)"
+
+      - name: Build the core with MSVC
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -sSL -o premake.zip \
+            https://github.com/premake/premake-core/releases/download/v5.0.0-beta2/premake-5.0.0-beta2-windows.zip
+          unzip -q premake.zip
+          cd core
+          ../premake5.exe vs2022
+          ls build/*.sln
+          msbuild build/ocgcore.sln //t:ocgcoreshared //p:Configuration=Release //p:Platform=x64 //m //v:minimal
+          echo "=== core output ==="
+          find . -name "ocgcore.dll" -o -name "ocgcore.lib" | tee /tmp/core_out.txt
+          test -s "$(grep -m1 'ocgcore.dll$' /tmp/core_out.txt)"
+
+      - name: Build the bridge with MSVC
+        shell: bash
+        run: |
+          set -euo pipefail
+          CORE_DLL=$(grep -m1 'ocgcore.dll$' /tmp/core_out.txt)
+          CORE_LIB=$(grep -m1 'ocgcore.lib$' /tmp/core_out.txt)
+          echo "core dll: $CORE_DLL"
+          echo "core lib: $CORE_LIB"
+          cd native/ocg_bridge
+          cl //nologo //LD //O2 //I "$PWD/../../core" \
+            ocg_bridge.c ocg_audience.c ocg_seat.c ocg_host.c \
+            //Fe:libocgbridge.dll //link "$PWD/../../$CORE_LIB"
+          ls -l libocgbridge.dll libocgbridge.lib
+
+      - name: Fetch the pinned card data and scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -sSL -o cards.cdb \
+            "https://raw.githubusercontent.com/ProjectIgnis/BabelCDB/$BABELCDB_COMMIT/cards.cdb"
+          test "$(git hash-object cards.cdb)" = "$BABELCDB_BLOB_SHA1"
+          python3 native/ocg_bridge/cards_bin.py --cdb cards.cdb --out cards.bin
+          CARDS="$RUNNER_TEMP/cardscripts"
+          rm -rf "$CARDS"
+          mkdir -p "$CARDS"
+          curl -sSL -o "$RUNNER_TEMP/scripts.tar.gz" \
+            "https://codeload.github.com/ProjectIgnis/CardScripts/tar.gz/$CARDSCRIPTS_COMMIT"
+          tar xzf "$RUNNER_TEMP/scripts.tar.gz" -C "$CARDS" --strip-components=1
+          test -f "$CARDS/constant.lua"
+          test -f "$CARDS/utility.lua"
+          mkdir -p carddata
+          cp cards.bin carddata/cards.bin
+          rm -rf carddata/scripts
+          cp -r "$CARDS" carddata/scripts
+          test -f carddata/scripts/constant.lua
+
+      - name: Fetch the pinned godot-cpp
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --quiet https://github.com/godotengine/godot-cpp.git godot-cpp
+          cd godot-cpp
+          git checkout --quiet "$GODOT_CPP_SHA"
+          git submodule update --init --recursive --quiet
+          echo "godot-cpp $(git rev-parse HEAD)"
+
+      - name: Build godot-cpp for Windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet scons
+          cd godot-cpp
+          python -m SCons platform=windows target=template_release arch=x86_64 -j"$(nproc)"
+
+      - name: Build the extension for Windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd native/ocg_gdextension
+          cp -r ../../godot-cpp godot-cpp
+          export OCG_DIR="$PWD/../../core"
+          export OCG_LIB="$(dirname "$(dirname "$(grep -m1 'ocgcore.lib$' /tmp/core_out.txt)")")"
+          export BRIDGE_DIR="$PWD/../ocg_bridge"
+          echo "OCG_LIB=$OCG_LIB"
+          python -m SCons build_library=no platform=windows target=template_release arch=x86_64 -j"$(nproc)"
+          ls -l project/bin/
+
+      - name: Stage the Windows package in bin/
+        shell: bash
+        run: |
+          set -euo pipefail
+          CORE_DLL=$(grep -m1 'ocgcore.dll$' /tmp/core_out.txt)
+          cp "$(find native/ocg_gdextension/project/bin -name '*.dll' | head -1)" bin/libocgduel.dll
+          cp native/ocg_bridge/libocgbridge.dll bin/libocgbridge.dll
+          cp "$CORE_DLL" bin/ocgcore.dll
+          ls -l bin/
+
+      - name: The DLL must be the seat-surface build
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          data = open("bin/libocgduel.dll", "rb").read()
+          views = data.count(b"seat_view")
+          answers = data.count(b"seat_answer")
+          print("libocgduel.dll", len(data), "bytes")
+          print("seat_view", views, "seat_answer", answers)
+          if not views or not answers:
+              raise SystemExit("the Windows DLL does not carry the seat surface")
+          if data.count(b"query_location"):
+              raise SystemExit("the Windows DLL still carries the pre-cutover API")
+          PY
+
+      - name: Fetch Godot for Windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -sSL -o godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_win64.exe.zip"
+          unzip -q godot.zip
+          ls Godot_v${GODOT_VERSION}_win64.exe
+
+      - name: Play a real duel with a human seat on Windows
+        shell: bash
+        run: |
+          set -uo pipefail
+          GODOT="./Godot_v${GODOT_VERSION}_win64.exe"
+          export OTN_CARD_DATA="$PWD/carddata"
+          "$GODOT" --headless --path . res://tests/human_seat_smoke.tscn 2>&1 | tee /tmp/smoke.txt
+          grep -q "HUMAN SEAT TESTS PASSED" /tmp/smoke.txt
+
+      - name: Upload the Windows extension
+        uses: actions/upload-artifact@v4
+        with:
+          name: ocgduel-windows
+          path: |
+            bin/libocgduel.dll
+            bin/libocgbridge.dll
+            bin/ocgcore.dll
+          if-no-files-found: error
+          retention-days: 14
