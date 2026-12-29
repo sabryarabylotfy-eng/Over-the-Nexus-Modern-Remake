@@ -106,13 +106,11 @@ func poll() -> void:
 		var at := hand.find(code)
 		if at != -1:
 			hand.remove_at(at)
+	# The hand is a multiset: a draw adds a copy, a placement removes one copy.
+	# A cap on duplicates would under-count a legal deck that holds several
+	# copies of a card, and a real deck can hold forty of the same one.
 	for code in controller.own_draw_codes():
-		if not hand.has(code):
-			hand.append(code)
-		elif hand.count(code) < 3:
-			# The deck holds duplicates; the hand is a list, not a set, so a
-			# repeated code is a second copy rather than the same card again.
-			hand.append(code)
+		hand.append(code)
 
 ## Answer by option id, with the prompt id the host handed out. The controller
 ## refuses a stale or foreign id before anything reaches the engine.
