@@ -54,6 +54,7 @@ var _tribute_prompts := 0
 var _place_prompts := 0
 var _place_zone_targets := 0
 var _place_prompts_with_targets := 0
+var _position_prompts := 0
 var _autoplay := false
 var _autoplay_ai := false
 var _catalog
@@ -283,6 +284,8 @@ func _step_once() -> bool:
 			_invalid_prompts += 1
 		if bool((view.get("prompt", {}) as Dictionary).get("tribute", false)):
 			_tribute_prompts += 1
+		if str(view.get("prompt_kind", "")) == "position":
+			_position_prompts += 1
 		if str(view.get("prompt_kind", "")) == "place":
 			_place_prompts += 1
 			# The same rule the board applies: a placement option is a zone target
@@ -486,7 +489,8 @@ func _refresh() -> void:
 		_board_view.configure(_card_images_dir, _deck_names)
 		_board_view.refresh(_board_state())
 		if _waiting_for_human and not _current_options.is_empty():
-			_board_view.set_options(_option_entries(), _on_option_chosen)
+			_board_view.set_options(_option_entries(), _on_option_chosen,
+				str(_last_prompt.get("kind", "")), int(_last_prompt.get("code", 0)))
 	if _board != null:
 		_you_lp.text = "YUSEI  %d LP" % max(int(_board.lp[0]), 0)
 		_rival_lp.text = "RIVAL  %d LP" % max(int(_board.lp[1]), 0)

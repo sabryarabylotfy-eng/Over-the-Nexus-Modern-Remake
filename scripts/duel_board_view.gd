@@ -252,6 +252,13 @@ func _zone_entry(sz: Array, mz: Array, controller: int, row: int, index: int) ->
 
 
 var _opp_hidden: Array = []
+var _you_zone_entries: Array = []
+## How many position prompts were answered by the card itself rather than a strip.
+var position_on_card_count := 0
+## The monster a position prompt lights, so the highlight can be taken back down.
+var _position_slot: Control = null
+## Bumped for every new prompt, so a click handler from an older prompt is dead.
+var _prompt_generation := 0
 
 func _fill_zone(slot: Panel, entry: Dictionary) -> void:
 	for child in slot.get_children():
@@ -304,6 +311,9 @@ func refresh(state: Dictionary) -> void:
 
 	var mz: Array = state.get("mzones", [])
 	var sz: Array = state.get("szones", [])
+	_you_zone_entries = []
+	for i in range(5):
+		_you_zone_entries.append(_zone_entry(sz, mz, 0, 0, i))
 	_opp_hidden = [[], []]
 	for row in range(2):
 		var line: Array = []
@@ -368,15 +378,19 @@ func refresh(state: Dictionary) -> void:
 ## names a zone lights that zone, and anything else becomes a button in the strip
 ## under the banner. Nothing else on the board accepts a click, so a wrong click
 ## has nowhere to land rather than being rejected after the fact.
-func set_options(entries: Array, on_choose: Callable) -> void:
+func set_options(entries: Array, on_choose: Callable, prompt_kind: String = "", focus_code: int = 0) -> void:
 	_on_choose = on_choose
-	var signature := ""
+	var signature := "%s|%d|" % [prompt_kind, focus_code]
 	for entry in entries:
 		signature += "%s|%s;" % [str(entry.get("id", "")), str(entry.get("label", ""))]
 	if signature == _action_signature:
 		return
 	_action_signature = signature
+	_prompt_generation += 1
 	_clear_targets()
+	if prompt_kind == "position" and focus_code > 0 and _mark_position(focus_code, entries):
+		_dim_everything_else()
+		return
 	var actions: Array = []
 	for entry in entries:
 		var location := int(entry.get("location", -1))
@@ -421,12 +435,27 @@ func _clear_targets() -> void:
 			style.set_corner_radius_all(4)
 			node.add_theme_stylebox_override("panel", style)
 	_targets.clear()
+	if _position_slot != null and is_instance_valid(_position_slot):
+		_reset_slot(_position_slot)
+	_position_slot = null
 	for child in _action_row.get_children():
 		_action_row.remove_child(child)
 		child.queue_free()
 
-func _highlight(node: Control, option_id: String) -> void:
-	node.mouse_filter = Control.MOUSE_FILTER_STOP
+func _reset_slot(node: Control) -> void:
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# A cleared target must also stop answering: the click handler outlives the
+	# prompt it was made for, and a stale one answers the next prompt with the
+	# last prompt's option id.
+	if node is Panel:
+		var style := StyleBoxFlat.new()
+		style.bg_color = COL_ZONE
+		style.border_color = COL_ZONE_EDGE
+		style.set_border_width_all(1)
+		style.set_corner_radius_all(4)
+		node.add_theme_stylebox_override("panel", style)
+
+func _hint_style(node: Control) -> void:
 	if node is Panel:
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color(0.16, 0.20, 0.26, 1.0)
@@ -434,12 +463,65 @@ func _highlight(node: Control, option_id: String) -> void:
 		style.set_border_width_all(3)
 		style.set_corner_radius_all(4)
 		node.add_theme_stylebox_override("panel", style)
+
+func _highlight(node: Control, option_id: String) -> void:
+	node.mouse_filter = Control.MOUSE_FILTER_STOP
+	_hint_style(node)
+	# A click handler outlives the prompt it was made for, so it carries the
+	# prompt it belongs to: once the board moves on, a stale handler answers
+	# nothing. Otherwise a click on a zone the last prompt offered would answer
+	# the current prompt with the last prompt's option id.
+	var generation := _prompt_generation
 	node.gui_input.connect(func(event: InputEvent) -> void:
+		if generation != _prompt_generation:
+			return
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			if _on_choose.is_valid():
 				_on_choose.call(option_id)
 	)
 	_targets.append({"node": node, "id": option_id})
+
+## The monster a position prompt is about is lit, not clickable: the choice is
+## the two buttons on it, and a click on the card itself must send nothing.
+func _light_slot(node: Control) -> void:
+	node.mouse_filter = Control.MOUSE_FILTER_STOP
+	_hint_style(node)
+	_position_slot = node
+
+## A position change belongs to the card it changes, not to a strip at the bottom:
+## the monster that can be repositioned is lit and the choices sit on it.
+func _mark_position(code: int, entries: Array) -> bool:
+	var slot: Panel = null
+	for i in range(5):
+		var entry: Dictionary = _you_zone_entries[i] if _you_zone_entries.size() > i else {}
+		if not entry.is_empty() and int(entry.get("code", 0)) == code:
+			slot = _you_zones[0][i]
+			break
+	if slot == null:
+		return false
+	_light_slot(slot)
+	position_on_card_count += 1
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	row.position = Vector2(4, ZONE_H - 32)
+	row.size = Vector2(ZONE_W - 8, 26)
+	slot.add_child(row)
+	for entry in entries:
+		var button := Button.new()
+		var label := String(entry.get("label", "?"))
+		button.text = label.substr(0, 3).to_upper()
+		button.tooltip_text = label
+		button.add_theme_font_size_override("font_size", 13)
+		button.custom_minimum_size = Vector2(36, 24)
+		var option_id := str(entry.get("id", ""))
+		button.pressed.connect(func() -> void:
+			if _on_choose.is_valid():
+				_on_choose.call(option_id)
+		)
+		row.add_child(button)
+		_targets.append({"node": button, "id": option_id})
+	return true
+
 
 func _mark_hand(code: int, option_id: String) -> bool:
 	var matched := false
