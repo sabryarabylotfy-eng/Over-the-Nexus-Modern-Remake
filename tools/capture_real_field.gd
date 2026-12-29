@@ -96,6 +96,27 @@ func _run() -> void:
 		for code in [26202165, 71413901, 53129443, 55144522]:
 			for i in range(10):
 				deck.append(code)
+	if OS.get_environment("DECK_STORY") != "":
+		# A real deck with a curve and a win condition, chosen so the scripts it
+		# needs are the ones a repeated-card deck cannot exercise: search,
+		# targeting, negation, a damage-step hand trap, and a special summon.
+		deck = []
+		var story := [
+			{"code": 26202165, "count": 3},  # Sangan: searches on destruction
+			{"code": 71413901, "count": 7},  # Breaker: targets, removes a counter
+			{"code": 37742478, "count": 7},  # Honest: resolves in the damage step
+			{"code": 2460565, "count": 7},   # Marauding Captain: special summons
+			{"code": 89631139, "count": 2},  # Blue-Eyes: the curve's top
+			{"code": 53129443, "count": 2},  # Dark Hole: board wipe
+			{"code": 55144522, "count": 2},  # Pot of Greed: draw
+			{"code": 32807846, "count": 3},  # Reinforcement of the Army: searches
+			{"code": 83764718, "count": 2},  # Monster Reborn: targets a graveyard card
+			{"code": 14087893, "count": 3},  # Book of Moon: targets, turns face down
+			{"code": 41420027, "count": 2},  # Solemn Judgment: negation
+		]
+		for entry in story:
+			for i in range(int(entry["count"])):
+				deck.append(int(entry["code"]))
 	if OS.get_environment("BURN") != "":
 		deck = []
 		for i in range(40):
@@ -138,6 +159,11 @@ func _run() -> void:
 			if at != -1:
 				rival_hand_cards.remove_at(at)
 		source.rival_hand = rival_hand_cards.size()
+		for event in source.controller._events:
+			if int(event.get("type", -1)) == 70:
+				var body_value: Variant = event.get("body", PackedByteArray())
+				if typeof(body_value) == TYPE_PACKED_BYTE_ARRAY and (body_value as PackedByteArray).size() >= 4:
+					print("ACTIVATED %d" % (body_value as PackedByteArray).decode_u32(0))
 		field.set_state(source.field_state())
 		field.set_status(source.message, "alert" if source.phase == "unsupported" else ("ok" if source.phase == "ready" else "info"))
 		print("STEP %d phase=%s hand=%d kind=%s id=%d options=%d" % [step, source.phase, source.hand.size(), str(source.prompt.get("kind", "")), source.prompt_id, source.options.size()])
