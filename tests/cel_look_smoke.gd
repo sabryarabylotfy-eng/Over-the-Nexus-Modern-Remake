@@ -54,6 +54,19 @@ func _ink_run(image: Image, column: int, from_y: int, to_y: int) -> int:
 			run = 0
 	return 0
 
+## The ink width most columns agree on, so one column landing on a door or a
+## window does not decide the result.
+func _ink_across(image: Image, from_x: int, to_x: int, from_y: int, to_y: int) -> int:
+	var runs: Array[int] = []
+	for x in range(from_x, to_x, 8):
+		var run := _ink_run(image, x, from_y, to_y)
+		if run > 0:
+			runs.append(run)
+	if runs.is_empty():
+		return 0
+	runs.sort()
+	return runs[runs.size() / 2]
+
 func _run() -> void:
 	var scene: Node = load("res://scenes/main.tscn").instantiate()
 	get_root().add_child(scene)
@@ -81,26 +94,22 @@ func _run() -> void:
 	var front := _patch(street_image, 350, 340, 420, 352)
 	var side := _patch(street_image, 490, 345, 520, 375)
 	_expect(front - side > 20.0, "a lit wall and its shade side differ (%.0f vs %.0f)" % [front, side])
-	# A roof separates from the wall under it. On these buildings the two faces
-	# are the same cream and the lighting band alone does not part them: measured
-	# from overhead the shop's roof and its front wall land within a few points
-	# of each other. What parts them at a glance is the ink line along the roof
-	# edge, so that is what is checked, and the numbers are printed rather than
-	# asserted so the gap stays visible in the log.
-	# NOT ASSERTED, and that is the honest state: three attempts at this sample
-	# landed on the wrong object in the frame (a distant block, then a dune), so
-	# the numbers below are a measurement to be read, not a pass to be trusted.
-	# The roof now carries its own material (RoofDeck in the dressing), so a roof
-	# and its wall are no longer the same albedo, but where they land on screen
-	# has not been confirmed against a labelled frame yet. Finding the shop's
-	# screen position from a frame with the object names burned in is the next
-	# step, and until then this line is a note, not evidence.
-	var over_image: Image = await _shoot(camera, Vector3(-14.0, 11.0, 12.0), Vector3(4.0, 0.0, -12.0))
-	print("ROOF vs WALL (unverified sample) %.0f vs %.0f" % [
-		_patch(over_image, 460, 355, 520, 370), _patch(over_image, 455, 425, 495, 440)])
+	# A roof against the wall under it, on the garage, at positions read from a
+	# labelled frame (tools/capture_labelled_shot.gd) rather than guessed: the
+	# RoofDeck label projects to (749, 318) and the front wall below it is at
+	# (700-720, 365-385). Two earlier versions of this sample pointed at a
+	# distant block and at a dune, which is why the tool exists.
+	var street_roof := _patch(street_image, 735, 313, 765, 323)
+	var garage_wall := _patch(street_image, 700, 365, 720, 385)
+	_expect(abs(street_roof - garage_wall) > 6.0,
+		"a roof and its wall differ (%.0f vs %.0f)" % [street_roof, garage_wall])
 
-	var near_ink := _ink_run(near_image, 550, 120, 400)
-	var far_ink := _ink_run(far_image, 620, 150, 420)
+	# Several columns, not one. A single column is a pixel guess, and the same
+	# guess stops being the roofline the moment anything in the building changes:
+	# adding the roof deck moved the edge out from under the one column this test
+	# used to read.
+	var near_ink := _ink_across(near_image, 480, 620, 120, 400)
+	var far_ink := _ink_across(far_image, 560, 700, 150, 420)
 	print("INK near=%d far=%d" % [near_ink, far_ink])
 	_expect(near_ink > 0 and far_ink > 0, "the ink line is drawn at both distances")
 	_expect(abs(near_ink - far_ink) <= 1, "the ink line is the same width near and far")

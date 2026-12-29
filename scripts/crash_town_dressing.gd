@@ -130,7 +130,7 @@ func _add_building_details() -> void:
 	# A roof deck in its own colour. With the roof and the wall both cream they
 	# measured 210 and 209 from overhead: the band cannot part two faces of the
 	# same albedo, so the roof stops being the same material as the wall.
-	_box(building_a, "RoofDeck", Vector3(0, 2.17, 0), Vector3(5.2, 0.06, 5.2), roof_deck)
+	_box(building_a, "RoofDeck", Vector3(0, 4.03, 0), Vector3(5.2, 0.06, 5.2), roof_deck)
 	# The red board carried no name at all, so the shop was the unlabelled
 	# building. "SUPPLY" is a placeholder name: change it if the town's content
 	# gives this shop a real one.
@@ -150,7 +150,7 @@ func _add_building_details() -> void:
 	building_b.position = Vector3(9, 0, -10)
 	add_child(building_b)
 	_box(building_b, "RoofLip", Vector3(0, 2.08, 0), Vector3(5.35, 0.16, 5.35), trim)
-	_box(building_b, "RoofDeck", Vector3(0, 2.17, 0), Vector3(5.2, 0.06, 5.2), roof_deck)
+	_box(building_b, "RoofDeck", Vector3(0, 4.03, 0), Vector3(5.2, 0.06, 5.2), roof_deck)
 	_box(building_b, "SideWindow", Vector3(-2.57, 0.95, -0.7), Vector3(0.08, 0.9, 1.5), glass, 0.2)
 	_box(building_b, "SideWindowFrame", Vector3(-2.62, 0.95, -0.7), Vector3(0.10, 1.05, 1.65), trim)
 	# The panel lines were sunk inside the door slab, so the door read as a flat
