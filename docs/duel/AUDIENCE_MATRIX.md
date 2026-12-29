@@ -82,6 +82,60 @@ refused: 3, 4, 6, 7, 8, 12, 13, 14, 21, 22, 23, 24, 25, 30, 34, 35, 36, 37,
 112, 120, 121, 122, 123, 130, 131, 132, 133, 140, 141, 142, 143, 161, 162,
 163, 164, 165, 170, 180, 190.
 
+## Hidden identities inside addressed selection prompts
+
+Addressing a whole prompt to one seat is not sufficient: some candidate lists
+can contain cards controlled by the opponent. Before an addressed prompt is
+copied to a seat, the strict view now redacts candidate codes in these writer-
+verified families:
+
+- `MSG_SELECT_CARD` (15): each 14-byte candidate is code + loc_info. An
+  opponent-controlled candidate whose position is not face-up has its code
+  zeroed. Face-up opponent candidates and the selecting seat's own candidates
+  retain their codes. The candidate count, location, sequence and position
+  fields are retained for engine index mapping.
+- `MSG_SELECT_TRIBUTE` (20): each 11-byte candidate has a controller but no
+  position field, so opponent-controlled candidate codes are conservatively
+  zeroed; own candidate identities remain.
+- `MSG_SELECT_UNSELECT_CARD` (26): both selectable and unselectable 14-byte
+  lists are checked. Opponent-controlled facedown candidate codes are zeroed;
+  face-up and own candidate identities remain.
+
+This runs both for the immediate view and for the host's cached prompt copy.
+The cache is later returned while a seat is waiting, so storing raw prompt
+bytes and sanitizing only the first view would leave a replay/poll privacy
+bypass. A native regression confirms the cached prompt remains redacted on
+the initial and repeated seat reads. Candidate order is not rewritten at the
+native boundary; the seat-aware DuelController shuffles the presented
+SELECT_CARD options and keeps the original response-index map private.
+
+## Response-shape preflight against the pinned readers
+
+`ocg_seat_check_answer_shape` now follows the response readers in
+`edo9300/ygopro-core@e09e644dc833a73aec384355e7d2bc9187c4d329` rather than
+assuming a fixed byte count per prompt:
+- `SELECT_OPTION` is a 4-byte signed index; `ANNOUNCE_RACE` is an 8-byte
+  mask; `ANNOUNCE_ATTRIB` is a 4-byte mask.
+- `SELECT_COUNTER` is one signed 16-bit value per candidate, bounded by each
+  candidate's available counter count, with the sum exactly equal to the
+  requested count.
+- `SELECT_CARD`, `SELECT_TRIBUTE` and `SELECT_SUM` accept the core's four
+  index encodings (u32 list, u16 list, u8 list, or bitset), validate exact
+  lengths, candidate bounds and duplicates, and apply each prompt's own
+  cancel/count/release constraints. SELECT_SUM's sum equation remains
+  authoritative in the pinned core and is not duplicated by the host.
+- `SELECT_UNSELECT_CARD` accepts the exact 4-byte finish/cancel response or
+  an 8-byte selection-and-index response. `SORT_CHAIN`/`SORT_CARD` accept
+  the one-byte skip value or a complete candidate permutation.
+- Place/disfield responses are exact triples with field-zone and duplicate-
+  occupancy checks; position answers must be one of the offered POS_* values.
+  Boolean and index prompts are bounded against their respective choices.
+
+The native seat tests cover these response forms and rejected counterexamples.
+The host still cannot claim transactional engine acceptance: the pinned
+`OCG_DuelSetResponse` returns void. This preflight only proves the buffer
+matches the prompt's response contract before dispatch.
+
 ## Host prompt lifecycle
 
 The host now validates the complete native batch before mutating prompt state. It captures at most one pending prompt per seat from a batch; if the same seat is addressed by multiple prompts in one batch, it refuses the batch rather than overwriting one prompt in its single-frame slot. When both seats receive a prompt in the same batch, each seat can retrieve its own stored frame even while the other seat is waiting. The new `test_host` native harness exercises the two-seat batch, duplicate same-seat refusal, malformed response preservation and the order of native response dispatch versus local prompt consumption.
