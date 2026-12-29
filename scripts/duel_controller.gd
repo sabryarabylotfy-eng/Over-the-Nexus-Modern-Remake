@@ -709,6 +709,7 @@ func _decode_select_card(body: PackedByteArray) -> Dictionary:
 		"cancelable": int(body[1]) != 0,
 		"min": body.decode_u32(2),
 		"max": body.decode_u32(6),
+		"multi": body.decode_u32(6) > 1 or body.decode_u32(2) > 1,
 		"cards": entries,
 	}
 
