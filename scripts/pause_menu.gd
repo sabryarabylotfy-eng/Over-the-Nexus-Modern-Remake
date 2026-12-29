@@ -48,6 +48,14 @@ func _build_ui() -> void:
 	restart_button.pressed.connect(_restart)
 	column.add_child(restart_button)
 
+	var deck_button := _make_button("Deck Editor")
+	deck_button.pressed.connect(_open.bind("res://scenes/deck/deck_editor.tscn"))
+	column.add_child(deck_button)
+
+	var field_button := _make_button("Duel Field Preview")
+	field_button.pressed.connect(_open.bind("res://scenes/duel/duel_field.tscn"))
+	column.add_child(field_button)
+
 	var quit_button := _make_button("Quit Game")
 	quit_button.pressed.connect(_quit)
 	column.add_child(quit_button)
@@ -84,6 +92,11 @@ func _restart() -> void:
 	DialogueManager.close_dialogue()
 	QuestManager.dismiss_completion_notice()
 	get_tree().reload_current_scene()
+
+func _open(scene_path: String) -> void:
+	get_tree().paused = false
+	DialogueManager.close_dialogue()
+	get_tree().change_scene_to_file(scene_path)
 
 func _quit() -> void:
 	get_tree().paused = false
