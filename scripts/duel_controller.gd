@@ -90,6 +90,7 @@ var _prompt_is_retry := false
 var _session = Session.new()
 var _duel: Object = null
 var _prompt: Dictionary = {}
+var _prompt_raw := PackedByteArray()
 var _options: Array[Dictionary] = []
 var _option_index: Dictionary = {}
 var _events: Array = []
@@ -178,6 +179,7 @@ func poll() -> Dictionary:
 	for event in _events:
 		if str(event.get("kind", "")) == "prompt":
 			_set_prompt(event.get("prompt", {}))
+			_prompt_raw = event.get("raw", PackedByteArray())
 			prompt_seen = true
 			continue
 		var message_type := int(event.get("type", -1))
@@ -204,6 +206,7 @@ func poll() -> Dictionary:
 				message = "The engine is asking for %d placements in one prompt. This controller only answers single-placement prompts, so nothing was submitted." % int(decoded.get("count", 0))
 				return ui_state()
 			_set_prompt(decoded)
+			_prompt_raw = event.get("raw", PackedByteArray())
 			prompt_seen = true
 			continue
 		if message_type == MSG_WIN:
@@ -364,6 +367,30 @@ func _entry_hidden_from_viewer(entry: Dictionary, viewer_seat: int) -> bool:
 		# Without a valid position field, visibility cannot be established.
 		return true
 	return (int(entry.get("position", 0)) & POSITION_FACEDOWN_MASK) != 0
+
+## The prompt frame this controller is holding, type byte first, exactly as the
+## seat surface handed it over. It exists so a caller can hand the same prompt to
+## a separate responder (the duel AI on the other seat) without re-deriving it.
+func raw_prompt() -> PackedByteArray:
+	return _prompt_raw
+
+
+func prompt_is_retry() -> bool:
+	return _prompt_is_retry
+
+
+## Submit response bytes that this controller did not encode, for the seat that
+## owns the current prompt. The controller still owns the prompt id and the
+## submission, so the seat surface stays the only way into the engine.
+func submit_raw(seat: int, response: PackedByteArray) -> Dictionary:
+	if response.is_empty():
+		return _choice_failure("A raw answer needs at least one byte.")
+	if not SeatRouter.is_valid_seat(seat):
+		return _choice_failure("Seat must be 0 or 1.")
+	if _message_owner_seat >= 0 and seat != _message_owner_seat:
+		return _choice_failure("The prompt belongs to seat %d, not seat %d." % [_message_owner_seat, seat])
+	return _submit_response(response, {}, "raw:%d" % seat, seat)
+
 
 func is_awaiting_choice() -> bool:
 	return state == STATE_AWAITING_CHOICE
@@ -875,6 +902,7 @@ func _flags() -> Dictionary:
 
 func _reset_prompt() -> void:
 	_prompt = {}
+	_prompt_raw = PackedByteArray()
 	_options.clear()
 	_option_index.clear()
 	_selection.clear()

@@ -10,8 +10,9 @@ const QaCapture = preload("res://scripts/qa_capture.gd")
 
 const Ai = preload("res://scripts/duel_ai.gd")
 const Controller = preload("res://scripts/duel_controller.gd")
-const Policy = preload("res://scripts/duel_loop_policy.gd")
 const CardDataScript = preload("res://scripts/card_data.gd")
+
+const DECK_NAMES_PATH := "res://data/cards/deck_names.json"
 
 const DECK := [46986414, 46986414, 46986414, 46986414, 46986414, 55144522, 55144522, 55144522,
 	83764718, 83764718, 26202165, 26202165, 26202165, 54652250, 54652250,
@@ -32,7 +33,18 @@ var _winner := -1
 var _ended := false
 var _failed := ""
 var _controller
-var _policy
+var _options_box: VBoxContainer
+var _prompt_label: Label
+var _waiting_for_human := false
+var _current_options: Array = []
+var _last_prompt: Dictionary = {}
+var _last_raw_prompt: Dictionary = {}
+var _last_option_labels: Array[String] = []
+var _prompts_shown := 0
+var _no_control_prompts := 0
+var _autoplay := false
+var _catalog
+var _deck_names: Dictionary = {}
 var _choice_counts := {}
 var _smoke_done := false
 
@@ -89,6 +101,17 @@ func _build_ui() -> void:
 	_turn_label.add_theme_font_size_override("font_size", 18)
 	column.add_child(_turn_label)
 
+	_prompt_label = Label.new()
+	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt_label.add_theme_font_size_override("font_size", 18)
+	_prompt_label.text = ""
+	column.add_child(_prompt_label)
+
+	_options_box = VBoxContainer.new()
+	_options_box.add_theme_constant_override("separation", 8)
+	_options_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(_options_box)
+
 	_log_label = Label.new()
 	_log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_log_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
@@ -125,11 +148,14 @@ func _start_duel() -> void:
 	if not _duel.seat_open(seed_value):
 		_fail("The seat host refused to open: " + String(_duel.last_error()))
 		return
-	_policy = Policy.new()
+	_ai = [Ai.new(), Ai.new()]
 	_controller = Controller.new()
 	if not _controller.attach(_duel, seed_value):
 		_fail("The duel controller refused the duel: " + str(_controller.message))
 		return
+	_autoplay = OS.get_environment("OTN_AUTOPLAY") == "1"
+	_catalog = CardCatalog.new()
+	_catalog.load_catalog()
 
 func _trace_counts() -> void:
 	if OS.get_environment("OTN_CONTROLLER_TRACE") == "1" and _controller != null:
@@ -145,7 +171,7 @@ func _fail(message: String) -> void:
 	_refresh()
 
 func _process(_delta: float) -> void:
-	if _ended or _duel == null:
+	if _ended or _duel == null or _waiting_for_human:
 		return
 	var budget := ANSWERS_PER_FRAME
 	while budget > 0 and not _ended:
@@ -156,8 +182,8 @@ func _process(_delta: float) -> void:
 	_refresh()
 
 func _step_once() -> bool:
-	# Every read and every answer goes through the controller, which reads the
-	# seats through seat_view() and answers through seat_answer().
+	# One pump: the controller reads both seats through seat_view and owns the
+	# prompt id, so nothing can answer a prompt it was not handed.
 	var view: Dictionary = _controller.poll()
 	var state := str(view.get("state", ""))
 	if state == "ended":
@@ -165,47 +191,176 @@ func _step_once() -> bool:
 		_ended = true
 		return false
 	if state == "error" or state == "unsupported" or state == "unavailable":
-		_fail(str(view.get("message", "The controller stopped: " + state)))
+		_fail(str(view.get("message", "The duel stopped: " + state)))
 		return false
 	if state != "awaiting_choice":
 		return true
-	var answered_this_step := false
-	if OS.get_environment("OTN_TRACE_PROMPT") == "1" and _answered < 200:
-		var pr0: Dictionary = _controller.get("_prompt")
-		print("PROMPT kind=%s player=%s pid=%s opts0=%d opts1=%d" % [str(pr0.get("kind", "?")), str(pr0.get("player", "?")), str(_controller.get("_prompt_id")), _controller.option_ids(0).size(), _controller.option_ids(1).size()])
-	for seat in range(2):
-		var ids: Array = _controller.option_ids(seat)
-		if ids.is_empty():
-			continue
-		var chosen_id: String = _policy.pick(ids)
-		var bucket: String = chosen_id.split(":")[0] + ":" + (chosen_id.split(":")[1] if chosen_id.split(":").size() > 1 else "")
-		_choice_counts[bucket] = int(_choice_counts.get(bucket, 0)) + 1
-		if OS.get_environment("OTN_CONTROLLER_TRACE") == "1" and _answered == 20000:
-			print("CHOICE_COUNTS ", _choice_counts)
-		if String(chosen_id).begins_with("select_card") and _answered < 400:
-			var hex3 := ""
-			var pr: Dictionary = _controller.get("_prompt")
-			print("B select_card seat=%d player=%d pid=%d chosen=%s opts=%s" % [seat, int(pr.get("player", -1)), int(_controller.get("_prompt_id")), chosen_id, str(ids)])
-		var result: Dictionary = _controller.choose_for_seat(seat, chosen_id)
-		if not bool(result.get("ok", false)):
-			_fail("The controller refused the choice: " + str(result.get("error", "unknown")))
+	var owner := int(view.get("player", -1))
+	if owner == 1:
+		var raw: PackedByteArray = _controller.raw_prompt()
+		if raw.is_empty():
+			_fail("The engine is waiting on the rival, but the surface did not hand the prompt over. Nothing was sent.")
 			return false
-		if OS.get_environment("OTN_CONTROLLER_TRACE") == "1" and _answered % 10000 == 0:
-			_trace_counts()
-			print("CHOICE_COUNTS ", _choice_counts)
-		if OS.get_environment("OTN_TRACE_POLICY") == "1" and _answered % 500 == 0:
-			print("CHOICE %d %s" % [_answered, String(result.get("option", {}).get("id", "?"))])
-		if OS.get_environment("OTN_TRACE_BYTES") == "1" and _answered < 8:
-			var hex2 := ""
-			for byte in result.get("response", PackedByteArray()):
-				hex2 += "%02x" % byte
-			print("B id=%s bytes=%s" % [String(result.get("option", {}).get("id", "?")), hex2])
+		var response: PackedByteArray = _ai[1].answer(raw, _controller.prompt_is_retry())
+		if response.is_empty():
+			_fail("The rival's answerer has no response for prompt type %d. Nothing was sent." % int(raw[0]))
+			return false
+		var submitted: Dictionary = _controller.submit_raw(1, response)
+		if not bool(submitted.get("ok", false)):
+			_fail("The engine refused the rival's answer: " + str(submitted.get("error", "unknown")))
+			return false
 		_answered += 1
-		answered_this_step = true
 		if _answered > ANSWER_CAP:
 			_fail("The duel did not finish within %d answers." % ANSWER_CAP)
 			return false
-	return answered_this_step
+		return true
+	if owner != 0:
+		_fail("The engine handed a prompt to seat %d, and this duel has no player there. Nothing was sent." % owner)
+		return false
+	# His turn: the prompt becomes buttons. The screen waits for him and sends
+	# nothing until he picks, so a prompt with no control can only stop, loudly.
+	_show_options(view)
+	return false
+
+
+func _option_text(option: Dictionary) -> String:
+	var kind := str(option.get("kind", "choice"))
+	var entry: Dictionary = option.get("entry", {})
+	match kind:
+		"to_battle":
+			return "Go to the Battle Phase"
+		"to_end":
+			return "End the turn"
+		"to_main2":
+			return "Go to Main Phase 2"
+		"to_end_battle":
+			return "End the Battle Phase"
+		"end_turn":
+			return "End the turn"
+		"cancel":
+			return "Do nothing"
+		"submit":
+			return "Confirm the selection"
+		"end_phase":
+			return "End the phase"
+		"finish":
+			return "Finish"
+		"shuffle":
+			return "Shuffle the deck"
+	if entry.is_empty():
+		return "%s %d" % [kind.capitalize(), int(option.get("index", 0)) + 1]
+	if not entry.has("code"):
+		# The controller stripped the identity: this card is not his to see.
+		return "Face-down card"
+	var code := int(entry.get("code", 0))
+	var label := _card_name(code)
+	var verb := kind.capitalize()
+	if kind == "activate":
+		verb = "Activate"
+	elif kind == "special_summon":
+		verb = "Special Summon"
+	elif kind == "set_monster":
+		verb = "Set"
+	elif kind == "set_spell_trap":
+		verb = "Set"
+	elif kind == "reposition":
+		verb = "Change position of"
+	return "%s %s" % [verb, label]
+
+
+func _option_style(fill: Color, border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = border
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(6)
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	return style
+
+
+func _card_name(code: int) -> String:
+	if _catalog != null:
+		var card: Dictionary = _catalog.get_card(str(code))
+		var catalog_name := str(card.get("name", "")).strip_edges()
+		if not catalog_name.is_empty():
+			return catalog_name
+	if _deck_names.is_empty():
+		_deck_names = _load_deck_names()
+	var known := str(_deck_names.get(str(code), "")).strip_edges()
+	if not known.is_empty():
+		return known
+	return "card %d" % code
+
+
+func _load_deck_names() -> Dictionary:
+	var names := {}
+	if not FileAccess.file_exists(DECK_NAMES_PATH):
+		return names
+	var file := FileAccess.open(DECK_NAMES_PATH, FileAccess.READ)
+	if file == null:
+		return names
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return names
+	var table: Variant = (parsed as Dictionary).get("names", {})
+	if typeof(table) == TYPE_DICTIONARY:
+		names = table
+	return names
+
+
+func _show_options(view: Dictionary) -> void:
+	for child in _options_box.get_children():
+		_options_box.remove_child(child)
+		child.queue_free()
+	var options: Array = view.get("options", [])
+	_current_options = options
+	_last_prompt = (view.get("prompt", {}) as Dictionary).duplicate(true)
+	# What the engine actually offered him, before the viewer filter: a test can
+	# then check that nothing hidden from him reached the labels.
+	_last_raw_prompt = (_controller.get("_prompt") as Dictionary).duplicate(true)
+	_last_option_labels.clear()
+	_prompts_shown += 1
+	if options.is_empty():
+		_no_control_prompts += 1
+		_prompt_label.text = ""
+		_fail("The duel is waiting on a '%s' choice and this screen has no control for it. Nothing was sent." % str(view.get("prompt_kind", "unknown")))
+		return
+	_prompt_label.text = "YOUR MOVE"
+	for option in options:
+		var option_id := str(option.get("id", ""))
+		var button := Button.new()
+		button.text = _option_text(option)
+		button.custom_minimum_size = Vector2(0, 44)
+		button.add_theme_font_size_override("font_size", 18)
+		button.add_theme_stylebox_override("normal", _option_style(Color(0.10, 0.16, 0.26), Color(0.35, 0.55, 0.80)))
+		button.add_theme_stylebox_override("hover", _option_style(Color(0.16, 0.26, 0.40), Color(0.55, 0.75, 1.0)))
+		button.add_theme_stylebox_override("pressed", _option_style(Color(0.22, 0.34, 0.52), Color(0.75, 0.88, 1.0)))
+		button.pressed.connect(_on_option_chosen.bind(option_id))
+		_options_box.add_child(button)
+		_last_option_labels.append(button.text)
+	_waiting_for_human = true
+	if _autoplay and not options.is_empty():
+		_on_option_chosen.call_deferred(str(options[0].get("id", "")))
+
+
+func _on_option_chosen(option_id: String) -> void:
+	if not _waiting_for_human:
+		return
+	_waiting_for_human = false
+	for child in _options_box.get_children():
+		_options_box.remove_child(child)
+		child.queue_free()
+	_prompt_label.text = ""
+	var result: Dictionary = _controller.choose_for_seat(0, option_id)
+	if not bool(result.get("ok", false)):
+		_fail("The engine refused your choice: " + str(result.get("error", "unknown")))
+		return
+	_answered += 1
+	_refresh()
+
 
 func _refresh() -> void:
 	_you_lp.text = "YUSEI  %d LP" % max(_lp[0], 0)
@@ -221,7 +376,7 @@ func _refresh() -> void:
 	elif _ended:
 		_turn_label.text = "DUEL STOPPED"
 	else:
-		_turn_label.text = "%d answers played" % _answered
+		_turn_label.text = "%d choices made" % _answered
 
 func _on_continue() -> void:
 	QuestManager.visible = true
