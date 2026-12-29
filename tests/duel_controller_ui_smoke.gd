@@ -5,6 +5,33 @@ extends SceneTree
 
 const UiScene = preload("res://scenes/duel/duel_controller_ui.tscn")
 
+class FakeController:
+	extends RefCounted
+	var prompt_id := 501
+	var choices: Array[Dictionary] = []
+
+	func ui_state() -> Dictionary:
+		return {
+			"state": "awaiting_choice",
+			"message": "Waiting for a choice.",
+			"seat": 0,
+			"player": 0,
+			"prompt_id": prompt_id,
+			"prompt_kind": "yesno",
+			"awaiting_player_input": true,
+			"engine_actions_available": true,
+			"options": [
+				{"id": "yesno:yes", "kind": "yes"},
+				{"id": "yesno:no", "kind": "no"},
+			],
+		}
+
+	func choose(option_id: String, expected_prompt_id: int) -> Dictionary:
+		choices.append({"id": option_id, "prompt_id": expected_prompt_id})
+		if expected_prompt_id != prompt_id:
+			return {"ok": false, "error": "stale prompt id"}
+		return {"ok": true, "error": ""}
+
 var failures := 0
 
 func _initialize() -> void:
@@ -37,6 +64,19 @@ func _run() -> void:
 	_expect(ids.size() == 2, "one button per controller option")
 	_expect(ids.has("idle:summon:0") and ids.has("idle:to_battle:0"), "buttons carry the controller's option ids")
 	_expect(ui.option_button_prompt_ids() == [501, 501], "each UI button captures the prompt_id it was rendered for")
+
+	# Keep a reference to a button rendered for prompt 501, then redraw the
+	# UI for prompt 502. A delayed press must still submit its captured old ID.
+	var fake_controller := FakeController.new()
+	ui.set_controller(fake_controller)
+	await process_frame
+	var old_button: Button = ui.get_node("Margin/Column/OptionsBox").get_child(0)
+	fake_controller.prompt_id = 502
+	ui.render(fake_controller.ui_state())
+	old_button.pressed.emit()
+	_expect(fake_controller.choices.size() == 1, "a delayed old button invokes exactly one controller choice")
+	_expect(fake_controller.choices[0].prompt_id == 501, "the delayed button keeps the prompt_id from its own render")
+	_expect(fake_controller.prompt_id == 502, "the controller's current prompt remains newer than the delayed action")
 
 	ui.render({
 		"state": "unsupported",
