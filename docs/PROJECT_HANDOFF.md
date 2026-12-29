@@ -24,7 +24,7 @@ Personal single-player fan remake; original story/world stays central, compatibl
 
 ### Open
 - **PR #104** Draft: `claude/duel-field-deck-editor` @ `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc`. Exact-head 4/4 CI green, including short-saved-deck fallback and live copy-counter regressions, Deck Editor/field tests, and Windows demo export. Pally's graphical re-review is pending on this exact SHA. Field is preview-only; editor does not implement banlist/effect text.
-- **PR #73** old controller donor is not safe to merge: it still calls raw `process()/respond()`. Its safe-seat port is PR #106 (Draft, current head `595614d63f5546a89428c4c6bccb98cf2b3f51c7`). Workflow lint, Team Room and Progress passed; Godot controller/UI suites passed, Windows export in progress. Real GDExtension controller smoke is wired and running; Pally independent review requested. This controller PR does not connect the field and is not AI.
+- **PR #73** old controller donor is not safe to merge: it still calls raw `process()/respond()`. Its safe-seat port is PR #106 (Draft, current head `3306c7a06d4b24146d4193f88ab174d8d85ea5c1`). The previous head passed Godot controller/UI suites and Windows demo export; this head adds a real GDExtension controller smoke. Workflow lint and Progress passed; Team Room/Godot/GDExtension are running. Pally independent review is pending. This controller PR does not connect the field and is not AI.
 - **PR #79** Draft for main-project extension loading; the nested test harness proof is not main-project/exported-game proof.
 - **PR #91** Draft mission flow scaffold uses a fake driver; real driver, NPC/scene wiring, and end-to-end mission remain pending.
 - **PR #98** Draft Crash Town art-direction pass; movement and graphic QA remain separate gates.
