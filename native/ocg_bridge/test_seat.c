@@ -274,7 +274,13 @@ static void test_response_layouts_match_pinned_core_readers(void) {
     const uint32_t large_sort_count = 129u;
     memcpy(large_sort_body + 1u, &large_sort_count, 4u);
     pid = install_test_prompt(&host, 0, 25, large_sort_body, sizeof large_sort_body);
-    uint8_t large_sort_answer[129] = {0};
+    uint8_t large_sort_answer[129];
+    for (uint32_t i = 0; i < 129u; ++i)
+        large_sort_answer[i] = (uint8_t)i;
+    /* This is a complete unique permutation in the byte representation, but
+     * candidate 128 becomes signed int8 -128 in the pinned core and is invalid.
+     * The validator must reject specifically because the core cannot represent
+     * the final candidate index, not because of duplicates or an incomplete list. */
     assert(ocg_seat_check_answer_shape(&host, 0, pid, large_sort_answer,
                                        sizeof large_sort_answer) == OCG_SEAT_BAD_ARGUMENT);
 
