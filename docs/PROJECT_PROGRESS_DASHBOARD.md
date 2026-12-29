@@ -23,7 +23,7 @@ Native harness wins, presentation-only UI, and Windows demo export do not satisf
 | Post-merge main | Passed | Native bridge, GDExtension, Godot validation, Workflow lint all passed after #100 merge. |
 | Turn counter prototype | Merged | PR #103 `a5c4baa...`; Pally graphical PASS at 1280×720 and 640×360, 25/25 checks per resolution; Turns 1–5 and demo summon reset. Presentation-only. |
 | Deck Editor + Duel Field | Draft / CI green | PR #104 head `5d10865...`; 4/4 workflows green including short-deck fallback and copy-counter regressions, Deck Editor, 30-zone field smoke, Windows demo export. Pally graphical re-review pending. No banlist/effect text; board is preview-only. |
-| Production duel controller | Not integrated | PR #73 donor supports 9 prompt families but still calls obsolete raw process/respond. Must port onto seat API; do not merge donor as-is. |
+| Production duel controller | Draft safe-seat port | PR #106 head `809e86c...`; seat-bound poll/answer, prompt_id, owner checks, stale/replay guard, UI-safe projection and SELECT_CARD shuffle mapping. Three workflows passed; Godot validation is still running after earlier parser/type failures. Not yet connected to field or proven on real GDExtension. |
 | Main-project GDExtension | Unverified | PR #79 remains Draft. Nested native harness success is not proof that main project loads or exports the extension. |
 | Mission duel seam | Scaffold only | PR #91 uses a fake driver; real controller and NPC/scene wiring are not done. |
 | Windows native extension | Not proven | Windows demo EXE/PCK export is not a Windows x86_64 GDExtension real-duel runtime. |
