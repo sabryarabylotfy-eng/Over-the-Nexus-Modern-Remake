@@ -191,6 +191,17 @@ func _ready() -> void:
 	await _main()
 
 func _main() -> void:
+	# The cutover claim, asked of the class itself rather than of a string in a
+	# binary: the raw path must be gone and the seat surface must be there.
+	if ClassDB.class_exists("OCGDuel"):
+		var probe: Object = ClassDB.instantiate("OCGDuel")
+		for withdrawn in ["process", "respond", "query_location"]:
+			_expect(not probe.has_method(withdrawn), "the extension no longer exposes %s()" % withdrawn)
+		for present in ["seat_view", "seat_answer", "seat_open"]:
+			_expect(probe.has_method(present), "the extension exposes %s()" % present)
+	else:
+		_expect(false, "the extension is loaded at all")
+
 	var picks := _record_picks()
 	print("recorded %d human picks" % picks.size())
 	_expect(picks.size() > 50, "the recorded script covers a real duel's worth of decisions")

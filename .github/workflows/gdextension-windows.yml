@@ -154,8 +154,9 @@ jobs:
           print("seat_view", views, "seat_answer", answers)
           if not views or not answers:
               raise SystemExit("the Windows DLL does not carry the seat surface")
-          if data.count(b"query_location"):
-              raise SystemExit("the Windows DLL still carries the pre-cutover API")
+          # seat_query_location is part of the seat surface, so its string is
+          # expected here. Whether the withdrawn raw methods are gone is a
+          # runtime question and the duel smoke asks ClassDB directly.
           PY
 
       - name: Fetch Godot for Windows
