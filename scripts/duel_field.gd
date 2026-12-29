@@ -23,6 +23,8 @@ var _preview: CardFace
 var _info: Label
 var _player_lp: Label
 var _rival_lp: Label
+var _title: Label
+var _status: Label
 
 ## Zone names: monster0..4, spell0..4, field, grave, banished, deck, extra.
 static func zone_cells() -> Dictionary:
@@ -100,10 +102,39 @@ func _build_ui() -> void:
 	_rival_lp.add_theme_color_override("font_color", RIVAL_COLOR)
 	_player_lp = _label(Vector2(20, 660), 200, "")
 	_player_lp.add_theme_color_override("font_color", PLAYER_COLOR)
-	_label(Vector2(20, 16), 200, "FIELD PREVIEW\nNo duel rules run here.")
+	_title = _label(Vector2(20, 16), 220, "FIELD PREVIEW\nNo duel rules run here.")
+	_status = _label(Vector2(250, 44), 780, "")
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.add_theme_font_size_override("font_size", 15)
 	_button(Vector2(1160, 560), "New hand", deal_preview)
 	_button(Vector2(1160, 610), "Edit deck", func() -> void: get_tree().change_scene_to_file("res://scenes/deck/deck_editor.tscn"))
 	_button(Vector2(1160, 660), "Back to town", func() -> void: get_tree().change_scene_to_file("res://scenes/main.tscn"))
+
+## What the seat layer is asking or refusing, drawn where a player will see it.
+## The board itself never invents a message: the text comes from the seat source.
+func set_status(text: String, tone := "info") -> void:
+	if _status == null:
+		return
+	_status.text = text
+	var colour := Color(1, 1, 1, 0.72)
+	if tone == "alert":
+		colour = Color("ffb454")
+	elif tone == "error":
+		colour = Color("ff6b6b")
+	elif tone == "ok":
+		colour = Color("7fe08a")
+	_status.add_theme_color_override("font_color", colour)
+
+## The left column's hint line, for a caller that has something truer to say
+## than the preview's own text.
+func set_info(text: String) -> void:
+	if _info != null:
+		_info.text = text
+
+## The board's own heading: preview, or a real duel and the seat it belongs to.
+func set_title(text: String) -> void:
+	if _title != null:
+		_title.text = text
 
 func _label(at: Vector2, width: float, text: String) -> Label:
 	var label := Label.new()

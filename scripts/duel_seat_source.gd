@@ -143,10 +143,13 @@ func _collect_draw(body_value: Variant) -> void:
 	if body.size() < 5 or int(body[0]) != seat:
 		return
 	var count := body.decode_u32(1)
-	if 5 + count * 4 != body.size():
+	# MSG_DRAW writes a 32-bit code and a 32-bit position for every card, so an
+	# entry is eight bytes. Reading four-byte entries silently found nothing,
+	# which is exactly the sort of guess that makes a hand look empty.
+	if 5 + count * 8 != body.size():
 		return
 	for index in range(count):
-		hand.append(body.decode_u32(5 + index * 4))
+		hand.append(body.decode_u32(5 + index * 8))
 
 func _win_player(event: Dictionary) -> int:
 	var body_value: Variant = event.get("body", PackedByteArray())
