@@ -34,7 +34,7 @@ const FIXED_LENGTH := {
 	11: 4,   # MSG_SELECT_IDLECMD
 	12: 4,   # MSG_SELECT_EFFECTYN: u32 1 or 0
 	13: 4,   # MSG_SELECT_YESNO
-	14: 1,   # MSG_SELECT_OPTION: u8 index
+	14: 4,   # MSG_SELECT_OPTION: the core reads a u32 index
 	16: 4,   # MSG_SELECT_CHAIN: u32 index, or -1 to pass
 	19: 4,   # MSG_SELECT_POSITION: u32 position bit
 	22: 16,  # MSG_SELECT_COUNTER

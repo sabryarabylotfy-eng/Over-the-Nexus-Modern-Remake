@@ -105,15 +105,16 @@ func encode_idle_choice(prompt: Dictionary, action_type: int, index: int = 0) ->
 		return _response_failure("The requested idle action is not offered by this prompt.")
 	return _encode_command(action_type, 0)
 
-## MSG_SELECT_OPTION answers with a single byte index. The core reads it as
-## uint8_t, so a four-byte answer is not a wider version of the same thing: the
-## native host refuses it outright (ocg_seat.c answer_shape, case 14).
+## MSG_SELECT_OPTION answers with a four-byte index. The core reads
+## returns.at<int32_t>(0) (playerop.cpp), so a one-byte answer leaves the rest of
+## the int32 zero and the engine takes option 0 whatever was sent. Proven on a
+## real prompt: index 1 sent as one byte resolved option 0 every time.
 func encode_option_choice(index: int) -> Dictionary:
-	if index < 0 or index > 255:
-		return _response_failure("The option index does not fit in the one byte this prompt accepts.")
+	if index < 0:
+		return _response_failure("The option index must not be negative.")
 	var response := PackedByteArray()
-	response.resize(1)
-	response[0] = index
+	response.resize(4)
+	response.encode_s32(0, index)
 	return {"ok": true, "response": response, "packed_value": index, "error": ""}
 
 func encode_battle_choice(prompt: Dictionary, action_type: int, index: int = 0) -> Dictionary:

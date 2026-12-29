@@ -108,7 +108,12 @@ static int answer_shape(uint8_t type, uint32_t *bytes, int *multiple) {
         case 142: case 143:
             *bytes = 4; return 1;
         case 14:
-            *bytes = 1; return 1;
+            /* MSG_SELECT_OPTION: the core reads returns.at<int32_t>(0)
+             * (playerop.cpp), so the answer is a 4-byte index. A one-byte
+             * answer leaves the rest of the int32 zero and the engine always
+             * takes option 0, which is what a real Poison of the Old Man
+             * prompt showed: index 1 sent, recovery (option 0) resolved. */
+            *bytes = 4; return 1;
         case 22:
             *bytes = 16; return 1;
         case 26: case 140: case 141:
