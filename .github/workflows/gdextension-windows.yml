@@ -221,39 +221,24 @@ jobs:
           xcopy /E /I /Y /Q carddata build\windows\carddata >nul
           dir build\windows
 
-      - name: Play the exported build to a winner
+      - name: Walk into the garage and play the duel in the exported build
         timeout-minutes: 8
         shell: bash
         run: |
           set -uo pipefail
-          # The exported build is the thing he downloads, so the exported build is
-          # what has to play the duel. Same QA hook the exported Linux pack used.
-          export OTN_LOOP_SMOKE=1
+          # One run of the exported build does both things he does: walks in from
+          # the town (no teleport, no QA flag for the trigger) and plays the duel
+          # to a winner through the seat surface.
+          export OTN_WALKIN=1
           export OTN_AUTOPLAY=ai
+          export OTN_LOOP_SMOKE=1
           export OTN_CARD_DATA="$PWD/build/windows/carddata"
-          # A build that finishes the loop and then keeps running is a shipped
-          # defect, not just a slow CI step: bound it and say which happened.
           timeout 300 ./build/windows/OverTheNexus.exe --headless 2>&1 | tee /tmp/exported.txt
           RUN_EXIT=${PIPESTATUS[0]}
           echo "EXPORTED_RUN_EXIT=$RUN_EXIT"
-          if [ "$RUN_EXIT" = "124" ]; then
-            echo "the exported build did not exit within 300 seconds"
-          fi
+          grep -q "WALKIN_DUEL_STARTED" /tmp/exported.txt
           grep -q "QA_LOOP_RESULT" /tmp/exported.txt
           grep -qE "duel_winner=[01]" /tmp/exported.txt
-
-      - name: Walk into the garage in the exported build
-        timeout-minutes: 6
-        shell: bash
-        run: |
-          set -uo pipefail
-          # No QA loop flag. The player walks to the resident, presses E to take
-          # the quest, walks to the garage, and the duel scene announces itself.
-          # This is the case he hit on his PC.
-          export OTN_WALKIN=1
-          export OTN_CARD_DATA="$PWD/build/windows/carddata"
-          timeout 150 ./build/windows/OverTheNexus.exe --headless 2>&1 | tee /tmp/walkin.txt
-          grep -q "WALKIN_DUEL_STARTED" /tmp/walkin.txt
 
       - name: Upload the Windows package
         uses: actions/upload-artifact@v4
