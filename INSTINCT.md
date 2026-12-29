@@ -3,7 +3,7 @@
 Read `AGENTS.md` and recent Team Room comments before every task. The active repository is PUBLIC by owner decision (2026-12-28).
 
 ## Current controller integration work
-PR #106 is open as a Draft safe-seat controller port on `chatgpt/seat-aware-duel-controller`, current head `4af394242df51a18e44cebebb86077d72fdbadea`. The previous head `809e86c` failed at the controller smoke test because `duel_controller.gd` could not be preloaded. The test helper's static `RefCounted` annotation was changed to `Variant` in `4af3942`, but there is no CI result on this exact SHA yet. Please diagnose the actual GDScript parse failure and run both controller smoke tests on the exact head before reviewing the seat/owner/prompt_id and SELECT_CARD shuffle behavior. Do not connect the field or start AI in this PR.
+PR #106 is open as a Draft safe-seat controller port on `chatgpt/seat-aware-duel-controller`, current head `e646849a9eab7c94330770c42de79c1353188db4`. Exact Godot 4.8 logs on `d59b0e7` exposed a duplicate SELECT_CARD option-builder and then `Identifier body not declared` because the unsupported-prompt check referenced a variable scoped inside another branch. Both defects are fixed, the last in `e646849`. Please verify this exact head, both controller tests, and all runtime errors before reviewing the seat/owner/prompt_id and SELECT_CARD shuffle behavior. Do not connect the field or start AI in this PR.
 
 ## Ordered delivery gates
 1. First finish PR #104 (Deck Editor) and wire the Duel Field to sanitized real OCG seat state through `OCGDuelSession.poll_seat()/answer()`; the field must stop being preview-only.
