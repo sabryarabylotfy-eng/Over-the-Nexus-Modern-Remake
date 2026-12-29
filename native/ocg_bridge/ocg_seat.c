@@ -251,10 +251,15 @@ int ocg_seat_check_answer_shape(const ocg_seat_host *host, int seat,
         return OCG_SEAT_NO_PROMPT;
     }
     if (prompt_id != host->prompt_id[seat]) return OCG_SEAT_STALE_PROMPT;
-    const uint8_t *frame = host->prompt_copy[seat];
-    if (host->prompt_copy_len[seat] < 5u) return OCG_SEAT_BAD_ARGUMENT;
+    /* Validate against the original native prompt. The display copy is
+     * intentionally redacted (e.g. opponent release/counter/sum metadata);
+     * using it here would reject otherwise-legal responses. This raw buffer is
+     * private to the native host and is never exposed to GDScript. */
+    const uint8_t *frame = host->prompt_raw_copy[seat];
+    if (host->prompt_raw_copy_len[seat] < 5u) return OCG_SEAT_BAD_ARGUMENT;
     const uint32_t frame_len = seat_read_u32(frame);
-    if (frame_len < 1u || (uint64_t)frame_len + 4ull != host->prompt_copy_len[seat])
+    if (frame_len < 1u ||
+        (uint64_t)frame_len + 4ull != host->prompt_raw_copy_len[seat])
         return OCG_SEAT_BAD_ARGUMENT;
     const uint8_t type = frame[4];
     if (!data || len == 0) return OCG_SEAT_BAD_ARGUMENT;
