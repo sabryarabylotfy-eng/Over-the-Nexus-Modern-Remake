@@ -297,7 +297,7 @@ static void test_prompt_reaches_only_the_asked_seat(void) {
     /* A real MSG_SELECT_CARD body: player, cancelable, u32 min, u32 max,
      * u32 count, then count x (u32 code, loc_info). The prompt types now have
      * exact shapes, so a made-up body is refused before it reaches a seat. */
-    uint8_t body[29] = {0};
+    uint8_t body[28] = {0};
     body[0] = 1;          /* addressed to seat 1 */
     body[1] = 1;          /* cancelable */
     body[6] = 1;          /* max = 1 */
