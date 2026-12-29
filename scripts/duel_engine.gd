@@ -191,6 +191,9 @@ func _trace_counts() -> void:
 		print("CONTROLLER_MESSAGE_COUNTS ", _controller.debug_message_counts)
 
 func _fail(message: String) -> void:
+	# A stopped duel says so in the log, not only on a screen nobody can see in a
+	# headless run. A silent failure here reads exactly like a duel that hangs.
+	print("QA_DUEL_FAILED " + message)
 	_trace_counts()
 	_failed = message
 	_ended = true
@@ -453,7 +456,12 @@ func _on_continue() -> void:
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 func _run_smoke_finish() -> void:
+	# The result line comes before any await. It is the only evidence a headless
+	# run has, so a capture path must never be able to delay it or black it out,
+	# and the capture note rides in the line so a frame-less run reads as a skip.
+	var capture := QaCapture.skip_reason()
+	print("QA_LOOP_RESULT duel_winner=%d turns=%d answered=%d capture=%s" % [
+		_winner, _turns, _answered, capture if capture != "" else "shot"])
 	await QaCapture.shot(self, "qa_02_duel_end")
-	print("QA_LOOP_RESULT duel_winner=%d turns=%d answered=%d" % [_winner, _turns, _answered])
 	await get_tree().create_timer(0.3).timeout
 	_on_continue()

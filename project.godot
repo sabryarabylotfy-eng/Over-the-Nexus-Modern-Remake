@@ -5,6 +5,10 @@ config_version=5
 config/name="Over the Nexus - Modern Remake"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
+; A print must reach the log before the process can die. An exported build that
+; quits, or crashes on the way out, otherwise takes its whole buffered log with
+; it, and a run that proved something reads as a run that said nothing.
+run/flush_stdout_on_print=true
 
 [display]
 window/size/viewport_width=1280

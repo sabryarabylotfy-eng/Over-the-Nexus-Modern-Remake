@@ -179,6 +179,13 @@ jobs:
           printf 'res://ocgduel.gdextension\n' > .godot/extension_list.cfg
           cat .godot/extension_list.cfg
 
+      - name: A capture helper cannot park a headless run
+        shell: bash
+        run: |
+          set -uo pipefail
+          ./"Godot_v${GODOT_VERSION}_win64.exe" --headless --path . res://tests/qa_capture_headless_smoke.tscn 2>&1 | tee /tmp/capture.txt
+          grep -q "QA CAPTURE TESTS PASSED" /tmp/capture.txt
+
       - name: Play a real duel with a human seat on Windows
         shell: bash
         run: |
@@ -238,7 +245,13 @@ jobs:
           echo "EXPORTED_RUN_EXIT=$RUN_EXIT"
           grep -q "WALKIN_DUEL_STARTED" /tmp/exported.txt
           grep -q "QA_LOOP_RESULT" /tmp/exported.txt
-          grep -qE "duel_winner=[01]" /tmp/exported.txt
+          # Seat 0 is the player and the seed is fixed, so the walk-in duel has
+          # one right answer. Accepting either seat would pass on a run where the
+          # rival won, which is not the thing being proved.
+          grep -q "duel_winner=0" /tmp/exported.txt
+          # No renderer on a runner, so the result must say the capture was
+          # skipped. A frame-less run that says nothing reads like a lost picture.
+          grep -q "capture=skipped: headless" /tmp/exported.txt
 
       - name: Upload the Windows package
         uses: actions/upload-artifact@v4

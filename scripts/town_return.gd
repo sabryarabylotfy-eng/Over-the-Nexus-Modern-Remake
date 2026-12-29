@@ -59,7 +59,11 @@ func _report_smoke_result() -> void:
 	await get_tree().process_frame
 	var completed := QuestManager.is_quest_completed("quest.find_the_garage")
 	var saved := SaveManager.has_save("main")
-	print("QA_LOOP_RESULT completed=%d save=%d" % [int(completed), int(saved)])
+	# Printed before any await, for the same reason as the duel's result line: a
+	# capture path must not be able to hold the answer back.
+	var capture := QaCapture.skip_reason()
+	print("QA_LOOP_RESULT completed=%d save=%d capture=%s" % [
+		int(completed), int(saved), capture if capture != "" else "shot"])
 	await QaCapture.shot(self, "qa_03_town_after")
 	# Let the frame settle before tearing the renderer down; quitting straight out
 	# of a frame_post_draw await left the GLES3 driver with live buffers.
