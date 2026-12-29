@@ -3,8 +3,10 @@ extends Node3D
 ## All props are simple generated meshes; no external/copyrighted assets are used.
 
 func _ready() -> void:
+	_add_terrain_ring()
 	_add_building_details()
 	_add_street_furniture()
+	_add_street_props()
 	_add_scattered_debris()
 	_add_road_edges()
 
@@ -97,6 +99,77 @@ func _add_lamp(parent: Node3D, lamp_position: Vector3, suffix: String) -> void:
 	spill.omni_range = 16.0
 	lamp.add_child(spill)
 
+## The ground is 400 metres of flat plane, so on its own it meets the sky in a
+## straight line and the town reads as a model on a table. Two rings of mesas fix
+## the horizon and a scatter of rocks fills the empty middle distance: a near ring
+## in the ground's own colour, a far ring paler and warmer because that is what air
+## does to distance at dusk, and rocks at three or four different sizes so the eye
+## has a scale to read the plain against. No fog, so colour does that job alone.
+## Everything sits inside the plane's 200-metre half-width, or it would float over
+## the sky, and it is all deterministic from one seed so frames can be compared.
+func _add_terrain_ring() -> void:
+	var ring := Node3D.new()
+	ring.name = "TerrainRing"
+	add_child(ring)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20110101
+	for band in [
+		{"name": "Near", "radius": 140.0, "count": 9, "height": Vector2(6.0, 18.0), "width": Vector2(18.0, 30.0), "color": Color(0.26, 0.21, 0.18)},
+		{"name": "Far", "radius": 180.0, "count": 16, "height": Vector2(15.0, 30.0), "width": Vector2(28.0, 46.0), "color": Color(0.41, 0.31, 0.26)},
+	]:
+		var material := _material(band["color"], 1.0, 0.0)
+		for i in range(int(band["count"])):
+			var angle := TAU * float(i) / float(band["count"]) + rng.randf_range(-0.10, 0.10)
+			var distance: float = float(band["radius"]) + rng.randf_range(-26.0, 26.0)
+			var height: float = rng.randf_range(band["height"].x, band["height"].y)
+			var width: float = rng.randf_range(band["width"].x, band["width"].y)
+			var mesa := MeshInstance3D.new()
+			mesa.name = "%sMesa_%d" % [str(band["name"]), i]
+			# A frustum with few sides: an angular mesa, not a smooth hill. Some
+			# keep their top nearly full width so the skyline is not a row of cones.
+			var mesh := CylinderMesh.new()
+			mesh.bottom_radius = width
+			mesh.top_radius = width * rng.randf_range(0.35, 0.85)
+			mesh.height = height
+			mesh.radial_segments = 7
+			mesh.rings = 1
+			mesa.mesh = mesh
+			# Sunk so the base never floats: the ring is seen from below its rim.
+			mesa.position = Vector3(cos(angle) * distance, height * 0.5 - 2.5, sin(angle) * distance)
+			mesa.rotation.y = rng.randf_range(0.0, TAU)
+			mesa.material_override = material
+			ring.add_child(mesa)
+
+	# Boulders across the empty middle distance. A frustum at this range reads as
+	# a tent, so these are squashed spheres sunk halfway into the ground: round,
+	# half-buried, and dark enough to sit on the plain without glowing.
+	var rock_material := _material(Color(0.30, 0.26, 0.22), 1.0, 0.0)
+	for i in range(24):
+		var angle := rng.randf_range(0.0, TAU)
+		# Close enough to read: at 60 metres a two-metre rock is a speck, and a
+		# rock nobody can see is wasted geometry pretending to be dressing.
+		var distance := rng.randf_range(20.0, 58.0)
+		var spot := Vector3(cos(angle) * distance, 0.0, sin(angle) * distance)
+		# Keep the street and the two lots clear: a rock in the road is a bug.
+		if abs(spot.x) < 9.0 and spot.z > -24.0 and spot.z < 16.0:
+			continue
+		var height := rng.randf_range(0.8, 2.6)
+		var width := height * rng.randf_range(1.0, 1.8)
+		var rock := MeshInstance3D.new()
+		rock.name = "PlainRock_%d" % i
+		var mesh := SphereMesh.new()
+		mesh.radius = width
+		mesh.height = height * 2.0
+		mesh.radial_segments = 8
+		mesh.rings = 5
+		rock.mesh = mesh
+		# Sunk so it reads as half-buried rather than dropped on the ground.
+		rock.position = spot + Vector3(0, height * 0.25, 0)
+		rock.rotation.y = rng.randf_range(0.0, TAU)
+		rock.scale = Vector3(1.0, 1.0, rng.randf_range(0.7, 1.3))
+		rock.material_override = rock_material
+		ring.add_child(rock)
+
 func _add_street_furniture() -> void:
 	_add_lamp(self, Vector3(-0.6, 0, -12), "West")
 	_add_lamp(self, Vector3(5.5, 0, -15), "East")
@@ -108,10 +181,66 @@ func _add_street_furniture() -> void:
 	_box(props, "ConcreteBarrier_B", Vector3(6.0, 0.42, -18), Vector3(1.8, 0.84, 0.55), Color(0.40, 0.43, 0.44))
 	_box(props, "BarrierStripe_A", Vector3(-1.9, 0.48, -17.70), Vector3(0.34, 0.62, 0.035), Color(0.86, 0.48, 0.16))
 	_box(props, "BarrierStripe_B", Vector3(6.0, 0.48, -17.70), Vector3(0.34, 0.62, 0.035), Color(0.86, 0.48, 0.16))
-	_cylinder(props, "OilDrum", Vector3(12.8, 0.58, -8.2), 0.42, 1.16, Color(0.43, 0.24, 0.12))
-	_cylinder(props, "OilDrumRim", Vector3(12.8, 1.12, -8.2), 0.44, 0.08, Color(0.62, 0.43, 0.22))
-	_box(props, "SupplyCrate", Vector3(-11.1, 0.55, -3.0), Vector3(1.0, 1.1, 1.0), Color(0.34, 0.25, 0.15))
-	_box(props, "CrateBand", Vector3(-11.1, 0.55, -2.47), Vector3(1.04, 0.12, 0.06), Color(0.56, 0.43, 0.24), 0.1)
+	_cylinder(props, "OilDrum", Vector3(12.8, 0.58, -8.2), 0.42, 1.16, Color(0.23, 0.19, 0.15))
+	_cylinder(props, "OilDrumRim", Vector3(12.8, 1.12, -8.2), 0.44, 0.08, Color(0.30, 0.29, 0.27))
+	_box(props, "SupplyCrate", Vector3(-11.1, 0.55, -3.0), Vector3(1.0, 1.1, 1.0), Color(0.25, 0.19, 0.13))
+	_box(props, "CrateBand", Vector3(-11.1, 0.55, -2.47), Vector3(1.04, 0.12, 0.06), Color(0.34, 0.28, 0.18), 0.0)
+
+## The things a place like this leaves outside: junk by the roadside that a
+## person walks past, at the height a person sees them. Dressing only - no
+## collision, like the barriers and debris that were already here - so none of it
+## can trap the player on the road.
+func _add_street_props() -> void:
+	var props := Node3D.new()
+	props.name = "StreetJunk"
+	add_child(props)
+	var steel := Color(0.22, 0.24, 0.26)
+	var rust := Color(0.24, 0.17, 0.12)
+	var wood := Color(0.26, 0.19, 0.12)
+
+	# A dumpster against the garage wall, with a lid that sits proud of the body.
+	_box(props, "DumpsterBody", Vector3(6.6, 0.55, -12.4), Vector3(1.9, 1.1, 1.15), Color(0.13, 0.18, 0.16), 0.1)
+	_box(props, "DumpsterLid", Vector3(6.6, 1.14, -12.4), Vector3(2.0, 0.10, 1.25), Color(0.16, 0.21, 0.19), 0.1)
+	_box(props, "DumpsterSkid_A", Vector3(5.85, 0.08, -12.4), Vector3(0.18, 0.16, 1.15), steel, 0.5)
+	_box(props, "DumpsterSkid_B", Vector3(7.35, 0.08, -12.4), Vector3(0.18, 0.16, 1.15), steel, 0.5)
+
+	# Two oil drums and a third on its side: one standing reads as a prop, three
+	# read as a place where work happens.
+	_cylinder(props, "OilDrum_B", Vector3(6.1, 0.58, -9.6), 0.40, 1.16, Color(0.19, 0.21, 0.23))
+	_cylinder(props, "OilDrumRim_B", Vector3(6.1, 1.12, -9.6), 0.42, 0.07, Color(0.30, 0.30, 0.30))
+	_cylinder(props, "OilDrum_C", Vector3(6.85, 0.58, -10.1), 0.40, 1.16, Color(0.26, 0.27, 0.24))
+	_cylinder(props, "OilDrumRim_C", Vector3(6.85, 1.12, -10.1), 0.42, 0.07, Color(0.28, 0.28, 0.28))
+	var tipped := _cylinder(props, "OilDrum_Tipped", Vector3(5.75, 0.40, -13.7), 0.40, 1.16, rust)
+	tipped.rotation.z = PI * 0.5
+
+	# A crate stack by the shop, offset so it is not a cube on a cube.
+	_box(props, "CrateStack_Low", Vector3(-2.75, 0.42, -13.4), Vector3(0.9, 0.84, 0.9), wood, 0.0)
+	_box(props, "CrateStack_High", Vector3(-2.62, 1.10, -13.52), Vector3(0.7, 0.52, 0.7), Color(0.32, 0.23, 0.14))
+	_box(props, "CrateStack_Band", Vector3(-2.75, 0.62, -12.94), Vector3(0.94, 0.10, 0.05), Color(0.34, 0.28, 0.18), 0.0)
+
+	# Tyres, stacked flat: the cheapest thing in the world to model and the thing
+	# a garage yard actually has.
+	for i in range(3):
+		var tyre := _cylinder(props, "Tyre_%d" % i, Vector3(-2.95, 0.12 + i * 0.24, -10.2), 0.44, 0.22, Color(0.12, 0.12, 0.13))
+		tyre.rotation.y = float(i) * 0.7
+
+	# A bench facing the road, and a pallet leaning on the shop wall.
+	_box(props, "BenchSeat", Vector3(-3.3, 0.45, -15.6), Vector3(1.7, 0.12, 0.42), wood)
+	_box(props, "BenchBack", Vector3(-3.3, 0.78, -15.82), Vector3(1.7, 0.42, 0.10), wood)
+	_box(props, "BenchLeg_A", Vector3(-3.95, 0.22, -15.6), Vector3(0.12, 0.44, 0.40), steel, 0.4)
+	_box(props, "BenchLeg_B", Vector3(-2.65, 0.22, -15.6), Vector3(0.12, 0.44, 0.40), steel, 0.4)
+	var pallet := _box(props, "Pallet", Vector3(-2.55, 0.55, -17.2), Vector3(1.2, 0.12, 0.9), Color(0.30, 0.22, 0.14))
+	pallet.rotation.x = -0.28
+
+	# A pole with a crossarm. Vertical, thin, and dark, which is what gives a
+	# street silhouette something to break against at dusk.
+	_cylinder(props, "UtilityPole", Vector3(7.4, 3.0, -17.0), 0.14, 6.0, Color(0.20, 0.16, 0.12))
+	_box(props, "UtilityCrossarm", Vector3(7.4, 5.6, -17.0), Vector3(1.8, 0.10, 0.10), Color(0.20, 0.16, 0.12))
+	_box(props, "UtilityCrossarm_B", Vector3(7.4, 5.2, -17.0), Vector3(1.2, 0.08, 0.08), Color(0.20, 0.16, 0.12))
+
+	# Bollards at the corner where the cross street meets the main road.
+	for i in range(3):
+		_cylinder(props, "Bollard_%d" % i, Vector3(8.6 + i * 1.5, 0.42, -8.6), 0.11, 0.84, Color(0.44, 0.46, 0.47))
 
 func _add_scattered_debris() -> void:
 	var debris := Node3D.new()
