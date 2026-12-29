@@ -564,6 +564,7 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
             read += 4u + frame_len;
             if (addressed != (uint8_t)seat) continue; /* not this seat's frame */
             memcpy(out + write, in + keep_from, 4u + frame_len);
+            redact_addressed_candidates(out + write, 4u + frame_len, type, seat);
             write += 4u + frame_len;
             continue;
         }
