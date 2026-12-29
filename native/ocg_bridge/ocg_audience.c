@@ -321,6 +321,16 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         const uint32_t count = rd_u32(frame + 15u);
         for (uint32_t i = 0; i < count; ++i) {
             uint8_t *entry = frame + 19u + i * 11u;
+            if (entry[4] != (uint8_t)seat) {
+                wr_u32(entry, 0u);
+                entry[10] = 0u; /* hidden candidate's release value */
+            }
+        }
+    } else if (type == 25u) { /* SORT_CARD: entries have no position field */
+        if (frame_len < 6u) return;
+        const uint32_t count = rd_u32(frame + 6u);
+        for (uint32_t i = 0; i < count; ++i) {
+            uint8_t *entry = frame + 10u + i * 13u;
             if (entry[4] != (uint8_t)seat) wr_u32(entry, 0u);
         }
     } else if (type == 22u) { /* SELECT_COUNTER: entries have no position field */
@@ -328,7 +338,10 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         const uint32_t count = rd_u32(frame + 10u);
         for (uint32_t i = 0; i < count; ++i) {
             uint8_t *entry = frame + 14u + i * 9u;
-            if (entry[4] != (uint8_t)seat) wr_u32(entry, 0u);
+            if (entry[4] != (uint8_t)seat) {
+                wr_u32(entry, 0u);
+                entry[7] = 0u; entry[8] = 0u; /* hidden card's counter amount */
+            }
         }
     } else if (type == 23u) { /* SELECT_SUM: 18-byte mandatory and optional entries */
         if (frame_len < 23u) return;
