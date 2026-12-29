@@ -154,14 +154,14 @@ static void test_answer_shape_is_checked_before_consuming(void) {
     /* One mandatory SELECT_SUM entry is 18 bytes (code + loc_info + sum_param).
      * The optional count follows that full entry, not a 14-byte card record. */
     host.prompt_copy[0][4] = 23;
-    host.prompt_copy_len[0] = 45; /* prefix/type/header + 18 mandatory + u32 count */
-    memset(host.prompt_copy[0] + 19, 0, 26);
+    host.prompt_copy_len[0] = 82; /* full frame: one mandatory and two optional 18-byte entries */
+    memset(host.prompt_copy[0] + 19, 0, 63);
     uint32_t mandatory_one = 1, optional_two = 2;
     memcpy(host.prompt_copy[0] + 19, &mandatory_one, 4);
     memcpy(host.prompt_copy[0] + 41, &optional_two, 4);
     assert(ocg_seat_check_answer_shape(&host, 0, pid, select_one, 12) == OCG_SEAT_OK);
     /* A truncated mandatory record must not be read as an optional count. */
-    host.prompt_copy_len[0] = 40;
+    host.prompt_copy_len[0] = 44;
     assert(ocg_seat_check_answer_shape(&host, 0, pid, select_one, 12) == OCG_SEAT_BAD_ARGUMENT);
 
     /* With no prompt, return NO_PROMPT; after consuming it, a replay is
