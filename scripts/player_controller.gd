@@ -9,7 +9,7 @@ class_name PlayerController
 @onready var camera_pivot: Node3D = $CameraPivot
 
 func _physics_process(delta: float) -> void:
-	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var input_vector := Input.get_vector("move_left", "move_right", "move_back", "move_forward")
 	if DialogueManager.dialogue_open:
 		input_vector = Vector2.ZERO
 

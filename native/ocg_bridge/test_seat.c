@@ -1,0 +1,91 @@
+/* Tests for host-bound seat authority (#83, slice 3). Needs no engine and no
+ * card data: this is the token and prompt-binding layer on its own. */
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include "ocg_seat.h"
+
+static void test_tokens(void) {
+    ocg_seat_host host;
+    assert(ocg_seat_open(&host, 0) == OCG_SEAT_BAD_ARGUMENT);
+    assert(ocg_seat_open(&host, 0xC0FFEEull) == OCG_SEAT_OK);
+    assert(host.token[0] != 0 && host.token[1] != 0);
+    assert(host.token[0] != host.token[1]);
+
+    int seat = -1;
+    assert(ocg_seat_resolve(&host, host.token[0], &seat) == OCG_SEAT_OK && seat == 0);
+    assert(ocg_seat_resolve(&host, host.token[1], &seat) == OCG_SEAT_OK && seat == 1);
+    assert(ocg_seat_resolve(&host, 0, &seat) == OCG_SEAT_BAD_TOKEN && seat == -1);
+    assert(ocg_seat_resolve(&host, host.token[0] ^ 1ull, &seat) == OCG_SEAT_BAD_TOKEN);
+    assert(ocg_seat_resolve(&host, 0xDEADBEEFull, &seat) == OCG_SEAT_BAD_TOKEN);
+
+    /* Same entropy, same tokens: derivation is deterministic, and two duels
+     * with different entropy share nothing. */
+    ocg_seat_host again, other;
+    assert(ocg_seat_open(&again, 0xC0FFEEull) == OCG_SEAT_OK);
+    assert(again.token[0] == host.token[0] && again.token[1] == host.token[1]);
+    assert(ocg_seat_open(&other, 0xC0FFEFull) == OCG_SEAT_OK);
+    assert(other.token[0] != host.token[0] && other.token[1] != host.token[1]);
+
+    /* A token from one host is not a token for another. */
+    assert(ocg_seat_resolve(&other, host.token[0], &seat) == OCG_SEAT_BAD_TOKEN);
+}
+
+static void test_prompt_binding(void) {
+    ocg_seat_host host;
+    assert(ocg_seat_open(&host, 42) == OCG_SEAT_OK);
+    int err = -1;
+    assert(ocg_seat_pending(&host, host.token[0], &err) == 0 && err == OCG_SEAT_NO_PROMPT);
+
+    const uint32_t first = ocg_seat_arm_prompt(&host, 0);
+    assert(first != 0);
+    assert(ocg_seat_pending(&host, host.token[0], &err) == first && err == OCG_SEAT_OK);
+    /* The other seat has nothing waiting, even with a valid token. */
+    assert(ocg_seat_pending(&host, host.token[1], &err) == 0 && err == OCG_SEAT_NO_PROMPT);
+
+    /* The right seat with the right id answers once. */
+    assert(ocg_seat_consume_answer(&host, host.token[0], first) == OCG_SEAT_OK);
+    /* A second answer for the same prompt is refused, and says so. */
+    assert(ocg_seat_consume_answer(&host, host.token[0], first) == OCG_SEAT_ALREADY_ANSWERED);
+    assert(ocg_seat_refusals(&host, OCG_SEAT_ALREADY_ANSWERED) == 1);
+
+    /* A guessed id is refused. */
+    const uint32_t second = ocg_seat_arm_prompt(&host, 0);
+    assert(second == first + 1);
+    assert(ocg_seat_consume_answer(&host, host.token[0], 999) == OCG_SEAT_STALE_PROMPT);
+    assert(ocg_seat_consume_answer(&host, host.token[0], first) == OCG_SEAT_STALE_PROMPT);
+    assert(ocg_seat_refusals(&host, OCG_SEAT_STALE_PROMPT) == 2);
+    /* The prompt is still open after the refusals, so the seat can still play. */
+    assert(ocg_seat_pending(&host, host.token[0], &err) == second && err == OCG_SEAT_OK);
+    assert(ocg_seat_consume_answer(&host, host.token[0], second) == OCG_SEAT_OK);
+
+    /* A forged token cannot answer anything, and the refusal is counted. */
+    assert(ocg_seat_consume_answer(&host, 0xABCDEFull, second) == OCG_SEAT_BAD_TOKEN);
+    assert(ocg_seat_refusals(&host, OCG_SEAT_BAD_TOKEN) == 1);
+
+    /* Seat 1's token cannot answer seat 0's prompt. */
+    const uint32_t third = ocg_seat_arm_prompt(&host, 0);
+    assert(ocg_seat_consume_answer(&host, host.token[1], third) == OCG_SEAT_NO_PROMPT);
+    assert(ocg_seat_consume_answer(&host, host.token[0], third) == OCG_SEAT_OK);
+}
+
+static void test_prompt_ids_are_per_seat(void) {
+    ocg_seat_host host;
+    assert(ocg_seat_open(&host, 7) == OCG_SEAT_OK);
+    const uint32_t s0 = ocg_seat_arm_prompt(&host, 0);
+    const uint32_t s1 = ocg_seat_arm_prompt(&host, 1);
+    assert(s0 == 1 && s1 == 1); /* each seat counts its own prompts */
+    assert(ocg_seat_consume_answer(&host, host.token[1], s1) == OCG_SEAT_OK);
+    /* Seat 0's prompt survived seat 1 answering. */
+    int err = -1;
+    assert(ocg_seat_pending(&host, host.token[0], &err) == s0 && err == OCG_SEAT_OK);
+    assert(ocg_seat_consume_answer(&host, host.token[0], s0) == OCG_SEAT_OK);
+}
+
+int main(void) {
+    test_tokens();
+    test_prompt_binding();
+    test_prompt_ids_are_per_seat();
+    printf("SEAT TESTS PASSED\n");
+    return 0;
+}

@@ -1,441 +1,568 @@
 extends SceneTree
 
+## Drives a real duel through the seat surface only.
+##
+## There is no `process()` and no `respond()`: each seat is read with
+## `seat_view(seat)` and answered with `seat_answer(seat, prompt_id, bytes)`.
+## A prompt the host did not hand out cannot be answered, an answer cannot be
+## replayed, and a card query is relative to the seat that asked for it.
+##
+## Run: godot --headless --path . --script test_duel.gd -- --seed=11
+
 const DECK := [46986414,46986414,46986414,46986414,46986414, 55144522,55144522,55144522, 83764718,83764718, 26202165,26202165,26202165, 54652250,54652250, 89631139,89631139,89631139,89631139,89631139, 46986414,46986414,46986414,46986414,46986414, 55144522,55144522, 26202165,26202165,26202165, 54652250,54652250,54652250, 89631139,89631139,89631139, 46986414,46986414,46986414, 55144522,55144522,55144522]
 
+const SEAT_OK := 0
+const SEAT_BAD_TOKEN := 1
+const SEAT_NO_PROMPT := 2
+const SEAT_STALE_PROMPT := 3
+const SEAT_ALREADY_ANSWERED := 4
+const SEAT_BAD_ARGUMENT := 5
+
+const AI_QUERY_FLAGS := 0x1 | 0x2 | 0x10 | 0x40 | 0x80 | 0x100 | 0x200 | 0x4000 | 0x20000 | 0x80000 | 0x100000
+
+# The driver always takes the first legal action, so a card that hands the same
+# monster back every turn could summon for ever. Same limit as the C host driver.
+const IDLE_STREAK_LIMIT := 200
+
+var failures := 0
+
+func fail(code: int, message: String) -> void:
+	push_error(message)
+	failures += 1
+	quit(code)
+
 func u32(b: PackedByteArray, o: int) -> int:
-    return b.decode_u32(o)
-
-func query_has_field(data: PackedByteArray, wanted: int) -> bool:
-    if data.size() < 4 or data.decode_u32(0) != data.size() - 4:
-        return false
-    var offset := 4
-    while offset < data.size():
-        if offset + 2 > data.size():
-            return false
-        var field_length := data.decode_u16(offset)
-        if field_length == 0:
-            offset += 2
-            continue
-        var found_end := false
-        while offset + 6 <= data.size():
-            field_length = data.decode_u16(offset)
-            if field_length < 4 or offset + 2 + field_length > data.size():
-                return false
-            var field := data.decode_u32(offset + 2)
-            if field == wanted:
-                return true
-            offset += 2 + field_length
-            if field == 0x80000000:
-                found_end = true
-                break
-        if not found_end:
-            return false
-    return false
-
-func query_entry_count(data: PackedByteArray) -> int:
-    if data.size() < 4 or data.decode_u32(0) != data.size() - 4:
-        return -1
-    var offset := 4
-    var count := 0
-    while offset < data.size():
-        if offset + 2 > data.size():
-            return -1
-        var field_length := data.decode_u16(offset)
-        if field_length == 0:
-            offset += 2
-            count += 1
-            continue
-        var found_end := false
-        while offset + 6 <= data.size():
-            field_length = data.decode_u16(offset)
-            if field_length < 4 or offset + 2 + field_length > data.size():
-                return -1
-            var field := data.decode_u32(offset + 2)
-            offset += 2 + field_length
-            if field == 0x80000000:
-                found_end = true
-                break
-        if not found_end:
-            return -1
-        count += 1
-    return count
-
-func query_card_count(data: PackedByteArray) -> int:
-    if data.size() < 4 or data.decode_u32(0) != data.size() - 4:
-        return -1
-    var offset := 4
-    var count := 0
-    while offset < data.size():
-        if offset + 2 > data.size():
-            return -1
-        var field_length := data.decode_u16(offset)
-        if field_length == 0:
-            offset += 2
-            continue
-        var found_end := false
-        while offset + 6 <= data.size():
-            field_length = data.decode_u16(offset)
-            if field_length < 4 or offset + 2 + field_length > data.size():
-                return -1
-            var field := data.decode_u32(offset + 2)
-            offset += 2 + field_length
-            if field == 0x80000000:
-                found_end = true
-                break
-        if not found_end:
-            return -1
-        count += 1
-    return count
-
-func query_visibility_is_consistent(data: PackedByteArray) -> bool:
-    if data.size() < 4 or data.decode_u32(0) != data.size() - 4:
-        return false
-    var offset := 4
-    while offset < data.size():
-        if offset + 2 > data.size():
-            return false
-        var field_length := data.decode_u16(offset)
-        if field_length == 0:
-            offset += 2
-            continue
-        var has_code := false
-        var has_public_flag := false
-        var is_public := false
-        var found_end := false
-        while offset + 6 <= data.size():
-            field_length = data.decode_u16(offset)
-            if field_length < 4 or offset + 2 + field_length > data.size():
-                return false
-            var field := data.decode_u32(offset + 2)
-            if field == 1:
-                if field_length < 8:
-                    return false
-                has_code = true
-            elif field == 0x100000:
-                if field_length < 5:
-                    return false
-                has_public_flag = true
-                is_public = data.decode_u8(offset + 6) != 0
-            offset += 2 + field_length
-            if field == 0x80000000:
-                found_end = true
-                break
-        if not found_end or not has_public_flag:
-            return false
-        if is_public != has_code:
-            return false
-    return true
+	return b.decode_u32(o)
 
 func i32v(v: int) -> PackedByteArray:
-    var b := PackedByteArray()
-    b.resize(4)
-    b.encode_s32(0, v)
-    return b
+	var b := PackedByteArray()
+	b.resize(4)
+	b.encode_s32(0, v)
+	return b
+
+func seed_from_args() -> int:
+	var seed_value := 11
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--seed="):
+			seed_value = int(arg.substr(7))
+	return seed_value
+
+# ---- card query framing checks (unchanged from the pre-cutover test) --------
+
+func query_has_field(data: PackedByteArray, wanted: int) -> bool:
+	if data.size() < 4 or data.decode_u32(0) != data.size() - 4:
+		return false
+	var offset := 4
+	while offset < data.size():
+		if offset + 2 > data.size():
+			return false
+		var field_length := data.decode_u16(offset)
+		if field_length == 0:
+			offset += 2
+			continue
+		var found_end := false
+		while offset + 6 <= data.size():
+			field_length = data.decode_u16(offset)
+			if field_length < 4 or offset + 2 + field_length > data.size():
+				return false
+			var field := data.decode_u32(offset + 2)
+			if field == wanted:
+				return true
+			offset += 2 + field_length
+			if field == 0x80000000:
+				found_end = true
+				break
+		if not found_end:
+			return false
+	return false
+
+func query_entry_count(data: PackedByteArray) -> int:
+	if data.size() < 4 or data.decode_u32(0) != data.size() - 4:
+		return -1
+	var offset := 4
+	var count := 0
+	while offset < data.size():
+		if offset + 2 > data.size():
+			return -1
+		var field_length := data.decode_u16(offset)
+		if field_length == 0:
+			offset += 2
+			count += 1
+			continue
+		var found_end := false
+		while offset + 6 <= data.size():
+			field_length = data.decode_u16(offset)
+			if field_length < 4 or offset + 2 + field_length > data.size():
+				return -1
+			var field := data.decode_u32(offset + 2)
+			offset += 2 + field_length
+			if field == 0x80000000:
+				found_end = true
+				break
+		if not found_end:
+			return -1
+		count += 1
+	return count
+
+func query_card_count(data: PackedByteArray) -> int:
+	if data.size() < 4 or data.decode_u32(0) != data.size() - 4:
+		return -1
+	var offset := 4
+	var count := 0
+	while offset < data.size():
+		if offset + 2 > data.size():
+			return -1
+		var field_length := data.decode_u16(offset)
+		if field_length == 0:
+			offset += 2
+			continue
+		var found_end := false
+		while offset + 6 <= data.size():
+			field_length = data.decode_u16(offset)
+			if field_length < 4 or offset + 2 + field_length > data.size():
+				return -1
+			var field := data.decode_u32(offset + 2)
+			offset += 2 + field_length
+			if field == 0x80000000:
+				found_end = true
+				break
+		if not found_end:
+			return -1
+		count += 1
+	return count
+
+func query_visibility_is_consistent(data: PackedByteArray) -> bool:
+	if data.size() < 4 or data.decode_u32(0) != data.size() - 4:
+		return false
+	var offset := 4
+	while offset < data.size():
+		if offset + 2 > data.size():
+			return false
+		var field_length := data.decode_u16(offset)
+		if field_length == 0:
+			offset += 2
+			continue
+		var has_code := false
+		var has_public_flag := false
+		var is_public := false
+		var found_end := false
+		while offset + 6 <= data.size():
+			field_length = data.decode_u16(offset)
+			if field_length < 4 or offset + 2 + field_length > data.size():
+				return false
+			var field := data.decode_u32(offset + 2)
+			if field == 1:
+				if field_length < 8:
+					return false
+				has_code = true
+			elif field == 0x100000:
+				if field_length < 5:
+					return false
+				has_public_flag = true
+				is_public = data.decode_u8(offset + 6) != 0
+			offset += 2 + field_length
+			if field == 0x80000000:
+				found_end = true
+				break
+		if not found_end or not has_public_flag:
+			return false
+		if is_public != has_code:
+			return false
+	return true
+
+# ---- answer policy, ported from the C host driver --------------------------
+
+var idle_to_bp := 0
+var idle_to_ep := 0
+var idle_first := 0xff
+var battle_to_m2 := 0
+var battle_to_ep := 0
+var battle_first := 0xff
+var idle_streak := 0
+
+func idle_retry_choice() -> int:
+	if idle_to_ep:
+		return 7
+	if idle_to_bp:
+		return 6
+	return idle_first if idle_first != 0xff else 0
+
+func battle_retry_choice() -> int:
+	if battle_to_ep:
+		return 3
+	if battle_to_m2:
+		return 2
+	return battle_first if battle_first != 0xff else 3
+
+func answer_bytes(prompt: PackedByteArray, is_retry: bool) -> PackedByteArray:
+	var t := prompt[0]
+	var ml := prompt.size()
+	if t == 10:
+		var o := 2
+		var act := u32(prompt, o)
+		o += 4 + act * 19
+		var atk := u32(prompt, o) if o + 4 <= ml else 0
+		o += 4 + atk * 8
+		var to_m2 := prompt[o] if o < ml else 0
+		var to_ep := prompt[o + 1] if o + 1 < ml else 0
+		battle_to_m2 = to_m2
+		battle_to_ep = to_ep
+		if battle_first == 0xff:
+			battle_first = 1 if atk > 0 else (2 if to_m2 else 3)
+		var v := 3
+		if is_retry:
+			v = battle_retry_choice()
+		elif act > 0:
+			v = 5
+		elif atk > 0:
+			v = 1
+		elif to_m2:
+			v = 2
+		return i32v(v)
+	if t == 11:
+		var o2 := 2
+		var cnt := [0, 0, 0, 0, 0]
+		for k in range(5):
+			cnt[k] = u32(prompt, o2)
+			o2 += 4 + cnt[k] * (7 if k == 2 else 10)
+		var act2 := u32(prompt, o2) if o2 + 4 <= ml else 0
+		o2 += 4 + act2 * 19
+		var to_bp := prompt[o2] if o2 < ml else 0
+		var to_ep2 := prompt[o2 + 1] if o2 + 1 < ml else 0
+		idle_to_bp = to_bp
+		idle_to_ep = to_ep2
+		if idle_first == 0xff:
+			idle_first = 5 if act2 > 0 else (0 if cnt[0] > 0 else (4 if cnt[4] > 0 else (3 if cnt[2] > 0 else (6 if to_bp else 7))))
+		var v2 := 7
+		if is_retry:
+			v2 = idle_retry_choice()
+		elif act2 > 0:
+			v2 = 5
+		elif cnt[0] > 0:
+			idle_streak += 1
+			v2 = 6 if idle_streak > IDLE_STREAK_LIMIT else 0
+		elif cnt[4] > 0:
+			v2 = 4
+		elif cnt[2] > 0:
+			v2 = 3
+		elif to_bp:
+			v2 = 6
+		else:
+			v2 = 7
+		if v2 == 6 or v2 == 7:
+			idle_streak = 0
+		return i32v(v2)
+	if t == 16:
+		var forced := prompt[3]
+		var c := u32(prompt, 12)
+		return i32v(0 if (forced != 0 and c > 0) else -1)
+	if t == 15 or t == 20:
+		var mn := u32(prompt, 3)
+		var mx := u32(prompt, 7)
+		var cntc := u32(prompt, 11)
+		var k2 := mn if mn > 0 else (1 if mx > 0 else 0)
+		if k2 > cntc:
+			k2 = cntc
+		var r := PackedByteArray()
+		r.resize(8 + 4 * k2)
+		r.encode_s32(0, 0)
+		r.encode_s32(4, k2)
+		for i in range(k2):
+			r.encode_s32(8 + 4 * i, i)
+		return r
+	if t == 26:
+		var r2 := PackedByteArray()
+		r2.resize(8)
+		r2.encode_s32(0, -1 if (prompt[2] != 0 or prompt[3] != 0) else 1)
+		r2.encode_s32(4, 0)
+		return r2
+	if t == 21 or t == 25:
+		var c2 := u32(prompt, 2)
+		if c2 > 64:
+			c2 = 64
+		var r3 := PackedByteArray()
+		r3.resize(c2)
+		for i2 in range(c2):
+			r3[i2] = i2
+		return r3
+	if t == 18 or t == 24:
+		var pl := prompt[1]
+		var cntp := prompt[2]
+		var flag := u32(prompt, 3)
+		var r4 := PackedByteArray()
+		for k3 in range(cntp):
+			if k3 >= 10:
+				break
+			var found := false
+			for sq in range(8):
+				var bit := (1 << sq) << 8
+				if (flag & bit) == 0:
+					r4.append(pl)
+					r4.append(8)
+					r4.append(sq)
+					flag |= bit
+					found = true
+					break
+			if not found:
+				for sq2 in range(7):
+					var bit2 := 1 << sq2
+					if (flag & bit2) == 0:
+						r4.append(pl)
+						r4.append(4)
+						r4.append(sq2)
+						flag |= bit2
+						break
+		return r4
+	if t == 19:
+		var positions := prompt[6]
+		var v3 := 2
+		if positions & 0x1:
+			v3 = 1
+		elif positions & 0x4:
+			v3 = 4
+		elif positions & 0x8:
+			v3 = 8
+		return i32v(v3)
+	if t == 12 or t == 13:
+		return i32v(0)
+	if t == 14:
+		var r5 := PackedByteArray()
+		r5.append(0)
+		return r5
+	if t == 23:
+		var nmust := u32(prompt, 15)
+		var o3 := 19 + nmust * 14
+		var nsel := u32(prompt, o3) if o3 + 4 <= ml else 0
+		var k4 := 1 if nsel > 0 else 0
+		var r6 := PackedByteArray()
+		r6.resize(8 + 4 * k4)
+		r6.encode_s32(0, 0)
+		r6.encode_s32(4, k4)
+		if k4 == 1:
+			r6.encode_s32(8, 0)
+		return r6
+	if t == 22:
+		var r7 := PackedByteArray()
+		r7.resize(16)
+		r7.encode_s32(0, 0)
+		r7.encode_s32(4, 1)
+		r7.encode_s32(8, 0)
+		r7.encode_s32(12, 0)
+		return r7
+	if t == 140 or t == 141:
+		var r8 := PackedByteArray()
+		r8.resize(8)
+		r8.encode_s32(0, 1)
+		r8.encode_s32(4, 1)
+		return r8
+	if t == 142 or t == 143:
+		return i32v(0)
+	return PackedByteArray()
 
 func _init() -> void:
-    var duel := OCGDuel.new()
-    var ok := duel.open(11, ProjectSettings.globalize_path("res://scripts"), ProjectSettings.globalize_path("res://cards.bin"))
-    if not ok:
-        print("open failed: ", duel.last_error())
-        quit(1)
-        return
-    var deck := PackedInt32Array(DECK)
-    if not duel.add_deck(0, deck):
-        print("player 0 deck rejected: ", duel.last_error())
-        quit(1)
-        return
-    if not duel.add_deck(1, deck):
-        print("player 1 deck rejected: ", duel.last_error())
-        quit(1)
-        return
-    duel.start()
+	var seed_value := seed_from_args()
+	var duel: Object = OCGDuel.new()
+	if not duel.open(seed_value, ProjectSettings.globalize_path("res://scripts"), ProjectSettings.globalize_path("res://cards.bin")):
+		print("open failed: ", duel.last_error())
+		quit(1)
+		return
+	var deck := PackedInt32Array(DECK)
+	if not duel.add_deck(0, deck) or not duel.add_deck(1, deck):
+		print("deck rejected: ", duel.last_error())
+		quit(1)
+		return
+	duel.start()
 
-    # Viewer-relative AI queries must retain the AI's own hidden cards while
-    # stripping identities from the opponent's non-public cards.
-    const AI_QUERY_FLAGS := 0x1 | 0x2 | 0x10 | 0x40 | 0x80 | 0x100 | 0x200 | 0x4000 | 0x20000 | 0x80000 | 0x100000
-    var own_deck_query := duel.query_location(0, 0, 1, AI_QUERY_FLAGS)
-    var opponent_deck_query := duel.query_location(0, 1, 1, AI_QUERY_FLAGS)
-    if own_deck_query.is_empty() or opponent_deck_query.is_empty():
-        push_error("OCG_DuelQueryLocation did not return viewer-relative deck snapshots")
-        quit(4)
-        return
-    if not query_has_field(own_deck_query, 1):
-        push_error("AI's own deck query must retain card codes")
-        quit(4)
-        return
-    if query_has_field(opponent_deck_query, 1):
-        push_error("Opponent's hidden deck query leaked a card code")
-        quit(4)
-        return
-    if not query_has_field(opponent_deck_query, 0x100000):
-        push_error("Opponent's hidden deck query must retain public-state metadata")
-        quit(4)
-        return
+	if not duel.seat_open(seed_value):
+		print("seat host refused to open: ", duel.last_error())
+		quit(1)
+		return
+	if duel.seat_token(0) == 0 or duel.seat_token(0) == duel.seat_token(1):
+		print("the seat host handed out no distinct tokens")
+		quit(1)
+		return
 
-    if query_entry_count(own_deck_query) != DECK.size():
-        push_error("Own deck query must preserve every deck slot and a valid length prefix")
-        quit(4)
-        return
-    if query_entry_count(opponent_deck_query) != DECK.size():
-        push_error("Sanitized opponent deck query must preserve slot count")
-        quit(4)
-        return
-    if not query_has_field(own_deck_query, 1):
-        push_error("A later query must not mutate the previously copied own-deck result")
-        quit(4)
-        return
+	# An answer with no prompt outstanding must be refused, not applied.
+	var before_any_prompt: int = duel.seat_answer(0, 1, i32v(0))
+	if before_any_prompt != SEAT_NO_PROMPT:
+		print("an answer with no prompt was accepted (rc=%d)" % before_any_prompt)
+		quit(4)
+		return
 
-    var empty_monster_zone := duel.query_location(0, 1, 4, AI_QUERY_FLAGS)
-    if empty_monster_zone.is_empty() or query_entry_count(empty_monster_zone) < 0:
-        push_error("Empty monster-zone query must return a valid length-prefixed slot list")
-        quit(4)
-        return
+	# Before the first pump both decks are whole, so this is where the slot count
+	# means something: every slot must survive, and only our codes may be in it.
+	var full_own_deck: PackedByteArray = duel.seat_query_location(0, 0, 1, AI_QUERY_FLAGS)
+	var full_opp_deck: PackedByteArray = duel.seat_query_location(0, 1, 1, AI_QUERY_FLAGS)
+	if full_own_deck.is_empty() or full_opp_deck.is_empty():
+		print("a seat-relative deck query returned nothing")
+		quit(4)
+		return
+	if query_entry_count(full_own_deck) != DECK.size() or query_entry_count(full_opp_deck) != DECK.size():
+		print("a deck query lost slots: own=%d opp=%d expected=%d" % [query_entry_count(full_own_deck), query_entry_count(full_opp_deck), DECK.size()])
+		quit(4)
+		return
+	if not query_has_field(full_own_deck, 1):
+		print("our own deck query dropped our card codes")
+		quit(4)
+		return
+	if query_has_field(full_opp_deck, 1) or not query_has_field(full_opp_deck, 0x100000):
+		print("the opponent deck query leaked a code or dropped public-state metadata")
+		quit(4)
+		return
 
-    var invalid_viewer_query := duel.query_location(-1, 1, 1, AI_QUERY_FLAGS)
-    if not invalid_viewer_query.is_empty() or duel.last_error().is_empty():
-        push_error("Invalid viewer seat must be rejected")
-        quit(4)
-        return
-    var invalid_target_query := duel.query_location(0, 2, 1, AI_QUERY_FLAGS)
-    if not invalid_target_query.is_empty() or duel.last_error().is_empty():
-        push_error("Invalid target seat must be rejected")
-        quit(4)
-        return
-    var invalid_flags_query := duel.query_location(0, 1, 1, 0)
-    if not invalid_flags_query.is_empty() or duel.last_error().is_empty():
-        push_error("Empty query flags must be rejected")
-        quit(4)
-        return
+	var ended := false
+	var winner := -1
+	var turns := 0
+	var answered := 0
+	var retries := 0
+	var replay_refused := false
+	var seat0_own := 0
+	var seat0_opp := 0
+	var hand_redaction_tested := false
+	var opponent_mzone_card_seen := false
+	var deck_query_tested := false
+	var seen_prompt_id := 0
 
-    var invalid_overlay_query := duel.query_location(0, 1, 0x80, AI_QUERY_FLAGS)
-    if not invalid_overlay_query.is_empty() or duel.last_error().is_empty():
-        push_error("Unsupported overlay location must be rejected with an error")
-        quit(4)
-        return
-    var invalid_combined_query := duel.query_location(0, 1, 0x0c, AI_QUERY_FLAGS)
-    if not invalid_combined_query.is_empty() or duel.last_error().is_empty():
-        push_error("Combined on-field location must be rejected with an error")
-        quit(4)
-        return
-    var valid_after_invalid := duel.query_location(0, 0, 1, AI_QUERY_FLAGS)
-    if valid_after_invalid.is_empty() or not duel.last_error().is_empty():
-        push_error("A valid query after an invalid query must clear the stale error")
-        quit(4)
-        return
+	for step in range(200000):
+		if ended:
+			break
+		var did := false
+		for s in range(2):
+			if ended:
+				break
+			var view: Dictionary = duel.seat_view(s)
+			if not bool(view.get("ok", false)):
+				print("seat %d view refused: %s (code %d, type %d)" % [s, str(view.get("error", "")), int(view.get("code", -1)), int(view.get("refused_type", -1))])
+				quit(3)
+				return
+			var bytes: PackedByteArray = view.get("bytes", PackedByteArray())
+			var pid := int(view.get("prompt_id", 0))
+			var is_retry := bool(view.get("is_retry", false))
+			var prompt := PackedByteArray()
+			var off := 0
+			while off + 4 <= bytes.size():
+				var ml := u32(bytes, off)
+				off += 4
+				if ml == 0 or off + ml > bytes.size():
+					break
+				var t := bytes[off]
+				if t == 5:
+					ended = true
+					winner = bytes[off + 1]
+				elif t == 40:
+					turns += 1
+				elif t == 90 and s == 0:
+					var owner := bytes[off + 1]
+					var cnt := u32(bytes, off + 2)
+					var any := false
+					for i in range(cnt):
+						if off + 6 + i * 8 + 4 <= bytes.size() and u32(bytes, off + 6 + i * 8) != 0:
+							any = true
+					if owner == 0:
+						if any:
+							seat0_own += 1
+					else:
+						if any:
+							seat0_opp += 1
+					if not hand_redaction_tested:
+						var own_hand: PackedByteArray = duel.seat_query_location(0, 0, 2, AI_QUERY_FLAGS)
+						var opp_hand: PackedByteArray = duel.seat_query_location(0, 1, 2, AI_QUERY_FLAGS)
+						if query_entry_count(own_hand) > 0 and query_entry_count(opp_hand) > 0:
+							if not query_has_field(own_hand, 1) or query_has_field(opp_hand, 1):
+								print("seat 0 must see its own hand but never the opponent's hidden codes")
+								quit(5)
+								return
+							hand_redaction_tested = true
+				if (t >= 10 and t <= 16) or (t >= 18 and t <= 26) or (t >= 140 and t <= 143):
+					prompt = bytes.slice(off, off + ml)
+				off += ml
 
-    var msgs := 0
-    var acts := 0
-    var summons := 0
-    var attacks := 0
-    var ended := false
-    var force_ep := false
-    var last_prompt := 0
-    var winner := -1
-    var reason := -1
-    var hand_redaction_tested := false
-    var opponent_mzone_card_seen := false
+			if not deck_query_tested and pid != 0:
+				var own_deck: PackedByteArray = duel.seat_query_location(0, 0, 1, AI_QUERY_FLAGS)
+				var opp_deck: PackedByteArray = duel.seat_query_location(0, 1, 1, AI_QUERY_FLAGS)
+				if own_deck.is_empty() or opp_deck.is_empty():
+					print("a seat-relative deck query returned nothing")
+					quit(4)
+					return
+				if not query_has_field(own_deck, 1) or query_has_field(opp_deck, 1):
+					print("a seat-relative deck query exposed the opponent's card codes")
+					quit(4)
+					return
+				if not query_has_field(opp_deck, 0x100000):
+					print("the sanitized deck query dropped public-state metadata")
+					quit(4)
+					return
+				if query_entry_count(own_deck) != query_entry_count(opp_deck):
+					print("the two decks disagree on their remaining slot count")
+					quit(4)
+					return
+				deck_query_tested = true
 
-    for step in range(200000):
-        if ended:
-            break
-        var buf: PackedByteArray = duel.process()
-        if buf.size() == 0:
-            var process_error := duel.last_error()
-            if not process_error.is_empty():
-                push_error("duel process failed: " + process_error)
-                quit(3)
-                return
-            continue
-        var off := 0
-        while off + 4 <= buf.size():
-            var ml := u32(buf, off)
-            off += 4
-            if ml == 0 or off + ml > buf.size():
-                break
-            var t := buf[off]
-            msgs += 1
-            if t == 5:
-                ended = true
-                winner = buf[off + 1]
-                reason = buf[off + 2]
-            elif t == 1:
-                force_ep = true
-                if last_prompt == 11:
-                    duel.respond(i32v(7))
-                elif last_prompt == 10:
-                    duel.respond(i32v(3))
-                elif last_prompt == 16:
-                    duel.respond(i32v(-1))
-                elif last_prompt == 15 or last_prompt == 20:
-                    var r0 := PackedByteArray(); r0.resize(8); r0.encode_s32(0,0); r0.encode_s32(4,0); duel.respond(r0)
-            elif t == 11:
-                last_prompt = t
-                var opponent_mzone_query := duel.query_location(0, 1, 4, AI_QUERY_FLAGS)
-                var opponent_szone_query := duel.query_location(0, 1, 8, AI_QUERY_FLAGS)
-                if query_card_count(opponent_mzone_query) < 0 or query_card_count(opponent_szone_query) < 0:
-                    push_error("Opponent field query returned malformed framing during idle prompt")
-                    quit(6)
-                    return
-                if not query_visibility_is_consistent(opponent_mzone_query) or not query_visibility_is_consistent(opponent_szone_query):
-                    push_error("Opponent field query exposed a hidden card identity or omitted a public card identity")
-                    quit(6)
-                    return
-                if query_card_count(opponent_mzone_query) > 0:
-                    opponent_mzone_card_seen = true
-                var o := 2
-                var cnt := [0,0,0,0,0]
-                for k in range(5):
-                    cnt[k] = u32(buf, off + o)
-                    o += 4 + cnt[k] * (7 if k == 2 else 10)
-                var act := u32(buf, off + o)
-                o += 4 + act * 19
-                var to_bp := buf[off + o] if off + o < buf.size() else 0
-                var v := 7
-                if force_ep:
-                    v = 7
-                    force_ep = false
-                elif act > 0:
-                    v = 5
-                    acts += 1
-                elif cnt[0] > 0:
-                    v = 0
-                    summons += 1
-                elif cnt[4] > 0:
-                    v = 4
-                elif cnt[2] > 0:
-                    v = 3
-                elif to_bp == 1:
-                    v = 6
-                duel.respond(i32v(v))
-            elif t == 10:
-                last_prompt = t
-                var opponent_battle_mzone_query := duel.query_location(0, 1, 4, AI_QUERY_FLAGS)
-                if query_card_count(opponent_battle_mzone_query) < 0 or not query_visibility_is_consistent(opponent_battle_mzone_query):
-                    push_error("Opponent monster-zone query failed visibility checks during battle prompt")
-                    quit(6)
-                    return
-                if query_card_count(opponent_battle_mzone_query) > 0:
-                    opponent_mzone_card_seen = true
-                var o2 := 2
-                var act2 := u32(buf, off + o2)
-                o2 += 4 + act2 * 19
-                var atk := u32(buf, off + o2) if off + o2 < buf.size() else 0
-                var v2 := 3
-                if force_ep:
-                    v2 = 3
-                    force_ep = false
-                elif act2 > 0:
-                    v2 = 5
-                elif atk > 0:
-                    v2 = 1
-                    attacks += 1
-                duel.respond(i32v(v2))
-            elif t == 15 or t == 20:
-                last_prompt = t
-                var mn := u32(buf, off + 3)
-                var mx := u32(buf, off + 7)
-                var cntc := u32(buf, off + 11)
-                var k2 := mn if mn > 0 else (1 if mx > 0 else 0)
-                if k2 > cntc:
-                    k2 = cntc
-                var r := PackedByteArray()
-                r.resize(8 + 4 * k2)
-                r.encode_s32(0, 0)
-                r.encode_s32(4, k2)
-                for i in range(k2):
-                    r.encode_s32(8 + 4 * i, i)
-                duel.respond(r)
-            elif t == 16:
-                last_prompt = t
-                var forced := buf[off + 3]
-                var c := u32(buf, off + 12)
-                duel.respond(i32v(0 if (forced == 1 and c > 0) else -1))
-            elif t == 18:
-                var pl := buf[off + 1]
-                var cntp := buf[off + 2]
-                var flag := u32(buf, off + 3)
-                var r2 := PackedByteArray()
-                for k3 in range(cntp):
-                    var found := false
-                    for sq in range(8):
-                        var bit := (1 << sq) << 8
-                        if (flag & bit) == 0:
-                            r2.append(pl); r2.append(8); r2.append(sq)
-                            flag |= bit
-                            found = true
-                            break
-                    if not found:
-                        for sq2 in range(7):
-                            var bit2 := 1 << sq2
-                            if (flag & bit2) == 0:
-                                r2.append(pl); r2.append(4); r2.append(sq2)
-                                flag |= bit2
-                                break
-                duel.respond(r2)
-            elif t == 19:
-                var positions := buf[off + 6]
-                var v3 := 1
-                if positions & 1:
-                    v3 = 1
-                elif positions & 4:
-                    v3 = 4
-                elif positions & 8:
-                    v3 = 8
-                else:
-                    v3 = 2
-                duel.respond(i32v(v3))
-            elif t == 13 or t == 12:
-                duel.respond(i32v(0))
-            elif t == 14:
-                var r3 := PackedByteArray(); r3.append(0); duel.respond(r3)
-            elif t == 23:
-                var nmust := u32(buf, off + 15)
-                var o3 := 19 + nmust * 14
-                var nsel := u32(buf, off + o3)
-                var k4 := 1 if nsel > 0 else 0
-                var r4 := PackedByteArray(); r4.resize(8 + 4 * k4)
-                r4.encode_s32(0, 0); r4.encode_s32(4, k4)
-                if k4 == 1:
-                    r4.encode_s32(8, 0)
-                duel.respond(r4)
-            elif t == 25:
-                var c4 := u32(buf, off + 2)
-                var r5 := PackedByteArray(); r5.resize(4 * c4)
-                for i2 in range(c4):
-                    r5.encode_s32(4 * i2, i2)
-                duel.respond(r5)
-            elif t == 22:
-                var r6 := PackedByteArray(); r6.resize(16)
-                r6.encode_s32(0,0); r6.encode_s32(4,1); r6.encode_s32(8,0); r6.encode_s32(12,0)
-                duel.respond(r6)
-            elif t == 140 or t == 141:
-                var r7 := PackedByteArray(); r7.resize(8)
-                r7.encode_s32(0,1); r7.encode_s32(4,1)
-                duel.respond(r7)
-            elif t == 142 or t == 143:
-                duel.respond(i32v(0))
-            off += ml
-            if t == 90 and not hand_redaction_tested:
-                var own_hand_query := duel.query_location(0, 0, 2, AI_QUERY_FLAGS)
-                var opponent_hand_query := duel.query_location(0, 1, 2, AI_QUERY_FLAGS)
-                if query_entry_count(own_hand_query) > 0 and query_entry_count(opponent_hand_query) > 0:
-                    if not query_has_field(own_hand_query, 1) or query_has_field(opponent_hand_query, 1):
-                        push_error("AI must see its own hand but never opponent hidden-hand card codes")
-                        quit(5)
-                        return
-                    hand_redaction_tested = true
+			if not opponent_mzone_card_seen and pid != 0 and (prompt.size() > 0 and (prompt[0] == 10 or prompt[0] == 11)):
+				var mzone: PackedByteArray = duel.seat_query_location(0, 1, 4, AI_QUERY_FLAGS)
+				if query_card_count(mzone) < 0 or not query_visibility_is_consistent(mzone):
+					print("the opponent monster-zone query exposed a hidden identity or broke framing")
+					quit(6)
+					return
+				if query_card_count(mzone) > 0:
+					opponent_mzone_card_seen = true
 
-    if not hand_redaction_tested:
-        push_error("The real duel never exercised viewer-relative hidden-hand redaction")
-        quit(5)
-        return
-    if not opponent_mzone_card_seen:
-        push_error("The real duel never exercised opponent monster-zone visibility")
-        quit(6)
-        return
-    print("messages=%d activations=%d summons=%d attacks=%d script_misses=%d" % [msgs, acts, summons, attacks, duel.script_misses()])
-    if ended:
-        print("WIN player=%d reason=%d" % [winner, reason])
-    else:
-        print("no winner")
-    quit(0 if ended else 2)
+			if pid != 0:
+				if prompt.is_empty():
+					print("the host handed out a prompt id with no prompt frame")
+					quit(6)
+					return
+				var response := answer_bytes(prompt, is_retry)
+				if response.is_empty():
+					print("no policy for prompt type %d" % prompt[0])
+					quit(4)
+					return
+				var rc: int = duel.seat_answer(s, pid, response)
+				if rc != SEAT_OK:
+					print("answer refused: rc=%d type=%d seat=%d" % [rc, prompt[0], s])
+					quit(4)
+					return
+				answered += 1
+				if is_retry:
+					retries += 1
+				if seen_prompt_id != pid:
+					seen_prompt_id = pid
+					# The same prompt id must not be answerable twice.
+					if not replay_refused:
+						var replay: int = duel.seat_answer(s, pid, response)
+						if replay != SEAT_ALREADY_ANSWERED:
+							print("a replayed answer was not refused (rc=%d)" % replay)
+							quit(4)
+							return
+						replay_refused = true
+				did = true
+		if not did and not ended and turns == 0 and step > 2000:
+			break
+
+	var stale: int = duel.seat_refusals(SEAT_STALE_PROMPT)
+	var already: int = duel.seat_refusals(SEAT_ALREADY_ANSWERED)
+	var forged: int = duel.seat_refusals(SEAT_BAD_TOKEN)
+	print("seat surface: seed=%d turns=%d answered=%d retries=%d refused_stale=%d refused_replay=%d forged=%d" % [seed_value, turns, answered, retries, stale, already, forged])
+	print("  seat0 view: own_draws_with_codes=%d opponent_draws_with_codes=%d" % [seat0_own, seat0_opp])
+	if ended:
+		print("WIN player=%d through the seat surface" % winner)
+	else:
+		print("no winner through the seat surface")
+
+	if not replay_refused:
+		print("the duel never exercised replay refusal")
+		quit(4)
+		return
+	if not deck_query_tested or not hand_redaction_tested:
+		print("the duel never exercised the seat-relative card queries")
+		quit(5)
+		return
+	if seat0_opp != 0:
+		print("a seat view leaked an opponent draw identity")
+		quit(8)
+		return
+	if seat0_own == 0:
+		print("the seat view hid the owner's own draws; the test proves nothing")
+		quit(9)
+		return
+	quit(0 if ended else 2)

@@ -1,0 +1,66 @@
+/* ocg_seat - host-bound seat authority for one duel (#83, slice 3).
+ *
+ * The bridge used to take a seat as a plain integer argument, so any GDScript
+ * caller could ask for the other seat's view or answer a prompt it was never
+ * given. This module holds the two seats behind opaque tokens that only the host
+ * hands out, and binds each answer to the prompt id the host issued.
+ */
+#ifndef OCG_SEAT_H
+#define OCG_SEAT_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define OCG_SEAT_OK 0
+#define OCG_SEAT_BAD_TOKEN 1
+#define OCG_SEAT_NO_PROMPT 2
+#define OCG_SEAT_STALE_PROMPT 3
+#define OCG_SEAT_ALREADY_ANSWERED 4
+#define OCG_SEAT_BAD_ARGUMENT 5
+
+#define OCG_SEAT_HISTORY 8
+
+struct ocg_duel; /* ocg_bridge.h */
+
+typedef struct ocg_seat_host {
+    struct ocg_duel *duel;
+    uint64_t token[2];
+    uint32_t prompt_id[2];
+    uint8_t prompt_open[2];
+    uint8_t prompt_answered[2];
+    int last_asked_seat;
+    uint8_t prompt_copy[2][4096];
+    uint32_t prompt_copy_len[2];
+    uint32_t refused[6];
+    uint32_t last_answered[2];
+    uint8_t history[OCG_SEAT_HISTORY][2];
+    uint8_t history_len;
+} ocg_seat_host;
+
+int ocg_seat_open(ocg_seat_host *host, uint64_t entropy);
+int ocg_seat_resolve(const ocg_seat_host *host, uint64_t token, int *seat);
+uint32_t ocg_seat_arm_prompt(ocg_seat_host *host, int seat);
+uint32_t ocg_seat_pending(const ocg_seat_host *host, uint64_t token, int *err);
+int ocg_seat_consume_answer(ocg_seat_host *host, uint64_t token, uint32_t prompt_id);
+int ocg_seat_reopen_retry(ocg_seat_host *host, int seat);
+int ocg_seat_waiting(const ocg_seat_host *host, int seat);
+int ocg_seat_last_asked(const ocg_seat_host *host);
+void ocg_seat_record_refusal(ocg_seat_host *host, int code, int seat);
+uint32_t ocg_seat_refusals(const ocg_seat_host *host, int code);
+
+/* Duel-bound half (ocg_host.c). */
+int ocg_seat_host_bind(ocg_seat_host *host, struct ocg_duel *duel);
+int ocg_duel_view(ocg_seat_host *host, uint64_t token, uint8_t *out,
+                  uint32_t out_capacity, uint32_t *out_len,
+                  uint8_t *refused_type, uint32_t *prompt_id, int *is_retry);
+int ocg_duel_answer(ocg_seat_host *host, uint64_t token, uint32_t prompt_id,
+                    const void *data, uint32_t len);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

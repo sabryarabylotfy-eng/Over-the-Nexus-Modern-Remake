@@ -2,6 +2,12 @@
 
 An independent Godot 4 prototype inspired by *Yu-Gi-Oh! 5D's: Over the Nexus*.
 
+## Repository visibility and project status
+
+**This GitHub repository is public.** Its source code, issues, pull requests, and project documentation can be viewed publicly.
+
+The remake remains a personal, independent fan project for private enjoyment and development. Public repository visibility does **not** mean the project is an official product, that copyrighted game assets are included or licensed, or that a distributable release is being offered. Please do not upload or redistribute copyrighted game assets without the necessary rights.
+
 ## Current playable slice
 
 The first exploration slice is being built around a small Crash Town block:

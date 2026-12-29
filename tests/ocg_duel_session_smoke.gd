@@ -6,8 +6,24 @@ const Session = preload("res://scripts/ocg_duel_session.gd")
 class FakeDuel:
 	extends RefCounted
 	var batches: Array[PackedByteArray] = []
-	func process() -> PackedByteArray:
-		return batches.pop_front() if not batches.is_empty() else PackedByteArray()
+	var last_error := ""
+	func seat_view(_seat: int) -> Dictionary:
+		return {
+			"ok": true,
+			"bytes": batches.pop_front() if not batches.is_empty() else PackedByteArray(),
+			"prompt_id": 7,
+			"is_retry": false,
+			"refused_type": 0,
+			"error": "",
+		}
+	func seat_answer(_seat: int, prompt_id: int, data: PackedByteArray) -> int:
+		if prompt_id <= 0:
+			last_error = "no prompt"
+			return 2
+		if data.is_empty():
+			last_error = "empty answer"
+			return 5
+		return 0
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -88,8 +104,13 @@ func _run() -> void:
 
 	var fake := FakeDuel.new()
 	fake.batches.append(battle)
-	var polled: Dictionary = session.poll(fake)
-	_expect(polled.ok and polled.events.size() == 1 and polled.events[0].prompt.kind == "battle", "poll obtains the fresh batch from OCGDuel.process()")
+	var polled: Dictionary = session.poll_seat(fake, 0)
+	_expect(polled.ok and polled.events.size() == 1 and polled.events[0].prompt.kind == "battle", "poll_seat obtains the fresh batch from the seat view")
+	_expect(polled.ok and int(polled.prompt_id) == 7 and not polled.is_retry, "poll_seat carries the prompt id the host handed out")
+	var answered: Dictionary = session.answer(fake, 0, int(polled.prompt_id), session.encode_battle_choice(polled.events[0].prompt, 2).response)
+	_expect(answered.ok, "an answer is accepted for the prompt id the host handed out")
+	_expect(not session.answer(fake, 0, 0, PackedByteArray([0, 0, 0, 0])).ok, "an answer without a prompt id is refused")
+	_expect(not session.answer(fake, 0, 9, PackedByteArray()).ok, "an empty answer is refused")
 
 
 	var idle_actions_result: Dictionary = session.ingest_batch(_frame(11, _idle_prompt_with_actions()))
@@ -113,7 +134,22 @@ func _run() -> void:
 	_expect(not session.encode_battle_choice(battle_actions, 3).ok, "unoffered battle end phase is rejected")
 	_expect(not session.encode_battle_choice(idle_actions, 1, 0).ok, "idle prompt cannot be used for battle response")
 
-	var invalid: Dictionary = session.poll(RefCounted.new())
+	var forged_idle_string := {"kind": "idle", "to_battle": "false"}
+	var forged_idle_number := {"kind": "idle", "to_battle": 2}
+	var forged_idle_array := {"kind": "idle", "to_battle": [true]}
+	_expect(not session.encode_idle_choice(forged_idle_string, 6).ok, "string truthy idle phase flag is rejected")
+	_expect(not session.encode_idle_choice(forged_idle_number, 6).ok, "numeric truthy idle phase flag is rejected")
+	_expect(not session.encode_idle_choice(forged_idle_array, 6).ok, "array truthy idle phase flag is rejected")
+	var forged_battle_string := {"kind": "battle", "to_main2": "true"}
+	var forged_battle_number := {"kind": "battle", "to_main2": 1}
+	_expect(not session.encode_battle_choice(forged_battle_string, 2).ok, "string truthy battle phase flag is rejected")
+	_expect(not session.encode_battle_choice(forged_battle_number, 2).ok, "numeric truthy battle phase flag is rejected")
+	var literal_true_idle := {"kind": "idle", "to_battle": true}
+	var literal_true_battle := {"kind": "battle", "to_main2": true}
+	_expect(session.encode_idle_choice(literal_true_idle, 6).ok, "literal true idle phase flag remains accepted")
+	_expect(session.encode_battle_choice(literal_true_battle, 2).ok, "literal true battle phase flag remains accepted")
+
+	var invalid: Dictionary = session.poll_seat(RefCounted.new(), 0)
 	_expect(not invalid.ok and not invalid.error.is_empty(), "invalid duel object fails explicitly")
 
 	if failures == 0:

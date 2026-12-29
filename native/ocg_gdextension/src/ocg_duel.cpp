@@ -152,40 +152,125 @@ bool OCGDuel::add_deck(int64_t team, const PackedInt32Array &deck) {
 
 void OCGDuel::start() { if (duel) ocg_duel_start(duel); }
 
-PackedByteArray OCGDuel::process() {
-    PackedByteArray out;
-    if (!duel) return out;
-    uint32_t len = 0;
-    const uint8_t *buf = ocg_duel_process(duel, &len);
-    if (buf && len) {
-        out.resize((int64_t)len);
-        memcpy(out.ptrw(), buf, len);
-    } else {
-        /* An empty buffer is normally "no message yet", but the bridge also
-           uses it to stop processing after a failed runtime card lookup.
-           Preserve that diagnostic for GDScript instead of hiding it. */
-        const char *native_error = ocg_duel_last_error(duel);
-        if (native_error && native_error[0] != '\0') {
-            err = String(native_error);
-        }
+bool OCGDuel::seat_open(int64_t entropy) {
+    if (!duel) {
+        err = "no duel open";
+        return false;
     }
+    if (host_open) {
+        err = "the seat host is already open";
+        return false;
+    }
+    if (ocg_seat_open(&host, (uint64_t)(entropy > 0 ? entropy : 1)) != OCG_SEAT_OK) {
+        err = "the seat host refused to open";
+        return false;
+    }
+    if (ocg_seat_host_bind(&host, duel) != OCG_SEAT_OK) {
+        err = "the seat host refused to bind to this duel";
+        return false;
+    }
+    host_open = true;
+    return true;
+}
+
+int64_t OCGDuel::seat_token(int64_t seat) const {
+    if (!host_open || seat < 0 || seat > 1) return 0;
+    return (int64_t)host.token[seat];
+}
+
+/* The only way to see a seat's messages. The host hands out the token; a caller
+   that was never given one cannot ask for that seat's view. */
+Dictionary OCGDuel::seat_view(int64_t seat) {
+    Dictionary out;
+    out["ok"] = false;
+    out["code"] = (int64_t)OCG_SEAT_BAD_ARGUMENT;
+    out["bytes"] = PackedByteArray();
+    out["prompt_id"] = (int64_t)0;
+    out["is_retry"] = false;
+    out["refused_type"] = (int64_t)0;
+    out["error"] = "";
+    if (!duel || !host_open) {
+        out["error"] = "the seat host is not open";
+        return out;
+    }
+    if (seat < 0 || seat > 1) {
+        out["error"] = "seat must be 0 or 1";
+        return out;
+    }
+    PackedByteArray bytes;
+    bytes.resize(1 << 16);
+    uint32_t vlen = 0, pid = 0;
+    uint8_t rtype = 0;
+    int is_retry = 0;
+    const int rc = ocg_duel_view(&host, host.token[seat], (uint8_t *)bytes.ptrw(),
+                                 (uint32_t)bytes.size(), &vlen, &rtype, &pid, &is_retry);
+    out["code"] = (int64_t)rc;
+    out["refused_type"] = (int64_t)rtype;
+    if (rc != OCG_SEAT_OK) {
+        out["error"] = String("the seat view was refused with code ") + String::num_int64(rc);
+        return out;
+    }
+    if (vlen > (uint32_t)bytes.size()) vlen = (uint32_t)bytes.size();
+    bytes.resize((int64_t)vlen);
+    out["ok"] = true;
+    out["bytes"] = bytes;
+    out["prompt_id"] = (int64_t)pid;
+    out["is_retry"] = is_retry != 0;
     return out;
 }
 
-void OCGDuel::respond(const PackedByteArray &data) {
-    if (duel) ocg_duel_respond(duel, data.ptr(), (uint32_t)data.size());
+int64_t OCGDuel::seat_answer(int64_t seat, int64_t prompt_id, const PackedByteArray &data) {
+    if (!duel || !host_open) {
+        err = "the seat host is not open";
+        return (int64_t)OCG_SEAT_BAD_ARGUMENT;
+    }
+    if (seat < 0 || seat > 1) {
+        err = "seat must be 0 or 1";
+        return (int64_t)OCG_SEAT_BAD_ARGUMENT;
+    }
+    if (prompt_id <= 0 || prompt_id > 0xFFFFFFFFLL) {
+        err = "prompt id must be a positive 32-bit value";
+        return (int64_t)OCG_SEAT_BAD_ARGUMENT;
+    }
+    if (data.size() <= 0) {
+        err = "an answer needs at least one byte";
+        return (int64_t)OCG_SEAT_BAD_ARGUMENT;
+    }
+    const int rc = ocg_duel_answer(&host, host.token[seat], (uint32_t)prompt_id,
+                                   data.ptr(), (uint32_t)data.size());
+    if (rc != OCG_SEAT_OK) {
+        err = String("the seat host refused the answer with code ") + String::num_int64(rc);
+    } else {
+        err = String();
+    }
+    return (int64_t)rc;
 }
 
-PackedByteArray OCGDuel::query_location(int64_t viewer, int64_t target, int64_t location, int64_t flags) {
+/* A card query is relative to a seat, so it takes the seat's token, not a
+   viewer number a caller could point at the other side. */
+PackedByteArray OCGDuel::seat_query_location(int64_t seat, int64_t target, int64_t location, int64_t flags) {
     PackedByteArray out;
-    if (!duel || viewer < 0 || viewer > 1 || target < 0 || target > 1 ||
+    if (!duel || !host_open) {
+        err = "the seat host is not open";
+        return out;
+    }
+    if (seat < 0 || seat > 1) {
+        err = "seat must be 0 or 1";
+        return out;
+    }
+    int resolved = -1;
+    if (ocg_seat_resolve(&host, host.token[seat], &resolved) != OCG_SEAT_OK || resolved != (int)seat) {
+        err = "the seat token did not resolve to its seat";
+        return out;
+    }
+    if (target < 0 || target > 1 ||
         location <= 0 || location > 0xffffffffLL || flags <= 0 || flags > 0xffffffffLL) {
-        err = "query_location requires an open duel, viewer/target 0 or 1, and positive uint32 location/flags";
+        err = "seat_query_location requires target 0 or 1 and positive uint32 location/flags";
         return out;
     }
     err = String();
     uint32_t len = 0;
-    const uint8_t *data = ocg_duel_query_location(duel, (int)viewer, (int)target,
+    const uint8_t *data = ocg_duel_query_location(duel, (int)seat, (int)target,
                                                    (uint32_t)location, (uint32_t)flags, &len);
     if (!data || len == 0) {
         const char *native_error = ocg_duel_last_error(duel);
@@ -195,6 +280,16 @@ PackedByteArray OCGDuel::query_location(int64_t viewer, int64_t target, int64_t 
     out.resize((int64_t)len);
     memcpy(out.ptrw(), data, len);
     return out;
+}
+
+int64_t OCGDuel::seat_refusals(int64_t code) const {
+    if (!host_open || code < 0 || code > 5) return -1;
+    return (int64_t)ocg_seat_refusals(&host, (int)code);
+}
+
+int64_t OCGDuel::seat_waiting(int64_t seat) const {
+    if (!host_open || seat < 0 || seat > 1) return -1;
+    return (int64_t)ocg_seat_waiting(&host, (int)seat);
 }
 
 int64_t OCGDuel::script_misses() const { return duel ? ocg_duel_script_misses(duel) : -1; }
@@ -208,9 +303,13 @@ void OCGDuel::_bind_methods() {
     ClassDB::bind_method(D_METHOD("open", "seed", "scripts_dir", "cards_bin"), &OCGDuel::open);
     ClassDB::bind_method(D_METHOD("add_deck", "team", "deck"), &OCGDuel::add_deck);
     ClassDB::bind_method(D_METHOD("start"), &OCGDuel::start);
-    ClassDB::bind_method(D_METHOD("process"), &OCGDuel::process);
-    ClassDB::bind_method(D_METHOD("respond", "data"), &OCGDuel::respond);
-    ClassDB::bind_method(D_METHOD("query_location", "viewer", "target", "location", "flags"), &OCGDuel::query_location);
+    ClassDB::bind_method(D_METHOD("seat_open", "entropy"), &OCGDuel::seat_open);
+    ClassDB::bind_method(D_METHOD("seat_token", "seat"), &OCGDuel::seat_token);
+    ClassDB::bind_method(D_METHOD("seat_view", "seat"), &OCGDuel::seat_view);
+    ClassDB::bind_method(D_METHOD("seat_answer", "seat", "prompt_id", "data"), &OCGDuel::seat_answer);
+    ClassDB::bind_method(D_METHOD("seat_query_location", "seat", "target", "location", "flags"), &OCGDuel::seat_query_location);
+    ClassDB::bind_method(D_METHOD("seat_refusals", "code"), &OCGDuel::seat_refusals);
+    ClassDB::bind_method(D_METHOD("seat_waiting", "seat"), &OCGDuel::seat_waiting);
     ClassDB::bind_method(D_METHOD("script_misses"), &OCGDuel::script_misses);
     ClassDB::bind_method(D_METHOD("missing_cards"), &OCGDuel::missing_cards);
     ClassDB::bind_method(D_METHOD("last_error"), &OCGDuel::last_error);
