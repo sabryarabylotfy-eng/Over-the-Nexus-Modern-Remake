@@ -13,6 +13,14 @@ class_name DuelOpponent
 
 var controller = null
 var log_lines: Array[String] = []
+## Counts and swings, so a duel can be judged by its shape and not only by its
+## last line: how many decisions of each kind, how many were passes, and what an
+## average hit was worth.
+var _by_kind: Dictionary = {}
+var _passes := 0
+var _hits: Array[int] = []
+var _last_lp: Dictionary = {}
+var _seat := -1
 
 func _init(seat_controller) -> void:
 	controller = seat_controller
@@ -98,7 +106,9 @@ func _option(ids: Array) -> Dictionary:
 	# A burn effect's two branches are damage to the other seat and life for this
 	# one. Healing while healthy is how a seat decks itself out, so the policy is
 	# aggressive unless this seat is one hit from losing.
-	if own <= 1000:
+	if rival <= 800:
+		return {"id": str(choices[choices.size() - 1]), "reason": "the other seat is at %d life, one hit from losing, so take the damage branch and finish it" % rival}
+	if own <= 800:
 		return {"id": str(choices[0]), "reason": "one hit from losing at %d life, so take the defensive branch rather than race" % own}
 	return {"id": str(choices[choices.size() - 1]), "reason": "at %d life against %d, healthy enough to burn rather than heal" % [own, rival]}
 
@@ -110,7 +120,36 @@ func _place(ids: Array) -> Dictionary:
 			return {"id": str(candidate), "reason": "put the card in the first free zone the engine offers"}
 	return {"id": str(ids[0]), "reason": "no placement matched, so take the first offered"}
 
+## One line for the whole duel.
+func summary() -> String:
+	var parts: Array[String] = []
+	for kind in _by_kind:
+		parts.append("%s=%d" % [str(kind), int(_by_kind[kind])])
+	var total := 0
+	for kind in _by_kind:
+		total += int(_by_kind[kind])
+	var swing := 0.0
+	if not _hits.is_empty():
+		var sum := 0
+		for hit in _hits:
+			sum += hit
+		swing = float(sum) / float(_hits.size())
+	return "AI SUMMARY seat %d: decisions=%d (%s) passes=%d hits=%d average_hit=%.0f" % [
+		_seat,
+		total,
+		", ".join(parts) if not parts.is_empty() else "none",
+		_passes,
+		_hits.size(),
+		swing,
+	]
+
 func _note(view: Dictionary, chosen: String, reason: String) -> Dictionary:
+	var kind := str(view.get("prompt_kind", "?"))
+	_seat = int(view.get("seat", _seat))
+	_by_kind[kind] = int(_by_kind.get(kind, 0)) + 1
+	if chosen.begins_with("chain:pass") or chosen.begins_with("idle:to_end") or chosen.begins_with("battle:to_end"):
+		_passes += 1
+	_sample_life()
 	var line := "AI seat %d saw %s [%s] and chose %s because %s" % [
 		int(view.get("seat", -1)),
 		str(view.get("prompt_kind", "?")),
@@ -121,3 +160,20 @@ func _note(view: Dictionary, chosen: String, reason: String) -> Dictionary:
 	log_lines.append(line)
 	print("DECISION " + line)
 	return {"id": chosen, "reason": reason}
+
+## A hit is a fall in either life total between two decisions. Only the size is
+## kept: this is a shape measure, not a damage log.
+func _sample_life() -> void:
+	var totals: Dictionary = controller.own_life_points()
+	var own := int(totals.get("player", 0))
+	var rival := int(totals.get("rival", 0))
+	if _last_lp.is_empty():
+		_last_lp = {"player": own, "rival": rival}
+		return
+	var own_drop := int(_last_lp.get("player", own)) - own
+	var rival_drop := int(_last_lp.get("rival", rival)) - rival
+	if own_drop > 0:
+		_hits.append(own_drop)
+	if rival_drop > 0:
+		_hits.append(rival_drop)
+	_last_lp = {"player": own, "rival": rival}

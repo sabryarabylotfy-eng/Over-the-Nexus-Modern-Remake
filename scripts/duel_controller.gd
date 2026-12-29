@@ -147,6 +147,7 @@ func poll() -> Dictionary:
 	var batch_prompt_id := int(result.get("prompt_id", 0))
 	var batch_is_retry := bool(result.get("is_retry", false))
 	_events = result.get("events", [])
+	_apply_life_frames()
 	if _events.is_empty():
 		if batch_prompt_id != 0:
 			_reset_prompt()
@@ -380,7 +381,9 @@ func own_draw_codes() -> Array[int]:
 ## controller reads the same numbers.
 var _life_points := {0: 8000, 1: 8000}
 
-func own_life_points() -> Dictionary:
+## Life totals are applied once, when the batch arrives. Reading them must not
+## apply the same frames again: a caller that asked twice would double-count.
+func _apply_life_frames() -> void:
 	for event in _events:
 		var message_type := int(event.get("type", -1))
 		var body_value: Variant = event.get("body", PackedByteArray())
@@ -401,6 +404,9 @@ func own_life_points() -> Dictionary:
 			_life_points[who] = int(_life_points[who]) + amount
 		else:
 			_life_points[who] = amount
+	return
+
+func own_life_points() -> Dictionary:
 	return {"player": int(_life_points[_seat]), "rival": int(_life_points[1 - _seat])}
 
 ## Cards this seat moved onto its own field, from MSG_MOVE frames. A move frame

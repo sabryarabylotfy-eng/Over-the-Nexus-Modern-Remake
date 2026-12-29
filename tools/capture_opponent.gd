@@ -116,5 +116,6 @@ func _run() -> void:
 	await _shot("ai_field_final")
 	print("RESULT mode=%s lp=%d/%d winner=%s message=%s" % [mode, source.life_points, source.rival_life_points, str(source.winner), source.message])
 	print("AI DECISIONS %d" % ai.log_lines.size())
+	print(ai.summary())
 	print("CAPTURE DONE")
 	quit(0)
