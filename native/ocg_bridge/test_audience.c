@@ -789,6 +789,11 @@ static void test_lp_and_flip_messages_are_exact_public_frames(void) {
     memcpy(body + 10, &facedown_attack, 4);
     len = put_frame(in, 64u, body, 14u);
     assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    memcpy(body + 10, &faceup_attack, 4);
+    const uint32_t bad_sequence = 7u;
+    memcpy(body + 6, &bad_sequence, 4);
+    len = put_frame(in, 64u, body, 14u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
     const uint32_t flip_done = put_frame(in, 65u, NULL, 0u);
     assert(ocg_duel_view_batch(in, flip_done, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
 
