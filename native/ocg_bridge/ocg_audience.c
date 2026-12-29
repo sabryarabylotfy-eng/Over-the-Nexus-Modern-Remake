@@ -184,7 +184,7 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
     }
     case 23: { /* MSG_SELECT_SUM: player, mode, acc/min/max, mandatory count,
                   mandatory 18-byte entries, optional count, optional 18-byte entries */
-        if (frame_len < 24u) return 0;
+        if (frame_len < 23u) return 0; /* type + 22-byte fixed payload */
         const uint32_t payload_len = frame_len - 1u;
         const uint32_t mandatory = rd_u32(payload + 14);
         const uint64_t optional_count_at = 18u + (uint64_t)mandatory * 18u;
