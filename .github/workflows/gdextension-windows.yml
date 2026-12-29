@@ -238,6 +238,18 @@ jobs:
           ./"Godot_v${GODOT_VERSION}_win64.exe" --headless --path . res://tests/human_seat_smoke.tscn 2>&1 | tee /tmp/smoke.txt
           grep -q "HUMAN SEAT TESTS PASSED" /tmp/smoke.txt
 
+      - name: Frame time with anti-aliasing off, 2x and 4x
+        shell: bash
+        run: |
+          set -uo pipefail
+          export OTN_CARD_DATA="$PWD/carddata"
+          # Not --headless: with no rasteriser every setting reports the same
+          # time and the number means nothing. This runs the real renderer, so
+          # the ratio between the rows is the cost of the setting.
+          ./"Godot_v${GODOT_VERSION}_win64.exe" --path . --script res://tools/bench_msaa.gd 2>&1 | tee /tmp/bench.txt
+          grep -q "BENCH msaa=4x" /tmp/bench.txt
+          grep -q "RATIO" /tmp/bench.txt
+
       - name: Upload the Windows extension
         uses: actions/upload-artifact@v4
         with:
