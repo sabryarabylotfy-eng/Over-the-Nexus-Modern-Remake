@@ -45,11 +45,16 @@ static int is_field_location(uint8_t location) {
     return location == 0x04u || location == 0x08u; /* MZONE or SZONE */
 }
 static int is_valid_position(uint8_t position) {
-    /* The four single-bit positions, plus POS_FACEDOWN (0x0A =
-     * POS_FACEDOWN_ATTACK | POS_FACEDOWN_DEFENSE), which the core writes for a
-     * card that is face-down with no battle position decided yet. */
+    /* The four single-bit positions, plus the two combined values the core writes
+     * and that real duels produce: POS_FACEUP (0x05) and POS_FACEDOWN (0x0A).
+     *
+     * Both were missing, and both stopped real duels at seed 11: first a set spell
+     * or trap written as POS_FACEDOWN, then a position change written as
+     * POS_FACEUP. POS_ATTACK (0x03) and POS_DEFENSE (0x0C) are named constants too
+     * but no writer has been observed to produce them here, so they stay refused
+     * until one is - this list grows on evidence, not on the header. */
     return position == 0x01u || position == 0x02u || position == 0x04u ||
-           position == 0x08u || position == 0x0Au;
+           position == 0x05u || position == 0x08u || position == 0x0Au;
 }
 
 /* A set card is face-down by definition, so the position in MSG_SET is one of

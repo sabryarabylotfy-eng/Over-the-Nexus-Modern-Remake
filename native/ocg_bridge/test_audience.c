@@ -542,6 +542,16 @@ static void test_set_and_position_redaction(void) {
     const uint32_t flip = put_pos_change(in, 87654321u, 1, 0x08, 0x08);
     assert(ocg_duel_view_batch(in, flip, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
     assert(rd(view + 5) == 0u);
+    /* A face-up reveal (POS_FACEUP, 0x05) is accepted and its code stays public;
+     * the core writes the combined face-up value, not just the single bits. */
+    const uint32_t faceup = put_pos_change(in, 87654321u, 1, 0x08, 0x05);
+    assert(ocg_duel_view_batch(in, faceup, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(rd(view + 5) == 87654321u);
+
+    /* A value the core has no name for is still refused. */
+    const uint32_t unnamed = put_pos_change(in, 87654321u, 1, 0x08, 0x06);
+    assert(ocg_duel_view_batch(in, unnamed, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+
     /* A reveal (face-down to face-up) is public for both seats. */
     const uint32_t reveal = put_pos_change(in, 87654321u, 1, 0x08, 0x04);
     assert(ocg_duel_view_batch(in, reveal, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
