@@ -134,13 +134,15 @@ static void test_unknown_types_are_counted(void) {
 
 static void test_classification_table(void) {
     /* Every type the three real duels in CI actually emit, classified. */
-    const uint8_t public_types[] = {1, 5, 32, 40, 41, 60, 61, 63,
-                                    70, 71, 72, 73, 74, 83, 91, 110, 111, 113, 114};
+    const uint8_t public_types[] = {1, 5, 32, 40, 41, 60, 61, 63, 64, 65,
+                                    70, 71, 72, 73, 74, 83, 91, 92, 94, 100,
+                                    110, 111, 112, 113, 114};
     for (unsigned i = 0; i < sizeof public_types; i++)
         assert(ocg_audience_classify(public_types[i]) == OCG_AUD_PUBLIC);
     assert(ocg_audience_classify(33) == OCG_AUD_HAND_SHUFFLE);
     assert(ocg_audience_classify(90) == OCG_AUD_DRAW);
     assert(ocg_audience_classify(50) == OCG_AUD_MOVE);
+    assert(ocg_audience_classify(55) == OCG_AUD_SWAP);
     /* MSG_HINT has a dedicated subtype-aware handler. CONFIRM_CARDS is
      * addressed: its first payload byte is the seat that is shown the cards. */
     assert(ocg_audience_classify(2) == OCG_AUD_HINT);
@@ -719,6 +721,82 @@ static void test_location_messages_reject_invalid_fields(void) {
     assert(ocg_duel_view_batch(in, put_frame(in, 160, body, 19), 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
 }
 
+static void test_swap_redacts_each_hidden_identity_independently(void) {
+    uint8_t view[256]; uint32_t vlen = 0; uint8_t refused = 0;
+    uint8_t body[28] = {0};
+    uint32_t sequence0 = 0u, sequence1 = 1u, facedown = 0x02u, faceup = 0x01u;
+    wr(body, 13500473u);       /* card 1 code */
+    body[4] = 1u; body[5] = 0x04u; memcpy(body + 6, &sequence0, 4);
+    memcpy(body + 10, &facedown, 4);
+    wr(body + 14, 46986414u);  /* card 2 code */
+    body[18] = 0u; body[19] = 0x08u; memcpy(body + 20, &sequence1, 4);
+    memcpy(body + 24, &faceup, 4);
+    const uint32_t len = put_frame(in, 55u, body, sizeof body);
+
+    /* Seat 0 does not know the opponent's facedown code, but does see the
+     * other card because it is face-up. */
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(vlen == len && rd(view + 5u) == 0u);
+    assert(rd(view + 19u) == 46986414u);
+    /* Seat 1 is the original controller of card 1; its identity remains known. */
+    assert(ocg_duel_view_batch(in, len, 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(vlen == len && rd(view + 5u) == 13500473u);
+    assert(rd(view + 19u) == 46986414u);
+
+    /* A facedown card controlled by seat 0 is visible only to seat 0. */
+    body[18] = 0u; memcpy(body + 24, &facedown, 4);
+    const uint32_t hidden_own_len = put_frame(in, 55u, body, sizeof body);
+    assert(ocg_duel_view_batch(in, hidden_own_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 19u) == 46986414u);
+    assert(ocg_duel_view_batch(in, hidden_own_len, 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 19u) == 0u);
+
+    /* Invalid controller/location/position data fails closed. */
+    body[4] = 2u;
+    const uint32_t malformed = put_frame(in, 55u, body, sizeof body);
+    assert(ocg_duel_view_batch(in, malformed, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    assert(vlen == 0u && refused == 55u);
+}
+
+static void test_lp_and_flip_messages_are_exact_public_frames(void) {
+    uint8_t view[128]; uint32_t vlen = 0; uint8_t refused = 0;
+    uint8_t body[14] = {0};
+    const uint32_t amount = 250u;
+    body[0] = 1u; memcpy(body + 1, &amount, 4);
+
+    const uint8_t lp_types[] = {92u, 94u, 100u};
+    for (unsigned i = 0; i < sizeof lp_types; ++i) {
+        const uint32_t len = put_frame(in, lp_types[i], body, 5u);
+        assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+        assert(vlen == len && memcmp(view, in, len) == 0);
+    }
+    body[0] = 2u;
+    uint32_t len = put_frame(in, 92u, body, 5u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    assert(vlen == 0u && refused == 92u);
+
+    const uint32_t faceup_attack = 0x01u;
+    memset(body, 0, sizeof body);
+    wr(body, 89631139u);
+    body[4] = 1u; body[5] = 0x04u;
+    memcpy(body + 6, &sequence0, 4);
+    memcpy(body + 10, &faceup_attack, 4);
+    len = put_frame(in, 64u, body, 14u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(vlen == len && rd(view + 5u) == 89631139u);
+    const uint32_t facedown_attack = 0x02u;
+    memcpy(body + 10, &facedown_attack, 4);
+    len = put_frame(in, 64u, body, 14u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    const uint32_t flip_done = put_frame(in, 65u, NULL, 0u);
+    assert(ocg_duel_view_batch(in, flip_done, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+
+    const uint32_t attack_disabled = put_frame(in, 112u, NULL, 0u);
+    assert(ocg_duel_view_batch(in, attack_disabled, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    len = put_frame(in, 112u, body, 1u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+}
+
 static void test_hidden_opponent_candidates_are_redacted_in_prompts(void) {
     uint8_t view[512]; uint32_t vlen = 0; uint8_t refused = 0;
     uint8_t body[128];
@@ -797,6 +875,8 @@ int main(void) {
     test_malformed_public_frames_are_refused();
     test_location_messages_reject_invalid_fields();
     test_hidden_opponent_candidates_are_redacted_in_prompts();
+    test_swap_redacts_each_hidden_identity_independently();
+    test_lp_and_flip_messages_are_exact_public_frames();
     printf("AUDIENCE TESTS PASSED\n");
     return 0;
 }
