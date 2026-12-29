@@ -27,6 +27,7 @@ func _on_body_entered(body: Node3D) -> void:
 		return
 	# Reaching the garage does not finish the quest any more: it starts the duel,
 	# and the quest completes when that duel is won back in town.
+	DialogueManager.close_dialogue()
 	LoopState.begin_duel(quest_id)
 	_triggered = one_shot
 	get_tree().change_scene_to_file("res://scenes/duel/duel_engine.tscn")
