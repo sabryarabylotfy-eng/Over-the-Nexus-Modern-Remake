@@ -750,8 +750,14 @@ static void test_effect_and_position_prompts_do_not_leak_hidden_codes(void) {
     const uint32_t position_len = put_frame(in, 19u, position_body, sizeof position_body);
     assert(ocg_duel_view_batch(in, position_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(vlen == position_len && rd(view + 6u) == 0u);
+    /* Addressed prompts are not copied to the other seat at all. */
     assert(ocg_duel_view_batch(in, position_len, 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
-    assert(vlen == position_len && rd(view + 6u) == 0u);
+    assert(vlen == 0u);
+    /* The same identity is also hidden when the prompt is addressed to seat 1. */
+    position_body[0] = 1u;
+    const uint32_t position_seat1_len = put_frame(in, 19u, position_body, sizeof position_body);
+    assert(ocg_duel_view_batch(in, position_seat1_len, 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(vlen == position_seat1_len && rd(view + 6u) == 0u);
 }
 
 static void test_sum_and_counter_prompts_redact_hidden_opponent_candidates(void) {
