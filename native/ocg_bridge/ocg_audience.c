@@ -382,7 +382,7 @@ static int public_payload_ok(uint8_t type, const uint8_t *p, uint32_t frame_len)
         return frame_len == 1u;
     case 64: /* code, loc_info; core sets the card face-up attack before writing */
         return frame_len == 15u && p[5] <= 1u && p[6] == 0x04u &&
-               p[10] <= 6u && rd_u32(p + 11) == 0x01u;
+               rd_u32(p + 7u) <= 6u && rd_u32(p + 11u) == 0x01u;
     case 65:
         return frame_len == 1u;
     case 110:
