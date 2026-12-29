@@ -199,19 +199,19 @@ static int seat_answer_select_cards(const uint8_t *frame, uint8_t type,
     uint32_t chosen = 0;
     int allow_cancel = 0;
     if (type == 15u || type == 20u) {
-        if (frame[0] < 15u) return 0;
+        if (seat_read_u32(frame) < 15u) return 0;
         allow_cancel = frame[6] != 0u;
         min = seat_read_u32(frame + 7u);
         max = seat_read_u32(frame + 11u);
         candidates = seat_read_u32(frame + 15u);
         if (type == 15u && min == 0u) allow_cancel = 1;
     } else { /* SELECT_SUM (23): optional count follows mandatory 18-byte entries */
-        if (frame[0] < 23u) return 0;
+        if (seat_read_u32(frame) < 23u) return 0;
         min = seat_read_u32(frame + 11u);
         max = seat_read_u32(frame + 15u);
         const uint32_t mandatory = seat_read_u32(frame + 19u);
         const uint64_t optional_count_at = 23ull + (uint64_t)mandatory * 18ull;
-        if (optional_count_at + 4ull > (uint64_t)frame[0] + 4ull) return 0;
+        if (optional_count_at + 4ull > (uint64_t)seat_read_u32(frame) + 4ull) return 0;
         candidates = seat_read_u32(frame + optional_count_at);
     }
     if (candidates > sizeof selected) return 0;
@@ -376,12 +376,10 @@ int ocg_seat_check_answer_shape(const ocg_seat_host *host, int seat,
 
     case 140: { /* ANNOUNCE_RACE: u64 mask with exactly count allowed bits */
         if (frame_len != 11u || len != 8u) return OCG_SEAT_BAD_ARGUMENT;
-        const uint64_t value = 0u;
         uint64_t selected = 0;
         memcpy(&selected, data, sizeof selected);
         const uint64_t available = (uint64_t)seat_read_u32(frame + 7u) |
                                    ((uint64_t)seat_read_u32(frame + 11u) << 32u);
-        (void)value;
         return (selected & ~available) == 0u &&
                seat_popcount64(selected) == frame[6]
             ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
