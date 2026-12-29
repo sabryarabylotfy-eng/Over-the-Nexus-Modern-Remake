@@ -21,6 +21,10 @@ Use Godot 4.8 graphical runtime, exact SHA. Attach focused screenshots/recording
 - PR #100 / Issue #83: exact-head Pally PASS on `179e367cdfb0a3eceb41623a93f386dc869803bf`; PR merged. Issue #83 closed.
 
 ## Next independent review after PR #104
+
+The coordinator has opened [PR #106](https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/pull/106), Draft safe-seat DuelController port. Current head at this note: `809e86cf9039dbdca8b931bd812f8d4807330d80`. Exact-head CI is queued after earlier GDScript parse/type failures. Once Godot validation passes, review this exact SHA for seat ownership, prompt owner and host prompt_id binding, delayed/stale button rejection, retry/replay, fail-closed unsupported prompts, SELECT_CARD presentation shuffle/original response mapping, UI projection leakage, and poll gate. A fake driver does not replace a real GDExtension duel test. Do not approve or call the controller production-integrated without exact-head evidence.
+
+## Next independent review after PR #104
 After PR #104 is merged and the field-engine connection is demonstrated, review the offline opponent AI only as the next stage. Do not start AI before both gates pass.
 After the AI implementation is ready, review copy-only legacy card import: the old repo remains unchanged, records/deck definitions are validated, and no CDB binaries/Lua payloads/ripped art enter the public repo.
 Also review the safe-seat DuelController exact-head PR for prompt ownership, seat 0 human / seat 1 AI, prompt_id stale/replay, UI leakage, fail-closed unsupported prompts, and real GDExtension duels.
