@@ -102,15 +102,12 @@ func _build_ui() -> void:
 	_rival_lp.add_theme_font_size_override("font_size", 24)
 	lp_row.add_child(_rival_lp)
 
-	_board_row = HBoxContainer.new()
-	_board_row.add_theme_constant_override("separation", 40)
-	column.add_child(_board_row)
 	_you_board = Label.new()
 	_you_board.add_theme_font_size_override("font_size", 16)
-	_board_row.add_child(_you_board)
+	column.add_child(_you_board)
 	_rival_board = Label.new()
 	_rival_board.add_theme_font_size_override("font_size", 16)
-	_board_row.add_child(_rival_board)
+	column.add_child(_rival_board)
 
 	_hand_label = Label.new()
 	_hand_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -208,7 +205,10 @@ func _step_once() -> bool:
 	# prompt id, so nothing can answer a prompt it was not handed.
 	var view: Dictionary = _controller.poll()
 	if _board != null:
-		_board.ingest(_controller.events_for(0))
+		# His seat carries identities; the rival's seat is ours to drive but its
+		# cards are not ours to show, so only its counts are taken.
+		_board.ingest(_controller.events_for(0), true)
+		_board.ingest(_controller.events_for(1), false)
 	var state := str(view.get("state", ""))
 	if state == "ended":
 		_winner = 0
@@ -392,8 +392,8 @@ func _refresh() -> void:
 	if _board != null:
 		_you_lp.text = "YUSEI  %d LP" % max(int(_board.lp[0]), 0)
 		_rival_lp.text = "RIVAL  %d LP" % max(int(_board.lp[1]), 0)
-		_you_board.text = "YUSEI  HAND %d   MONSTERS %d   SPELLS/TRAPS %d   GRAVEYARD %d" % [(_board.hand[0] as Array).size(), int(_board.monsters[0]), int(_board.spells[0]), int(_board.graves[0])]
-		_rival_board.text = "RIVAL  HAND %d   MONSTERS %d   SPELLS/TRAPS %d   GRAVEYARD %d" % [(_board.hand[1] as Array).size(), int(_board.monsters[1]), int(_board.spells[1]), int(_board.graves[1])]
+		_you_board.text = "YUSEI    hand %d    monsters %d    spells/traps %d    graveyard %d" % [(_board.hand[0] as Array).size(), int(_board.monsters[0]), int(_board.spells[0]), int(_board.graves[0])]
+		_rival_board.text = "RIVAL    hand %d    monsters %d    spells/traps %d    graveyard %d" % [(_board.hand[1] as Array).size(), int(_board.monsters[1]), int(_board.spells[1]), int(_board.graves[1])]
 		_hand_label.text = "YOUR HAND: " + _hand_text()
 	else:
 		_you_lp.text = "YUSEI  %d LP" % max(_lp[0], 0)
@@ -409,7 +409,7 @@ func _refresh() -> void:
 	elif _ended:
 		_turn_label.text = "DUEL STOPPED"
 	else:
-		_turn_label.text = "%d choices made" % _answered
+		_turn_label.text = "TURN %d - %s" % [int(_board.turns), "your move" if int(_board.turn_player) == 0 else "rival's move"]
 
 func _hand_text() -> String:
 	var codes: Array = _board.hand[0]

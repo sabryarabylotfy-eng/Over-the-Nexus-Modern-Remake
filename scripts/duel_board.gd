@@ -29,7 +29,9 @@ var turn_player := 0
 var turns := 0
 var last_message := ""
 
-func ingest(events: Array) -> void:
+## allow_codes is false for the seat this screen is not playing: its counts are
+## public, its card identities are not, and they are never stored here.
+func ingest(events: Array, allow_codes: bool = true) -> void:
 	for event in events:
 		if str(event.get("kind", "")) != "raw_message":
 			continue
@@ -41,7 +43,7 @@ func ingest(events: Array) -> void:
 					turn_player = int(body[0])
 					turns += 1
 			MSG_DRAW:
-				_draw(body)
+				_draw(body, allow_codes)
 			MSG_MOVE:
 				_move(body)
 			MSG_DAMAGE:
@@ -56,7 +58,7 @@ func ingest(events: Array) -> void:
 func _seat_name(seat: int) -> String:
 	return "Yusei" if seat == 0 else "Rival"
 
-func _draw(body: PackedByteArray) -> void:
+func _draw(body: PackedByteArray, allow_codes: bool) -> void:
 	# MSG_DRAW: player u8, count u32, then count entries of code u32, position u32.
 	if body.size() < 5:
 		return
@@ -67,7 +69,7 @@ func _draw(body: PackedByteArray) -> void:
 	for index in range(count):
 		var code := int(body.decode_u32(5 + index * 8))
 		# The count is public for both seats; the codes are only real for his.
-		(hand[player] as Array).append(code if player == 0 else 0)
+		(hand[player] as Array).append(code if (player == 0 and allow_codes) else 0)
 
 func _move(body: PackedByteArray) -> void:
 	# MSG_MOVE: code u32, from (controller u8, location u8, sequence u32, position u32),
