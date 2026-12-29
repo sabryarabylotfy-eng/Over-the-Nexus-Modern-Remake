@@ -70,6 +70,32 @@ These are the types that actually appeared in the three real duels CI plays
 
 The strict view validates every allowlisted PUBLIC frame against its pinned writer layout before copying it. `MSG_SHUFFLE_HAND` (33) is not public: its card codes are kept for the owner and zeroed for the opponent. The strict view handles MSG_HINT (2) by subtype: HINT_EVENT (1) and HINT_SELECTMSG (3) are routed only to their player byte, while all other subtypes are refused until their individual writers prove safe. MSG_CONFIRM_CARDS (31) is addressed to its player byte. MSG_SELECT_PLACE (18) is routed only to its addressed seat. Opponent-controlled MSG_CARD_HINT (160) is dropped conservatively for every location.
 
+## Additional public state events verified from pinned writers (B3)
+
+Pally's live-field design review identified that strict fail-closed handling also
+needs common public LP and battle-state messages. The following writer layouts
+are now allowlisted only after exact type-inclusive frame validation:
+
+| Type | Message | Pinned writer | Frame length | Validation |
+|---|---|---|---:|---|
+| 55 | MSG_SWAP | `field.cpp:401` | 29 | Two independent `code + loc_info` pairs. Each code is retained for its original controller or when face-up; a facedown code is zeroed for the other seat. Both loc_info controllers, field locations, sequence bounds and position bits are validated. |
+| 64 | MSG_FLIPSUMMONING | `operations.cpp:2373` | 15 | Code + loc_info; the writer sets the card face-up attack before sending. Require controller 0/1, MZONE, sequence 0..6 and face-up attack position. |
+| 65 | MSG_FLIPSUMMONED | `operations.cpp:2408` | 1 | Type only. |
+| 92 | MSG_RECOVER | `operations.cpp:674` | 6 | Player 0/1 and non-zero u32 amount. |
+| 94 | MSG_LPUPDATE | `libduel.cpp:48`, `field.cpp:1243` | 6 | Player 0/1 and resulting u32 LP (zero is valid). |
+| 100 | MSG_PAY_LPCOST | `operations.cpp:749` | 6 | Player 0/1 and non-zero u32 cost. |
+| 112 | MSG_ATTACK_DISABLED | `processor.cpp:2174` | 1 | Type only. |
+
+Types 92/94/100 are numeric public state only; they contain no card identity.
+Type 55 is **not** copied as a public raw frame: its two identities are sanitized
+independently because a swap can exchange facedown cards across seats. The strict
+view refuses malformed frame lengths or impossible controller/location/position
+values before copying any of these events.
+
+This is still a source-audited partial allowlist, not a claim that every
+message in every possible duel is implemented. New or unverified message types
+remain REFUSE by default.
+
 ## Everything else
 
 Every type not listed above is REFUSE by default. That is the whole point of
