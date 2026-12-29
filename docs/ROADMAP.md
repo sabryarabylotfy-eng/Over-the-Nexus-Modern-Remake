@@ -2,7 +2,7 @@
 
 ## Vision
 
-A personal, offline, PC-first Godot 4.8 remake inspired by *Yu-Gi-Oh! 5D's: Over the Nexus*. Preserve the original story/world as the spine, with clearly classified expanded and optional content. The target is a complete local experience, not an online client or a commercial release.
+A personal, offline, PC-first Godot 4.8 remake inspired by *Yu-Gi-Oh! 5D's: Over the Nexus*. Preserve the original story/world as the spine, with clearly classified expanded and optional content. The target is a complete local experience, not an online client or a commercial release. Duels use the authentic OCG rules engine behind a modern, readable, card-first presentation; monsters remain cards, with bespoke 2D/card-led Ace summon cinematics where appropriate.
 
 The formal roadmap remains **Phase 1 of 5 — Game Foundation** until the first full Crash Town mission-to-real-duel-to-return-and-save loop is playable.
 
@@ -60,6 +60,22 @@ The formal roadmap remains **Phase 1 of 5 — Game Foundation** until the first 
 - [ ] Expand card-effect/chain coverage and verify legacy deck imports in actual duels.
 - [ ] Optimize performance and verify Windows x86_64 compatibility.
 - [ ] Prepare a local offline PC build only after the complete gameplay loop passes.
+
+## Immediate execution order
+
+1. **Issue #83 / PR #100:** complete the strict per-seat audience boundary, exact validation for addressed and PUBLIC frames, LOCATION validation, prompt ownership/replay and response-shape checks, and robust host prompt lifecycle. Unknown/malformed data must fail closed. Production GDScript must not receive raw `process()`, `respond()`, or caller-selected `query_location(viewer,...)`.
+2. **Production cutover:** connect the safe seat surface to the actual Godot duel session/controller. Native C harness success alone is not production integration.
+3. **Crash Town loop:** wire the real duel to NPC/quest flow; prove win and loss, return, and save/reload/recovery in the actual game.
+4. **Windows target:** build and load the native GDExtension in the exported Windows x86_64 game. Demo EXE/PCK export alone is not native support proof.
+5. Only after the loop is stable, expand AI, card/deck UX, story/world content, and polish.
+
+## Duel seat invariant
+
+Engine seat 0 is always the human player; engine seat 1 is always the AI/opponent. Coin toss selects only who starts and never swaps seat identity or ownership.
+
+## Privacy threat model
+
+All in-process GDScript is trusted. The seat boundary is an accidental-leak/API-misuse guard, not hostile-script isolation. Native capability isolation, OS CSPRNG, and a full typed-schema redesign are future hardening, not current cutover blockers. Per-seat redaction, fail-closed unknown/malformed frames, prompt ownership/replay checks, response-shape validation, and raw API removal from production GDScript remain mandatory. The core `OCG_DuelSetResponse` returns void; do not describe it as transactional acceptance.
 
 ## Build and validation rules
 
