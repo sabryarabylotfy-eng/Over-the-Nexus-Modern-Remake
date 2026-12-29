@@ -204,6 +204,9 @@ static int seat_answer_select_cards(const uint8_t *frame, uint8_t type,
         min = seat_read_u32(frame + 7u);
         max = seat_read_u32(frame + 11u);
         candidates = seat_read_u32(frame + 15u);
+        const uint64_t entry_size = type == 15u ? 14ull : 11ull;
+        if (15ull + (uint64_t)candidates * entry_size != seat_read_u32(frame))
+            return 0;
         if (type == 15u && min == 0u) allow_cancel = 1;
     } else { /* SELECT_SUM (23): optional count follows mandatory 18-byte entries */
         if (seat_read_u32(frame) < 23u) return 0;
@@ -213,6 +216,8 @@ static int seat_answer_select_cards(const uint8_t *frame, uint8_t type,
         const uint64_t optional_count_at = 23ull + (uint64_t)mandatory * 18ull;
         if (optional_count_at + 4ull > (uint64_t)seat_read_u32(frame) + 4ull) return 0;
         candidates = seat_read_u32(frame + optional_count_at);
+        if (optional_count_at + 4ull + (uint64_t)candidates * 18ull !=
+            (uint64_t)seat_read_u32(frame) + 4ull) return 0;
     }
     if (candidates > sizeof selected) return 0;
     const int decoded = seat_decode_card_selection(data, len, candidates,
@@ -269,8 +274,10 @@ int ocg_seat_check_answer_shape(const ocg_seat_host *host, int seat,
 
     case 14: case 143: { /* option/number: i32 index */
         if (len != 4u || frame_len < 3u) return OCG_SEAT_BAD_ARGUMENT;
-        const int32_t value = seat_read_i32((const uint8_t *)data);
         const uint32_t count = frame[6];
+        if ((uint64_t)frame_len != 3ull + (uint64_t)count * 8ull)
+            return OCG_SEAT_BAD_ARGUMENT;
+        const int32_t value = seat_read_i32((const uint8_t *)data);
         return value >= 0 && (uint32_t)value < count
             ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
     }
@@ -284,6 +291,8 @@ int ocg_seat_check_answer_shape(const ocg_seat_host *host, int seat,
         const int32_t value = seat_read_i32((const uint8_t *)data);
         const uint8_t forced = frame[7];
         const uint32_t count = seat_read_u32(frame + 16u);
+        if ((uint64_t)frame_len != 16ull + (uint64_t)count * 23ull)
+            return OCG_SEAT_BAD_ARGUMENT;
         if (value == -1) return forced == 0u ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
         return value >= 0 && (uint32_t)value < count
             ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
@@ -327,6 +336,8 @@ int ocg_seat_check_answer_shape(const ocg_seat_host *host, int seat,
     case 21: case 25: { /* SORT_CHAIN / SORT_CARD: -1 or a permutation */
         if (frame_len < 6u) return OCG_SEAT_BAD_ARGUMENT;
         const uint32_t count = seat_read_u32(frame + 6u);
+        if ((uint64_t)frame_len != 6ull + (uint64_t)count * 13ull)
+            return OCG_SEAT_BAD_ARGUMENT;
         if (len == 1u && ((const uint8_t *)data)[0] == 0xFFu)
             return OCG_SEAT_OK;
         if (len != count || count > 4096u) return OCG_SEAT_BAD_ARGUMENT;
@@ -344,7 +355,8 @@ int ocg_seat_check_answer_shape(const ocg_seat_host *host, int seat,
         if (frame_len < 10u) return OCG_SEAT_BAD_ARGUMENT;
         const uint32_t count = seat_read_u32(frame + 10u);
         const uint16_t required = seat_read_u16(frame + 8u);
-        if ((uint64_t)count * 2ull != len) return OCG_SEAT_BAD_ARGUMENT;
+        if ((uint64_t)frame_len != 10ull + (uint64_t)count * 9ull ||
+            (uint64_t)count * 2ull != len) return OCG_SEAT_BAD_ARGUMENT;
         uint32_t total = 0;
         const uint8_t *answer = (const uint8_t *)data;
         for (uint32_t i = 0; i < count; ++i) {
@@ -369,6 +381,8 @@ int ocg_seat_check_answer_shape(const ocg_seat_host *host, int seat,
         if (unselect_count_at + 4ull > (uint64_t)frame_len + 4ull)
             return OCG_SEAT_BAD_ARGUMENT;
         const uint32_t unselectable = seat_read_u32(frame + unselect_count_at);
+        if (unselect_count_at + 4ull + (uint64_t)unselectable * 14ull !=
+            (uint64_t)frame_len + 4ull) return OCG_SEAT_BAD_ARGUMENT;
         const uint32_t index = seat_read_u32((const uint8_t *)data + 4u);
         return index < selectable + unselectable
             ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
