@@ -7,9 +7,15 @@ var _index := 0
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(SHOT_DIR)
+	# Start from nothing: a save left by an earlier run would make the quest
+	# already completed, and the HUD would rightly stay hidden.
+	SaveManager.delete_save("main")
+	QuestManager.reset()
+	LoopState.reset()
 	var town: Node = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(town)
-	await get_tree().process_frame
+	for _frame in range(3):
+		await get_tree().process_frame
 	await _shot("01_town_start")
 	QuestManager.start_quest("quest.find_the_garage", "Find the old garage", "Reach the garage and win the duel.")
 	await _shot("02_quest_taken")
@@ -31,8 +37,8 @@ func _ready() -> void:
 	duel.queue_free()
 	var town_again: Node = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(town_again)
-	await get_tree().process_frame
-	await get_tree().process_frame
+	for _frame in range(3):
+		await get_tree().process_frame
 	await _shot("06_back_in_town")
 	print("CAPTURED %d frames" % _index)
 	get_tree().quit(0)
