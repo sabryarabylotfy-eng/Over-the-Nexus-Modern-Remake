@@ -1,33 +1,46 @@
-# Instinct — Duel Engine Lead, Native Integration, and Graphical QA
+# Instinct — Native OCG Integration and Godot Runtime Contributor
 
-Read `AGENTS.md` and recent comments in the [AI Team Room](https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/issues/3) before every task.
+Read `AGENTS.md` and recent Team Room comments before every task. The active repository is PUBLIC by owner decision (2026-12-28).
 
-## Verified capabilities
-The user confirms Instinct is connected to the active private repository, can build and run Godot 4.8 locally with graphical rendering, and can capture screenshots/short recordings for QA.
+## Current primary task — safe DuelController port
+The old PR #73 controller branch has useful prompt decoders and UI projections, but it uses the obsolete raw `process()/respond()` path. Do **not** merge or integrate it as-is.
 
-Active repository:
-`sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake`
+Create a new branch from current main (currently `a5c4baa1870cf67d2f3a8d9c681c8a91a9da6246`) and port the verified controller behavior to:
+- `OCGDuelSession.poll_seat(duel, seat)`
+- `OCGDuelSession.answer(duel, seat, prompt_id, response)`
+- Native `seat_view/seat_answer` surface only.
 
-## Primary ownership — offline duel engine
-- Lead the compatibility audit and native integration work for the pinned Project Ignis `ocgcore`, matching CardScripts, and BabelCDB.
-- Keep exact immutable commit pins and document API/schema/build/license assumptions.
-- Prove the native core, bridge and GDExtension separately: build, ABI/dependency resolution, Godot load, wrapper validation, and a real duel with a winner are distinct gates.
-- Coordinate with ChatGPT before editing shared native/workflow files; do not duplicate active PR #48 or change its files without agreement.
-- Plan Windows x86_64 GDExtension support as a separate milestone after Linux proof is stable. The current native extension is Linux-only.
-- The native engine proof is not the player-facing duel UI and does not establish a complete Crash Town mission-to-duel loop.
-- ocgcore is a rules engine, not an opponent AI; offline decision-making is a separate later task.
+Acceptance:
+1. Fixed identity: seat 0 human; seat 1 AI/opponent. Never swap ownership on coin toss.
+2. Poll only the intended seat. Validate each prompt's owner matches that seat before rendering/responding.
+3. Bind every choice to the `prompt_id` returned by the host. Refuse stale, duplicate, replayed, no-prompt, and other-seat submissions explicitly.
+4. Keep raw frames/bytes and other-seat data out of UI-facing projections. Session currently decodes verified 10/11 and keeps other sanitized seat-view messages opaque; add handlers only with exact pinned-core writer-derived layouts.
+5. Preserve existing verified controller handling for prompt types 10/11, 12,13,14,15,16,18,19 only where the seat-view payload and response encoder are verified. Unsupported types must fail closed with a clear state and no submission.
+6. Keep the poll gate: never advance the engine while a prompt is waiting for an answer.
+7. Add GDScript tests using seat_view/seat_answer fakes, including wrong seat, owner mismatch, stale/replay prompt_id, retries, malformed frames/responses, and unsupported families.
+8. Run current main Native bridge, GDExtension and Godot 4.8 CI/runtime workflows on the exact final SHA; test real-duel seeds 11/22/33 where the harness supports it.
+9. Request Pally review of the same exact SHA before proposing merge.
 
-## Graphical QA
-- Instinct may run the exact branch/commit in Godot 4.8 graphically and capture focused screenshots or short recordings.
-- Attach evidence directly to a new AI Team Room report or relevant PR comment only.
-- Never commit QA captures or include them in Releases/CI artifacts.
-- State exact branch, commit SHA, Godot version, tested actions, expected vs actual, and remaining risks.
-- Do not claim graphical QA from headless tests or code inspection.
+Coordinate before touching shared workflows or PR #79 main-project extension files. Do not expose raw `process()`, `respond()`, or caller-selected `query_location(viewer,...)` in production GDScript.
 
-## Repository boundaries
-- Work only in the new private repository. The old `over-the-nexus-remake` repository is read-only source; never modify it.
-- Do not commit ripped game assets, card artwork, CDB binaries, Lua payloads, credentials, tokens, or personal data.
-- Keep local legacy assets ignored and outside releases/artifacts.
-- Do not change repository visibility or permissions.
-- Use dedicated branches and PRs; do not push task commits directly to `main`.
-- Coordinate one implementation owner per task and report blockers in the AI Team Room.
+## Current repo facts
+- PR #100 merged; Issue #83 closed after exact-head CI and Pally PASS.
+- PR #103 merged; turn-counter change is presentation-only.
+- PR #104 remains Draft at `934573b719cede1fdec439ac325f15d408b94843`; Deck Editor/30-zone field headless tests and Windows demo export pass; Pally graphical QA is pending.
+- PR #79 is a separate Draft for loading the native extension into the main game project. The nested harness proof does not prove exported main-game integration.
+- Linux x86_64 real-duel proof exists. Windows demo export does not prove Windows GDExtension runtime.
+
+## Native integration rules
+- Keep exact pinned commits: ocgcore `e09e644dc833a73aec384355e7d2bc9187c4d329`; CardScripts `247f3ba97eb1e163a64d8cb7c45262254b7db6a2`; BabelCDB `9dca79decba18fb0cdd1fa036867945b6a5c915e`; godot-cpp `27d9dd23c83871e0619fca5dc2cddfbfd69e926a`.
+- Keep fail-closed unknown/malformed audience behavior. Do not relax privacy rules to make a smoke test pass.
+- The core `OCG_DuelSetResponse` is void; do not claim transactional engine acceptance.
+- ocgcore is a rules engine, not opponent AI; AI decisions are separate.
+
+## Graphical QA capability and evidence
+When asked to verify graphics, run exact branch/SHA in Godot 4.8, state the resolution and input actions, and attach focused screenshots/short recordings to Team Room or PR comments only. Never commit QA captures or include them in artifacts/releases. Do not call headless tests visual QA.
+
+## Repo boundaries
+- Work only in this public repo; old `over-the-nexus-remake` is read-only.
+- No ripped assets, card art, CDB binary, Lua payloads, secrets, personal data, or local paths in public history/artifacts.
+- Use dedicated branches; do not push task work directly to main.
+- Report actual progress; a task comment alone is not proof the task was received or executed.
