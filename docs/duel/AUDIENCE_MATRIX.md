@@ -88,17 +88,14 @@ Done in the current cutover branch:
 - A strict per-seat view that refuses unclassified message types.
 - Draw and move identity redaction, with native regression coverage.
 - Seat-bound view/answer/query entry points are wired through the GDExtension.
-- Nine addressed prompt types have exact frame-length/count validation.
+- All 21 addressed prompt message types have exact frame-length/count validation (the nine original checks plus twelve added in the current follow-up).
 - Raw `process()`, `respond()` and `query_location(viewer, ...)` are not part of
 the production GDScript binding.
 
 Still open:
-- Nine additional addressed prompt types listed below currently receive only
-  player-byte and minimum-length validation. They are classified ADDRESSED, so
-  they do not hit the REFUSE default. This is a real payload-validation gap,
-  not a claim that those types are fully validated.
-- The three-seed real-duel tests report zero refused batches on their exercised
-  paths; that does not prove the unvalidated prompt shapes are safe.
+- The latest follow-up adds exact writer-derived frame-shape checks for the
+  previously uncovered addressed types. The new exact-head CI and native
+  malformed-frame tests must pass before this can be called verified.
 - The seat API is an accidental-leak/API-misuse guard under the owner's
   trusted-in-process-GDScript decision below. It is not a hostile-script
   authentication boundary.
@@ -147,18 +144,17 @@ frames, prompt ownership and response-shape validation remain mandatory.
 
 ### Payload shapes for the addressed prompts
 
-Nine addressed prompt types have exact payload-shape checks derived from the
-pinned core writers. The remaining addressed types below do not yet have exact
-shape checks and must not be described as fully validated. The shapes are read off `playerop.cpp` (with the line
+All addressed prompt types classified below have exact payload-shape checks
+derived from the pinned core writers on the current branch. The latest additions
+cover SELECT_IDLECMD, SELECT_PLACE/DISFIELD, SORT_CHAIN/SORT_CARD,
+SELECT_COUNTER, SELECT_SUM, SELECT_UNSELECT_CARD and all four ANNOUNCE types. The shapes are read off `playerop.cpp` (with the line
 in the code) and `duel.cpp:167`, which writes `loc_info` field by field, so it is
 10 bytes on the wire and not `sizeof`.
 
-Nine types are checked exactly today: `MSG_SELECT_BATTLECMD`,
-`MSG_SELECT_EFFECTYN`, `MSG_SELECT_YESNO`, `MSG_SELECT_OPTION`,
-`MSG_SELECT_CARD`, `MSG_SELECT_CHAIN`, `MSG_SELECT_POSITION`,
-`MSG_SELECT_TRIBUTE` and `MSG_CONFIRM_CARDS`. The rest of the addressed set
-(`MSG_SELECT_IDLECMD`, `MSG_SELECT_PLACE`, `MSG_SORT_CHAIN`,
+Exact validation now covers all addressed types: `MSG_SELECT_BATTLECMD`,
+`MSG_SELECT_IDLECMD`, `MSG_SELECT_EFFECTYN`, `MSG_SELECT_YESNO`,
+`MSG_SELECT_OPTION`, `MSG_SELECT_CARD`, `MSG_SELECT_CHAIN`, `MSG_SELECT_PLACE`,
+`MSG_SELECT_POSITION`, `MSG_SELECT_TRIBUTE`, `MSG_SORT_CHAIN`,
 `MSG_SELECT_COUNTER`, `MSG_SELECT_SUM`, `MSG_SELECT_DISFIELD`, `MSG_SORT_CARD`,
-`MSG_SELECT_UNSELECT_CARD`, `MSG_ANNOUNCE_*`) still get only the addressed-player
-and minimum-length checks. They are named in the code's default arm so the gap is
-visible rather than implied.
+`MSG_SELECT_UNSELECT_CARD`, `MSG_CONFIRM_CARDS`, and `MSG_ANNOUNCE_RACE`,
+`MSG_ANNOUNCE_ATTRIB`, `MSG_ANNOUNCE_CARD`, `MSG_ANNOUNCE_NUMBER`.
