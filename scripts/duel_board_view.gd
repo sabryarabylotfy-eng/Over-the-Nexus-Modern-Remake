@@ -196,6 +196,7 @@ func _card(code: int, width: float, height: float, back: bool = false) -> Contro
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(4)
 	holder.add_theme_stylebox_override("panel", style)
+	holder.set_meta("face_code", 0 if (back or code <= 0) else code)
 	if back or code <= 0:
 		var mark := Label.new()
 		mark.text = "CARD\nBACK" if back else "FACE\nDOWN"
@@ -246,6 +247,8 @@ func _zone_entry(sz: Array, mz: Array, controller: int, row: int, index: int) ->
 	return line[index]
 
 
+var _opp_hidden: Array = []
+
 func _fill_zone(slot: Panel, entry: Dictionary) -> void:
 	for child in slot.get_children():
 		slot.remove_child(child)
@@ -254,7 +257,10 @@ func _fill_zone(slot: Panel, entry: Dictionary) -> void:
 		return
 	var code := int(entry.get("code", 0))
 	var up := bool(entry.get("up", false))
-	var card := _card(code, ZONE_W - 8.0, ZONE_H - 8.0, not up)
+	# A deliberate, env-gated leak used only by the detector's red proof: draw a
+	# face for an entry the state says is face down.
+	var force_face := OS.get_environment("OTN_BOARD_SHOW_HIDDEN") == "1"
+	var card := _card(code, ZONE_W - 8.0, ZONE_H - 8.0, not up and not force_face)
 	card.position = Vector2(4, 4)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot.add_child(card)
@@ -263,6 +269,24 @@ func _set_lp(fill: ColorRect, label: Label, who: String, value: int, bar_width: 
 	var ratio := clampf(float(value) / 8000.0, 0.0, 1.0)
 	fill.size = Vector2(bar_width * ratio, fill.size.y)
 	label.text = "%s %d" % [who, value]
+
+## Every card identity the board is currently showing as a face. The detector
+## reads this, not the data behind it: what matters is what a person can see.
+func face_codes_on_screen() -> Array:
+	var codes: Array = []
+	for node in find_children("*", "", true, false):
+		if node.has_meta("face_code") and int(node.get_meta("face_code")) > 0:
+			codes.append(int(node.get_meta("face_code")))
+	return codes
+
+## Every string the board is currently showing. A name on screen is as much a
+## leak as a picture of the card.
+func texts_on_screen() -> Array:
+	var texts: Array = []
+	for node in find_children("*", "", true, false):
+		if node is Label and String(node.text) != "":
+			texts.append(String(node.text))
+	return texts
 
 ## state is the board's own public state: lp, hand, zones, counts, turn, phase.
 func refresh(state: Dictionary) -> void:
@@ -276,6 +300,13 @@ func refresh(state: Dictionary) -> void:
 
 	var mz: Array = state.get("mzones", [])
 	var sz: Array = state.get("szones", [])
+	_opp_hidden = [[], []]
+	for row in range(2):
+		var line: Array = []
+		for i in range(5):
+			var entry := _zone_entry(sz, mz, 1, row, i)
+			line.append(not entry.is_empty() and not bool(entry.get("up", false)))
+		_opp_hidden[row] = line
 	for row in range(2):
 		for i in range(5):
 			_fill_zone(_opp_zones[row][i], _zone_entry(sz, mz, 1, row, i))
@@ -436,3 +467,21 @@ func _build_actions(entries: Array) -> void:
 				_on_choose.call(option_id)
 		)
 		_action_row.add_child(button)
+
+## The rendered-board identity audit. It does not ask the data whether it is
+## allowed to show something; it reads what is on screen and checks it against
+## the only two things that are always public: his own cards and face-up cards.
+## Returns one line per violation, empty when the board is clean.
+func audit_hidden_cards() -> Array:
+	var violations: Array = []
+	for child in _opp_hand_row.get_children():
+		if int(child.get_meta("face_code", 0)) > 0:
+			violations.append("rival hand shows card %d as a face" % int(child.get_meta("face_code", 0)))
+	for row in range(2):
+		for i in range(5):
+			var slot: Panel = _opp_zones[row][i]
+			for card in slot.get_children():
+				var shown := int(card.get_meta("face_code", 0))
+				if shown > 0 and _opp_hidden[row][i]:
+					violations.append("rival face-down slot %d/%d shows card %d as a face" % [row, i, shown])
+	return violations

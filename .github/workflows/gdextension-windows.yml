@@ -195,6 +195,15 @@ jobs:
           ./"Godot_v${GODOT_VERSION}_win64.exe" --headless --path . res://tests/duel_board_view_smoke.tscn 2>&1 | tee /tmp/boardview.txt
           grep -q "BOARD VIEW TESTS PASSED" /tmp/boardview.txt
 
+      - name: The rendered board shows no hidden identity, and the check goes red
+        shell: bash
+        run: |
+          set -uo pipefail
+          export OTN_CARD_DATA="$PWD/carddata"
+          ./"Godot_v${GODOT_VERSION}_win64.exe" --headless --path . res://tests/board_identity_detector.tscn 2>&1 | tee /tmp/detector.txt
+          grep -q "BOARD IDENTITY TESTS PASSED" /tmp/detector.txt
+          grep -q "the detector catches a rival card drawn as a face" /tmp/detector.txt
+
       - name: A capture helper cannot park a headless run
         shell: bash
         run: |

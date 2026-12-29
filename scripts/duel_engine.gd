@@ -255,6 +255,10 @@ func _step_once() -> bool:
 		# carries counts with the codes zeroed for him.
 		_board.ingest(seat_events, 0)
 		_board.ingest(_controller.events_for(1), 1)
+		if OS.get_environment("OTN_BOARD_LEAK") == "1":
+			# A deliberate injection, used only to prove the board's identity
+			# detector can go red: the rival's own view, fed in as if it were his.
+			_board.ingest(_controller.events_for(1), 0)
 	var state := str(view.get("state", ""))
 	if state == "ended":
 		_winner = 0
@@ -297,6 +301,8 @@ func _option_text(option: Dictionary) -> String:
 	var kind := str(option.get("kind", "choice"))
 	var entry: Dictionary = option.get("entry", {})
 	match kind:
+		"pass":
+			return "Pass"
 		"to_battle":
 			return "Go to the Battle Phase"
 		"to_end":
