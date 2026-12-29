@@ -330,7 +330,58 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
     const uint32_t frame_len = rd_u32(frame); /* includes the type byte */
     if (frame_len + 4u != framed_len) return;
 
-    if (type == 12u) { /* SELECT_EFFECTYN: player, code, loc_info, description */
+    if (type == 10u) { /* SELECT_BATTLECMD: chains + attacks */
+        const uint32_t chains = rd_u32(frame + 6u);
+        uint64_t off = 10u;
+        for (uint32_t i = 0; i < chains; ++i, off += 19u) {
+            uint8_t *entry = frame + off;
+            if (candidate_identity_hidden(entry[4], entry[5], 0u, seat)) {
+                wr_u32(entry, 0u);
+                memset(entry + 6u, 0, 4u);  /* exact sequence */
+                memset(entry + 10u, 0, 9u); /* description + client mode */
+            }
+        }
+        const uint32_t attacks = rd_u32(frame + off);
+        off += 4u;
+        for (uint32_t i = 0; i < attacks; ++i, off += 8u) {
+            uint8_t *entry = frame + off;
+            if (candidate_identity_hidden(entry[4], entry[5], 0u, seat)) {
+                wr_u32(entry, 0u);
+                entry[6] = 0u; /* exact sequence */
+            }
+        }
+    } else if (type == 11u) { /* SELECT_IDLECMD: six count-prefixed groups */
+        static const uint8_t entry_sizes[6] = {10u, 10u, 7u, 10u, 10u, 19u};
+        uint8_t *payload = frame + 5u;
+        uint32_t off = 1u;
+        for (uint32_t group = 0; group < 6u; ++group) {
+            const uint32_t count = rd_u32(payload + off);
+            off += 4u;
+            for (uint32_t i = 0; i < count; ++i) {
+                uint8_t *entry = payload + off + i * entry_sizes[group];
+                if (candidate_identity_hidden(entry[4], entry[5], 0u, seat)) {
+                    wr_u32(entry, 0u);
+                    if (group == 2u) entry[6] = 0u;
+                    else memset(entry + 6u, 0, 4u);
+                    if (group == 5u) {
+                        memset(entry + 10u, 0, 9u);
+                    }
+                }
+            }
+            off += count * entry_sizes[group];
+        }
+    } else if (type == 16u) { /* SELECT_CHAIN: candidate code + loc_info + desc */
+        const uint32_t count = rd_u32(frame + 16u);
+        for (uint32_t i = 0; i < count; ++i) {
+            uint8_t *entry = frame + 20u + i * 23u;
+            const uint32_t position = rd_u32(entry + 10u);
+            if (candidate_identity_hidden(entry[4], entry[5], position, seat)) {
+                wr_u32(entry, 0u);
+                memset(entry + 6u, 0, 8u);  /* sequence + position */
+                memset(entry + 14u, 0, 9u); /* description + client mode */
+            }
+        }
+    } else if (type == 12u) { /* SELECT_EFFECTYN: player, code, loc_info, description */
         if (frame_len != 24u) return;
         const uint8_t controller = frame[10u];
         const uint8_t location = frame[11u];
