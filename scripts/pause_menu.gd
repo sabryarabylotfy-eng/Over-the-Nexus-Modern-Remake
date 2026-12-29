@@ -44,7 +44,7 @@ func _build_ui() -> void:
 	_resume_button.pressed.connect(_resume)
 	column.add_child(_resume_button)
 
-	var restart_button := _make_button("Restart Demo")
+	var restart_button := _make_button("Restart Demo (fresh)")
 	restart_button.pressed.connect(_restart)
 	column.add_child(restart_button)
 
@@ -77,13 +77,23 @@ func _resume() -> void:
 	_overlay.visible = false
 	get_tree().paused = false
 
+## A fresh start: the save is deleted and the quest state cleared, so the demo
+## plays the same way on the second launch as on the first. Before this, a quest
+## completed once stayed completed, and walking into the garage on the next run
+## finished a quest that was already finished and started no duel.
 func _restart() -> void:
-	# Autoloads survive scene reloads, so story/quest progress is retained.
-	# Only transient scene state is reset by rebuilding the current scene.
 	get_tree().paused = false
 	DialogueManager.close_dialogue()
 	QuestManager.dismiss_completion_notice()
+	reset_progress()
 	get_tree().reload_current_scene()
+
+## Everything a fresh start means, in one place, so a test can pin it without
+## reloading the scene out from under itself.
+func reset_progress() -> void:
+	SaveManager.delete_save()
+	QuestManager.reset()
+	LoopState.reset()
 
 func _quit() -> void:
 	get_tree().paused = false
