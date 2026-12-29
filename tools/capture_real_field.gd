@@ -89,11 +89,18 @@ func _run() -> void:
 
 	var source = Source.new()
 	var deck: Array = DECK
+	if OS.get_environment("DECK_REAL") != "":
+		# Real effect cards, so the scripts are actually exercised: a flip effect
+		# monster, a monster that gains a counter, a board wipe and a draw spell.
+		deck = []
+		for code in [26202165, 71413901, 53129443, 55144522]:
+			for i in range(10):
+				deck.append(code)
 	if OS.get_environment("BURN") != "":
 		deck = []
 		for i in range(40):
 			deck.append(8842266)
-	var opened: bool = source.open(int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 11, deck, ProjectSettings.globalize_path("res://cardscripts"), ProjectSettings.globalize_path("res://cards.bin"), 0)
+	var opened: bool = source.open(int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 11, deck, (OS.get_environment("SCRIPTS_DIR") if OS.get_environment("SCRIPTS_DIR") != "" else ProjectSettings.globalize_path("res://cardscripts")), ProjectSettings.globalize_path("res://cards.bin"), 0)
 	print("OPEN=%s phase=%s message=%s" % [str(opened), source.phase, source.message])
 	if not opened:
 		quit(1)
@@ -182,6 +189,7 @@ func _run() -> void:
 			await _shot("real_ended")
 			break
 	await _shot("real_field_final")
+	print("SCRIPT MISSES %d" % int(source._duel.script_misses()))
 	print("FINAL phase=%s hand=%s zones=%d lp=%d/%d rival_hand=%d message=%s" % [source.phase, str(source.hand), source.zones.size(), source.life_points, source.rival_life_points, source.rival_hand, source.message])
 	print("CAPTURE DONE")
 	quit(0)
