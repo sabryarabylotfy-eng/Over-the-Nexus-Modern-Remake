@@ -110,10 +110,27 @@ static void test_answer_shape_is_checked_before_consuming(void) {
     assert(ocg_seat_check_answer_shape(&host, 0, pid, &four_bytes, 4) == OCG_SEAT_BAD_ARGUMENT);
     assert(ocg_seat_waiting(&host, 0) == 1);
 
-    /* A place prompt takes one byte; four is wrong for it. */
+    /* A SELECT_PLACE prompt carries a count at frame offset 6 and expects
+     * exactly count * 3 response bytes (player, location, sequence). */
+    host.prompt_copy_len[0] = 11;
     host.prompt_copy[0][4] = 18;
+    host.prompt_copy[0][6] = 1;
+    const uint8_t one_place[3] = {0, 4, 0};
     assert(ocg_seat_check_answer_shape(&host, 0, pid, &four_bytes, 4) == OCG_SEAT_BAD_ARGUMENT);
-    assert(ocg_seat_check_answer_shape(&host, 0, pid, &one_byte, 1) == OCG_SEAT_OK);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, &one_byte, 1) == OCG_SEAT_BAD_ARGUMENT);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, one_place, sizeof one_place) == OCG_SEAT_OK);
+    host.prompt_copy[0][6] = 2;
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, one_place, sizeof one_place) == OCG_SEAT_BAD_ARGUMENT);
+    const uint8_t two_places[6] = {0, 4, 0, 0, 4, 1};
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, two_places, sizeof two_places) == OCG_SEAT_OK);
+
+    /* With no prompt, return NO_PROMPT; after consuming it, a replay is
+     * classified as ALREADY_ANSWERED rather than STALE_PROMPT. */
+    ocg_seat_host empty;
+    assert(ocg_seat_open(&empty, 12) == OCG_SEAT_OK);
+    assert(ocg_seat_check_answer_shape(&empty, 0, 1, &one_byte, 1) == OCG_SEAT_NO_PROMPT);
+    assert(ocg_seat_consume_answer(&host, host.token[0], pid) == OCG_SEAT_OK);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, one_place, sizeof one_place) == OCG_SEAT_ALREADY_ANSWERED);
 }
 
 int main(void) {
