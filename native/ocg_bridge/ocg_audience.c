@@ -402,7 +402,7 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         entry = frame + (uint32_t)unselect_count_at + 4u;
         for (uint32_t i = 0; i < unselectable; ++i, entry += 14u) {
             const uint32_t position = rd_u32(entry + 10u);
-            if (candidate_is_hidden_from_seat(entry[4], position, seat))
+            if (candidate_identity_hidden(entry[4], entry[5], position, seat))
                 wr_u32(entry, 0u);
         }
     }
