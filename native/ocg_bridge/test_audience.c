@@ -761,6 +761,7 @@ static void test_swap_redacts_each_hidden_identity_independently(void) {
 static void test_lp_and_flip_messages_are_exact_public_frames(void) {
     uint8_t view[128]; uint32_t vlen = 0; uint8_t refused = 0;
     uint8_t body[14] = {0};
+    const uint32_t sequence0 = 0u;
     const uint32_t amount = 250u;
     body[0] = 1u; memcpy(body + 1, &amount, 4);
 
