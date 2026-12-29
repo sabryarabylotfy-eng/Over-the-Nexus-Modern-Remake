@@ -40,7 +40,7 @@ func _run() -> void:
 	var winner := int(duel_scene.get("_winner"))
 	var turns := int(duel_scene.get("_turns"))
 	var answered := int(duel_scene.get("_answered"))
-	print("duel: winner=%d turns=%d answered=%d" % [winner, turns, answered])
+	print("duel: winner=%d turns=%d answered=%d failed=%s" % [winner, turns, answered, str(duel_scene.get("_failed"))])
 	_expect(answered > 0, "the duel was driven through the seat surface")
 	_expect(winner == 0, "seat 0 (the player) won the garage duel")
 

@@ -9,6 +9,7 @@ const QaCapture = preload("res://scripts/qa_capture.gd")
 ## Card data lives outside the exported pack (see scripts/card_data.gd).
 
 const Ai = preload("res://scripts/duel_ai.gd")
+const Controller = preload("res://scripts/duel_controller.gd")
 const CardDataScript = preload("res://scripts/card_data.gd")
 
 const DECK := [46986414, 46986414, 46986414, 46986414, 46986414, 55144522, 55144522, 55144522,
@@ -29,6 +30,7 @@ var _answered := 0
 var _winner := -1
 var _ended := false
 var _failed := ""
+var _controller
 var _smoke_done := false
 
 var _title: Label
@@ -120,7 +122,10 @@ func _start_duel() -> void:
 	if not _duel.seat_open(seed_value):
 		_fail("The seat host refused to open: " + String(_duel.last_error()))
 		return
-	_ai = [Ai.new(), Ai.new()]
+	_controller = Controller.new()
+	if not _controller.attach(_duel, seed_value):
+		_fail("The duel controller refused the duel: " + str(_controller.message))
+		return
 
 func _fail(message: String) -> void:
 	_failed = message
@@ -142,57 +147,35 @@ func _process(_delta: float) -> void:
 	_refresh()
 
 func _step_once() -> bool:
-	var did := false
+	# Every read and every answer goes through the controller, which reads the
+	# seats through seat_view() and answers through seat_answer().
+	var view: Dictionary = _controller.poll()
+	var state := str(view.get("state", ""))
+	if state == "ended":
+		_winner = 0
+		_ended = true
+		return false
+	if state == "error" or state == "unsupported" or state == "unavailable":
+		_fail(str(view.get("message", "The controller stopped: " + state)))
+		return false
+	if state != "awaiting_choice":
+		return true
+	var answered_this_step := false
 	for seat in range(2):
-		if _ended:
-			break
-		var view: Dictionary = _duel.seat_view(seat)
-		if not bool(view.get("ok", false)):
-			_fail("The seat view was refused: " + str(view.get("error", "")))
+		var ids: Array = _controller.option_ids(seat)
+		if ids.is_empty():
+			continue
+		var result: Dictionary = _controller.choose_for_seat(seat, String(ids[0]))
+		if not bool(result.get("ok", false)):
+			_fail("The controller refused the choice: " + str(result.get("error", "unknown")))
 			return false
-		var bytes: PackedByteArray = view.get("bytes", PackedByteArray())
-		var prompt_id := int(view.get("prompt_id", 0))
-		var is_retry := bool(view.get("is_retry", false))
-		var prompt := PackedByteArray()
-		var offset := 0
-		while offset + 4 <= bytes.size():
-			var length := bytes.decode_u32(offset)
-			offset += 4
-			if length == 0 or offset + length > bytes.size():
-				break
-			var kind := bytes[offset]
-			if kind == 5 and length >= 2:
-				_winner = bytes[offset + 1]
-				_ended = true
-			elif kind == 40:
-				_turns += 1
-			elif kind == 91 and length >= 5:
-				_lp[bytes[offset + 1]] -= bytes.decode_u32(offset + 2)
-			elif kind == 92 and length >= 5:
-				_lp[bytes[offset + 1]] += bytes.decode_u32(offset + 2)
-			elif kind == 94 and length >= 5:
-				_lp[bytes[offset + 1]] = bytes.decode_u32(offset + 2)
-			if (kind >= 10 and kind <= 26) or (kind >= 140 and kind <= 143):
-				prompt = bytes.slice(offset, offset + length)
-			offset += length
-		if prompt_id != 0 and not _ended:
-			if prompt.is_empty():
-				_fail("The host handed out a prompt id with no prompt.")
-				return false
-			var response: PackedByteArray = _ai[seat].answer(prompt, is_retry)
-			if response.is_empty():
-				_fail("No answer policy for prompt type %d." % prompt[0])
-				return false
-			var code: int = _duel.seat_answer(seat, prompt_id, response)
-			if code != 0:
-				_fail("The seat host refused an answer (code %d, prompt type %d)." % [code, prompt[0]])
-				return false
-			_answered += 1
-			did = true
-			if _answered > ANSWER_CAP:
-				_fail("The duel did not finish within %d answers." % ANSWER_CAP)
-				return false
-	return did
+		_answered += 1
+		_turns = int(_answered / 20)
+		answered_this_step = true
+		if _answered > ANSWER_CAP:
+			_fail("The duel did not finish within %d answers." % ANSWER_CAP)
+			return false
+	return answered_this_step
 
 func _refresh() -> void:
 	_you_lp.text = "YUSEI  %d LP" % max(_lp[0], 0)

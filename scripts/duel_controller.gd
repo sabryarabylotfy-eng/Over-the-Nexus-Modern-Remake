@@ -83,6 +83,8 @@ const POSITION_NAMES := {
 var state := STATE_UNAVAILABLE
 var message := ""
 var _message_owner_seat := -1
+var _prompt_id := 0
+var _prompt_is_retry := false
 
 var _session = Session.new()
 var _duel: Object = null
@@ -92,17 +94,25 @@ var _option_index: Dictionary = {}
 var _events: Array = []
 var _selection: Array[int] = []
 
-func attach(duel: Object) -> bool:
+func attach(duel: Object, seat_entropy: int = 1) -> bool:
 	_duel = null
 	_reset_prompt()
 	_message_owner_seat = -1
 	_events.clear()
 	_session.reset()
-	if duel == null or not duel.has_method("process") or not duel.has_method("respond"):
+	if duel == null or not duel.has_method("seat_view") or not duel.has_method("seat_answer"):
 		state = STATE_UNAVAILABLE
-		message = "The OCG duel extension is not available: an object exposing process() and respond() is required."
+		message = "The OCG duel extension is not available: an object exposing seat_view() and seat_answer() is required."
 		return false
+	# The seat host must be open before any view can be read; the controller is
+	# the host here, so it opens it once and keeps the tokens to itself.
+	if duel.has_method("seat_token") and int(duel.call("seat_token", 0)) == 0:
+		if not bool(duel.call("seat_open", seat_entropy)):
+			state = STATE_UNAVAILABLE
+			message = "The seat host refused to open: %s" % str(duel.call("last_error"))
+			return false
 	_duel = duel
+	_prompt_id = 0
 	state = STATE_READY
 	message = "Duel attached. Poll to read engine state."
 	return true
@@ -127,12 +137,31 @@ func poll() -> Dictionary:
 	if state != STATE_READY:
 		return ui_state()
 
-	var result: Dictionary = _session.poll(_duel)
-	if not bool(result.get("ok", false)):
+	# The seat surface gives each seat its own view, and the core only ever waits
+	# on one processor, so at most one seat has a prompt per poll. If two do, this
+	# controller cannot express that state and says so instead of guessing.
+	var result: Dictionary = {}
+	var prompt_seats := 0
+	for candidate in range(2):
+		var seat_result: Dictionary = _session.poll_seat(_duel, candidate)
+		if not bool(seat_result.get("ok", false)):
+			_reset_prompt()
+			state = STATE_ERROR
+			message = "The session rejected seat %d's view: %s" % [candidate, str(seat_result.get("error", "unknown error"))]
+			return ui_state()
+		if not bool(seat_result.get("events", []).is_empty()):
+			result = seat_result
+			if int(seat_result.get("prompt_id", 0)) != 0:
+				prompt_seats += 1
+	if prompt_seats > 1:
 		_reset_prompt()
 		state = STATE_ERROR
-		message = "The session rejected the batch: %s" % str(result.get("error", "unknown error"))
+		message = "Both seats were handed a prompt in one poll. This controller drives one prompt at a time and will not guess which to answer."
 		return ui_state()
+	if result.is_empty():
+		return ui_state()
+	_prompt_id = int(result.get("prompt_id", 0))
+	_prompt_is_retry = bool(result.get("is_retry", false))
 
 	_events = result.get("events", [])
 	if _events.is_empty():
@@ -376,11 +405,18 @@ func choose_for_seat(seat: Variant, option_id: String) -> Dictionary:
 	return _submit_response(encoded.get("response", PackedByteArray()), option, option_id, int(seat))
 
 func _submit_response(response: PackedByteArray, option: Dictionary, option_id: String, seat: int) -> Dictionary:
-	if _duel == null or not _duel.has_method("respond"):
+	if _duel == null or not _duel.has_method("seat_answer"):
 		state = STATE_UNAVAILABLE
 		message = "The OCG duel extension is no longer available."
 		return _choice_failure("The OCG duel extension is no longer available.")
-	_duel.call("respond", response)
+	if _prompt_id == 0:
+		return _choice_failure("There is no prompt id to answer.")
+	var answered: Dictionary = _session.answer(_duel, seat, _prompt_id, response)
+	if not bool(answered.get("ok", false)):
+		state = STATE_ERROR
+		message = "The seat host refused the answer: %s" % str(answered.get("error", "unknown"))
+		return _choice_failure(str(answered.get("error", "the seat host refused the answer")))
+	_prompt_id = 0
 	_message_owner_seat = seat
 	# Never return the private engine option dictionary to a caller.
 	var submitted: Dictionary = _viewer_safe_option(option, seat)
