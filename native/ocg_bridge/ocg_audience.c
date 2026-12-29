@@ -190,14 +190,6 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
             if (payload[14u + i * 11u + 4u] > 1u) return 0;
         return 1;
     }
-    case 22: { /* MSG_SELECT_COUNTER: controller/location/sequence/counters entries */
-        if (frame_len < 10u) return 0;
-        const uint32_t count = rd_u32(payload + 5u);
-        if ((uint64_t)frame_len != 10u + (uint64_t)count * 9u) return 0;
-        for (uint32_t i = 0; i < count; ++i)
-            if (payload[9u + i * 9u + 4u] > 1u) return 0;
-        return 1;
-    }
     case 11: { /* MSG_SELECT_IDLECMD (playerop.cpp:72): six u32-counted
                   groups, then to-BP, to-EP and shuffle flags. */
         static const uint8_t entry_sizes[6] = {10u, 10u, 7u, 10u, 10u, 19u};
@@ -229,7 +221,10 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
                   u32 count, count x (code4, ctrl1, loc1, seq1, counters2) */
         if (frame_len < 10u) return 0;
         const uint32_t count = rd_u32(payload + 5);
-        return (uint64_t)frame_len == 10u + (uint64_t)count * 9u;
+        if ((uint64_t)frame_len != 10u + (uint64_t)count * 9u) return 0;
+        for (uint32_t i = 0; i < count; ++i)
+            if (payload[9u + i * 9u + 4u] > 1u) return 0;
+        return 1;
     }
     case 23: { /* MSG_SELECT_SUM: player, mode, acc/min/max, mandatory count,
                   mandatory 18-byte entries, optional count, optional 18-byte entries */
