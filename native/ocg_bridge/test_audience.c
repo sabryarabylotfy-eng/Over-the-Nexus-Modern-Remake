@@ -719,6 +719,63 @@ static void test_location_messages_reject_invalid_fields(void) {
     assert(ocg_duel_view_batch(in, put_frame(in, 160, body, 19), 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
 }
 
+static void test_hidden_opponent_candidates_are_redacted_in_prompts(void) {
+    uint8_t view[512]; uint32_t vlen = 0; uint8_t refused = 0;
+    uint8_t body[128];
+
+    /* SELECT_CARD: the opponent's facedown candidate is hidden; its face-up
+     * candidate and the seat's own facedown candidate remain identifiable. */
+    memset(body, 0, sizeof body);
+    body[0] = 0; /* prompt owner */
+    body[1] = 0; /* not cancelable */
+    wr(body + 2, 1u); /* min */
+    wr(body + 6, 3u); /* max */
+    wr(body + 10, 3u); /* candidates */
+    const uint32_t card_frame_len = 14u + 3u * 14u;
+    uint8_t *entry = body + 14u;
+    wr(entry, 46986414u); entry[4] = 1; entry[5] = 0x04; wr(entry + 10, 0x0Au);
+    entry += 14u;
+    wr(entry, 89631139u); entry[4] = 1; entry[5] = 0x04; wr(entry + 10, 0x01u);
+    entry += 14u;
+    wr(entry, 55144522u); entry[4] = 0; entry[5] = 0x04; wr(entry + 10, 0x0Au);
+    uint32_t len = put_frame(in, 15, body, card_frame_len);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(vlen == len);
+    assert(rd(view + 19u) == 0u);
+    assert(rd(view + 33u) == 89631139u);
+    assert(rd(view + 47u) == 55144522u);
+
+    /* SELECT_TRIBUTE has no position field, so opponent-owned codes are
+     * conservatively hidden while own candidates remain visible. */
+    memset(body, 0, sizeof body);
+    body[0] = 0; wr(body + 2, 1u); wr(body + 6, 2u); wr(body + 10, 2u);
+    entry = body + 14u;
+    wr(entry, 111u); entry[4] = 1; entry[5] = 0x04; entry[10] = 1;
+    entry += 11u;
+    wr(entry, 222u); entry[4] = 0; entry[5] = 0x04; entry[10] = 1;
+    len = put_frame(in, 20, body, 36u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 19u) == 0u);
+    assert(rd(view + 30u) == 222u);
+
+    /* SELECT_UNSELECT_CARD contains two candidate lists. Both lists must be
+     * redacted using each entry's controller and position, not just the first. */
+    memset(body, 0, sizeof body);
+    body[0] = 0; body[1] = 1; body[2] = 1;
+    wr(body + 3, 0u); wr(body + 7, 2u);
+    wr(body + 11, 1u); /* one selectable */
+    entry = body + 15u;
+    wr(entry, 333u); entry[4] = 1; entry[5] = 0x04; wr(entry + 10, 0x08u);
+    entry += 14u;
+    wr(entry, 1u); /* zero unselectable candidates */
+    entry += 4u;
+    wr(entry, 444u); entry[4] = 1; entry[5] = 0x04; wr(entry + 10, 0x01u);
+    len = put_frame(in, 26, body, 15u + 14u + 4u + 14u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 20u) == 0u);
+    assert(rd(view + 38u) == 444u);
+}
+
 int main(void) {
     test_draw_redacted_for_the_other_seat();
     test_move_visibility();
@@ -739,6 +796,7 @@ int main(void) {
     test_public_shapes_and_hand_shuffle_redaction();
     test_malformed_public_frames_are_refused();
     test_location_messages_reject_invalid_fields();
+    test_hidden_opponent_candidates_are_redacted_in_prompts();
     printf("AUDIENCE TESTS PASSED\n");
     return 0;
 }
