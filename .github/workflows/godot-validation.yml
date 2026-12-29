@@ -43,6 +43,7 @@ jobs:
         native/ocg_gdextension/project/bin/libocgduel.so
         native/ocg_bridge/libocgbridge.so
         core/bin/release/libocgcore.so
+        cards.bin
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
