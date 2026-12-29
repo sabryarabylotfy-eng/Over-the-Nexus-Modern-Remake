@@ -164,11 +164,9 @@ static int seat_decode_card_selection(const void *data, uint32_t len,
                 ++*selected_count;
             }
         }
-        if (candidate_count % 8u && mask_bytes) {
-            const uint8_t valid_mask = (uint8_t)((1u << (candidate_count % 8u)) - 1u);
-            if ((bytes[4u + mask_bytes - 1u] & (uint8_t)~valid_mask) != 0u)
-                return 0;
-        }
+        /* The pinned core iterates only candidate_count bits and ignores
+         * unused high bits in the final byte. Preserve that permissive reader
+         * behavior rather than rejecting bytes the engine itself ignores. */
         return 1;
     }
 
@@ -340,8 +338,11 @@ int ocg_seat_check_answer_shape(const ocg_seat_host *host, int seat,
             return OCG_SEAT_BAD_ARGUMENT;
         if (len == 1u && ((const uint8_t *)data)[0] == 0xFFu)
             return OCG_SEAT_OK;
-        if (len != count || count > 4096u) return OCG_SEAT_BAD_ARGUMENT;
-        uint8_t seen[4096] = {0};
+        /* The core reads each permutation entry as int8_t; valid non-negative
+         * indexes are therefore 0..127. Larger candidate lists cannot be
+         * represented by this response reader without wrapping into negatives. */
+        if (count > 128u || len != count) return OCG_SEAT_BAD_ARGUMENT;
+        uint8_t seen[128] = {0};
         const uint8_t *bytes = (const uint8_t *)data;
         for (uint32_t i = 0; i < count; ++i) {
             const uint8_t index = bytes[i];
