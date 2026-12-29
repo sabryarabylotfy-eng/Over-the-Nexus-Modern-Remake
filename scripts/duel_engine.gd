@@ -441,6 +441,8 @@ func _refresh() -> void:
 	if _board_view != null:
 		_board_view.configure(_card_images_dir, _deck_names)
 		_board_view.refresh(_board_state())
+		if _waiting_for_human and not _current_options.is_empty():
+			_board_view.set_options(_option_entries(), _on_option_chosen)
 	if _board != null:
 		_you_lp.text = "YUSEI  %d LP" % max(int(_board.lp[0]), 0)
 		_rival_lp.text = "RIVAL  %d LP" % max(int(_board.lp[1]), 0)
@@ -482,6 +484,24 @@ func _board_state() -> Dictionary:
 		"phase": String(_board.phase),
 		"message": String(_board.last_message),
 	}
+
+
+## What each option is allowed to be clicked as. The location and sequence come
+## from the prompt's own entry, so the clickable thing is the thing the core asked
+## about: a card in his hand, a zone, or a button for the rest.
+func _option_entries() -> Array:
+	var entries: Array = []
+	for option in _current_options:
+		var entry: Dictionary = option.get("entry", {})
+		entries.append({
+			"id": str(option.get("id", "")),
+			"label": _option_text(option),
+			"code": int(entry.get("code", 0)),
+			"controller": int(entry.get("controller", -1)),
+			"location": int(entry.get("location", -1)),
+			"sequence": int(entry.get("sequence", -1)),
+		})
+	return entries
 
 
 func _hand_text() -> String:

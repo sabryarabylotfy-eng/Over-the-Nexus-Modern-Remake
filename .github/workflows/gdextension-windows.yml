@@ -187,6 +187,14 @@ jobs:
           ./"Godot_v${GODOT_VERSION}_win64.exe" --headless --path . res://tests/town_dressing_leak_smoke.tscn 2>&1 | tee /tmp/leak.txt
           grep -q "TOWN LEAK TESTS PASSED" /tmp/leak.txt
 
+      - name: The board draws a face only where the duel said there is one
+        shell: bash
+        run: |
+          set -uo pipefail
+          export OTN_CARD_DATA="$PWD/carddata"
+          ./"Godot_v${GODOT_VERSION}_win64.exe" --headless --path . res://tests/duel_board_view_smoke.tscn 2>&1 | tee /tmp/boardview.txt
+          grep -q "BOARD VIEW TESTS PASSED" /tmp/boardview.txt
+
       - name: A capture helper cannot park a headless run
         shell: bash
         run: |

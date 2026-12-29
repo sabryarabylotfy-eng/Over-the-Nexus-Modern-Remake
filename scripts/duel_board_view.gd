@@ -13,7 +13,7 @@ extends Control
 const CARD_W := 92.0
 const CARD_H := 128.0
 const ZONE_W := 128.0
-const ZONE_H := 96.0
+const ZONE_H := 88.0
 const ZONE_GAP := 10.0
 const HAND_GAP := 6.0
 
@@ -45,6 +45,11 @@ var _hand_row: HBoxContainer
 var _banner: Label
 var _message: Label
 var _textures: Dictionary = {}
+var _hand_codes: Array = []
+var _on_choose: Callable
+var _action_row: HBoxContainer
+var _action_signature := ""
+var _targets: Array = []
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -68,7 +73,7 @@ func _build() -> void:
 	var felt := ColorRect.new()
 	felt.color = COL_FELT
 	felt.position = Vector2(24, 66)
-	felt.size = Vector2(1232, 470)
+	felt.size = Vector2(1232, 472)
 	felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(felt)
 
@@ -100,18 +105,24 @@ func _build() -> void:
 	_root.add_child(_opp_hand_row)
 
 	# Field: opponent's zones, the banner, then his own.
-	_opp_zones = _zone_rows(76.0)
-	_banner = _label("", Vector2(24, 286), 20, COL_TEXT)
+	_opp_zones = _zone_rows(74.0)
+	_banner = _label("", Vector2(24, 262), 20, COL_TEXT)
 	_banner.size = Vector2(1232, 26)
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_message = _label("", Vector2(24, 312), 15, COL_DIM)
+	_action_row = HBoxContainer.new()
+	_action_row.position = Vector2(24, 310)
+	_action_row.add_theme_constant_override("separation", 10)
+	_action_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_action_row.size = Vector2(1232, 0)
+	_root.add_child(_action_row)
+	_message = _label("", Vector2(24, 288), 15, COL_DIM)
 	_message.size = Vector2(1232, 22)
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_you_zones = _zone_rows(330.0)
+	_you_zones = _zone_rows(350.0)
 
 	# His strip: hand of faces along the bottom, LP bar and counts above it.
 	_hand_row = HBoxContainer.new()
-	_hand_row.position = Vector2(24, 542)
+	_hand_row.position = Vector2(24, 544)
 	_hand_row.add_theme_constant_override("separation", int(HAND_GAP))
 	_root.add_child(_hand_row)
 	_you_lp_fill = ColorRect.new()
@@ -278,6 +289,7 @@ func refresh(state: Dictionary) -> void:
 		_opp_hand_row.add_child(_card(0, 44.0, 60.0, true))
 
 	var hand: Array = state.get("hand", [])
+	_hand_codes = hand.duplicate()
 	for child in _hand_row.get_children():
 		_hand_row.remove_child(child)
 		child.queue_free()
@@ -294,7 +306,133 @@ func refresh(state: Dictionary) -> void:
 	for code in hand:
 		_hand_row.add_child(_card(int(code), CARD_W, CARD_H))
 
+	if _targets.is_empty():
+		for child in _hand_row.get_children():
+			child.modulate = Color(1, 1, 1, 1)
+		for rows in [_you_zones, _opp_zones]:
+			for row in rows:
+				for slot in row:
+					slot.modulate = Color(1, 1, 1, 1)
+
 	var turn := int(state.get("turn_player", 0))
 	var phase := String(state.get("phase", ""))
 	_banner.text = "%s - %s" % ["YOUR TURN" if turn == 0 else "RIVAL'S TURN", phase]
 	_message.text = String(state.get("message", ""))
+
+## The clickable set comes from what the core asked about, not from the layout:
+## an entry that names a card in his hand makes that card clickable, an entry that
+## names a zone lights that zone, and anything else becomes a button in the strip
+## under the banner. Nothing else on the board accepts a click, so a wrong click
+## has nowhere to land rather than being rejected after the fact.
+func set_options(entries: Array, on_choose: Callable) -> void:
+	_on_choose = on_choose
+	var signature := ""
+	for entry in entries:
+		signature += "%s|%s;" % [str(entry.get("id", "")), str(entry.get("label", ""))]
+	if signature == _action_signature:
+		return
+	_action_signature = signature
+	_clear_targets()
+	var actions: Array = []
+	for entry in entries:
+		var location := int(entry.get("location", -1))
+		var sequence := int(entry.get("sequence", -1))
+		var controller := int(entry.get("controller", -1))
+		var code := int(entry.get("code", 0))
+		var matched := false
+		if location == 0x02 and code > 0:
+			matched = _mark_hand(code, str(entry.get("id", "")))
+		elif (location == 0x04 or location == 0x08) and sequence >= 0 and sequence < 5:
+			matched = _mark_zone(controller, location, sequence, str(entry.get("id", "")))
+		if not matched:
+			actions.append(entry)
+	_build_actions(actions)
+	_dim_everything_else()
+
+## The clickable set has to be obvious, not merely correct. Everything that is
+## not a target fades, so what the core asked about is the only thing that looks
+## alive on the board.
+func _dim_everything_else() -> void:
+	var targets: Array = []
+	for target in _targets:
+		targets.append(target["node"])
+	for child in _hand_row.get_children():
+		child.modulate = Color(1, 1, 1, 1) if targets.has(child) else Color(1, 1, 1, 0.32)
+	for rows in [_you_zones, _opp_zones]:
+		for row in rows:
+			for slot in row:
+				slot.modulate = Color(1, 1, 1, 1) if targets.has(slot) else Color(1, 1, 1, 0.32)
+
+func _clear_targets() -> void:
+	for target in _targets:
+		var node: Control = target["node"]
+		if not is_instance_valid(node):
+			continue
+		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if node is Panel:
+			var style := StyleBoxFlat.new()
+			style.bg_color = COL_ZONE
+			style.border_color = COL_ZONE_EDGE
+			style.set_border_width_all(1)
+			style.set_corner_radius_all(4)
+			node.add_theme_stylebox_override("panel", style)
+	_targets.clear()
+	for child in _action_row.get_children():
+		_action_row.remove_child(child)
+		child.queue_free()
+
+func _highlight(node: Control, option_id: String) -> void:
+	node.mouse_filter = Control.MOUSE_FILTER_STOP
+	if node is Panel:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.16, 0.20, 0.26, 1.0)
+		style.border_color = COL_ZONE_HINT
+		style.set_border_width_all(3)
+		style.set_corner_radius_all(4)
+		node.add_theme_stylebox_override("panel", style)
+	node.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			if _on_choose.is_valid():
+				_on_choose.call(option_id)
+	)
+	_targets.append({"node": node, "id": option_id})
+
+func _mark_hand(code: int, option_id: String) -> bool:
+	var matched := false
+	var index := 0
+	for child in _hand_row.get_children():
+		if index < _hand_codes.size() and int(_hand_codes[index]) == code:
+			_highlight(child, option_id)
+			matched = true
+		index += 1
+	return matched
+
+func _mark_zone(controller: int, location: int, sequence: int, option_id: String) -> bool:
+	var rows: Array = _you_zones if controller == 0 else _opp_zones
+	var row := 0 if location == 0x04 else 1
+	if rows.size() <= row:
+		return false
+	var slots: Array = rows[row]
+	if slots.size() <= sequence:
+		return false
+	_highlight(slots[sequence], option_id)
+	return true
+
+func _build_actions(entries: Array) -> void:
+	for entry in entries:
+		var button := Button.new()
+		button.text = String(entry.get("label", "?"))
+		button.add_theme_font_size_override("font_size", 17)
+		button.custom_minimum_size = Vector2(0, 34)
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.10, 0.16, 0.26)
+		style.border_color = Color(0.40, 0.58, 0.82)
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(5)
+		button.add_theme_stylebox_override("normal", style)
+		var option_id := str(entry.get("id", ""))
+		button.pressed.connect(func() -> void:
+			if _on_choose.is_valid():
+				_on_choose.call(option_id)
+		)
+		_action_row.add_child(button)
