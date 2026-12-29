@@ -11,6 +11,13 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# One run per branch, not one per push. The reach stays - every branch is
+# validated - but a push that supersedes another cancels the older run instead of
+# queueing a second fifteen-minute extension build behind it.
+concurrency:
+  group: godot-validation-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
