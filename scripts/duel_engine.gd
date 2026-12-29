@@ -10,6 +10,7 @@ const QaCapture = preload("res://scripts/qa_capture.gd")
 
 const Ai = preload("res://scripts/duel_ai.gd")
 const Controller = preload("res://scripts/duel_controller.gd")
+const Policy = preload("res://scripts/duel_loop_policy.gd")
 const CardDataScript = preload("res://scripts/card_data.gd")
 
 const DECK := [46986414, 46986414, 46986414, 46986414, 46986414, 55144522, 55144522, 55144522,
@@ -31,6 +32,7 @@ var _winner := -1
 var _ended := false
 var _failed := ""
 var _controller
+var _policy
 var _smoke_done := false
 
 var _title: Label
@@ -122,6 +124,7 @@ func _start_duel() -> void:
 	if not _duel.seat_open(seed_value):
 		_fail("The seat host refused to open: " + String(_duel.last_error()))
 		return
+	_policy = Policy.new()
 	_controller = Controller.new()
 	if not _controller.attach(_duel, seed_value):
 		_fail("The duel controller refused the duel: " + str(_controller.message))
@@ -165,10 +168,12 @@ func _step_once() -> bool:
 		var ids: Array = _controller.option_ids(seat)
 		if ids.is_empty():
 			continue
-		var result: Dictionary = _controller.choose_for_seat(seat, _pick(ids))
+		var result: Dictionary = _controller.choose_for_seat(seat, _policy.pick(ids))
 		if not bool(result.get("ok", false)):
 			_fail("The controller refused the choice: " + str(result.get("error", "unknown")))
 			return false
+		if OS.get_environment("OTN_TRACE_POLICY") == "1" and _answered % 500 == 0:
+			print("CHOICE %d %s" % [_answered, String(result.get("option", {}).get("id", "?"))])
 		_answered += 1
 		_turns = int(_answered / 20)
 		answered_this_step = true
@@ -203,13 +208,3 @@ func _run_smoke_finish() -> void:
 	print("QA_LOOP_RESULT duel_winner=%d turns=%d answered=%d" % [_winner, _turns, _answered])
 	await get_tree().create_timer(0.3).timeout
 	_on_continue()
-
-## The controller offers the legal options; which one to take is the caller's
-## business. Prefer the action that moves the duel forward to an ending instead
-## of taking the first entry forever.
-func _pick(ids: Array) -> String:
-	for wanted in ["end", "to_end", "no", "cancel", "submit"]:
-		for id in ids:
-			if String(id).to_lower().ends_with(wanted) or String(id).to_lower().contains(":" + wanted):
-				return String(id)
-	return String(ids[0])
