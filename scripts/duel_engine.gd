@@ -246,7 +246,9 @@ func _option_text(option: Dictionary) -> String:
 		"finish":
 			return "Finish"
 		"shuffle":
-			return "Shuffle the deck"
+			# Core idle action type 8: it shuffles his hand, not the deck
+			# (playerop.cpp writes it from infos.can_shuffle && hand > 1).
+			return "Shuffle your hand"
 	if entry.is_empty():
 		return "%s %d" % [kind.capitalize(), int(option.get("index", 0)) + 1]
 	if not entry.has("code"):

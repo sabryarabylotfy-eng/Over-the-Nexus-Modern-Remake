@@ -183,8 +183,29 @@ func _run_tests() -> void:
 	for i in 20:
 		await process_frame
 	await _send_key(KEY_W, false)
-	if player.global_position.distance_to(start_position) < 0.2:
+	var travelled: Vector3 = player.global_position - start_position
+	travelled.y = 0.0
+	# W is camera-relative forward: player_controller.gd builds its direction from
+	# -camera_pivot.global_basis.z, so "forward" here means along that axis, not
+	# along world -Z. Moving the wrong way still clears a distance check, which is
+	# why this asserts the sign as well as the distance.
+	var pivot: Node3D = player.get_node("CameraPivot")
+	var forward_axis := -pivot.global_basis.z
+	forward_axis.y = 0.0
+	forward_axis = forward_axis.normalized()
+	var right_axis := pivot.global_basis.x
+	right_axis.y = 0.0
+	right_axis = right_axis.normalized()
+	var along_forward: float = travelled.dot(forward_axis)
+	var along_right: float = absf(travelled.dot(right_axis))
+	if travelled.length() < 0.2:
 		_fail("Holding W no longer moves the player.")
+		return
+	if along_forward < 0.2:
+		_fail("Holding W moved the player %.2f m along the camera's forward axis (expected forward, more than 0.2 m)." % along_forward)
+		return
+	if along_right > along_forward:
+		_fail("Holding W moved the player sideways (%.2f m across, %.2f m forward)." % [along_right, along_forward])
 		return
 
 	print("MOUSE QA: movement frames completed; checking save isolation")
