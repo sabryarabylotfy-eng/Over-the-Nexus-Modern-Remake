@@ -162,6 +162,23 @@ The host still cannot claim transactional engine acceptance: the pinned
 `OCG_DuelSetResponse` returns void. This preflight only proves the buffer
 matches the prompt's response contract before dispatch.
 
+### Effect and position prompts without safe visible identity
+
+Two additional addressed prompts now receive explicit identity handling:
+
+- `MSG_SELECT_EFFECTYN` (12) includes a single code + loc_info + description.
+  If its controller differs from the addressed seat and the position is not
+  face-up, the code is zeroed; a face-up opponent card remains visible.
+- `MSG_SELECT_POSITION` (19) carries a card code and allowed positions but no
+  loc_info. The frame cannot prove the card's controller or current visibility,
+  so the code is zeroed for both seats while the addressed player still receives
+  the legal position mask. This is intentionally conservative rather than
+  guessing ownership from the prompt's player byte.
+
+Native tests cover hidden and face-up SELECT_EFFECTYN, plus both-seat
+SELECT_POSITION redaction. The position control remains usable because its
+response is determined by the permitted position bits, not by the card code.
+
 ### Additional addressed candidate redaction
 
 The B1 review was extended to two more candidate-bearing prompt families and a
