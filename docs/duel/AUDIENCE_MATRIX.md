@@ -154,6 +154,29 @@ metadata. Native host regressions verify that both a legal mixed-seat counter
 assignment and selecting an opponent tribute candidate pass preflight without
 restoring the hidden values in either the immediate or cached seat view.
 
+### Battle/idle/chain candidate fields and exact sequence
+
+The addressed candidate audit now also covers the three command/chain prompts
+whose writers carry card references:
+- `MSG_SELECT_BATTLECMD` (10): both chain candidates (19-byte entries) and
+  attack candidates (8-byte entries) are scanned. Because these records do not
+  include a position bit, opponent-controlled or Deck candidates have their
+  code hidden; hidden chain descriptions/client mode are also zeroed.
+- `MSG_SELECT_IDLECMD` (11): all six count-prefixed groups are scanned using
+  the pinned entry widths `10, 10, 7, 10, 10, 19`. Opponent-controlled and Deck
+  candidate codes are hidden; hidden activation descriptions/client mode are
+  zeroed.
+- `MSG_SELECT_CHAIN` (16): each 23-byte candidate has a loc_info position, so
+  opponent-facedown and Deck identities are hidden; associated description and
+  client mode are also zeroed for hidden candidates.
+
+The exact sequence field is zeroed in all scanned command/selection candidate
+records, even when the card code is legitimately visible. The per-seat display
+path therefore does not carry the engine's candidate sequence. Original order,
+counts and indexes are retained for response semantics; the controller's
+presentation mapping remains private. The native-only raw preflight copy keeps
+the original prompt for validating the submitted response.
+
 ## Response-shape preflight against the pinned readers
 
 `ocg_seat_check_answer_shape` now follows the response readers in
