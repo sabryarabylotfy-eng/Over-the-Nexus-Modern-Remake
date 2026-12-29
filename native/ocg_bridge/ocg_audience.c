@@ -304,7 +304,15 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
     const uint32_t frame_len = rd_u32(frame); /* includes the type byte */
     if (frame_len + 4u != framed_len) return;
 
-    if (type == 15u) { /* SELECT_CARD: fixed header then 14-byte candidates */
+    if (type == 12u) { /* SELECT_EFFECTYN: player, code, loc_info, description */
+        if (frame_len != 24u) return;
+        const uint8_t controller = frame[10u];
+        const uint32_t position = rd_u32(frame + 16u);
+        if (candidate_is_hidden_from_seat(controller, position, seat))
+            wr_u32(frame + 6u, 0u);
+    } else if (type == 19u) { /* SELECT_POSITION has no loc_info: hide its code */
+        if (frame_len == 7u) wr_u32(frame + 6u, 0u);
+    } else if (type == 15u) { /* SELECT_CARD: fixed header then 14-byte candidates */
         if (frame_len < 15u) return;
         const uint32_t count = rd_u32(frame + 15u);
         for (uint32_t i = 0; i < count; ++i) {
