@@ -190,6 +190,14 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
             if (payload[14u + i * 11u + 4u] > 1u) return 0;
         return 1;
     }
+    case 22: { /* MSG_SELECT_COUNTER: controller/location/sequence/counters entries */
+        if (frame_len < 10u) return 0;
+        const uint32_t count = rd_u32(payload + 5u);
+        if ((uint64_t)frame_len != 10u + (uint64_t)count * 9u) return 0;
+        for (uint32_t i = 0; i < count; ++i)
+            if (payload[10u + i * 9u + 4u] > 1u) return 0;
+        return 1;
+    }
     case 11: { /* MSG_SELECT_IDLECMD (playerop.cpp:72): six u32-counted
                   groups, then to-BP, to-EP and shuffle flags. */
         static const uint8_t entry_sizes[6] = {10u, 10u, 7u, 10u, 10u, 19u};
@@ -228,7 +236,13 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
         const uint64_t optional_count_at = 18u + (uint64_t)mandatory * 18u;
         if (optional_count_at + 4u > payload_len) return 0;
         const uint32_t optional = rd_u32(payload + optional_count_at);
-        return optional_count_at + 4u + (uint64_t)optional * 18u == payload_len;
+        if (optional_count_at + 4u + (uint64_t)optional * 18u != payload_len) return 0;
+        for (uint32_t i = 0; i < mandatory; ++i)
+            if (payload[18u + i * 18u + 4u] > 1u) return 0;
+        const uint64_t optional_entries_at = optional_count_at + 4u;
+        for (uint32_t i = 0; i < optional; ++i)
+            if (payload[optional_entries_at + (uint64_t)i * 18u + 4u] > 1u) return 0;
+        return 1;
     }
     case 26: { /* MSG_SELECT_UNSELECT_CARD: two count-prefixed lists of
                   (u32 code, loc_info[10]) entries */
@@ -308,6 +322,35 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         for (uint32_t i = 0; i < count; ++i) {
             uint8_t *entry = frame + 19u + i * 11u;
             if (entry[4] != (uint8_t)seat) wr_u32(entry, 0u);
+        }
+    } else if (type == 22u) { /* SELECT_COUNTER: entries have no position field */
+        if (frame_len < 10u) return;
+        const uint32_t count = rd_u32(frame + 10u);
+        for (uint32_t i = 0; i < count; ++i) {
+            uint8_t *entry = frame + 14u + i * 9u;
+            if (entry[4] != (uint8_t)seat) wr_u32(entry, 0u);
+        }
+    } else if (type == 23u) { /* SELECT_SUM: 18-byte mandatory and optional entries */
+        if (frame_len < 23u) return;
+        const uint32_t mandatory = rd_u32(frame + 19u);
+        const uint64_t optional_count_at = 23u + (uint64_t)mandatory * 18u;
+        if (optional_count_at + 4u > framed_len) return;
+        const uint32_t optional = rd_u32(frame + optional_count_at);
+        uint8_t *entry = frame + 23u;
+        for (uint32_t i = 0; i < mandatory; ++i, entry += 18u) {
+            const uint32_t position = rd_u32(entry + 10u);
+            if (candidate_is_hidden_from_seat(entry[4], position, seat)) {
+                wr_u32(entry, 0u);
+                wr_u32(entry + 14u, 0u);
+            }
+        }
+        entry = frame + (uint32_t)optional_count_at + 4u;
+        for (uint32_t i = 0; i < optional; ++i, entry += 18u) {
+            const uint32_t position = rd_u32(entry + 10u);
+            if (candidate_is_hidden_from_seat(entry[4], position, seat)) {
+                wr_u32(entry, 0u);
+                wr_u32(entry + 14u, 0u);
+            }
         }
     } else if (type == 26u) { /* SELECT_UNSELECT_CARD: two 14-byte loc_info lists */
         if (frame_len < 20u) return;
