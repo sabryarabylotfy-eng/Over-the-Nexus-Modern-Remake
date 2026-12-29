@@ -39,6 +39,10 @@ var _log_label: Label
 var _continue_button: Button
 
 func _ready() -> void:
+	# The duel is its own screen: the town's dialogue and objective HUD have no
+	# place over it, and a dialogue left open would sit under the duel banner.
+	DialogueManager.close_dialogue()
+	QuestManager.visible = false
 	_build_ui()
 	_start_duel()
 
@@ -207,6 +211,7 @@ func _refresh() -> void:
 		_turn_label.text = "TURN %d  -  %d answers played" % [_turns, _answered]
 
 func _on_continue() -> void:
+	QuestManager.visible = true
 	LoopState.finish_duel(_winner, _turns)
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
