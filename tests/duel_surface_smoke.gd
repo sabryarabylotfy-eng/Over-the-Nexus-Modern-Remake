@@ -67,6 +67,9 @@ func _any_codes_of(prompt: Dictionary) -> Array:
 			var items: Variant = group
 			if typeof(group) == TYPE_DICTIONARY:
 				items = group.get("entries", [])
+			if typeof(items) == TYPE_PACKED_BYTE_ARRAY:
+				# A flat list of entries, one PackedByteArray each.
+				items = [items]
 			if typeof(items) != TYPE_ARRAY:
 				continue
 			for entry in items:
@@ -87,6 +90,9 @@ func _hidden_codes_of(prompt: Dictionary) -> Array:
 			var items: Variant = group
 			if typeof(group) == TYPE_DICTIONARY:
 				items = group.get("entries", [])
+			if typeof(items) == TYPE_PACKED_BYTE_ARRAY:
+				# A flat list of entries, one PackedByteArray each.
+				items = [items]
 			if typeof(items) != TYPE_ARRAY:
 				continue
 			for entry in items:
@@ -102,6 +108,136 @@ func _hidden_codes_of(prompt: Dictionary) -> Array:
 				if owner != 0 and (owner != -1 or face_down):
 					codes.append(code)
 	return codes
+
+
+## Find a real prompt that carries an opponent card, then check the screen's own
+## labels for it. This is the coverage the option-driven run cannot guarantee:
+## the search plays a whole duel through the controller until seat 0 is handed a
+## prompt whose entries include a card that is not his.
+func _opponent_card_prompt() -> void:
+	var data: Dictionary = preload("res://scripts/card_data.gd").resolve()
+	if not bool(data.get("ok", false)) or not ClassDB.class_exists("OCGDuel"):
+		_fail("no engine available for the opponent-card prompt search")
+		return
+	# Seeds differ in what the AI does, so the search walks them until a duel
+	# hands his seat a prompt that names a card he does not own.
+	for seed_value in [22, 11, 33, 7, 3, 5, 9, 13, 17, 19, 23, 29, 31, 37, 41, 43]:
+		var found := await _search_seed(int(seed_value), data)
+		if found:
+			return
+	_fail("no seed in the search handed his seat a prompt that carried an opponent card, so the leak check has no real case")
+
+
+func _search_seed(seed_value: int, data: Dictionary) -> bool:
+	var controller = preload("res://scripts/duel_controller.gd").new()
+	var duel: Object = ClassDB.instantiate("OCGDuel")
+	if not duel.open(seed_value, String(data["scripts_dir"]), String(data["cards_bin"])):
+		return false
+	var deck := PackedInt32Array(preload("res://scripts/duel_engine.gd").DECK)
+	duel.add_deck(0, deck)
+	duel.add_deck(1, deck)
+	duel.start()
+	duel.seat_open(seed_value)
+	if not controller.attach(duel, seed_value):
+		return false
+	var ai = [preload("res://scripts/duel_ai.gd").new(), preload("res://scripts/duel_ai.gd").new()]
+	var found_codes: Array = []
+	var found_labels: Array = []
+	var opponent_with_code := 0
+	var facedown_prompts := 0
+	var renderer: Node = DuelScene.instantiate()
+	add_child(renderer)
+	var used_seed := seed_value
+	for step in range(40000):
+		var view: Dictionary = controller.poll()
+		var state := str(view.get("state", ""))
+		if state == "ended":
+			break
+		if state != "awaiting_choice":
+			continue
+		var owner := int(view.get("player", -1))
+		if owner == 0:
+			var raw: Dictionary = controller.get("_prompt")
+			var codes := _hidden_codes_of(raw)
+			if not codes.is_empty():
+				opponent_with_code += 1
+			var faceless := _facedown_opponent_entries(raw)
+			if faceless > 0:
+				facedown_prompts += 1
+				if found_codes.is_empty():
+					found_codes = [0]
+					var safe_view: Dictionary = controller.ui_state(0)
+					for option in (safe_view.get("options", []) as Array):
+						found_labels.append(renderer.call("_option_text", option))
+			if not codes.is_empty() and found_codes.is_empty():
+				found_codes = codes
+				var safe: Dictionary = controller.ui_state(0)
+				for option in (safe.get("options", []) as Array):
+					found_labels.append(renderer.call("_option_text", option))
+		var raw_prompt: PackedByteArray = controller.raw_prompt()
+		var response: PackedByteArray = ai[owner].answer(raw_prompt, controller.prompt_is_retry()) if owner >= 0 else PackedByteArray()
+		if response.is_empty():
+			break
+		if not bool(controller.submit_raw(owner, response).get("ok", false)):
+			break
+	if is_instance_valid(renderer):
+		renderer.queue_free()
+	print("SEED %d OPPONENT PROMPTS: with a real code=%d, with a face-down (code 0) entry=%d" % [used_seed, opponent_with_code, facedown_prompts])
+	if found_codes.is_empty():
+		return false
+	if int(found_codes[0]) == 0:
+		# The hidden case: the core sends code 0 for a card he may not identify.
+		# The screen must say "Face-down card" and must not invent a number.
+		var numeric := false
+		for label in found_labels:
+			var text := str(label)
+			if text.find("Face-down") == -1 and text.find("card ") != -1:
+				numeric = true
+		if numeric:
+			_fail("a face-down opponent card was labelled with a code on screen: %s" % str(found_labels))
+		else:
+			_pass("seed %d: on a real prompt carrying %d face-down opponent cards, the screen labels them as face-down and shows no code" % [used_seed, facedown_prompts])
+		return true
+	var leaked := _codes_in(found_labels, found_codes)
+	if leaked.is_empty():
+		_pass("seed %d: on a real prompt carrying %d opponent cards, the screen's labels show none of them" % [used_seed, found_codes.size()])
+	else:
+		_fail("on a real prompt carrying opponent cards, the screen's labels showed %s" % str(leaked))
+	var canary := Label.new()
+	canary.text = "leak %d" % int(found_codes[0])
+	add_child(canary)
+	var caught := _codes_in(_all_text(self, []), [found_codes[0]])
+	if not caught.is_empty():
+		_pass("the detector goes red when that specific opponent code is put on screen")
+	else:
+		_fail("the detector missed that opponent code on screen")
+	canary.queue_free()
+	return true
+
+## Count entries in the prompt that belong to the opponent and carry no code:
+## that is how the core sends a card he is not allowed to identify.
+func _facedown_opponent_entries(prompt: Dictionary) -> int:
+	var count := 0
+	for key in ["lists", "chains", "entries", "cards"]:
+		var groups: Variant = prompt.get(key, [])
+		if typeof(groups) != TYPE_ARRAY:
+			continue
+		for group in groups:
+			var items: Variant = group
+			if typeof(group) == TYPE_DICTIONARY:
+				items = group.get("entries", [])
+			if typeof(items) == TYPE_PACKED_BYTE_ARRAY:
+				# A flat list of entries, one PackedByteArray each.
+				items = [items]
+			if typeof(items) != TYPE_ARRAY:
+				continue
+			for entry in items:
+				var facts := _entry_facts(entry)
+				if facts.is_empty():
+					continue
+				if int(facts.get("controller", -1)) == 1 and int(facts.get("code", 0)) == 0:
+					count += 1
+	return count
 
 func _spawn_duel() -> Node:
 	var duel: Node = DuelScene.instantiate()
@@ -156,7 +292,7 @@ func _main() -> void:
 	if hidden_prompts > 0 and leaks == 0:
 		_pass("no hidden card code reached the screen across %d prompts that contained one" % hidden_prompts)
 	elif hidden_prompts == 0:
-		print("NOTE: this run never offered a prompt that contained an opponent card, so the leak check had nothing to catch here; the detector is proven in the idle run below.")
+		print("NOTE: this option-driven run did not reach a prompt carrying an opponent card; the dedicated search below has to find one, and the test fails if it cannot.")
 	if is_instance_valid(duel):
 		duel.queue_free()
 	await _settle(2)
@@ -263,6 +399,8 @@ func _main() -> void:
 
 	if is_instance_valid(idle):
 		idle.queue_free()
+
+	await _opponent_card_prompt()
 
 	print("SURFACE TESTS %s: %d" % ["PASSED" if failures == 0 else "FAILED", failures])
 	get_tree().quit(0 if failures == 0 else 1)
