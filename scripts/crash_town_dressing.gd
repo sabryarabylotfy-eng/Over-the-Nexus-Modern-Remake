@@ -73,6 +73,19 @@ func _add_building_details() -> void:
 	# In cream it read as a stray white sliver between the panes.
 	_box(building_a, "WindowDivider", Vector3(0, 0.65, 2.60), Vector3(0.10, 1.25, 0.08), trim)
 	_box(building_a, "RoofLip", Vector3(0, 2.08, 0), Vector3(5.35, 0.16, 5.35), trim)
+	# The red board carried no name at all, so the shop was the unlabelled
+	# building. "SUPPLY" is a placeholder name: change it if the town's content
+	# gives this shop a real one.
+	var shop_name := Label3D.new()
+	shop_name.name = "ShopSign"
+	shop_name.text = "SUPPLY"
+	shop_name.font_size = 64
+	shop_name.pixel_size = 0.005
+	shop_name.outline_size = 12
+	shop_name.modulate = A_CREAM
+	shop_name.outline_modulate = A_INK
+	shop_name.position = Vector3(0, 1.92, 2.66)
+	building_a.add_child(shop_name)
 
 	var building_b := Node3D.new()
 	building_b.name = "Garage_Details"
@@ -85,6 +98,11 @@ func _add_building_details() -> void:
 		_box(building_b, "GaragePanel_%d" % i, Vector3(-1.25 + i * 0.625, 0.95, 2.58), Vector3(0.035, 1.9, 0.035), Color(0.16, 0.22, 0.28), 0.25)
 	_box(building_b, "GarageHeader", Vector3(0, 2.05, 2.6), Vector3(3.5, 0.18, 0.18), concrete)
 	_box(building_b, "ServicePipe", Vector3(2.35, 0.9, 1.9), Vector3(0.12, 1.8, 0.12), Color(0.42, 0.46, 0.48), 0.45)
+	# The garage name hung on the bare wall with nothing behind it, so from the
+	# street it read as pale letters at the roof edge. It gets a board, in denim
+	# with a gold edge, mounted flat on the wall above the door.
+	_box(building_b, "SignBoard", Vector3(0, 3.15, 2.56), Vector3(4.0, 0.98, 0.14), trim)
+	_box(building_b, "SignEdge", Vector3(0, 2.63, 2.58), Vector3(4.0, 0.06, 0.10), A_GOLD)
 
 func _add_lamp(parent: Node3D, lamp_position: Vector3, suffix: String) -> void:
 	var lamp := Node3D.new()
@@ -182,8 +200,14 @@ func _add_landmarks() -> void:
 	sign_text.outline_size = 18
 	sign_text.modulate = Color(0.95, 0.78, 0.42)
 	sign_text.outline_modulate = Color(0.06, 0.05, 0.05)
-	sign_text.position = Vector3(0, 4.35, 0.2)
+	sign_text.pixel_size = 0.008
+	sign_text.position = Vector3(0, 4.35, 0.22)
 	gate.add_child(sign_text)
+	# A dark board behind the letters. Against pale sky and pale sand the gold
+	# text had nothing to sit on and only read from underneath the arch.
+	_box(gate, "SignBoard", Vector3(0, 4.35, 0.08), Vector3(5.6, 1.15, 0.10), Color(0.14, 0.12, 0.11))
+	_box(gate, "SignFrameTop", Vector3(0, 4.97, 0.06), Vector3(5.8, 0.10, 0.14), rust, 0.3)
+	_box(gate, "SignFrameBottom", Vector3(0, 3.73, 0.06), Vector3(5.8, 0.10, 0.14), rust, 0.3)
 
 	# Distant silhouettes: depth behind the fog without inventing walkable space.
 	var skyline := Node3D.new()
@@ -249,6 +273,12 @@ func _add_road_markings() -> void:
 		if dash_z > -9.0 and dash_z < -1.0:
 			continue
 		_box(markings, "EdgeDash_%d" % i, Vector3(-0.75, 0.058, dash_z), Vector3(0.14, 0.014, 1.7), paint)
+	# Stop bars across each approach. Without them the gap in the centre line
+	# reads as a line that ran out rather than as a junction.
+	var stop := Color(0.90, 0.90, 0.86)
+	_box(markings, "StopBarSouth", Vector3(0.5, 0.058, -1.5), Vector3(3.0, 0.014, 0.42), stop)
+	_box(markings, "StopBarNorth", Vector3(3.5, 0.058, -8.5), Vector3(3.0, 0.014, 0.42), stop)
+	_box(markings, "StopBarEast", Vector3(5.6, 0.058, -6.5), Vector3(0.42, 0.014, 3.0), stop)
 	# A painted turn arrow on the cross street, pointing east at the garage door.
 	# It used to sit in the junction rotated -0.72 rad, which aimed it at a wall.
 	var arrow := Node3D.new()

@@ -141,11 +141,14 @@ position = Vector3(9, 1.12, -7.42)
 mesh = SubResource("Garage_door_mesh")
 material_override = SubResource("Garage_door_material")
 [node name="GarageSign" type="Label3D" parent="."]
-position = Vector3(9, 3.25, -7.4)
+position = Vector3(9, 3.15, -7.28)
 rotation = Vector3(0, 0, 0)
+pixel_size = 0.0075
 text = "OLD GARAGE"
-font_size = 48
-outline_size = 8
+font_size = 64
+outline_size = 16
+modulate = Color(0.949, 0.757, 0.306, 1)
+outline_modulate = Color(0.106, 0.106, 0.122, 1)
 [node name="Mesh" type="MeshInstance3D" parent="Building_B"]
 mesh = SubResource("Box_building")
 material_override = SubResource("Material_building")
