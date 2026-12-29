@@ -50,10 +50,12 @@ roughness = 0.95
 size = Vector3(6, 0.05, 40)
 [sub_resource type="BoxMesh" id="Road_cross_mesh"]
 size = Vector3(20, 0.05, 6)
-[sub_resource type="BoxMesh" id="Road_line_main_mesh"]
-size = Vector3(0.12, 0.012, 38)
+[sub_resource type="BoxMesh" id="Road_line_main_north_mesh"]
+size = Vector3(0.12, 0.012, 16)
+[sub_resource type="BoxMesh" id="Road_line_main_south_mesh"]
+size = Vector3(0.12, 0.012, 18)
 [sub_resource type="BoxMesh" id="Road_line_cross_mesh"]
-size = Vector3(18, 0.012, 0.12)
+size = Vector3(14, 0.012, 0.12)
 [sub_resource type="StandardMaterial3D" id="Road_asphalt_material"]
 albedo_color = Color(0.153, 0.161, 0.196, 1)
 roughness = 1.0
@@ -101,12 +103,16 @@ material_override = SubResource("Road_asphalt_material")
 position = Vector3(9, 0.026, -5)
 mesh = SubResource("Road_cross_mesh")
 material_override = SubResource("Road_asphalt_material")
-[node name="RoadCenterLineMain" type="MeshInstance3D" parent="."]
-position = Vector3(2, 0.056, -4)
-mesh = SubResource("Road_line_main_mesh")
+[node name="RoadCenterLineNorth" type="MeshInstance3D" parent="."]
+position = Vector3(2, 0.056, -16)
+mesh = SubResource("Road_line_main_north_mesh")
+material_override = SubResource("Road_line_material")
+[node name="RoadCenterLineSouth" type="MeshInstance3D" parent="."]
+position = Vector3(2, 0.056, 7)
+mesh = SubResource("Road_line_main_south_mesh")
 material_override = SubResource("Road_line_material")
 [node name="RoadCenterLineCross" type="MeshInstance3D" parent="."]
-position = Vector3(9, 0.057, -5)
+position = Vector3(12, 0.057, -5)
 mesh = SubResource("Road_line_cross_mesh")
 material_override = SubResource("Road_line_material")
 [node name="Ground" type="StaticBody3D" parent="."]

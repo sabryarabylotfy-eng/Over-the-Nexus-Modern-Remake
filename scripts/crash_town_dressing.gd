@@ -242,13 +242,19 @@ func _add_road_markings() -> void:
 	add_child(markings)
 	var paint := Color(0.88, 0.80, 0.52)
 	# Dashed edge line guiding the eye from the town gate toward the garage turn.
+	# Nothing is painted inside the crossing: the road is 6 m wide in x and the
+	# cross street 6 m deep in z, so the box z in [-8, -2] is the junction.
 	for i in range(7):
-		_box(markings, "EdgeDash_%d" % i, Vector3(-0.75, 0.058, -19.0 + i * 3.4), Vector3(0.14, 0.014, 1.7), paint)
-	# A single painted turn arrow pointing at the garage entrance.
+		var dash_z := -19.0 + i * 3.4
+		if dash_z > -9.0 and dash_z < -1.0:
+			continue
+		_box(markings, "EdgeDash_%d" % i, Vector3(-0.75, 0.058, dash_z), Vector3(0.14, 0.014, 1.7), paint)
+	# A painted turn arrow on the cross street, pointing east at the garage door.
+	# It used to sit in the junction rotated -0.72 rad, which aimed it at a wall.
 	var arrow := Node3D.new()
 	arrow.name = "TurnArrow"
-	arrow.position = Vector3(5.6, 0.058, -8.2)
-	arrow.rotation = Vector3(0, -0.72, 0)
+	arrow.position = Vector3(7.4, 0.058, -3.5)
+	arrow.rotation = Vector3(0, PI / 2.0, 0)
 	markings.add_child(arrow)
 	_box(arrow, "Shaft", Vector3(0, 0, 0), Vector3(0.32, 0.014, 3.4), paint)
 	_box(arrow, "HeadLeft", Vector3(-0.42, 0, 1.86), Vector3(0.3, 0.014, 0.95), paint).rotation = Vector3(0, 0.6, 0)
