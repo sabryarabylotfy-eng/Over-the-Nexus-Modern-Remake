@@ -33,8 +33,13 @@ const VERIFIED_EXTRA_PROMPT_TYPES := [12, 13, 14, 15, 16, 18, 19, 20]
 
 ## Response-bearing message types not handled by either verified prompt list
 ## fail closed as STATE_UNSUPPORTED; no response is submitted for them.
+## 20 is not here. It was, while it was also in VERIFIED_EXTRA_PROMPT_TYPES, and
+## the verified list is checked first, so the entry was dead: type 20 has a real
+## decoder (_decode_select_tribute) and a malformed body for it fails closed as an
+## error rather than as unsupported. Removing it changes no behaviour; leaving it
+## would tell the next person that SELECT_TRIBUTE is unhandled when it is handled.
 const UNVERIFIED_PROMPT_TYPES := [
-	8, 20, 21, 22, 23, 24, 25, 26,
+	8, 21, 22, 23, 24, 25, 26,
 	132, 140, 141, 142, 143,
 ]
 
