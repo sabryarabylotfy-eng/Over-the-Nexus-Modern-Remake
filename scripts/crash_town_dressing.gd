@@ -69,7 +69,9 @@ func _add_building_details() -> void:
 	_box(building_a, "FrontSignBoard", Vector3(0, 1.92, 2.57), Vector3(2.5, 0.48, 0.12), A_RED)
 	_box(building_a, "WindowLeft", Vector3(-1.45, 0.65, 2.56), Vector3(1.0, 1.15, 0.08), glass, 0.2)
 	_box(building_a, "WindowRight", Vector3(1.45, 0.65, 2.56), Vector3(1.0, 1.15, 0.08), glass, 0.2)
-	_box(building_a, "WindowDivider", Vector3(0, 0.65, 2.48), Vector3(0.12, 1.25, 0.12), concrete)
+	# A window mullion, in the same denim as the awning and in front of the glass.
+	# In cream it read as a stray white sliver between the panes.
+	_box(building_a, "WindowDivider", Vector3(0, 0.65, 2.60), Vector3(0.10, 1.25, 0.08), trim)
 	_box(building_a, "RoofLip", Vector3(0, 2.08, 0), Vector3(5.35, 0.16, 5.35), trim)
 
 	var building_b := Node3D.new()
@@ -144,7 +146,9 @@ func _add_landmarks() -> void:
 	# Water tower: the tallest silhouette on the west side, readable from the road.
 	var tower := Node3D.new()
 	tower.name = "WaterTower"
-	tower.position = Vector3(-14.5, 0, -17.5)
+	# Kept clear of Building A: standing directly behind it hid the legs and left
+	# the tank looking like it floated above the roof.
+	tower.position = Vector3(-19.5, 0, -13.5)
 	landmarks.add_child(tower)
 	var steel := Color(0.26, 0.29, 0.32)
 	for i in range(4):
@@ -152,6 +156,12 @@ func _add_landmarks() -> void:
 		_box(tower, "Leg_%d" % i, offset + Vector3(0, 3.1, 0), Vector3(0.16, 6.2, 0.16), steel, 0.35)
 	_box(tower, "BraceLow", Vector3(0, 2.0, 0), Vector3(2.5, 0.12, 0.12), steel, 0.35)
 	_box(tower, "BraceHigh", Vector3(0, 4.6, 0), Vector3(2.5, 0.12, 0.12), steel, 0.35)
+	_box(tower, "BraceCrossX", Vector3(0, 3.3, 0), Vector3(2.6, 0.1, 0.1), steel, 0.35)
+	_box(tower, "BraceCrossZ", Vector3(0, 3.3, 0), Vector3(0.1, 0.1, 2.6), steel, 0.35)
+	# A base pad so the legs meet the ground instead of ending in the sand.
+	_box(tower, "Pad", Vector3(0, 0.06, 0), Vector3(3.4, 0.12, 3.4), Color(0.42, 0.40, 0.36))
+	# Tank skirt: the collar where the tank meets the legs.
+	_cylinder(tower, "Skirt", Vector3(0, 5.95, 0), 2.12, 0.35, Color(0.28, 0.27, 0.25))
 	_cylinder(tower, "Tank", Vector3(0, 7.1, 0), 2.05, 2.6, Color(0.33, 0.30, 0.27))
 	_cylinder(tower, "TankCap", Vector3(0, 8.55, 0), 1.05, 0.5, Color(0.22, 0.24, 0.26))
 
@@ -357,12 +367,12 @@ func _add_desert_terrain() -> void:
 		var rock_mesh := SphereMesh.new()
 		rock_mesh.radius = 1.0
 		rock_mesh.height = 1.6
-		rock_mesh.radial_segments = 7
-		rock_mesh.rings = 3
+		rock_mesh.radial_segments = 14
+		rock_mesh.rings = 8
 		var stone := MeshInstance3D.new()
 		stone.name = "FieldRock_%d" % i
 		stone.mesh = rock_mesh
-		stone.scale = Vector3(0.55 + float(i % 3) * 0.25, 0.35 + float(i % 2) * 0.2, 0.5 + float(i % 4) * 0.2)
+		stone.scale = Vector3(0.55 + float(i % 3) * 0.25, 0.45 + float(i % 2) * 0.15, 0.5 + float(i % 4) * 0.2)
 		stone.position = Vector3(p.x, 0.12, p.z)
 		stone.rotation = Vector3(0, float(i) * 0.7, 0)
 		stone.material_override = _material(rock if i % 2 == 0 else rock_dark, 1.0)
@@ -373,13 +383,17 @@ func _add_desert_terrain() -> void:
 		var brush := MeshInstance3D.new()
 		brush.name = "DryBrush_%d" % i
 		var mesh := CylinderMesh.new()
-		mesh.top_radius = 0.02
-		mesh.bottom_radius = 0.26
-		mesh.height = 0.62
-		mesh.radial_segments = 5
+		mesh.top_radius = 0.14
+		mesh.bottom_radius = 0.34
+		mesh.height = 0.34
+		mesh.radial_segments = 7
 		brush.mesh = mesh
-		brush.position = Vector3(-20.0 + float(i) * 5.6, 0.29, 6.0 - float(i % 3) * 5.0)
-		brush.material_override = _material(Color(0.451, 0.404, 0.278), 1.0)
+		var brush_position := Vector3(-20.0 + float(i) * 5.6, 0.17, 6.0 - float(i % 3) * 5.0)
+		# Never on the asphalt: a lone cone on the road reads as a traffic cone.
+		if (brush_position.x > -2.2 and brush_position.x < 6.2) or (brush_position.z > -9.4 and brush_position.z < -7.2):
+			continue
+		brush.position = brush_position
+		brush.material_override = _material(Color(0.371, 0.353, 0.235), 1.0)
 		terrain.add_child(brush)
 
 	# A wrecked car body: the one man-made silhouette in the near field.

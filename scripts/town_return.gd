@@ -61,4 +61,7 @@ func _report_smoke_result() -> void:
 	var saved := SaveManager.has_save("main")
 	print("QA_LOOP_RESULT completed=%d save=%d" % [int(completed), int(saved)])
 	await QaCapture.shot(self, "qa_03_town_after")
+	# Let the frame settle before tearing the renderer down; quitting straight out
+	# of a frame_post_draw await left the GLES3 driver with live buffers.
+	await get_tree().create_timer(0.25).timeout
 	get_tree().quit(0 if completed and saved else 3)
