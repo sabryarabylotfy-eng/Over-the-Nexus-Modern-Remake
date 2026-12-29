@@ -2,63 +2,68 @@
 
 ## Project identity
 - Active repository: https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake
-- Repository visibility: PRIVATE (verified 2026-12-27).
+- Repository visibility: **PUBLIC by owner decision (2026-12-28)**.
 - Engine: Godot 4.8.
-- Personal offline fan remake inspired by *Yu-Gi-Oh! 5D's: Over the Nexus*.
-- Preserve third-person story exploration, recognizable locations/characters, quests/dialogue, and authentic card-first duels. Monsters use card artwork, not 3D monster models; Ace summons may have bespoke cinematic presentation.
+- Personal, independent, offline, PC-first fan remake inspired by *Yu-Gi-Oh! 5D's: Over the Nexus*.
+- Preserve the original story/world as the spine; classify expanded and optional content clearly.
+- Third-person exploration, NPCs, dialogue, quests, and progression.
+- Hybrid duels: authentic OCG rules engine behind a modern, readable card-first interface. Monsters remain cards, not 3D models; Ace summons may use original 2D/card-led cinematics.
 
-## Team communication — REQUIRED
-- Shared room: https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/issues/3
-- Every agent must post progress, task-start, blocker, review, and playtest reports as a NEW COMMENT in the AI Team Room issue. Do not create a separate issue for routine status updates.
-- Use the report structure in the room: agent, date, task/status, branch+commit, files, work/findings, tests/evidence, risks, next step, and who needs to respond.
-- Link relevant PRs, CI runs, screenshots, logs, and commits.
-- Create a separate GitHub issue only for a standalone actionable task/bug/feature; use a PR for code changes.
-- Read recent room comments before starting a task so you do not duplicate or conflict with another agent.
+## Communication and ownership
+- AI Team Room: https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/issues/3
+- Post starts, progress, blockers, reviews, and playtest reports as new Team Room comments.
+- Every report includes date, agent, branch+SHA, changed files, work, exact tests/evidence, risks, next step, and required responder.
+- Read recent Team Room comments before starting work.
+- A request is not proof an agent received or completed a task; require a reply, commit, or evidence.
+- One implementation owner per task. Coordinate shared files and PR overlaps.
+- Work on branches/PRs; do not commit task work directly to main.
 
 ## Team roles
-- ChatGPT: coordinator, architecture, implementation, integration and CI review.
-- Claude: implementation contributor when quota is available; currently unavailable after exhausting credits.
-- Instinct: duel-engine lead, native integration contributor, and Godot 4.8 graphical QA contributor.
-- Pally: independent Godot 4.8 runtime/visual QA and optional implementation contributor.
-- Gemini: research/review only after its repository connection is verified.
+- **ChatGPT:** project coordinator, architecture, direct implementation, integration, CI/PR review, and progress reporting.
+- **Claude:** implementation contributor and source/content auditor when available. Recent delivered PRs #103 and #104; verify current availability from a report/commit rather than assuming.
+- **Instinct:** native OCG/GDExtension integration lead and Godot 4.8 graphical/runtime contributor. Verify current task status from a report/commit.
+- **Pally:** independent Godot 4.8 runtime/visual QA, exact-head reviewer, and optional focused implementation.
+- **Gemini:** research/review only after repository access is verified; no connected repo access is currently confirmed.
 
-## Non-negotiable repository boundaries
-1. Work only in this repository. Never change the old `over-the-nexus-remake` repository.
-2. The old repository is read-only source. Selected copying is allowed only when public-repository restrictions permit it; never modify/delete/rename/move its contents.
-3. This repository is PRIVATE. Do not commit legacy card scans, ripped game textures/audio/video, legacy card art, or other game-derived binary assets. Keep `/assets/local_legacy/` ignored. Do not put these files in releases or CI artifacts.
-4. Do not change repository visibility or permissions.
-5. Never commit credentials, tokens, API keys, personal data, or local machine paths.
-6. Do not overwrite another agent's work. Use dedicated branches and coordinate shared files.
+## Repository and asset boundaries
+1. Work only in this repository. Never modify the old `over-the-nexus-remake` repository.
+2. The old repository is read-only source. Do not copy prohibited game-derived assets.
+3. This repository is PUBLIC. Never commit ripped card art, game textures/audio/video, CDB binaries, Lua payloads, credentials, tokens, personal data, or local machine paths.
+4. Keep `assets/local_legacy/` ignored and outside Git history, Releases, and CI artifacts.
+5. QA screenshots/recordings may be attached to Team Room or PR comments only; never commit them or include them in releases/artifacts.
+6. Do not change repository visibility or permissions without explicit owner approval.
+7. Preserve third-party license notices and asset provenance.
 
-## Current project state (verify current PR/CI before relying on this snapshot)
-- Formal roadmap phase: 1 of 5 — Game Foundation.
-- Crash Town greybox, third-person controller/camera, localization-backed registry NPC dialogue/garage side quest, quest marker/trigger, localized quest completion toast, HUD, pause menu, and offline save foundation exist.
-- Content architecture (#38), runtime ContentRegistry (#39), Crash Town data migration (#41), quest completion toast (#43), quest prerequisite gate (#47), and runtime localization/source-of-truth plus validator parity (#55) are merged.
-- Pinned native OCG core/bridge/GDExtension has a successful Linux x86_64 Godot 4.8 build/load, wrapper-validation, and real-duel CI proof. This is not the player-facing duel UI, and Windows GDExtension support is not claimed.
-- The duel presentation sandbox remains presentation-only. CI has verified all 4,058 legacy passcodes against the pinned BabelCDB and all 3,827 legacy entries marked as scripted against the pinned CardScripts file set; 231 no-script entries are Normal Monsters. This proves data/file availability, not exhaustive effect execution or player-facing UI integration.
-- ocgcore is a rules engine, not an AI opponent; offline decision logic is a separate later workstream.
-- Check live GitHub Actions and the progress dashboard for current status; never infer success from an older run.
+## Current verified status — 2026-12-29; recheck live PR/CI
+- Formal roadmap phase remains **Phase 1 of 5 — Game Foundation** until a real Crash Town NPC/quest → OCG duel → win/loss → return → save/reload loop works in the actual game.
+- PR #100 was merged as `adefc943b6b8be309059ba56f86282efa09f0ca5`; Issue #83 is closed. Exact-head CI and Pally independent PASS were recorded, and four post-merge main workflows passed.
+- The production GDExtension surface now provides native seat methods (`seat_open`, `seat_view`, `seat_answer`, `seat_query_location`, plus status methods). Raw production GDScript `process()`, `respond()`, and caller-selected `query_location(viewer,...)` are not exposed.
+- The GDScript session uses `poll_seat()` / `answer()`. It decodes verified idle/battle prompt types 10/11; additional sanitized seat-view events are still opaque to the session.
+- PR #103 was merged as `a5c4baa1870cf67d2f3a8d9c681c8a91a9da6246`. It fixes the presentation prototype turn counter only; it does not add duel rules.
+- PR #104 is open/Draft at `934573b719cede1fdec439ac325f15d408b94843`. Deck Editor and 30-zone Duel Field headless tests and Windows demo export pass; Pally graphical QA on this exact SHA remains pending. The field is presentation-only; the editor has no banlist/effect text.
+- PR #73 is an older controller donor that still calls raw `process()/respond()`; it must not be merged or integrated as-is. Port the verified controller behavior to the current seat surface.
+- PR #79 is a separate draft for loading the native extension in the main game project; main-project/exported-game GDExtension runtime proof is not yet established.
+- Linux x86_64 native/GDExtension real-duel proof exists. Windows demo EXE/PCK export does **not** prove Windows GDExtension runtime support.
+- Legacy data checks verified 4,058 passcodes and 3,827 expected script-file matches. This is data availability, not exhaustive card-effect coverage.
+- `ocgcore` is a rules engine, not opponent AI.
 
+## Priority order
+1. Port the existing controller's verified prompt handling onto `OCGDuelSession.poll_seat()/answer()`; do not revive raw APIs.
+2. Preserve human seat 0 / opponent seat 1, prompt owner validation, prompt_id binding, stale/replay refusal, response-shape validation, explicit unsupported states, and UI-safe projections. Coin toss only selects first player.
+3. Load and run the safe GDExtension from the main game project; prove the real exported target separately.
+4. Wire the real driver/controller into Crash Town: NPC/quest → duel → win/loss → return → save/reload/recovery.
+5. Expand prompt families and field presentation incrementally only with writer-derived layouts, encoders, regression tests, and exact-head QA.
+6. Windows x86_64 GDExtension runtime and offline opponent AI remain separate workstreams.
 
+## Privacy threat model
+All in-process GDScript is trusted. The seat boundary is an accidental-leak/API-misuse guard, not hostile-script isolation. Native capability isolation, OS CSPRNG, and a full typed-schema redesign are future hardening, not current cutover blockers. Mandatory now: per-seat redaction, fail-closed unknown/malformed frames, prompt ownership/replay checks, response-shape validation, and no raw APIs in production GDScript.
+The pinned core's `OCG_DuelSetResponse` returns void. Never describe it as transactional acceptance.
 
-## QA screenshot and recording evidence
-- Pally and Instinct may attach screenshots or short screen recordings captured during QA directly to a report comment in the AI Team Room or the relevant PR. These attachments are approved review evidence and do NOT need to be committed to the repository.
-- Do not commit QA captures to the private repository or include them in releases/CI artifacts. Do not include extracted legacy card artwork, ripped game textures/audio/video, credentials, personal data, or unrelated private information in captures.
-- Prefer a small set of focused captures showing the tested behavior. State the exact branch and commit represented by the evidence.
-- Keep issue/PR attachments as review history; do not delete them routinely. Remove or replace an attachment only if the owner asks or it accidentally exposes sensitive/private material.
-
-## Engineering rules
-- Target Godot 4.8. Preserve working exploration and duel scenes.
-- Make small, testable changes. Report exact commands and honest outcomes.
-- Add/update headless tests for logic changes. Headless tests do not prove visual quality; request graphical Godot playtest for visual/input/collision changes.
-- Never call the duel prototype a complete engine.
-- For ocgcore, verify exact core API, matching scripts, DB schema, build configuration, and license before integration.
-- Keep runtime content local; finished game must not require network access.
-- Preserve third-party license notices and asset provenance.
-
-## Collaboration protocol
-- One implementation owner per task. Announce scope and files before coding.
-- Use separate branches/worktrees; do not edit main directly for task work.
-- Do not merge or force-push unless explicitly authorized.
-- Report branch/commit, changed files, tests, evidence, limitations, and next step.
-- If blocked, post a blocker report in the AI Team Room rather than guessing.
+## Engineering and QA rules
+- Target Godot 4.8. Make small, testable changes and report exact commands/results.
+- Logic changes require headless tests; visual/input/collision changes require graphical Godot QA.
+- Headless CI and native harness success do not prove production UI integration or visual quality.
+- Do not call a presentation prototype a complete duel engine.
+- Do not claim Windows extension support or end-to-end mission completion from narrower proofs.
+- Runtime must remain offline; build-time CI may fetch pinned sources.
+- Do not merge or force-push without the required exact-head CI/review gates and owner authorization.
