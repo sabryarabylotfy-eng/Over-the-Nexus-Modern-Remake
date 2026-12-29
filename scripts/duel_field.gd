@@ -6,9 +6,9 @@ extends Control
 const COLUMNS := 7
 ## Board trapezoid in the 1280x720 base viewport.
 const TOP_Y := 92.0
-const BOTTOM_Y := 572.0
+const BOTTOM_Y := 548.0
 const TOP_HALF := 300.0
-const BOTTOM_HALF := 428.0
+const BOTTOM_HALF := 410.0
 const CENTER_X := 700.0
 ## Row depth boundaries: rival back row, rival monsters, middle, monsters, back row.
 const ROWS := [0.0, 0.215, 0.43, 0.54, 0.765, 1.0]
@@ -23,6 +23,22 @@ var _preview: CardFace
 var _info: Label
 var _player_lp: Label
 var _rival_lp: Label
+
+## Zones that hold a card. The coloured outline and its caption are the EMPTY
+## zone state: once a card sits in a zone, the card is what the player sees, so
+## neither the border nor the label is drawn under or over it. Derived from the
+## same state set_state() places cards from, so the two cannot disagree.
+func _occupied() -> Dictionary:
+	var out := {}
+	for seat in ["player", "rival"]:
+		var data: Dictionary = state.get(seat, {})
+		var zones: Dictionary = data.get("zones", {})
+		for zone in zones:
+			out["%s/%s" % [seat, zone]] = true
+		for pile in ["deck", "extra"]:
+			if int(data.get(pile, 0)) > 0:
+				out["%s/%s" % [seat, pile]] = true
+	return out
 
 ## Zone names: monster0..4, spell0..4, field, grave, banished, deck, extra.
 static func zone_cells() -> Dictionary:
@@ -76,7 +92,10 @@ func _draw() -> void:
 	draw_line(_point(0.15, 0.485), _point(0.85, 0.485), Color(1, 0.7, 0.28, 0.5), 2.0, true)
 	var font := get_theme_default_font()
 	var cells := zone_cells()
+	var occupied := _occupied()
 	for key in cells:
+		if occupied.has(key):
+			continue
 		var quad := zone_quad(cells[key])
 		var color := PLAYER_COLOR if key.begins_with("player") else RIVAL_COLOR
 		draw_colored_polygon(quad, Color(color, 0.07))
@@ -166,12 +185,15 @@ func set_state(next: Dictionary) -> void:
 				face.add_child(tag)
 	var hand: Array = state.get("player", {}).get("hand", [])
 	for i in hand.size():
-		_hand_card(library.get_card(int(hand[i])), false, i, hand.size(), 596.0, Vector2(80, 116))
+		_hand_card(library.get_card(int(hand[i])), false, i, hand.size(), 586.0, Vector2(76, 108))
 	var rival_count := int(state.get("rival", {}).get("hand_count", 0))
 	for i in rival_count:
 		_hand_card({}, true, i, rival_count, 12.0, Vector2(48, 70))
 	_player_lp.text = "YOU  %d LP" % int(state.get("player", {}).get("lp", 0))
 	_rival_lp.text = "RIVAL  %d LP" % int(state.get("rival", {}).get("lp", 0))
+	# The frames are drawn, the cards are nodes: a state change moves one without
+	# the other unless the board is asked to draw itself again.
+	queue_redraw()
 
 func _place(cell: Vector2i, id: int, face_down: bool, defense: bool) -> CardFace:
 	var quad := zone_quad(cell)
