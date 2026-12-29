@@ -19,7 +19,7 @@ class FakeDuel:
 
 	func seat_view(seat: int) -> Dictionary:
 		view_calls += 1
-		var batch := batches.pop_front() if not batches.is_empty() else PackedByteArray()
+		var batch: PackedByteArray = batches.pop_front() if not batches.is_empty() else PackedByteArray()
 		var prompt_id := 0
 		if batch.size() >= 6:
 			var message_type := int(batch[4])
