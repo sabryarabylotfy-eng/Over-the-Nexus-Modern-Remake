@@ -411,6 +411,92 @@ static void test_addressed_prompts_have_exact_shapes(void) {
     assert(vlen == 0);
 }
 
+static void test_remaining_addressed_prompts_have_exact_shapes(void) {
+    uint8_t view[512]; uint32_t vlen = 0; uint8_t refused_type = 0;
+    uint8_t body[256];
+
+    /* SELECT_IDLECMD: player, six count-prefixed lists, three boolean flags. */
+    memset(body, 0, 28);
+    assert(ocg_duel_view_batch(in, put_frame(in, 11, body, 28), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    body[1] = 1; /* claim one summonable entry but provide none */
+    assert(ocg_duel_view_batch(in, put_frame(in, 11, body, 28), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+    memset(body, 0, 28); body[27] = 2; /* invalid trailing flag */
+    assert(ocg_duel_view_batch(in, put_frame(in, 11, body, 28), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+
+    /* SELECT_PLACE and SELECT_DISFIELD share the fixed 7-byte frame. */
+    memset(body, 0, 6);
+    assert(ocg_duel_view_batch(in, put_frame(in, 18, body, 6), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 24, body, 6), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 18, body, 5), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+
+    /* SORT_CHAIN / SORT_CARD: u32 count and 13 bytes per entry. */
+    memset(body, 0, 5);
+    assert(ocg_duel_view_batch(in, put_frame(in, 21, body, 5), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 25, body, 5), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    body[1] = 1;
+    assert(ocg_duel_view_batch(in, put_frame(in, 21, body, 5), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+
+    /* SELECT_COUNTER: count at payload+5; 9 bytes per candidate. */
+    memset(body, 0, 9);
+    assert(ocg_duel_view_batch(in, put_frame(in, 22, body, 9), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    body[5] = 1;
+    assert(ocg_duel_view_batch(in, put_frame(in, 22, body, 9), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+
+    /* SELECT_SUM: both mandatory and optional lists have 18-byte entries. */
+    memset(body, 0, 23);
+    assert(ocg_duel_view_batch(in, put_frame(in, 23, body, 23), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    body[14] = 1; /* mandatory count, but no mandatory entry */
+    assert(ocg_duel_view_batch(in, put_frame(in, 23, body, 23), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+    memset(body, 0, 23); body[18] = 1; /* optional count, no optional entry */
+    assert(ocg_duel_view_batch(in, put_frame(in, 23, body, 23), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+
+    /* SELECT_UNSELECT_CARD: two count-prefixed lists of 14-byte entries. */
+    memset(body, 0, 19);
+    assert(ocg_duel_view_batch(in, put_frame(in, 26, body, 19), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    body[11] = 1;
+    assert(ocg_duel_view_batch(in, put_frame(in, 26, body, 19), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+    memset(body, 0, 19); body[15] = 1;
+    assert(ocg_duel_view_batch(in, put_frame(in, 26, body, 19), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+
+    /* ANNOUNCE_RACE/ATTRIB have fixed layouts; CARD/NUMBER are count-sized. */
+    memset(body, 0, 10);
+    assert(ocg_duel_view_batch(in, put_frame(in, 140, body, 10), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 140, body, 9), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+    assert(ocg_duel_view_batch(in, put_frame(in, 141, body, 6), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 141, body, 5), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+    memset(body, 0, 2);
+    assert(ocg_duel_view_batch(in, put_frame(in, 142, body, 2), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 143, body, 2), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    body[1] = 1;
+    assert(ocg_duel_view_batch(in, put_frame(in, 142, body, 2), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+    assert(ocg_duel_view_batch(in, put_frame(in, 143, body, 2), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+}
+
 static void test_set_and_position_redaction(void) {
     uint8_t view[256]; uint32_t vlen = 0; uint8_t refused_type = 0;
     /* Seat 1 sets a card: seat 1 keeps the code, seat 0 sees a set card. */
@@ -447,6 +533,7 @@ int main(void) {
     test_prompt_reaches_only_the_asked_seat();
     test_set_and_position_redaction();
     test_addressed_prompts_have_exact_shapes();
+    test_remaining_addressed_prompts_have_exact_shapes();
     printf("AUDIENCE TESTS PASSED\n");
     return 0;
 }
