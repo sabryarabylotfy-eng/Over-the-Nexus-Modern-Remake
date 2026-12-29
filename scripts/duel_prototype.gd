@@ -4,6 +4,7 @@ extends Control
 
 var phases: Array[String] = ["DRAW", "STANDBY", "MAIN 1", "BATTLE", "MAIN 2", "END"]
 var phase_index: int = 0
+var turn_number: int = 1
 var player_lp: int = 4000
 var opponent_lp: int = 4000
 var normal_summon_used: bool = false
@@ -196,7 +197,7 @@ func _build_ace_overlay() -> void:
 	content.add_child(close_button)
 
 func _refresh_ui() -> void:
-	_phase_label.text = "TURN 1  /  " + phases[phase_index]
+	_phase_label.text = "TURN %d  /  %s" % [turn_number, phases[phase_index]]
 	_player_lp_label.text = "YOU  |  " + str(player_lp) + " LP"
 	_opponent_lp_label.text = "RIVAL  |  " + str(opponent_lp) + " LP"
 
@@ -237,8 +238,9 @@ func _on_next_phase() -> void:
 	phase_index += 1
 	if phase_index >= phases.size():
 		phase_index = 0
+		turn_number += 1
 		normal_summon_used = false
-		_status_label.text = "Turn 2 begins. Opponent logic remains a presentation placeholder."
+		_status_label.text = "Turn %d begins. Opponent logic remains a presentation placeholder." % turn_number
 	elif phases[phase_index] == "BATTLE":
 		_status_label.text = "Battle Phase reached. Combat and damage are not implemented."
 	else:

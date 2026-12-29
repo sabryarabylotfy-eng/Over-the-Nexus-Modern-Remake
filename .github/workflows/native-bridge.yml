@@ -82,6 +82,36 @@ jobs:
           set -euo pipefail
           make -C native/ocg_bridge OCG_DIR="$PWD/core" OCG_LIB="$PWD/core/bin/release"
 
+      - name: Verify deterministic deck shuffling
+        run: |
+          set -euo pipefail
+          ./native/ocg_bridge/test_shuffle
+
+      - name: Verify per-seat audience filtering
+        run: |
+          set -euo pipefail
+          ./native/ocg_bridge/test_audience
+
+      - name: Verify host-bound seat authority
+        run: |
+          set -euo pipefail
+          ./native/ocg_bridge/test_seat
+
+      - name: Verify host prompt lifecycle
+        run: |
+          set -euo pipefail
+          ./native/ocg_bridge/test_host
+
+      - name: Drive real duels through the seat surface
+        env:
+          OCG_CARDS_BIN: ${{ github.workspace }}/cards.bin
+          OCG_SCRIPTS_DIR: ${{ github.workspace }}/scripts
+        run: |
+          set -euo pipefail
+          for seed in 11 22 33; do
+            ./native/ocg_bridge/test_bridge "$seed" host
+          done
+
       - name: Play duels
         env:
           OCG_CARDS_BIN: ${{ github.workspace }}/cards.bin

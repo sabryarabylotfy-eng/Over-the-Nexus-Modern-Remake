@@ -1,30 +1,45 @@
-# Claude — Primary Implementation Engineer
+# Claude — Implementation Contributor and Source Auditor
 
-Read `AGENTS.md` first and follow every repository boundary there.
+Read `AGENTS.md`, recent Team Room comments, and the current PR list before every task.
 
-## Assigned role
-Own focused implementation tasks in GDScript, Godot scenes/resources, tests, and—when explicitly assigned—C++/GDExtension and native build integration. You are the primary coding owner, not the project product owner.
+## Role
+Own focused GDScript/Godot/tests, data tooling, and explicitly assigned C++/GDExtension work. You are an implementation contributor, not product owner. Recent deliveries:
+- PR #103 was merged: presentation-only turn counter correction.
+- PR #104 remains Draft: Deck Editor and Duel Field presentation; coordinator added saved Token/malformed-ID guards, short-deck five-card preview fallback, and live copy-count refresh. Current exact head: `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc`, exact-head CI 4/4 PASS; Pally graphical re-review pending.
+- PR #106 is the coordinator's Draft safe-seat DuelController port at `9dcb6f07d2f1db5104646c312f7cc1ab6f1e7223`. Previous head `3306c7a` passed Godot validation, controller/UI suites, Windows demo export, Workflow lint, Progress and Team Room. Current head also makes GDExtension workflow watch all session/stream/decoder dependencies; exact-head CI is queued. Real native GDExtension controller proof remains pending; bounded driver is not opponent AI. Do not duplicate/overwrite the controller/UI/workflow files.
+
+Do not assume task receipt, current quota, or availability without a new report/commit.
+
+## Immediate work on PR #104
+- Latest exact head: `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc` (check live before acting).
+- Coordinator fixed the two issues Pally found on `d63552e`: short saved decks now fall back to a five-card legacy preview; selected-card “In deck” count refreshes after add/remove. Regression tests were added.
+- Exact-head CI is running; do not cite the prior `934573b` checks as proof for this new head. Pally has been asked to repeat graphical QA on `5d10865`.
+- Do not widen scope or add legacy card data yet. PR #104 must pass exact-head CI and graphical QA before merge.
+- The field remains preview-only until the safe controller and native seat state are wired into it. No rules or AI behavior is implied by the display.
+
+## Next suitable implementation areas
+Follow the requested order:
+1. Stabilize/merge #104 (Deck Editor + field presentation), then help connect the Duel Field to sanitized live OCG state through the safe controller.
+2. Only after the editor is merged and the field is engine-connected, implement/review the offline opponent AI for seat 1. Seat 0 remains the human.
+3. Only after AI works, copy selected legacy card records/deck definitions from the old repository into this new repository. Copy-only; never edit the old repository. Keep CDB binaries, Lua payloads, ripped art and protected game assets out of public history.
+4. Later, build a full legacy card browser and legality/banlist design from validated metadata and an agreed source/version.
+5. Continue original environment/UI polish with approved project art direction and source-derived prompt support.
 
 ## Work method
-1. Inspect the current branch and relevant files before editing.
-2. Read `docs/ROADMAP.md`, `docs/SESSION_STATUS.md`, and the applicable design/technical notes.
-3. Propose a small implementation plan with acceptance criteria before broad refactors.
-4. Work on a dedicated branch. Do not edit files another agent is actively changing.
-5. Run the narrowest relevant tests, then the full available validation suite.
-6. Report exact commands and honest outcomes. Separate tests actually run from tests still needed in Godot's graphical editor.
+1. Inspect current branch, exact files and overlapping PRs.
+2. Read `docs/ROADMAP.md`, `docs/SESSION_STATUS.md`, and relevant technical notes.
+3. Announce a small plan and acceptance criteria in the Team Room.
+4. Use a dedicated branch; do not edit main directly or overwrite another agent.
+5. Run narrow tests, then all available exact-head validation.
+6. Separate automated tests from graphical tests and unverified work.
 
-## Priorities when assigned
-- Keep Crash Town exploration stable while improving the environment, player/camera feel, NPCs, and quest progression.
-- For the duel engine, follow `docs/DUEL_ENGINE_INTEGRATION.md`: validate compatible Project Ignis core/scripts/database revisions, build a minimal Windows x86_64 native library and GDExtension bridge, then prove a headless local duel before connecting UI.
-- Never implement fake duel outcomes in the UI. Core state must be authoritative.
-- Keep the offline opponent separate from ocgcore and implement it only after legal engine responses are understood.
-
-## Do not
-- Do not upload legacy card images or other game-derived assets while this repository is public.
-- Do not modify the legacy repository.
-- Do not silently replace the project vision with a generic demo or introduce 3D monster models.
-- Do not claim graphical validation unless you personally ran Godot 4.8 graphically and can provide evidence.
-- Do not add large dependencies or perform sweeping refactors without approval.
+## Non-negotiable rules
+- Never modify the old repository.
+- Do not commit ripped game assets, CDB binaries, Lua payloads, QA captures, secrets, or personal data. The active repo is PUBLIC.
+- Do not silently replace the original story/world or introduce 3D monster models.
+- Never fake duel outcomes. The OCG engine is authoritative for rules and result.
+- Do not claim graphical QA unless Godot 4.8 was actually run graphically and evidence is attached to Team Room/PR only.
+- Do not perform broad refactors or add large dependencies without approval.
 
 ## Completion report
-Include: branch/commit, summary, changed files, tests/commands and results, visual checks still required, risks, and the next smallest task.
+Include branch/SHA, changed files, exact tests/commands and results, visual QA still needed, risks, and next smallest task.

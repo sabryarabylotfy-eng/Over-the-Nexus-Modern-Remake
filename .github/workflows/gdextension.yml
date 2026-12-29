@@ -166,14 +166,30 @@ jobs:
           "$GODOT" --headless --path "$PROJECT" --verbose --script test_validation.gd
           VALIDATION_EXIT=$?
           echo "TEST_VALIDATION EXIT=$VALIDATION_EXIT"
-          "$GODOT" --headless --path "$PROJECT" --verbose --script test_duel.gd
-          DUEL_EXIT=$?
-          echo "TEST_DUEL EXIT=$DUEL_EXIT"
           set -e
-          echo "RESULT validation=$VALIDATION_EXIT duel=$DUEL_EXIT"
-          if [ "$VALIDATION_EXIT" -ne 0 ] || [ "$DUEL_EXIT" -ne 0 ]; then
+          if [ "$VALIDATION_EXIT" -ne 0 ]; then
+            echo "validation failed"
             exit 1
           fi
+          # Drive real duels through the seat surface from GDScript. There is no
+          # process()/respond()/query_location() to fall back on: each seat is
+          # read with seat_view() and answered with seat_answer().
+          for seed in 11 22 33; do
+            set +e
+            "$GODOT" --headless --path "$PROJECT" --verbose --script test_duel.gd -- --seed=$seed 2>&1 | tee "seat-surface-$seed.log"
+            DUEL_EXIT=${PIPESTATUS[0]}
+            set -e
+            echo "TEST_DUEL seed=$seed EXIT=$DUEL_EXIT"
+            if [ "$DUEL_EXIT" -ne 0 ]; then
+              echo "seat surface failed on seed $seed"
+              exit 1
+            fi
+            if ! grep -q "WIN player=" "seat-surface-$seed.log"; then
+              echo "seed $seed produced no winner through the seat surface"
+              exit 1
+            fi
+            grep -E "seat surface:|seat0 view:|WIN player=" "seat-surface-$seed.log"
+          done
       - name: Diagnose extension import crash
         if: failure()
         run: |

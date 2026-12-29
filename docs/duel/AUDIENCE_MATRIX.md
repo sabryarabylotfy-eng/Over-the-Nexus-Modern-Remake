@@ -1,0 +1,199 @@
+# Audience matrix for the OCG message stream (#83, slice 3)
+
+Written by Instinct, 2026-12-28 23:22 EET. Every classification below was read
+from the pinned core's own writer, not guessed. The core is
+`edo9300/ygopro-core` at `e09e644dc833a73aec384355e7d2bc9187c4d329`, the same
+commit `native-bridge.yml` builds.
+
+Two functions implement this file: `ocg_duel_filter_batch` (lenient, used by the
+real-duel test to measure the stream) and `ocg_duel_view_batch` (strict, for the
+game: any type classified REFUSE fails the whole batch and nothing is written).
+
+## The rule
+
+The core writes **one** message stream for both seats. A message is only safe to
+show a seat when either
+
+1. its payload carries no card code at all, or
+2. the card it names is revealed to both seats by the rules at the moment the
+   message is emitted, or
+3. the code is redacted per seat before the batch leaves the bridge.
+
+Anything classified REFUSE is refused. A type that has not been verified must
+remain refused; an ADDRESSED type is not fully safe until its complete frame
+shape is validated as well as its player byte.
+
+## Observed types
+
+These are the types that actually appeared in the three real duels CI plays
+(seeds 11, 22, 33, real `cards.bin`, real CardScripts), with counts per seed
+11/22/33:
+
+| Type | Name | Class | Why |
+|---|---|---|---|
+| 1 | MSG_RETRY | PUBLIC | no payload beyond the type |
+| 2 | MSG_HINT | **SUBTYPE-ADDRESSED** | `HINT_EVENT` (1) and `HINT_SELECTMSG` (3) are routed to their player byte only; every other subtype still refuses. HINT_SELECTMSG may carry a card code, so it is never public |
+| 5 | MSG_WIN | PUBLIC | player and reason |
+| 10 | MSG_SELECT_BATTLECMD | **ADDRESSED** | `playerop.cpp:18`; the prompt goes only to the player byte it starts with |
+| 11 | MSG_SELECT_IDLECMD | **ADDRESSED** | `playerop.cpp:72`; delivered only to the seat it asks |
+| 15 | MSG_SELECT_CARD | **ADDRESSED** | candidate codes and their order never reach the opponent because the prompt is delivered only to the seat it asks |
+| 16 | MSG_SELECT_CHAIN | **ADDRESSED** | `playerop.cpp:488` writes each chain's code; the prompt goes only to the seat that may chain |
+| 18 | MSG_SELECT_PLACE | **ADDRESSED** | selection prompt delivered only to the seat named in its player byte |
+| 19 | MSG_SELECT_POSITION | **ADDRESSED** | carries the card code, but only to the seat that is choosing its position |
+| 20 | MSG_SELECT_TRIBUTE | **ADDRESSED** | tribute candidates are the asking seat's own cards |
+| 26 | MSG_SELECT_UNSELECT_CARD | **ADDRESSED** | `playerop.cpp:411`; delivered only to the seat it asks |
+| 31 | MSG_CONFIRM_CARDS | **ADDRESSED** | `u8 player`, `u32 count`, then `count x (u32 code, u8 controler, u8 location, u32 sequence)`; the named seat is shown the cards and the other seat never receives the frame |
+| 32 | MSG_SHUFFLE_DECK | PUBLIC | no codes |
+| 33 | MSG_SHUFFLE_HAND | **HAND-SHUFFLE REDACTED** | `u8 player`, `u32 count`, then `count x u32 code`; codes are retained only for the hand owner and zeroed for the opponent (`field.cpp:970`) |
+| 40 | MSG_NEW_TURN | PUBLIC | no codes |
+| 41 | MSG_NEW_PHASE | PUBLIC | phase only |
+| 50 | MSG_MOVE | **REDACTED** | code kept only when face-up at either end or landing in the graveyard |
+| 53 | MSG_POS_CHANGE | **LOCATION** | code kept for the controller; zeroed for the other seat when both the previous and the current position are face-down (`operations.cpp:5278`) |
+| 54 | MSG_SET | **LOCATION** | code kept for the seat that controls the card, zeroed for the other; location and sequence stay (`operations.cpp:2742`) |
+| 60 | MSG_SUMMONING | PUBLIC | a normal summon is face-up |
+| 61 | MSG_SUMMONED | PUBLIC | no payload |
+| 62 | MSG_SPSUMMONING | PUBLIC | the core already writes a zero code when the special summon is face-down (`operations.cpp:3144`, `:3361`), so nothing is left to redact |
+| 63 | MSG_SPSUMMONED | PUBLIC | no payload |
+| 70 | MSG_CHAINING | PUBLIC | a chain link is revealed by rule |
+| 71 | MSG_CHAINED | PUBLIC | index only |
+| 72 | MSG_CHAIN_SOLVING | PUBLIC | index only |
+| 73 | MSG_CHAIN_SOLVED | PUBLIC | index only |
+| 74 | MSG_CHAIN_END | PUBLIC | no payload |
+| 83 | MSG_BECOME_TARGET | PUBLIC | locations only |
+| 90 | MSG_DRAW | **REDACTED** | codes kept for the drawing seat, zeroed for the other; count and positions kept |
+| 91 | MSG_DAMAGE | PUBLIC | `u8 player`, `u32 amount` (`operations.cpp:603`) |
+| 110 | MSG_ATTACK | PUBLIC | locations only |
+| 111 | MSG_BATTLE | PUBLIC | locations only |
+| 113 | MSG_DAMAGE_STEP_START | PUBLIC | no codes |
+| 114 | MSG_DAMAGE_STEP_END | PUBLIC | no codes |
+| 160 | MSG_CARD_HINT | **LOCATION** | loc_info + `u8 type` + `u64 value`; dropped for every opponent-controlled card until subtype and public-visibility semantics are proven |
+
+The strict view validates every allowlisted PUBLIC frame against its pinned writer layout before copying it. `MSG_SHUFFLE_HAND` (33) is not public: its card codes are kept for the owner and zeroed for the opponent. The strict view handles MSG_HINT (2) by subtype: HINT_EVENT (1) and HINT_SELECTMSG (3) are routed only to their player byte, while all other subtypes are refused until their individual writers prove safe. MSG_CONFIRM_CARDS (31) is addressed to its player byte. MSG_SELECT_PLACE (18) is routed only to its addressed seat. Opponent-controlled MSG_CARD_HINT (160) is dropped conservatively for every location.
+
+## Everything else
+
+Every type not listed above is REFUSE by default. That is the whole point of
+`ocg_audience_classify`: the default arm returns REFUSE, so a type the core adds
+later, or one nobody has read the writer for, cannot pass.
+
+Types that the core defines and this slice has **not** verified, so they are
+refused: 3, 4, 6, 7, 8, 12, 13, 14, 21, 22, 23, 24, 25, 30, 34, 35, 36, 37,
+38, 39, 42, 55, 56, 64, 65, 80, 81, 92, 93, 94, 95, 96, 97, 100, 101, 102,
+112, 120, 121, 122, 123, 130, 131, 132, 133, 140, 141, 142, 143, 161, 162,
+163, 164, 165, 170, 180, 190.
+
+## Host prompt lifecycle
+
+The host now validates the complete native batch before mutating prompt state. It captures at most one pending prompt per seat from a batch; if the same seat is addressed by multiple prompts in one batch, it refuses the batch rather than overwriting one prompt in its single-frame slot. When both seats receive a prompt in the same batch, each seat can retrieve its own stored frame even while the other seat is waiting. The new `test_host` native harness exercises the two-seat batch, duplicate same-seat refusal, malformed response preservation and the order of native response dispatch versus local prompt consumption.
+
+Important API limitation: the pinned core's `OCG_DuelSetResponse` returns void. The host validates the response shape before dispatch and only then consumes local prompt state, but it cannot claim transactional engine acceptance or distinguish a silent core-side rejection.
+
+## Exact PUBLIC and hand-shuffle frame arithmetic
+
+The strict view checks the type-inclusive frame length before copying any allowlisted public message:
+
+| Type | Writer | Required frame length |
+|---|---|---:|
+| 1 RETRY | retry sites in `playerop.cpp` | 1 |
+| 5 WIN | `processor.cpp:4420-4430`, `:4712-4727` | 3 |
+| 32 SHUFFLE_DECK | `field.cpp:990` | 2 |
+| 33 SHUFFLE_HAND | `field.cpp:970-975` | (6 + 4n), redacted by owner |
+| 40 NEW_TURN | `processor.cpp:3334` | 2 |
+| 41 NEW_PHASE | `processor.cpp:2787` and other phase writers | 3 |
+| 60 SUMMONING | `operations.cpp:2239` | 15 |
+| 61 SUMMONED | `operations.cpp:2309` | 1 |
+| 62 SPSUMMONING | `operations.cpp:3143`, `:3360` | 15 |
+| 63 SPSUMMONED | `operations.cpp:3223`, `:3454` | 1 |
+| 70 CHAINING | `processor.cpp:3700` | 33 |
+| 71 CHAINED | `processor.cpp:3893` | 2 |
+| 72 CHAIN_SOLVING | `processor.cpp:4113` | 2 |
+| 73 CHAIN_SOLVED | `processor.cpp:4279` | 2 |
+| 74 CHAIN_END | `processor.cpp:4339` | 1 |
+| 83 BECOME_TARGET | `operations.cpp:93` | (5 + 10n) |
+| 91 DAMAGE | `operations.cpp:603` | 6 |
+| 110 ATTACK | `processor.cpp:2118`, `:2886` | 21 |
+| 111 BATTLE | `processor.cpp:2444` | 39 |
+| 113 DAMAGE_STEP_START | `processor.cpp:2296` | 1 |
+| 114 DAMAGE_STEP_END | `processor.cpp:2720` | 1 |
+
+All variable-count arithmetic uses a wider integer type before comparing against the frame length. Player/controller fields are bounded to valid seats; phase values are checked against the pinned core's defined phase constants; location-bearing public frames validate their location/controller fields. The per-seat view refuses the complete batch on the first malformed frame.
+
+## LOCATION field validation
+
+The bridge checks writer-sized frames before redaction. `MSG_POS_CHANGE` (53) requires a controller in 0..1, an MZONE/SZONE location, sequence 0..7, and previous/current positions in the four defined position values. `MSG_SET` (54) requires controller 0..1, MZONE/SZONE, sequence 0..7, and a facedown position. `MSG_CARD_HINT` (160) requires a valid controller, one of the eight defined card locations, and a position mask no wider than the four position bits before the conservative opponent drop is applied. The layouts are grounded in `operations.cpp:5278`, `operations.cpp:2742`, `operations.cpp:2804`, `operations.cpp:2925`, `field.cpp:981`, and `duel.cpp:167`.
+
+## What this slice does and does not give you
+
+Done in the current cutover branch:
+- A strict per-seat view that refuses unclassified message types and validates every allowlisted PUBLIC frame shape.
+- MSG_SHUFFLE_HAND (33) is redacted by owner: the opponent never receives hand card codes.
+- Draw and move identity redaction, with native regression coverage.
+- Seat-bound view/answer/query entry points are wired through the GDExtension.
+- All 21 addressed prompt message types have exact frame-length/count validation (the nine original checks plus twelve added in the current follow-up).
+- Raw `process()`, `respond()` and `query_location(viewer, ...)` are not part of
+the production GDScript binding.
+
+Still open:
+- Adversarial host prompt-lifecycle tests remain open; exact public-frame shape checks are now implemented but require exact-head CI and independent review.
+- The seat API is an accidental-leak/API-misuse guard under the owner's
+  trusted-in-process-GDScript decision below. It is not a hostile-script
+  authentication boundary.
+
+## Why prompts are addressed rather than redacted
+
+`MSG_HINT` (2) is subtype-aware: `HINT_EVENT` (1) and `HINT_SELECTMSG` (3) are routed to their player byte only, after validating the exact 11-byte payload; every other subtype is refused. The pinned writers emit a player id and event/timing number for HINT_EVENT, not a card code. HINT_SELECTMSG is different and must never be public: the pinned core writes card codes into its value at `operations.cpp` 1271, 1287, 2876, 4536, 4932 and 4984 and through `Duel.Hint` at `libduel.cpp:3476`. The ten `playerop.cpp` sites that emit HINT_SELECTMSG write 0 there, so an earlier version of this line cited the wrong file; the conclusion (never public, seat-routed) is unchanged. HINT_CARD, HINT_CODE, HINT_OPSELECTED, HINT_RACE, HINT_ATTRIB and HINT_NUMBER remain refused.
+
+Measured, not assumed: a real duel emits exactly these two hint subtypes and `MSG_CONFIRM_CARDS`, and nothing else this table refuses. Seeds 11, 22 and 33 emit HINT_EVENT and HINT_SELECTMSG only (11-byte frames), and `MSG_CONFIRM_CARDS` (16-byte frames) appears once the hints pass. Refusing any of them stops every real duel at its first occurrence, which is what the three-seed run reported when only HINT_EVENT was routed.
+
+`MSG_CONFIRM_CARDS` (31) is addressed: `libduel.cpp:891`, `operations.cpp:490` and `operations.cpp:2936` all write the player byte first, and `operations.cpp:491` writes `1 - playerid`, i.e. the opponent of the player who drew is the seat that gets to see those cards. The payload carries card codes, so the frame goes to that seat and to no other.
+
+Every prompt type starts with the player byte of the seat that must answer it,
+and the candidate lists inside are that seat's own cards. The opponent is not
+entitled to know a prompt exists, let alone what is in it, so the frame is
+delivered to the asked seat and omitted from the other seat's view. That also
+answers Claude's candidate-order finding: an order that never reaches the
+opponent cannot leak deck order to them. A prompt whose player byte is neither 0
+nor 1 is malformed rather than guessed at.
+- The current seat API accepts seat-selectable calls and exposes the seat token
+  accessor to trusted GDScript. This is accepted for the approved in-process
+  threat model, not a claim of authentication against hostile scripts.
+- Candidate-order shuffling remains a separate hardening item if a future
+  untrusted consumer or cross-seat projection is introduced.
+
+## What this surface does and does not defend against
+
+Stated once, plainly, because everything else here can be misread without it.
+
+The owner explicitly approved this threat model on 29 Dec 2026: all GDScript
+running in this process is trusted. The seat surface is an API contract intended
+to prevent accidental privacy leaks and API misuse by the game's own code. It is
+not intended to isolate hostile scripts running in the same process. `seat_view(seat)` returns a
+seat-filtered batch, `seat_answer(seat, prompt_id, data)` only accepts an answer
+to the prompt that seat was actually handed, and an answer of the wrong shape is
+refused before the prompt is spent.
+
+Any GDScript holding the duel object can ask for either seat, and
+`seat_token(seat)` exposes the corresponding token. `seat_open(entropy)` also
+accepts caller-supplied deterministic entropy. These are not authentication
+controls against a hostile in-process script; that threat is explicitly out of
+scope under the owner's decision. Native capability isolation, an OS CSPRNG and
+full native typed schemas may be considered as future hardening, but are not
+blockers for this cutover. Per-seat redaction, fail-closed unknown/malformed
+frames, prompt ownership and response-shape validation remain mandatory.
+
+### Payload shapes for the addressed prompts
+
+All addressed prompt types classified below have exact payload-shape checks
+derived from the pinned core writers on the current branch. The latest additions
+cover SELECT_IDLECMD, SELECT_PLACE/DISFIELD, SORT_CHAIN/SORT_CARD,
+SELECT_COUNTER, SELECT_SUM, SELECT_UNSELECT_CARD and all four ANNOUNCE types. The shapes are read off `playerop.cpp` (with the line
+in the code) and `duel.cpp:167`, which writes `loc_info` field by field, so it is
+10 bytes on the wire and not `sizeof`.
+
+Exact validation now covers all addressed types: `MSG_SELECT_BATTLECMD`,
+`MSG_SELECT_IDLECMD`, `MSG_SELECT_EFFECTYN`, `MSG_SELECT_YESNO`,
+`MSG_SELECT_OPTION`, `MSG_SELECT_CARD`, `MSG_SELECT_CHAIN`, `MSG_SELECT_PLACE`,
+`MSG_SELECT_POSITION`, `MSG_SELECT_TRIBUTE`, `MSG_SORT_CHAIN`,
+`MSG_SELECT_COUNTER`, `MSG_SELECT_SUM`, `MSG_SELECT_DISFIELD`, `MSG_SORT_CARD`,
+`MSG_SELECT_UNSELECT_CARD`, `MSG_CONFIRM_CARDS`, and `MSG_ANNOUNCE_RACE`,
+`MSG_ANNOUNCE_ATTRIB`, `MSG_ANNOUNCE_CARD`, `MSG_ANNOUNCE_NUMBER`.
