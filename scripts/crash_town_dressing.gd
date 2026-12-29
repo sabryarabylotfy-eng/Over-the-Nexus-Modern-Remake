@@ -313,12 +313,6 @@ func _add_window_light() -> void:
 	var windows := [
 		Vector3(-8.0 + 1.45, 1.35, -7.0 + 2.45),
 		Vector3(-8.0 - 1.45, 1.35, -7.0 + 2.45),
-		# Outside the garage's side window, not on its front wall. This one used
-		# to sit five centimetres inside the front wall carrying the side
-		# window's light, and an omni light without shadows shines through the
-		# wall, so it put a white core on the front elevation instead of a pool
-		# round the window it belongs to.
-		Vector3(9.0 - 2.62, 2.95, -10.0 - 0.7),
 	]
 	for i in range(windows.size()):
 		var glow := OmniLight3D.new()
