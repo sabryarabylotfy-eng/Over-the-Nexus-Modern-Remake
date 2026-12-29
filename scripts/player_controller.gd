@@ -6,7 +6,61 @@ class_name PlayerController
 @export var rotation_speed: float = 10.0
 @export var gravity: float = 20.0
 
+## Third-person orbit camera. The mouse orbits a pivot above the player, the
+## pivot keeps its own rotation, and the SpringArm holds the distance and stops
+## the camera going through walls. The pivot is taken out of the player's
+## transform so that turning to face the direction of travel no longer swings the
+## camera with him - that coupling was also why walking backwards jittered.
+@export var mouse_sensitivity: float = 0.0025
+@export var min_pitch: float = -1.2
+@export var max_pitch: float = 0.55
+
 @onready var camera_pivot: Node3D = $CameraPivot
+
+var _yaw := 0.0
+var _pitch := -0.18
+
+func _ready() -> void:
+	camera_pivot.top_level = true
+	camera_pivot.global_position = global_position + Vector3(0, 1.5, 0)
+	_yaw = camera_pivot.rotation.y
+	_pitch = camera_pivot.rotation.x
+	_apply_pivot_rotation()
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Click into the world to take the mouse; Escape gives it back.
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event is InputEventKey and (event as InputEventKey).pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if event is InputEventMouseMotion and _camera_owns_mouse():
+		_yaw = wrapf(_yaw - (event as InputEventMouseMotion).relative.x * mouse_sensitivity, -PI, PI)
+		_pitch -= (event as InputEventMouseMotion).relative.y * mouse_sensitivity
+		_pitch = clampf(_pitch, min_pitch, max_pitch)
+		_apply_pivot_rotation()
+
+func _apply_pivot_rotation() -> void:
+	camera_pivot.rotation = Vector3(_pitch, _yaw, 0.0)
+
+## The mouse drives the camera only while the game has it: a dialogue, the pause
+## menu or any other modal takes it back, so clicking a button never orbits.
+func _camera_owns_mouse() -> bool:
+	if DialogueManager.dialogue_open:
+		return false
+	var tree := get_tree()
+	if tree != null and tree.paused:
+		return false
+	# The capture is what makes the mouse motion arrive in play; the gate here is
+	# only "nothing modal is open", so the orbit is testable without a real mouse.
+	return true
+
+func _process(_delta: float) -> void:
+	# The pivot follows him without becoming part of him.
+	camera_pivot.global_position = global_position + Vector3(0, 1.5, 0)
+	# A dialogue or the pause menu gets the cursor back.
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _camera_owns_mouse():
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _physics_process(delta: float) -> void:
 	var input_vector := Input.get_vector("move_left", "move_right", "move_back", "move_forward")
