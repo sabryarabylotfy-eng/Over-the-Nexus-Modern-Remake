@@ -126,9 +126,14 @@ func _button(at: Vector2, text: String, action: Callable) -> void:
 func deal_preview() -> void:
 	var model := DeckModel.new()
 	var source := "your saved deck"
-	if model.load_from(deck_path) != OK or model.sections["main"].is_empty():
+	var saved_error := model.load_from(deck_path)
+	# The board preview always shows a five-card hand. A saved draft with fewer
+	# than five Main Deck cards is not a playable draw pile, so preview the first
+	# legacy deck instead of presenting an impossible short hand as a real deal.
+	if saved_error != OK or model.sections["main"].size() < 5:
 		var names := library.deck_names()
 		if names.is_empty():
+			_info.text = "No deck with at least five Main Deck cards is available for preview."
 			return
 		source = "legacy deck " + names[0]
 		model.load_deck(library.get_deck(names[0]))
