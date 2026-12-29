@@ -22,6 +22,9 @@ func _ready() -> void:
 	_add_road_continuation()
 	_add_window_light()
 	_add_road_markings()
+	# Ink around the two buildings the player walks between.
+	_ink_hull(self, "BuildingA_Ink", Vector3(-8, 2, -7), Vector3(5, 4, 5))
+	_ink_hull(self, "BuildingB_Ink", Vector3(9, 2, -10), Vector3(5, 4, 5))
 
 func _material(color: Color, roughness: float = 0.9, metallic: float = 0.0, emission: bool = false) -> StandardMaterial3D:
 	var result := StandardMaterial3D.new()
@@ -32,6 +35,27 @@ func _material(color: Color, roughness: float = 0.9, metallic: float = 0.0, emis
 		result.emission_enabled = true
 		result.emission = color
 	return result
+
+## A slightly larger copy of a box, drawn with front faces culled, so only its
+## rim shows: the ink line around a building. The width is set in screen pixels
+## by the shader, not by how much the copy is grown.
+func _ink_hull(parent: Node3D, node_name: String, position_3d: Vector3, size_3d: Vector3) -> MeshInstance3D:
+	var item := MeshInstance3D.new()
+	item.name = node_name
+	var mesh := BoxMesh.new()
+	mesh.size = size_3d
+	item.mesh = mesh
+	item.position = position_3d
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://shaders/ink_outline.gdshader")
+	material.set_shader_parameter("width_px", 1.8)
+	material.set_shader_parameter("screen_size", Vector2(
+		float(ProjectSettings.get_setting("display/window/size/viewport_width", 1280)),
+		float(ProjectSettings.get_setting("display/window/size/viewport_height", 720))))
+	item.material_override = material
+	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(item)
+	return item
 
 func _box(parent: Node3D, node_name: String, position_3d: Vector3, size_3d: Vector3, color: Color, metallic: float = 0.0) -> MeshInstance3D:
 	var item := MeshInstance3D.new()
@@ -232,7 +256,16 @@ func _add_landmarks() -> void:
 	var skyline := Node3D.new()
 	skyline.name = "DistantSkyline"
 	landmarks.add_child(skyline)
+	# Three silhouette tones, cycled: two blocks side by side used to be the same
+	# flat grey, and with hard cel bands that reads as one building duplicated
+	# rather than as a town. They stay close in value so the skyline still sits
+	# behind the street, but no two neighbours land on the same number.
 	var silhouette := Color(0.30, 0.31, 0.35)
+	var silhouette_tones := [
+		silhouette,
+		A_DENIM.lerp(silhouette, 0.55),
+		Color(0.37, 0.32, 0.27),
+	]
 	var blocks := [
 		Vector3(-26, 5.5, -34), Vector3(-17, 8.0, -38), Vector3(-6, 6.5, -35),
 		Vector3(6, 9.0, -39), Vector3(17, 6.0, -34), Vector3(27, 7.5, -37),
@@ -243,7 +276,7 @@ func _add_landmarks() -> void:
 		# Sink each block well below the ground plane. A base sitting exactly at
 		# y = 0, with no contact shadow at that distance, reads as floating.
 		_box(skyline, "Block_%d" % i, Vector3(block.x, block.y * 0.5 - 4.0, block.z),
-			Vector3(6.5, block.y + 8.0, 6.5), silhouette)
+			Vector3(6.5, block.y + 8.0, 6.5), silhouette_tones[i % silhouette_tones.size()])
 		_box(skyline, "BlockBase_%d" % i, Vector3(block.x, 0.06, block.z),
 			Vector3(7.4, 0.12, 7.4), Color(0.26, 0.24, 0.21))
 

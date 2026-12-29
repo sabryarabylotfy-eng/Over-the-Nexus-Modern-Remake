@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/world/crash_town_prototype.tscn" id="1_world"]
 [ext_resource type="PackedScene" path="res://scenes/characters/player_placeholder.tscn" id="2_player"]
 [ext_resource type="Script" path="res://scripts/pause_menu.gd" id="3_pause"]
 [ext_resource type="Script" path="res://scripts/town_return.gd" id="4_return"]
+[ext_resource type="Script" path="res://scripts/cel_look.gd" id="5_cel"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("4_return")
@@ -11,5 +12,7 @@ script = ExtResource("4_return")
 [node name="Player" parent="." instance=ExtResource("2_player")]
 position = Vector3(0, 0.15, 4)
 
+[node name="CelLook" type="Node" parent="."]
+script = ExtResource("5_cel")
 [node name="PauseMenu" type="CanvasLayer" parent="."]
 script = ExtResource("3_pause")

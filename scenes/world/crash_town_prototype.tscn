@@ -17,7 +17,7 @@ ambient_light_source = 0
 ambient_light_color = Color(0.42, 0.52, 0.72, 1)
 ambient_light_energy = 0.14
 tonemap_mode = 3
-tonemap_exposure = 0.8
+tonemap_exposure = 0.66
 fog_enabled = true
 fog_light_color = Color(0.71, 0.78, 0.80, 1)
 fog_light_energy = 1.0
@@ -90,7 +90,7 @@ environment = SubResource("Environment_world")
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
 rotation = Vector3(-0.88, -0.72, 0)
 light_color = Color(1, 0.94, 0.86, 1)
-light_energy = 1.25
+light_energy = 0.95
 shadow_enabled = true
 shadow_bias = 0.015
 shadow_blur = 0.6

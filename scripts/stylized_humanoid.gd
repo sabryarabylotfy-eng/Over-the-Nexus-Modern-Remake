@@ -70,11 +70,18 @@ func _flat(color: Color) -> StandardMaterial3D:
 	material.metallic_specular = 0.0
 	return material
 
-func _outline_material() -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = PALETTE_INK
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.cull_mode = BaseMaterial3D.CULL_FRONT
+const INK := preload("res://shaders/ink_outline.gdshader")
+
+## The ink line is drawn in screen space at a fixed pixel width, so it does not
+## thicken as he walks towards the camera or vanish when he is across the street.
+func _outline_material() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = INK
+	material.set_shader_parameter("ink", PALETTE_INK)
+	material.set_shader_parameter("width_px", 1.8)
+	material.set_shader_parameter("screen_size", Vector2(
+		float(ProjectSettings.get_setting("display/window/size/viewport_width", 1280)),
+		float(ProjectSettings.get_setting("display/window/size/viewport_height", 720))))
 	return material
 
 func _part(node_name: String, mesh: Mesh, position_3d: Vector3, color: Color,
@@ -95,7 +102,10 @@ func _part(node_name: String, mesh: Mesh, position_3d: Vector3, color: Color,
 	hull.mesh = mesh
 	hull.position = position_3d
 	hull.rotation = rotation_3d
-	var grow := 1.0 + outline_width
+	# Barely grown on purpose: the line's width comes from the screen-space
+	# offset in the shader, not from inflating the mesh. Inflating it too adds a
+	# world-space band that thickens as he walks towards the camera.
+	var grow := 1.0
 	hull.scale = Vector3(scale_3d.x * grow, scale_3d.y * grow, scale_3d.z * grow)
 	hull.material_override = _outline_material()
 	hull.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
