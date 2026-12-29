@@ -316,7 +316,7 @@ static void test_prompt_reaches_only_the_asked_seat(void) {
     assert(ocg_duel_view_batch(in, len0, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
     assert(vlen == 0);
     /* SELECT_PLACE is a prompt too: only its addressed seat receives it. */
-    const uint8_t place_body[3] = {1, 0x34, 0x12};
+    const uint8_t place_body[6] = {1, 1, 0x34, 0x12, 0x00, 0x00}; /* player, count=1, u32 flag */
     const uint32_t place_len = put_frame(in, 18, place_body, sizeof place_body);
     assert(ocg_duel_view_batch(in, place_len, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
     assert(vlen == place_len);
