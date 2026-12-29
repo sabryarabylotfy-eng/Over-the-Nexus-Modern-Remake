@@ -81,6 +81,15 @@ static func _texture(id: int) -> Texture2D:
 
 func _draw() -> void:
 	if card.is_empty() and not face_down:
+		# An empty preview is a slot waiting for a card, not a black hole: the
+		# column it sits in is otherwise dead space.
+		var slot := Rect2(Vector2.ZERO, size)
+		draw_rect(slot, Color(1, 1, 1, 0.03))
+		draw_rect(slot, Color(1, 1, 1, 0.12), false, maxf(1.0, size.x * 0.008))
+		var font := get_theme_default_font()
+		var fs := clampi(int(size.x * 0.07), 8, 18)
+		draw_string(font, Vector2(0, slot.get_center().y), "no card selected",
+			HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color(1, 1, 1, 0.28))
 		return
 	# The card is drawn into its own rect, and a defence card is that same rect
 	# turned a quarter turn about its centre: one card, one layout, turned whole.

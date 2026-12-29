@@ -62,12 +62,15 @@ func _build_ui() -> void:
 	margin.add_child(columns)
 
 	var left := _column(columns, 240)
+	_info = _label(left, "Hover a card to inspect it.")
 	_preview = CardFace.new({}, false, Vector2(200, 290))
 	_preview.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	left.add_child(_preview)
-	_info = _label(left, "Hover a card to inspect it.")
 	_button(left, "Add to deck", func() -> void: add_card(_selected, false))
 	_button(left, "Add to side", func() -> void: add_card(_selected, true))
+	var filler := Control.new()
+	filler.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_child(filler)
 
 	var middle := _column(columns, 0)
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -88,10 +91,20 @@ func _build_ui() -> void:
 	_button(bar, "Duel field", func() -> void: get_tree().change_scene_to_file("res://scenes/duel/duel_field.tscn"))
 	_button(bar, "Back to town", func() -> void: get_tree().change_scene_to_file("res://scenes/main.tscn"))
 	_status = _label(middle, "Left click: inspect. Right click a deck card: remove it.")
+	var deck_area := MarginContainer.new()
+	deck_area.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	# A gap under the scroll region. Without it the region ends at the window edge
+	# and a row that continues past it reads as clipped by the screen rather than
+	# as content below a boundary with a scrollbar beside it.
+	deck_area.add_theme_constant_override("margin_bottom", 18)
+	middle.add_child(deck_area)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	middle.add_child(scroll)
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.clip_contents = true
+	deck_area.add_child(scroll)
 	var decks := VBoxContainer.new()
 	decks.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(decks)
