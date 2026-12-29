@@ -1,5 +1,4 @@
 extends RefCounted
-class_name DuelController
 ## Seat-aware interaction lifecycle on top of OCGDuelSession.
 ## Every read and answer is bound to one fixed seat and a native prompt_id.
 ## Only verified prompt layouts become choices; unsupported data fails closed.
