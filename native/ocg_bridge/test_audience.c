@@ -738,7 +738,9 @@ static void test_sum_and_counter_prompts_redact_hidden_opponent_candidates(void)
     const uint32_t counter_len = put_frame(in, 22u, body, 27u);
     assert(ocg_duel_view_batch(in, counter_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(rd(view + 14u) == 0u);
+    assert(view[21u] == 0u && view[22u] == 0u); /* hidden counter amount */
     assert(rd(view + 23u) == 222u);
+    assert(view[30u] == 1u);
 
     /* SELECT_SUM (23): both mandatory and optional lists contain code,
      * loc_info and sum_param. Hide both identity and sum parameter for hidden
@@ -801,6 +803,17 @@ static void test_swap_redacts_each_hidden_identity_independently(void) {
     assert(rd(view + 19u) == 46986414u);
     assert(ocg_duel_view_batch(in, hidden_own_len, 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(rd(view + 19u) == 0u);
+
+    /* SORT_CARD (25) has no position field, so opponent-controlled
+     * candidates are conservatively redacted. */
+    memset(body, 0, sizeof body);
+    body[0] = 0u;
+    const uint32_t sort_candidates = 1u;
+    memcpy(body + 1u, &sort_candidates, 4u);
+    wr(body + 5u, 666u); body[9] = 1u; /* opponent controller */
+    const uint32_t sort_len = put_frame(in, 25u, body, 18u);
+    assert(ocg_duel_view_batch(in, sort_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 10u) == 0u);
 
     /* Invalid controller/location/position data fails closed. */
     body[4] = 2u;
@@ -895,6 +908,7 @@ static void test_hidden_opponent_candidates_are_redacted_in_prompts(void) {
     len = put_frame(in, 20, body, 36u);
     assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(rd(view + 19u) == 0u);
+    assert(view[29u] == 0u); /* opponent release value is private too */
     assert(rd(view + 30u) == 222u);
 
     /* SELECT_UNSELECT_CARD contains two candidate lists. Both lists must be
