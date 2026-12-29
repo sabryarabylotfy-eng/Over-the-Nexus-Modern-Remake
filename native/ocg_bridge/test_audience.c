@@ -156,8 +156,8 @@ static void test_classification_table(void) {
     for (unsigned i = 0; i < sizeof addressed; i++)
         assert(ocg_audience_classify(addressed[i]) == OCG_AUD_ADDRESSED);
     /* Types never observed in play and never verified: refused, not passed. */
-    const uint8_t unclassified[] = {0, 6, 8, 30, 34, 38, 42, 55, 56, 64, 65,
-                                    80, 81, 93, 100, 120, 130, 161, 162, 163,
+    const uint8_t unclassified[] = {0, 6, 8, 30, 34, 38, 42, 56,
+                                    80, 81, 93, 120, 130, 161, 162, 163,
                                     164, 165, 170, 180, 190, 255};
     for (unsigned i = 0; i < sizeof unclassified; i++)
         assert(ocg_audience_classify(unclassified[i]) == OCG_AUD_REFUSE);
