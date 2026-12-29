@@ -13,9 +13,10 @@ func _ready() -> void:
 	QuestManager.reset()
 	LoopState.reset()
 	var town: Node = load("res://scenes/main.tscn").instantiate()
-	get_tree().root.add_child(town)
-	for _frame in range(3):
+	get_tree().root.add_child.call_deferred(town)
+	for _frame in range(4):
 		await get_tree().process_frame
+	print("town_in_tree=%s camera=%s" % [town.is_inside_tree(), str(get_viewport().get_camera_3d())])
 	await _shot("01_town_start")
 	QuestManager.start_quest("quest.find_the_garage", "Find the old garage", "Reach the garage and win the duel.")
 	await _shot("02_quest_taken")
@@ -23,8 +24,9 @@ func _ready() -> void:
 	await get_tree().process_frame
 	LoopState.begin_duel("quest.find_the_garage")
 	var duel: Node = load("res://scenes/duel/duel_engine.tscn").instantiate()
-	get_tree().root.add_child(duel)
-	await get_tree().process_frame
+	get_tree().root.add_child.call_deferred(duel)
+	for _frame in range(3):
+		await get_tree().process_frame
 	await _shot("03_duel_start")
 	var waited := 0
 	while not bool(duel.get("_ended") == true) and waited < 600:
@@ -36,8 +38,8 @@ func _ready() -> void:
 	LoopState.finish_duel(int(duel.get("_winner")), int(duel.get("_turns")))
 	duel.queue_free()
 	var town_again: Node = load("res://scenes/main.tscn").instantiate()
-	get_tree().root.add_child(town_again)
-	for _frame in range(3):
+	get_tree().root.add_child.call_deferred(town_again)
+	for _frame in range(4):
 		await get_tree().process_frame
 	await _shot("06_back_in_town")
 	print("CAPTURED %d frames" % _index)
