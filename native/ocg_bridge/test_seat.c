@@ -124,6 +124,33 @@ static void test_answer_shape_is_checked_before_consuming(void) {
     const uint8_t two_places[6] = {0, 4, 0, 0, 4, 1};
     assert(ocg_seat_check_answer_shape(&host, 0, pid, two_places, sizeof two_places) == OCG_SEAT_OK);
 
+    /* SELECT_SUM/SELECT_TRIBUTE response lengths are count-dependent. */
+    host.prompt_copy[0][4] = 20;
+    host.prompt_copy_len[0] = 19;
+    memset(host.prompt_copy[0] + 7, 0, 12);
+    const uint32_t one = 1;
+    memcpy(host.prompt_copy[0] + 7, &one, 4);   /* minimum */
+    memcpy(host.prompt_copy[0] + 11, &one, 4);  /* maximum */
+    memcpy(host.prompt_copy[0] + 15, &one, 4);  /* candidate count */
+    const uint8_t select_one[12] = {0};
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, select_one, 12) == OCG_SEAT_OK);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, select_one, 8) == OCG_SEAT_BAD_ARGUMENT);
+
+    /* SORT_CHAIN/SORT_CARD use one byte per candidate, not 32-bit words. */
+    host.prompt_copy[0][4] = 21;
+    host.prompt_copy_len[0] = 10;
+    memcpy(host.prompt_copy[0] + 6, &one, 4);
+    const uint8_t sort_one[1] = {0};
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, sort_one, 1) == OCG_SEAT_OK);
+
+    /* SELECT_SUM has a mandatory-card prefix before its selectable count. */
+    host.prompt_copy[0][4] = 23;
+    host.prompt_copy_len[0] = 27;
+    memset(host.prompt_copy[0] + 19, 0, 8);
+    uint32_t two = 2;
+    memcpy(host.prompt_copy[0] + 23, &two, 4);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, select_one, 12) == OCG_SEAT_OK);
+
     /* With no prompt, return NO_PROMPT; after consuming it, a replay is
      * classified as ALREADY_ANSWERED rather than STALE_PROMPT. */
     ocg_seat_host empty;
