@@ -16,6 +16,9 @@ struct ocg_duel {
     void *user;
     uint16_t setcodes[8];
     int script_misses;
+    /* Which scripts were missing, so a bare count can be turned into names. */
+    char miss_names[16][64];
+    int miss_name_count;
     int card_lookup_failed;
     char last_error[1200];
 };
@@ -75,8 +78,27 @@ static int script_reader(void *payload, OCG_Duel duel, const char *name) {
             return 0;
         }
     }
-    /* A missing script is normal for vanilla cards and for the temp card. */
+    {
+        /* The core asks for proc_unofficial.lua on its own. The set keeps that
+         * library beside the official ones but in its own folder, so a set that
+         * is not copied flat must be searched there too. */
+        char sub[1400];
+        if (snprintf(sub, sizeof sub, "%s/unofficial/%s", d->scripts_dir, name) > 0 &&
+            read_file(sub, &buf, &len)) {
+            int rc = OCG_LoadScript(duel, buf, (uint32_t)len, name);
+            free(buf);
+            if (rc) return rc;
+            snprintf(d->last_error, sizeof d->last_error, "script failed to load: %s", name);
+            return 0;
+        }
+    }
+    /* A missing script is normal for vanilla cards and for the temp card, but
+     * the name is kept so the count can be reported as names. */
     d->script_misses++;
+    if (d->miss_name_count < 16) {
+        snprintf(d->miss_names[d->miss_name_count], 64, "%s", name);
+        d->miss_name_count++;
+    }
     return 0;
 }
 
@@ -366,4 +388,13 @@ const uint8_t *ocg_duel_query_location(ocg_duel *d, int viewer, int target,
 }
 
 int ocg_duel_script_misses(const ocg_duel *d) { return d ? d->script_misses : 0; }
+
+const char *ocg_duel_script_miss_name(const ocg_duel *d, int index) {
+    if (!d || index < 0 || index >= d->miss_name_count) return NULL;
+    return d->miss_names[index];
+}
+
+int ocg_duel_script_miss_name_count(const ocg_duel *d) {
+    return d ? d->miss_name_count : 0;
+}
 const char *ocg_duel_last_error(const ocg_duel *d) { return d ? d->last_error : ""; }

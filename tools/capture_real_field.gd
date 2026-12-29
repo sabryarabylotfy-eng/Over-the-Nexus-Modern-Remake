@@ -189,7 +189,7 @@ func _run() -> void:
 			await _shot("real_ended")
 			break
 	await _shot("real_field_final")
-	print("SCRIPT MISSES %d" % int(source._duel.script_misses()))
+	print("SCRIPT MISSES %d %s" % [int(source._duel.script_misses()), str(source._duel.script_miss_names())])
 	print("FINAL phase=%s hand=%s zones=%d lp=%d/%d rival_hand=%d message=%s" % [source.phase, str(source.hand), source.zones.size(), source.life_points, source.rival_life_points, source.rival_hand, source.message])
 	print("CAPTURE DONE")
 	quit(0)

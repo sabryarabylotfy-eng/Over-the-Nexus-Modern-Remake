@@ -293,6 +293,17 @@ int64_t OCGDuel::seat_waiting(int64_t seat) const {
 }
 
 int64_t OCGDuel::script_misses() const { return duel ? ocg_duel_script_misses(duel) : -1; }
+
+Array OCGDuel::script_miss_names() const {
+    Array out;
+    if (!duel) return out;
+    const int count = ocg_duel_script_miss_name_count(duel);
+    for (int i = 0; i < count; ++i) {
+        const char *name = ocg_duel_script_miss_name(duel, i);
+        if (name) out.append(String(name));
+    }
+    return out;
+}
 int64_t OCGDuel::missing_cards() const { return missing_lookups; }
 String OCGDuel::last_error() const {
     if (!err.is_empty()) return err;
@@ -311,6 +322,7 @@ void OCGDuel::_bind_methods() {
     ClassDB::bind_method(D_METHOD("seat_refusals", "code"), &OCGDuel::seat_refusals);
     ClassDB::bind_method(D_METHOD("seat_waiting", "seat"), &OCGDuel::seat_waiting);
     ClassDB::bind_method(D_METHOD("script_misses"), &OCGDuel::script_misses);
+    ClassDB::bind_method(D_METHOD("script_miss_names"), &OCGDuel::script_miss_names);
     ClassDB::bind_method(D_METHOD("missing_cards"), &OCGDuel::missing_cards);
     ClassDB::bind_method(D_METHOD("last_error"), &OCGDuel::last_error);
 }

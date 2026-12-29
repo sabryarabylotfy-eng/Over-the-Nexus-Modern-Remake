@@ -106,6 +106,9 @@ int ocg_duel_filter_batch(const uint8_t *in, uint32_t in_len, int seat,
 
 /* Number of script files the bridge failed to find, for diagnostics. */
 int ocg_duel_script_misses(const ocg_duel *d);
+/* The scripts that were missing, by file name, so a count can be named. */
+const char *ocg_duel_script_miss_name(const ocg_duel *d, int index);
+int ocg_duel_script_miss_name_count(const ocg_duel *d);
 const char *ocg_duel_last_error(const ocg_duel *d);
 
 #ifdef __cplusplus

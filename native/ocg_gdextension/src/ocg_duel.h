@@ -40,6 +40,7 @@ public:
     int64_t seat_refusals(int64_t code) const;
     int64_t seat_waiting(int64_t seat) const;
     int64_t script_misses() const;
+    godot::Array script_miss_names() const;
     int64_t missing_cards() const;
     String last_error() const;
 
