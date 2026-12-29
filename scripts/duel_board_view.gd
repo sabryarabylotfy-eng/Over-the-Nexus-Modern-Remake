@@ -68,7 +68,7 @@ func _build() -> void:
 	var felt := ColorRect.new()
 	felt.color = COL_FELT
 	felt.position = Vector2(24, 66)
-	felt.size = Vector2(1232, 472)
+	felt.size = Vector2(1232, 470)
 	felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(felt)
 
@@ -107,21 +107,21 @@ func _build() -> void:
 	_message = _label("", Vector2(24, 312), 15, COL_DIM)
 	_message.size = Vector2(1232, 22)
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_you_zones = _zone_rows(340.0)
+	_you_zones = _zone_rows(330.0)
 
 	# His strip: hand of faces along the bottom, LP bar and counts above it.
 	_hand_row = HBoxContainer.new()
-	_hand_row.position = Vector2(24, 546)
+	_hand_row.position = Vector2(24, 542)
 	_hand_row.add_theme_constant_override("separation", int(HAND_GAP))
 	_root.add_child(_hand_row)
 	_you_lp_fill = ColorRect.new()
 	_you_lp_fill.color = COL_LP
-	_you_lp_fill.position = Vector2(196, 690)
+	_you_lp_fill.position = Vector2(196, 692)
 	_you_lp_fill.size = Vector2(400, 16)
 	_root.add_child(_you_lp_fill)
-	_you_lp_label = _label("YUSEI 8000", Vector2(24, 686), 16, COL_TEXT)
-	_you_deck = _label("DECK 0", Vector2(624, 682), 15, COL_DIM)
-	_you_grave = _label("GRAVE 0", Vector2(724, 682), 15, COL_DIM)
+	_you_lp_label = _label("YUSEI 8000", Vector2(24, 688), 16, COL_TEXT)
+	_you_deck = _label("DECK 0", Vector2(620, 688), 15, COL_DIM)
+	_you_grave = _label("GRAVE 0", Vector2(720, 688), 15, COL_DIM)
 
 func _zone_rows(top: float) -> Array:
 	var rows: Array = []
@@ -281,6 +281,16 @@ func refresh(state: Dictionary) -> void:
 	for child in _hand_row.get_children():
 		_hand_row.remove_child(child)
 		child.queue_free()
+	# The hand gets its own band and stays inside it. When the cards do not fit
+	# side by side they fan, overlapping each other rather than leaving the frame.
+	var count := hand.size()
+	var separation := int(HAND_GAP)
+	if count > 1:
+		var room := 1232.0 - CARD_W
+		separation = int(min(float(HAND_GAP), (room - CARD_W * float(count)) / float(count - 1)))
+	_hand_row.add_theme_constant_override("separation", separation)
+	var span := CARD_W * float(count) + float(separation) * float(max(0, count - 1))
+	_hand_row.position.x = max(16.0, (1280.0 - span) * 0.5)
 	for code in hand:
 		_hand_row.add_child(_card(int(code), CARD_W, CARD_H))
 

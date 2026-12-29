@@ -18,4 +18,7 @@ func _run() -> void:
 		var path := "user://board_%d.png" % step
 		image.save_png(path)
 		print("saved ", step, " answered=", int(scene.get("_answered")), " ", ProjectSettings.globalize_path(path))
+		var board = scene.get("_board")
+		if board != null:
+			print("HAND ", (board.hand[0] as Array), " OPP ", (board.hand[1] as Array).size())
 	quit(0)

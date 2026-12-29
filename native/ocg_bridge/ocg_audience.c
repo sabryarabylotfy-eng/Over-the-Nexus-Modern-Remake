@@ -287,7 +287,24 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
             }
         } else if (cls == OCG_AUD_MOVE) {
             if (frame_len != 29u) return OCG_AUDIENCE_MALFORMED;
-            if (!move_is_public(payload + 1, frame_len - 1u)) wr_u32(payload + 1, 0u);
+            if (!move_is_public(payload + 1, frame_len - 1u)) {
+                /* A non-public move hides the identity from anyone who does not
+                 * own the card. The seat that controls it does own it, so his own
+                 * set card and his own card returning to his hand keep their code
+                 * and the board can draw them; the other seat still gets a zero.
+                 * payload[5] and payload[15] are the two controllers: payload
+                 * points at the type byte, and the body starts one byte later. */
+                const uint8_t from_controller = payload[5];
+                const uint8_t to_controller = payload[15];
+                if (from_controller > 1u || to_controller > 1u) return OCG_AUDIENCE_MALFORMED;
+                /* Only a move that starts and ends under this seat is his to
+                 * read. A card crossing between seats stays zeroed for both,
+                 * which is the same over-redaction as before for a transfer and
+                 * never reveals one seat's card to the other. */
+                if (from_controller != (uint8_t)seat || to_controller != (uint8_t)seat) {
+                    wr_u32(payload + 1, 0u);
+                }
+            }
         }
 
         write += 4u + frame_len;

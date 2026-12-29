@@ -251,8 +251,10 @@ func _step_once() -> bool:
 		for event in seat_events:
 			if str(event.get("kind", "")) == "raw_message" and int(event.get("type", -1)) == 40:
 				_turns += 1
-		_board.ingest(seat_events, true)
-		_board.ingest(_controller.events_for(1), false)
+		# Each batch updates its own seat: his carries his identities, the rival's
+		# carries counts with the codes zeroed for him.
+		_board.ingest(seat_events, 0)
+		_board.ingest(_controller.events_for(1), 1)
 	var state := str(view.get("state", ""))
 	if state == "ended":
 		_winner = 0

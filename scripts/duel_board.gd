@@ -41,9 +41,11 @@ var deck := [40, 40]
 var phase := ""
 var last_message := ""
 
-## allow_codes is false for the seat this screen is not playing: its counts are
-## public, its card identities are not, and they are never stored here.
-func ingest(events: Array, allow_codes: bool = true) -> void:
+## batch_seat is the seat whose view these events came from. Each seat's batch
+## only carries its own draws and its own moves, so a board fed both batches
+## without saying which is which counts every draw twice and puts the rival's
+## zeroed copies into his hand.
+func ingest(events: Array, batch_seat: int = 0) -> void:
 	for event in events:
 		if str(event.get("kind", "")) != "raw_message":
 			continue
@@ -55,11 +57,11 @@ func ingest(events: Array, allow_codes: bool = true) -> void:
 					turn_player = int(body[0])
 					turns += 1
 			MSG_DRAW:
-				_draw(body, allow_codes)
+				_draw(body, batch_seat)
 			MSG_NEW_PHASE:
 				_phase(body)
 			MSG_MOVE:
-				_move(body)
+				_move(body, batch_seat)
 			MSG_DAMAGE:
 				if body.size() >= 5:
 					lp[int(body[0])] = max(0, int(lp[int(body[0])]) - int(body.decode_u32(1)))
@@ -89,7 +91,7 @@ func _phase(body: PackedByteArray) -> void:
 func _seat_name(seat: int) -> String:
 	return "Yusei" if seat == 0 else "Rival"
 
-func _draw(body: PackedByteArray, allow_codes: bool) -> void:
+func _draw(body: PackedByteArray, batch_seat: int) -> void:
 	# MSG_DRAW: player u8, count u32, then count entries of code u32, position u32.
 	if body.size() < 5:
 		return
@@ -97,13 +99,16 @@ func _draw(body: PackedByteArray, allow_codes: bool) -> void:
 	var count := int(body.decode_u32(1))
 	if body.size() < 5 + count * 8:
 		return
+	if player != batch_seat:
+		return
 	deck[player] = max(0, int(deck[player]) - count)
 	for index in range(count):
 		var code := int(body.decode_u32(5 + index * 8))
-		# The count is public for both seats; the codes are only real for his.
-		(hand[player] as Array).append(code if (player == 0 and allow_codes) else 0)
+		# His own draw carries real codes; the rival's carries a count and a zero,
+		# because the identity of a card in the rival's hand is not ours to know.
+		(hand[player] as Array).append(code if player == 0 else 0)
 
-func _move(body: PackedByteArray) -> void:
+func _move(body: PackedByteArray, batch_seat: int) -> void:
 	# MSG_MOVE: code u32, from (controller u8, location u8, sequence u32, position u32),
 	# to (the same four), reason u32. 29 bytes with the type byte, per the core.
 	if body.size() < 25:
@@ -116,6 +121,10 @@ func _move(body: PackedByteArray) -> void:
 	var to_location := int(body[15])
 	var to_sequence := int(body.decode_u32(16))
 	var to_position := int(body.decode_u32(20))
+	# A move between the two seats belongs to neither batch's own board: applying
+	# it from both would count it twice, so each batch only carries its own.
+	if from_controller != batch_seat or to_controller != batch_seat:
+		return
 	_leave(from_controller, from_location, from_sequence, code)
 	_arrive(to_controller, to_location, to_sequence, code, to_position)
 

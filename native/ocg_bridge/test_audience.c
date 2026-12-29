@@ -292,6 +292,54 @@ static void test_card_hint_dropped_for_every_opponent_location(void) {
     assert(vlen == len);
 }
 
+static uint32_t rdv(const uint8_t *p) { uint32_t v = 0; memcpy(&v, p, sizeof v); return v; }
+
+/* A move whose controllers are both one seat: that seat's own hidden card. */
+static uint32_t put_move_owner(uint8_t *out, uint32_t code, uint8_t controller,
+                               uint8_t from_loc, uint8_t to_loc, uint32_t to_pos) {
+    uint8_t body[28];
+    memset(body, 0, sizeof body);
+    wr(body, code);
+    body[4] = controller;
+    body[5] = from_loc;
+    wr(body + 10, 0x2);          /* leaving face-down: a non-public move */
+    body[14] = controller;
+    body[15] = to_loc;
+    wr(body + 20, to_pos);
+    return put_frame(out, 50 /* MSG_MOVE */, body, sizeof body);
+}
+
+static void test_hidden_move_is_visible_to_the_seat_that_owns_it(void) {
+    uint8_t view[256]; uint32_t vlen = 0; uint8_t refused_type = 0;
+
+    /* Seat 0 sets a monster: hand -> its own monster zone, face-down defense
+     * (0x8). That is a non-public move. */
+    const uint32_t own = put_move_owner(in, 46986414u, 0, 0x02, 0x04, 0x8);
+    assert(ocg_duel_view_batch(in, own, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == own);
+    assert(rdv(view + 5) == 46986414u);
+    /* The other seat gets the same frame with the code zeroed. */
+    vlen = 0;
+    assert(ocg_duel_view_batch(in, own, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == own);
+    assert(view[5] == 0 && view[6] == 0 && view[7] == 0 && view[8] == 0);
+
+    /* The mirror: seat 1's own hidden move, seen by seat 0, stays zeroed. */
+    const uint32_t theirs = put_move_owner(in, 89631139u, 1, 0x02, 0x04, 0x8);
+    vlen = 0;
+    assert(ocg_duel_view_batch(in, theirs, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(view[5] == 0 && view[6] == 0 && view[7] == 0 && view[8] == 0);
+    vlen = 0;
+    assert(ocg_duel_view_batch(in, theirs, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(rdv(view + 5) == 89631139u);
+
+    /* A public move is still public for both seats: face-up attack to the field. */
+    const uint32_t open = put_move_owner(in, 55144522u, 0, 0x02, 0x04, 0x1);
+    vlen = 0;
+    assert(ocg_duel_view_batch(in, open, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(rdv(view + 5) == 55144522u);
+}
+
 static void test_prompt_reaches_only_the_asked_seat(void) {
     uint8_t view[256]; uint32_t vlen = 0; uint8_t refused_type = 0;
     /* A prompt body: player byte first, then arbitrary candidate bytes. */
@@ -381,6 +429,7 @@ int main(void) {
     test_ambiguous_hint_fails_closed_and_confirm_is_addressed();
     test_card_hint_dropped_for_every_opponent_location();
     test_prompt_reaches_only_the_asked_seat();
+    test_hidden_move_is_visible_to_the_seat_that_owns_it();
     test_set_and_position_redaction();
     printf("AUDIENCE TESTS PASSED\n");
     return 0;
