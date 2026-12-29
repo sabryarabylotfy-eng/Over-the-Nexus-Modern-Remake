@@ -82,6 +82,12 @@ refused: 3, 4, 6, 7, 8, 12, 13, 14, 21, 22, 23, 24, 25, 30, 34, 35, 36, 37,
 112, 120, 121, 122, 123, 130, 131, 132, 133, 140, 141, 142, 143, 161, 162,
 163, 164, 165, 170, 180, 190.
 
+## Host prompt lifecycle
+
+The host now validates the complete native batch before mutating prompt state. It captures at most one pending prompt per seat from a batch; if the same seat is addressed by multiple prompts in one batch, it refuses the batch rather than overwriting one prompt in its single-frame slot. When both seats receive a prompt in the same batch, each seat can retrieve its own stored frame even while the other seat is waiting. The new `test_host` native harness exercises the two-seat batch, duplicate same-seat refusal, malformed response preservation and the order of native response dispatch versus local prompt consumption.
+
+Important API limitation: the pinned core's `OCG_DuelSetResponse` returns void. The host validates the response shape before dispatch and only then consumes local prompt state, but it cannot claim transactional engine acceptance or distinguish a silent core-side rejection.
+
 ## LOCATION field validation
 
 The bridge checks writer-sized frames before redaction. `MSG_POS_CHANGE` (53) requires a controller in 0..1, an MZONE/SZONE location, sequence 0..7, and previous/current positions in the four defined position values. `MSG_SET` (54) requires controller 0..1, MZONE/SZONE, sequence 0..7, and a facedown position. `MSG_CARD_HINT` (160) requires a valid controller, one of the eight defined card locations, and a position mask no wider than the four position bits before the conservative opponent drop is applied. The layouts are grounded in `operations.cpp:5278`, `operations.cpp:2742`, `operations.cpp:2804`, `operations.cpp:2925`, `field.cpp:981`, and `duel.cpp:167`.
