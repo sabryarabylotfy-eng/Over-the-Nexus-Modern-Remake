@@ -98,7 +98,7 @@ func _build_ui() -> void:
 	for section in DeckModel.SECTIONS:
 		_titles[section] = _label(decks, section)
 		var grid := HFlowContainer.new()
-		grid.custom_minimum_size.y = 98
+		grid.custom_minimum_size.y = 110
 		decks.add_child(grid)
 		_grids[section] = grid
 	# Room under the last row: a row that scrolls out of view should read as "there
@@ -234,7 +234,7 @@ func _refresh_deck() -> void:
 		var ids: Array = model.sections[section]
 		_titles[section].text = "%s Deck  %d / %d" % [section.capitalize(), ids.size(), DeckModel.LIMITS[section]]
 		for index in ids.size():
-			var face := CardFace.new(library.get_card(ids[index]), false, Vector2(64, 92))
+			var face := CardFace.new(library.get_card(ids[index]), false, Vector2(72, 104))
 			face.hovered.connect(inspect)
 			face.picked.connect(inspect)
 			face.alternate.connect(func(_card: Dictionary) -> void: remove_card.call_deferred(section, index))
