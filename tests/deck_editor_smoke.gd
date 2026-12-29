@@ -66,9 +66,18 @@ func _run() -> void:
 	await process_frame
 	if editor.get("results").is_empty():
 		return _fail("The card list is empty.")
-	var first := int(editor.get("results")[0]["id"])
-	editor.call("inspect", editor.get("results")[0])
+	var first_card: Dictionary = {}
+	for card in editor.get("results"):
+		if int(card.get("type", 0)) & DeckModel.TYPE_MONSTER:
+			first_card = card
+			break
+	if first_card.is_empty():
+		return _fail("The card list has no Monster to exercise the live copy count.")
+	var first := int(first_card["id"])
+	editor.call("inspect", first_card)
 	editor.call("add_card", first, true)
+	if editor.get("_info").text.find("In deck: 1") == -1:
+		return _fail("The selected card copy count did not update after adding.")
 	editor.call("save_deck")
 	var reloaded := DeckModel.new()
 	if reloaded.load_from(SAVE) != OK or reloaded.sections["side"] != [first]:
@@ -78,6 +87,8 @@ func _run() -> void:
 	editor.call("remove_card", "side", 0)
 	if not editor.get("model").sections["side"].is_empty():
 		return _fail("Removing a card did nothing.")
+	if editor.get("_info").text.find("In deck: 0") == -1:
+		return _fail("The selected card copy count did not update after removing.")
 
 	DirAccess.remove_absolute(SAVE)
 	DirAccess.remove_absolute(TOKEN_SAVE)
