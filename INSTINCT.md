@@ -3,7 +3,7 @@
 Read `AGENTS.md` and recent Team Room comments before every task. The active repository is PUBLIC by owner decision (2026-12-28).
 
 ## Current controller integration work
-The coordinator is preparing a separate safe-seat controller branch/PR based on the #73 donor. Do not duplicate or overwrite it. Review its exact head when the PR appears; focus on prompt owner, prompt_id, stale/replay, UI projection, SELECT_CARD display shuffling and real GDExtension duel behavior.
+PR #106 is now open as a Draft safe-seat controller port on `chatgpt/seat-aware-duel-controller`, current head `809e86cf9039dbdca8b931bd812f8d4807330d80`. Do not duplicate or overwrite it. Earlier heads exposed GDScript parse/type failures; this newest head has fresh CI queued. After exact-head Godot validation passes, independently review prompt owner, prompt_id, stale/replay, UI projection, SELECT_CARD display shuffling and then prove a real GDExtension duel. This PR does not connect the field or implement AI.
 
 ## Ordered delivery gates
 1. First finish PR #104 (Deck Editor) and wire the Duel Field to sanitized real OCG seat state through `OCGDuelSession.poll_seat()/answer()`; the field must stop being preview-only.
