@@ -11,7 +11,11 @@ func _run() -> void:
 			await process_frame
 		if spec[0] == "field":
 			var s: Dictionary = node.get("state").duplicate(true)
-			var h: Array = s["player"]["hand"]
+			var lib: LegacyDeckLibrary = node.get("library")
+			var h: Array = []
+			for id in lib.get_deck(lib.deck_names()[0])["main"]:
+				if int(id) > 0 and int(lib.get_card(int(id))["type"]) & 1 and not h.has(int(id)):
+					h.append(int(id))
 			s["player"]["zones"] = {"monster1": {"id": h[0]}, "monster3": {"id": h[1], "defense": true}, "spell2": {"face_down": true}}
 			s["rival"]["zones"] = {"monster2": {"id": h[2]}, "spell1": {"face_down": true}}
 			node.call("set_state", s)
