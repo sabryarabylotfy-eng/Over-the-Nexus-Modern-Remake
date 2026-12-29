@@ -298,6 +298,14 @@ static int candidate_is_hidden_from_seat(uint8_t controller, uint32_t position,
            (position & (OCG_POS_FACEUP_ATTACK | OCG_POS_FACEUP_DEFENSE)) == 0u;
 }
 
+static int candidate_identity_hidden(uint8_t controller, uint8_t location,
+                                     uint32_t position, int seat) {
+    /* Project rule: deck identity/order is private even from its owner.
+     * Other opponent cards are hidden unless their position is face-up. */
+    return location == 0x01u ||
+           candidate_is_hidden_from_seat(controller, position, seat);
+}
+
 static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
                                         uint8_t type, int seat) {
     if (!frame || framed_len < 5u) return;
@@ -307,8 +315,9 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
     if (type == 12u) { /* SELECT_EFFECTYN: player, code, loc_info, description */
         if (frame_len != 24u) return;
         const uint8_t controller = frame[10u];
+        const uint8_t location = frame[11u];
         const uint32_t position = rd_u32(frame + 16u);
-        if (candidate_is_hidden_from_seat(controller, position, seat))
+        if (candidate_identity_hidden(controller, location, position, seat))
             wr_u32(frame + 6u, 0u);
     } else if (type == 19u) { /* SELECT_POSITION has no loc_info: hide its code */
         if (frame_len == 7u) wr_u32(frame + 6u, 0u);
@@ -327,9 +336,9 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         const uint32_t count = rd_u32(frame + 15u);
         for (uint32_t i = 0; i < count; ++i) {
             uint8_t *entry = frame + 19u + i * 11u;
-            if (entry[4] != (uint8_t)seat) {
+            if (entry[4] != (uint8_t)seat || entry[5] == 0x01u) {
                 wr_u32(entry, 0u);
-                entry[10] = 0u; /* hidden candidate's release value */
+                entry[10] = 0u; /* hidden/deck candidate's release value */
             }
         }
     } else if (type == 25u) { /* SORT_CARD: entries have no position field */
@@ -351,9 +360,9 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         const uint32_t count = rd_u32(frame + 10u);
         for (uint32_t i = 0; i < count; ++i) {
             uint8_t *entry = frame + 14u + i * 9u;
-            if (entry[4] != (uint8_t)seat) {
+            if (entry[4] != (uint8_t)seat || entry[5] == 0x01u) {
                 wr_u32(entry, 0u);
-                entry[7] = 0u; entry[8] = 0u; /* hidden card's counter amount */
+                entry[7] = 0u; entry[8] = 0u; /* hidden/deck counter amount */
             }
         }
     } else if (type == 23u) { /* SELECT_SUM: 18-byte mandatory and optional entries */
@@ -365,7 +374,7 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         uint8_t *entry = frame + 23u;
         for (uint32_t i = 0; i < mandatory; ++i, entry += 18u) {
             const uint32_t position = rd_u32(entry + 10u);
-            if (candidate_is_hidden_from_seat(entry[4], position, seat)) {
+            if (candidate_identity_hidden(entry[4], entry[5], position, seat)) {
                 wr_u32(entry, 0u);
                 wr_u32(entry + 14u, 0u);
             }
@@ -373,7 +382,7 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         entry = frame + (uint32_t)optional_count_at + 4u;
         for (uint32_t i = 0; i < optional; ++i, entry += 18u) {
             const uint32_t position = rd_u32(entry + 10u);
-            if (candidate_is_hidden_from_seat(entry[4], position, seat)) {
+            if (candidate_identity_hidden(entry[4], entry[5], position, seat)) {
                 wr_u32(entry, 0u);
                 wr_u32(entry + 14u, 0u);
             }
@@ -387,7 +396,7 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         uint8_t *entry = frame + 20u;
         for (uint32_t i = 0; i < selectable; ++i, entry += 14u) {
             const uint32_t position = rd_u32(entry + 10u);
-            if (candidate_is_hidden_from_seat(entry[4], position, seat))
+            if (candidate_identity_hidden(entry[4], entry[5], position, seat))
                 wr_u32(entry, 0u);
         }
         entry = frame + (uint32_t)unselect_count_at + 4u;
