@@ -574,9 +574,15 @@ func _test_owner_mismatch_and_retry() -> void:
 	_expect(retry_view.state == Controller.STATE_AWAITING_CHOICE and retry_view.is_retry, "the retry marker is preserved with the returned prompt")
 	_expect(retry_view.prompt_id > 0, "a retry prompt requires a current host prompt_id")
 	var old_prompt_id := retry_view.prompt_id
+	retry_duel.batches.append(_frame(13, _yesno_body()))
 	var accepted := retry_controller.choose("yesno:yes", old_prompt_id)
 	_expect(accepted.ok, "the retry prompt can be answered using its current prompt_id")
-	_expect(not retry_controller.choose("yesno:no", old_prompt_id).ok, "the same prompt_id cannot be replayed for another option")
+	var next_view: Dictionary = retry_controller.poll()
+	_expect(next_view.state == Controller.STATE_AWAITING_CHOICE and next_view.prompt_id != old_prompt_id, "the next prompt receives a new host prompt_id")
+	_expect(not retry_controller.choose("yesno:no", old_prompt_id).ok, "a delayed button from the prior prompt is refused even when the option ID repeats")
+	_expect(retry_duel.responses.size() == 1, "the stale button does not dispatch a second answer")
+	_expect(retry_controller.choose("yesno:no", next_view.prompt_id).ok, "the same visible option can be selected only with the new prompt_id")
+	_expect(retry_duel.responses.size() == 2, "the new prompt receives exactly one answer")
 
 func _test_unsupported_and_unknown() -> void:
 	var chain_duel := FakeDuel.new()
