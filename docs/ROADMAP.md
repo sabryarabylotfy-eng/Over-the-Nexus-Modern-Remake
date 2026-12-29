@@ -23,25 +23,24 @@ Formal phase remains **Phase 1 of 5 — Game Foundation** until the first full C
 - [x] Load GDExtension in the nested Godot 4.8 proof harness.
 - [x] Run deterministic real duels and verify winners through host-bound seat API, seeds 11/22/33.
 - [x] Strict per-seat audience filtering, fail-closed frame validation, prompt ownership/replay controls, and removal of raw production GDScript API (#100).
-- [ ] Load/validate native extension in the main game project (PR #79 workstream).
-- [ ] Adapt the controller donor to safe seat API and complete actual player-facing UI.
-- [ ] Add verified response encoders/decoders for remaining prompt families (tribute, sum, sort, select/unselect, etc.) with source-writer evidence.
-- [ ] Replace presentation-only actions on the real gameplay path with engine-driven state/legal choices.
-- [ ] Exercise effects/chains, battle, LP changes, win/loss, and save/reload from actual game flow.
+- [ ] Merge Deck Editor and complete its field presentation QA (#104).
+- [ ] Load/validate the safe native extension in the main game project.
+- [ ] Connect the Duel Field to sanitized live engine state and legal prompts through the safe seat controller.
+- [ ] Complete real player-facing win/loss/return/save behavior.
+- [ ] **Only after Deck Editor is merged and the field is engine-connected:** implement deterministic offline opponent AI and NPC duel personalities for seat 1.
 - [ ] Build/test Windows x86_64 GDExtension and prove it loads/duels inside the exported Windows game.
-- [ ] Add deterministic offline opponent decisions and NPC duel personalities.
 
-## Phase 3 — Legacy Cards, Decks, and Collection
-- [x] Preserve 4,058-passcode legacy card-pool manifest and 305 legacy decks.
+## Phase 3 — Legacy Cards, Decks, and Collection (deferred until AI)
+- [x] Preserve the existing 4,058-passcode legacy card-pool manifest and 305 legacy deck definitions as reference data.
 - [x] Preserve Main/Extra/Side arrays, duplicate entries, and zero-slot placeholders in imported data.
 - [x] Verify 4,058/4,058 legacy passcodes resolve against pinned BabelCDB.
 - [x] Verify 3,827/3,827 script-marked legacy cards have matching pinned CardScripts files; no-script entries are Normal Monsters.
-- [x] Curated ten-card identity/presentation sample.
-- [ ] Merge and graphically QA full Deck Editor prototype (#104); then add complete legality/banlist policy.
-- [ ] Build searchable full card catalog from complete metadata and a read-only browser for all 305 legacy decks.
-- [ ] Connect validated legacy decks to real OCG duels; handle alias/zero/unsupported cards explicitly.
-- [ ] Add local card artwork only from user-provided or properly licensed sources; never commit ripped art.
-- [ ] Collection/rewards/shops/progression after real duel loop is stable.
+- [ ] After Deck Editor is merged, the Duel Field is engine-connected, and the offline opponent AI works: copy selected legacy card records/deck definitions into the new repository using copy-only migration. Never modify the old repository.
+- [ ] Validate copied IDs, aliases, Main/Extra/Side classification, script availability, and missing/unsupported entries.
+- [ ] Build searchable card catalog and read-only browser for all 305 legacy decks from validated copied metadata.
+- [ ] Keep CDB binaries, Lua payloads, ripped card art/game textures/audio/video out of public Git history, releases, and CI artifacts; local-only files remain ignored.
+- [ ] Complete legality/banlist policy before describing any imported deck as tournament-legal.
+- [ ] Collection/rewards/shops/progression after the real duel loop is stable.
 
 ## Phase 4 — Full Story and World Build-out
 - [ ] Rebuild original areas and connect them through validated unlock edges.
