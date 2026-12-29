@@ -24,22 +24,6 @@ var _info: Label
 var _player_lp: Label
 var _rival_lp: Label
 
-## Zones that hold a card. The coloured outline and its caption are the EMPTY
-## zone state: once a card sits in a zone, the card is what the player sees, so
-## neither the border nor the label is drawn under or over it. Derived from the
-## same state set_state() places cards from, so the two cannot disagree.
-func _occupied() -> Dictionary:
-	var out := {}
-	for seat in ["player", "rival"]:
-		var data: Dictionary = state.get(seat, {})
-		var zones: Dictionary = data.get("zones", {})
-		for zone in zones:
-			out["%s/%s" % [seat, zone]] = true
-		for pile in ["deck", "extra"]:
-			if int(data.get(pile, 0)) > 0:
-				out["%s/%s" % [seat, pile]] = true
-	return out
-
 ## Zone names: monster0..4, spell0..4, field, grave, banished, deck, extra.
 static func zone_cells() -> Dictionary:
 	var cells: Dictionary = {}
@@ -92,10 +76,7 @@ func _draw() -> void:
 	draw_line(_point(0.15, 0.485), _point(0.85, 0.485), Color(1, 0.7, 0.28, 0.5), 2.0, true)
 	var font := get_theme_default_font()
 	var cells := zone_cells()
-	var occupied := _occupied()
 	for key in cells:
-		if occupied.has(key):
-			continue
 		var quad := zone_quad(cells[key])
 		var color := PLAYER_COLOR if key.begins_with("player") else RIVAL_COLOR
 		draw_colored_polygon(quad, Color(color, 0.07))
@@ -198,12 +179,13 @@ func set_state(next: Dictionary) -> void:
 func _place(cell: Vector2i, id: int, face_down: bool, defense: bool) -> CardFace:
 	var quad := zone_quad(cell)
 	var height := (quad[3].y - quad[0].y) * 0.92
-	var card_size := Vector2(height * 0.69, height)
+	# A defence card lies on its side. The footprint is landscape and the card
+	# draws its own text upright inside it, so a defence position never makes a
+	# number read sideways.
+	var card_size := Vector2(height, height * 0.69) if defense else Vector2(height * 0.69, height)
 	var face := CardFace.new(library.get_card(id), face_down, card_size)
+	face.defense = defense and not face_down
 	face.position = (quad[0] + quad[1] + quad[2] + quad[3]) / 4.0 - card_size / 2.0
-	if defense:
-		face.pivot_offset = card_size / 2.0
-		face.rotation = PI / 2.0
 	face.hovered.connect(_inspect)
 	_cards_layer.add_child(face)
 	return face
