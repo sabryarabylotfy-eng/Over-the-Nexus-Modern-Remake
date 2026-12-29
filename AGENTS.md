@@ -47,13 +47,14 @@
 - Legacy data checks verified 4,058 passcodes and 3,827 expected script-file matches. This is data availability, not exhaustive card-effect coverage.
 - `ocgcore` is a rules engine, not opponent AI.
 
-## Priority order
-1. Port the existing controller's verified prompt handling onto `OCGDuelSession.poll_seat()/answer()`; do not revive raw APIs.
-2. Preserve human seat 0 / opponent seat 1, prompt owner validation, prompt_id binding, stale/replay refusal, response-shape validation, explicit unsupported states, and UI-safe projections. Coin toss only selects first player.
-3. Load and run the safe GDExtension from the main game project; prove the real exported target separately.
-4. Wire the real driver/controller into Crash Town: NPC/quest → duel → win/loss → return → save/reload/recovery.
-5. Expand prompt families and field presentation incrementally only with writer-derived layouts, encoders, regression tests, and exact-head QA.
-6. Windows x86_64 GDExtension runtime and offline opponent AI remain separate workstreams.
+## Owner-defined execution order (2026-12-29)
+1. **Finish and merge Deck Editor + connect the Duel Field to the real OCG engine.** Complete exact-head graphical QA and merge PR #104; then wire the field to sanitized native seat state and legal controller prompts. Do not call the field engine-connected while it is still preview-only.
+2. **Build the offline opponent AI only after both gates above are complete.** Seat 0 remains human; seat 1 is always the opponent/AI. Coin toss only selects who starts.
+3. **Only after the AI works, add legacy cards by copy-only migration from the old project.** Copy selected card records and deck definitions into the new project; validate IDs and pinned data compatibility. Never modify the old repository.
+4. Expand prompt families and production duel flow incrementally with writer-derived layouts, encoders, tests and exact-head QA. Then prove Crash Town NPC/quest → real duel → win/loss → return → save/reload/recovery.
+5. Prove Windows x86_64 GDExtension runtime separately; Windows demo export is not extension proof.
+
+The seat-aware controller work is a prerequisite for step 1, not a reason to begin AI early.
 
 ## Privacy threat model
 All in-process GDScript is trusted. The seat boundary is an accidental-leak/API-misuse guard, not hostile-script isolation. Native capability isolation, OS CSPRNG, and a full typed-schema redesign are future hardening, not current cutover blockers. Mandatory now: per-seat redaction, fail-closed unknown/malformed frames, prompt ownership/replay checks, response-shape validation, and no raw APIs in production GDScript.
