@@ -157,10 +157,16 @@ func poll() -> Dictionary:
 			prompt_seen = true
 			continue
 
-		var message_type := int(event.get("type", -1))
-		var body: Variant = event.get("body", PackedByteArray())
+		var message_type: int = int(event.get("type", -1))
+		var body_value: Variant = event.get("body", PackedByteArray())
 		if VERIFIED_EXTRA_PROMPT_TYPES.has(message_type):
-			var decoded := _decode_extra_prompt(message_type, body)
+			if typeof(body_value) != TYPE_PACKED_BYTE_ARRAY:
+				_reset_prompt()
+				state = STATE_ERROR
+				message = "Prompt type %d has no byte-array body." % message_type
+				return ui_state()
+			var body: PackedByteArray = body_value
+			var decoded: Dictionary = _decode_extra_prompt(message_type, body)
 			if decoded.is_empty():
 				_reset_prompt()
 				state = STATE_ERROR
@@ -714,7 +720,7 @@ func _decode_select_card(body: PackedByteArray) -> Dictionary:
 	# can reveal deck order. Shuffle presentation and retain a private mapping.
 	for i in range(entries.size() - 1, 0, -1):
 		var j := _select_card_rng.randi_range(0, i)
-		var candidate := entries[i]
+		var candidate: Dictionary = entries[i]
 		entries[i] = entries[j]
 		entries[j] = candidate
 	return {
