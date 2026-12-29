@@ -55,6 +55,28 @@ func _camera_owns_mouse() -> bool:
 	# only "nothing modal is open", so the orbit is testable without a real mouse.
 	return true
 
+## Direction toward the garage trigger, expressed as the same input a player gives.
+func _walkin_input() -> Vector2:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return Vector2.ZERO
+	var target_node := scene.find_child("GarageObjective", true, false)
+	if target_node == null or not (target_node is Node3D):
+		return Vector2.ZERO
+	var to_target: Vector3 = (target_node as Node3D).global_position - global_position
+	to_target.y = 0.0
+	if to_target.length() < 0.3:
+		return Vector2.ZERO
+	var forward := -camera_pivot.global_basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	var right := camera_pivot.global_basis.x
+	right.y = 0.0
+	right = right.normalized()
+	var want := to_target.normalized()
+	return Vector2(want.dot(right), want.dot(forward))
+
+
 func _process(_delta: float) -> void:
 	# The pivot follows him without becoming part of him.
 	camera_pivot.global_position = global_position + Vector3(0, 1.5, 0)
@@ -64,6 +86,11 @@ func _process(_delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	var input_vector := Input.get_vector("move_left", "move_right", "move_back", "move_forward")
+	# QA walk-in: with OTN_WALKIN=1 the player steers himself at the garage using
+	# the same movement actions a person uses, so an exported build can prove that
+	# walking in starts a duel without a keyboard and without a QA flag in play.
+	if OS.get_environment("OTN_WALKIN") == "1":
+		input_vector = _walkin_input()
 	if DialogueManager.dialogue_open:
 		input_vector = Vector2.ZERO
 

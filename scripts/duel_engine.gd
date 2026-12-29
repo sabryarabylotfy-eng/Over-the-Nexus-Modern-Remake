@@ -65,6 +65,9 @@ var _log_label: Label
 var _continue_button: Button
 
 func _ready() -> void:
+	if OS.get_environment("OTN_WALKIN") == "1":
+		# The exported build's proof that a walk-in reaches the duel.
+		print("WALKIN_DUEL_STARTED")
 	# The duel is its own screen: the town's dialogue and objective HUD have no
 	# place over it, and a dialogue left open would sit under the duel banner.
 	DialogueManager.close_dialogue()
