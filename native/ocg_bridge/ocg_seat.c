@@ -109,9 +109,12 @@ static int answer_shape(uint8_t type, uint32_t *bytes, int *multiple) {
             *bytes = 4; return 1;
         case 15: case 21: case 25:
             *bytes = 4; *multiple = 1; return 1;
-        case 18: case 19:
-        case 140: case 141: case 142: case 143:
-            *bytes = 1; return 1;
+        case 19:
+            *bytes = 4; return 1;
+        case 140: case 141:
+            *bytes = 8; return 1;
+        case 142: case 143:
+            *bytes = 4; return 1;
         default:
             return 0;
     }
@@ -121,17 +124,30 @@ int ocg_seat_check_answer_shape(const ocg_seat_host *host, int seat,
                                 uint32_t prompt_id, const void *data,
                                 uint32_t len) {
     if (!host || seat < 0 || seat > 1) return OCG_SEAT_BAD_ARGUMENT;
-    if (!host->prompt_open[seat] || prompt_id != host->prompt_id[seat]) {
-        return OCG_SEAT_STALE_PROMPT;
+    if (!host->prompt_open[seat]) {
+        if (host->prompt_answered[seat] && prompt_id == host->last_answered[seat])
+            return OCG_SEAT_ALREADY_ANSWERED;
+        return OCG_SEAT_NO_PROMPT;
     }
+    if (prompt_id != host->prompt_id[seat]) return OCG_SEAT_STALE_PROMPT;
     /* prompt_copy holds the frame with its 4-byte length prefix, so the message
      * type sits at offset 4. */
     if (host->prompt_copy_len[seat] < 5u) return OCG_SEAT_BAD_ARGUMENT;
     const uint8_t type = host->prompt_copy[seat][4];
+    if (!data || len == 0) return OCG_SEAT_BAD_ARGUMENT;
+
+    /* SELECT_PLACE and SELECT_DISFIELD answer with one (player, location,
+     * sequence) triple per requested placement. The count is byte 2 of the
+     * prompt payload (absolute frame offset 6). */
+    if (type == 18u || type == 24u) {
+        if (host->prompt_copy_len[seat] < 11u) return OCG_SEAT_BAD_ARGUMENT;
+        const uint32_t count = host->prompt_copy[seat][6];
+        return len == count * 3u ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
+    }
+
     uint32_t bytes = 0;
     int multiple = 0;
     if (!answer_shape(type, &bytes, &multiple)) return OCG_SEAT_BAD_ARGUMENT;
-    if (!data || len == 0) return OCG_SEAT_BAD_ARGUMENT;
     if (multiple) {
         if (len % bytes != 0) return OCG_SEAT_BAD_ARGUMENT;
     } else if (len != bytes) {
