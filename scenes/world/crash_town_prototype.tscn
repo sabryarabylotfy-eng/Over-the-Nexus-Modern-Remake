@@ -19,10 +19,10 @@ ambient_light_energy = 0.32
 tonemap_mode = 3
 tonemap_exposure = 0.72
 fog_enabled = true
-fog_light_color = Color(0.70, 0.68, 0.63, 1)
-fog_light_energy = 0.7
+fog_light_color = Color(0.71, 0.78, 0.80, 1)
+fog_light_energy = 1.0
 fog_density = 0.0045
-fog_sky_affect = 0.2
+fog_sky_affect = 0.35
 [sub_resource type="StandardMaterial3D" id="Ground_material"]
 albedo_color = Color(0.44, 0.40, 0.32, 1)
 roughness = 1.0
