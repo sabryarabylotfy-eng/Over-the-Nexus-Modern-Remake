@@ -158,13 +158,15 @@ func poll() -> Dictionary:
 
 		var message_type: int = int(event.get("type", -1))
 		var body_value: Variant = event.get("body", PackedByteArray())
+		var body: PackedByteArray = PackedByteArray()
+		if typeof(body_value) == TYPE_PACKED_BYTE_ARRAY:
+			body = body_value
 		if VERIFIED_EXTRA_PROMPT_TYPES.has(message_type):
-			if typeof(body_value) != TYPE_PACKED_BYTE_ARRAY:
+			if body.is_empty():
 				_reset_prompt()
 				state = STATE_ERROR
 				message = "Prompt type %d has no byte-array body." % message_type
 				return ui_state()
-			var body: PackedByteArray = body_value
 			var decoded: Dictionary = _decode_extra_prompt(message_type, body)
 			if decoded.is_empty():
 				_reset_prompt()
