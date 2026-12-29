@@ -242,6 +242,9 @@ func _test_option_prompt() -> void:
 	_expect(controller.option_ids().size() == 3, "one option per offered entry")
 	var chosen: Dictionary = _choose(controller, "option:select:2")
 	_expect(chosen.ok and duel.responses.size() == 1, "choosing an offered option submits once")
+	# 3128630 "MSG_SELECT_OPTION answers with four bytes, not one": the core reads
+	# returns.at<int32_t>(0), so a one-byte answer left the rest of the int32 zero
+	# and every prompt took option 0. This assertion moved with that commit.
 	_expect(duel.responses[0].size() == 4 and duel.responses[0].decode_u32(0) == 2, "the option index is encoded as the four-byte int32 the core reads")
 
 	var missing_duel := FakeDuel.new()
@@ -664,7 +667,8 @@ func _test_malformed_and_end() -> void:
 
 ## The two encoder bugs the fake used to hide, and the rule that hid them.
 func _test_answer_lengths() -> void:
-	# MSG_SELECT_OPTION answers with exactly four bytes: the core reads
+	# MSG_SELECT_OPTION answers with exactly four bytes. Changed by 3128630
+	# "MSG_SELECT_OPTION answers with four bytes, not one": the core reads
 	# returns.at<int32_t>(0), and a one-byte answer left the rest of the int32
 	# zero, so every prompt took option 0 whatever was sent.
 	var option_duel := FakeDuel.new()
@@ -709,6 +713,8 @@ func _test_answer_lengths() -> void:
 	var strict_controller = Controller.new()
 	strict_controller.attach(strict_duel)
 	var strict_view: Dictionary = strict_controller.poll()
+	# One byte, not four: 3128630 made four bytes the rule, so the shape of the
+	# old bug is what the fake has to refuse now.
 	var wrong := PackedByteArray([0])
 	_expect(strict_duel.seat_answer(0, int(strict_view.prompt_id), wrong) == 1, "the fake refuses a one-byte option answer")
 	_expect(strict_duel.refusals == 1, "the refusal is counted rather than silently accepted")

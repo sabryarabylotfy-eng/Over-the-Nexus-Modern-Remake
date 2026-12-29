@@ -253,7 +253,9 @@ static void test_hint_event_is_addressed_and_other_hints_refuse(void) {
     /* HINT_CARD carries a card code in its value. It is addressed like every
      * other hint: the seat it names receives it, and the other seat receives
      * nothing. Refusing it outright was the earlier rule and it stopped real
-     * duels on HINT_RACE, losing the damage frame behind it in the same batch. */
+     * duels on HINT_RACE, losing the damage frame behind it in the same batch.
+     * Changed by 6b74d83 "Let a real duel's life totals through the audience
+     * filter"; this assertion moved with it from REFUSED to addressed. */
     const uint32_t card_hint = put_hint(in, 10 /* HINT_CARD */, 0, 89631139ull);
     vlen = 99; refused_type = 0;
     assert(ocg_duel_view_batch(in, card_hint, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
@@ -270,7 +272,10 @@ static void test_hint_event_is_addressed_and_other_hints_refuse(void) {
 
 static void test_hint_is_addressed_and_confirm_is_addressed(void) {
     uint8_t view[256]; uint32_t vlen = 99; uint8_t refused_type = 0;
-    /* A hint for seat 1 goes to seat 1 and stops there, whatever its subtype. */
+    /* A hint for seat 1 goes to seat 1 and stops there, whatever its subtype.
+     * Changed by 6b74d83 "Let a real duel's life totals through the audience
+     * filter": this case used to expect a refusal and now expects delivery to the
+     * named seat only. */
     const uint32_t hint = put_hint(in, 10 /* HINT_CARD */, 1, 89631139ull);
     assert(ocg_duel_view_batch(in, hint, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
     assert(vlen == hint && view[6] == 1u);
