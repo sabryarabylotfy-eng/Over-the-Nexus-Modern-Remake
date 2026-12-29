@@ -9,6 +9,9 @@ const QUEST_ID := "quest.find_the_garage"
 var failures := 0
 
 func _ready() -> void:
+	# The screen now waits for a person. This test plays the whole loop on its
+	# own, so it turns the autoplay on: the same button path, picked for it.
+	OS.set_environment("OTN_AUTOPLAY", "1")
 	await _run()
 	get_tree().quit(0 if failures == 0 else 1)
 
@@ -56,7 +59,13 @@ func _run() -> void:
 	_expect(engine != null, "the loop holds a real duel object")
 	_expect(tokens_ok, "the duel object hands out two distinct seat tokens")
 	_expect(query_ok, "the duel object still answers a seat-relative card query")
-	_expect(answered >= 100, "the duel answered at least 100 engine prompts")
+	# A stub can set _answered to anything. It cannot make the core write a
+	# damage frame or a WIN frame, so those are what this check stands on.
+	var damage_frames := int(duel_scene.get("_damage_frames"))
+	var win_frames := int(duel_scene.get("_win_frames"))
+	print("LOOP FRAMES damage=%d win=%d" % [damage_frames, win_frames])
+	_expect(damage_frames > 0, "the duel carried at least one MSG_DAMAGE frame")
+	_expect(win_frames > 0, "the engine sent its own MSG_WIN frame")
 	_expect(winner == 0, "seat 0 (the player) won the garage duel")
 
 	LoopState.finish_duel(winner, turns)

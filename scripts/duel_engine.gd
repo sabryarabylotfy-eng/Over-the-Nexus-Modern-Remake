@@ -42,6 +42,8 @@ var _last_prompt: Dictionary = {}
 var _last_raw_prompt: Dictionary = {}
 var _last_option_labels: Array[String] = []
 var _prompts_shown := 0
+var _damage_frames := 0
+var _win_frames := 0
 var _no_control_prompts := 0
 var _autoplay := false
 var _catalog
@@ -207,7 +209,15 @@ func _step_once() -> bool:
 	if _board != null:
 		# His seat carries identities; the rival's seat is ours to drive but its
 		# cards are not ours to show, so only its counts are taken.
-		_board.ingest(_controller.events_for(0), true)
+		var seat_events: Array = _controller.events_for(0)
+		for event in seat_events:
+			if str(event.get("kind", "")) == "raw_message":
+				var message_type := int(event.get("type", -1))
+				if message_type == 91:
+					_damage_frames += 1
+				elif message_type == 5:
+					_win_frames += 1
+		_board.ingest(seat_events, true)
 		_board.ingest(_controller.events_for(1), false)
 	var state := str(view.get("state", ""))
 	if state == "ended":
@@ -369,7 +379,10 @@ func _show_options(view: Dictionary) -> void:
 		_last_option_labels.append(button.text)
 	_waiting_for_human = true
 	if _autoplay and not options.is_empty():
-		_on_option_chosen.call_deferred(str(options[0].get("id", "")))
+		# The autoplay used by the loop test takes the last control, which on an
+		# idle prompt is the one that ends the turn: a policy that always takes
+		# the first action can circle forever, and did.
+		_on_option_chosen.call_deferred(str(options[options.size() - 1].get("id", "")))
 
 
 func _on_option_chosen(option_id: String) -> void:
