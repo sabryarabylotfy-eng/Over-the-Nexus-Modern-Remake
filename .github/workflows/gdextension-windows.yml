@@ -168,6 +168,17 @@ jobs:
           powershell -NoProfile -Command "Expand-Archive -Path godot.zip -DestinationPath . -Force"
           ls Godot_v${GODOT_VERSION}_win64.exe
 
+      - name: Register the extension before the first run
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A GDExtension is registered by the import pass, and a bare --headless
+          # run of a fresh checkout skips it, so ClassDB never sees OCGDuel. The
+          # Linux job writes this file for the same reason.
+          mkdir -p .godot
+          printf 'res://ocgduel.gdextension\n' > .godot/extension_list.cfg
+          cat .godot/extension_list.cfg
+
       - name: Play a real duel with a human seat on Windows
         shell: bash
         run: |
