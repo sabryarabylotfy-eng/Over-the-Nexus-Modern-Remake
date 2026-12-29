@@ -5,6 +5,19 @@
 #include <string.h>
 #include "ocg_seat.h"
 
+static uint32_t install_test_prompt(ocg_seat_host *host, int seat,
+                                      uint8_t type, const uint8_t *body,
+                                      uint32_t body_len) {
+    uint8_t *frame = host->prompt_copy[seat];
+    const uint32_t frame_len = body_len + 1u;
+    memset(frame, 0, sizeof host->prompt_copy[seat]);
+    memcpy(frame, &frame_len, sizeof frame_len);
+    frame[4] = type;
+    if (body_len) memcpy(frame + 5, body, body_len);
+    host->prompt_copy_len[seat] = frame_len + 4u;
+    return ocg_seat_arm_prompt(host, seat);
+}
+
 static void test_tokens(void) {
     ocg_seat_host host;
     assert(ocg_seat_open(&host, 0) == OCG_SEAT_BAD_ARGUMENT);
@@ -173,11 +186,156 @@ static void test_answer_shape_is_checked_before_consuming(void) {
     assert(ocg_seat_check_answer_shape(&host, 0, pid, one_place, sizeof one_place) == OCG_SEAT_ALREADY_ANSWERED);
 }
 
+static void test_response_layouts_match_pinned_core_readers(void) {
+    ocg_seat_host host;
+    assert(ocg_seat_open(&host, 0x515EA7u) == OCG_SEAT_OK);
+    const uint8_t one_byte[1] = {0};
+
+    /* SELECT_OPTION (14) is an int32 index, not a one-byte response. */
+    uint8_t body[128] = {0};
+    body[0] = 0; body[1] = 1;
+    const uint64_t option_desc = 123u;
+    memcpy(body + 2, &option_desc, 8);
+    uint32_t pid = install_test_prompt(&host, 0, 14, body, 10u);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, one_byte, 1u) == OCG_SEAT_BAD_ARGUMENT);
+    const int32_t option_zero = 0, option_one = 1;
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, &option_zero, 4u) == OCG_SEAT_OK);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, &option_one, 4u) == OCG_SEAT_BAD_ARGUMENT);
+
+    /* ANNOUNCE_ATTRIB (141) uses exactly one uint32 mask. */
+    memset(body, 0, sizeof body);
+    body[0] = 0; body[1] = 2;
+    const uint32_t available_attributes = 0x03u;
+    memcpy(body + 2, &available_attributes, 4);
+    pid = install_test_prompt(&host, 0, 141, body, 6u);
+    const uint32_t attributes = 0x03u, not_enough_attributes = 0x01u;
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, &attributes, 4u) == OCG_SEAT_OK);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, one_byte, 1u) == OCG_SEAT_BAD_ARGUMENT);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, &not_enough_attributes, 4u) == OCG_SEAT_BAD_ARGUMENT);
+
+    /* SELECT_COUNTER (22) is one signed int16 per candidate. */
+    memset(body, 0, sizeof body);
+    const uint16_t required = 3u; const uint32_t counter_candidates = 2u;
+    memcpy(body + 3, &required, 2); memcpy(body + 5, &counter_candidates, 4);
+    body[16] = 2u; body[25] = 1u;
+    pid = install_test_prompt(&host, 0, 22, body, 27u);
+    const int16_t counter_answer[2] = {2, 1};
+    const int16_t bad_counter_total[2] = {2, 0};
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, counter_answer, 4u) == OCG_SEAT_OK);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, counter_answer, 16u) == OCG_SEAT_BAD_ARGUMENT);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, bad_counter_total, 4u) == OCG_SEAT_BAD_ARGUMENT);
+
+    /* SELECT_CARD (15): 32-, 16-, 8-bit index lists and selection bitmap. */
+    memset(body, 0, sizeof body);
+    const uint32_t min_cards = 1u, max_cards = 3u, card_candidates = 3u;
+    memcpy(body + 2, &min_cards, 4); memcpy(body + 6, &max_cards, 4);
+    memcpy(body + 10, &card_candidates, 4);
+    pid = install_test_prompt(&host, 0, 15, body, 56u);
+    uint8_t response32[16] = {0};
+    const int32_t mode32 = 0; const uint32_t two_cards = 2u, indexes32[2] = {0, 1};
+    memcpy(response32, &mode32, 4); memcpy(response32 + 4, &two_cards, 4);
+    memcpy(response32 + 8, indexes32, 8);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, response32, sizeof response32) == OCG_SEAT_OK);
+    uint8_t response16[12] = {0};
+    const int32_t mode16 = 1; const uint16_t indexes16[2] = {0, 2};
+    memcpy(response16, &mode16, 4); memcpy(response16 + 4, &two_cards, 4);
+    memcpy(response16 + 8, indexes16, 4);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, response16, sizeof response16) == OCG_SEAT_OK);
+    uint8_t response8[10] = {0};
+    const int32_t mode8 = 2; const uint8_t indexes8[2] = {1, 2};
+    memcpy(response8, &mode8, 4); memcpy(response8 + 4, &two_cards, 4);
+    memcpy(response8 + 8, indexes8, 2);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, response8, sizeof response8) == OCG_SEAT_OK);
+    uint8_t response_bits[5] = {0};
+    const int32_t mode_bits = 3;
+    memcpy(response_bits, &mode_bits, 4); response_bits[4] = 0x05u;
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, response_bits, sizeof response_bits) == OCG_SEAT_OK);
+    const int32_t cancel = -1;
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, &cancel, 4u) == OCG_SEAT_BAD_ARGUMENT);
+    const uint32_t duplicate_indexes[2] = {1, 1};
+    memcpy(response32 + 8, duplicate_indexes, 8);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, response32, sizeof response32) == OCG_SEAT_BAD_ARGUMENT);
+    body[1] = 1;
+    pid = install_test_prompt(&host, 0, 15, body, 56u);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, &cancel, 4u) == OCG_SEAT_OK);
+
+    /* SELECT_TRIBUTE (20): count is bounded by max; release total meets min. */
+    memset(body, 0, sizeof body);
+    const uint32_t min_release = 2u, max_tributes = 2u, tribute_candidates = 2u;
+    memcpy(body + 2, &min_release, 4); memcpy(body + 6, &max_tributes, 4);
+    memcpy(body + 10, &tribute_candidates, 4);
+    body[24] = 1u; body[35] = 2u;
+    pid = install_test_prompt(&host, 0, 20, body, 36u);
+    uint8_t tribute_answer[12] = {0};
+    memcpy(tribute_answer, &mode32, 4);
+    const uint32_t one_tribute = 1u, tribute_index = 1u;
+    memcpy(tribute_answer + 4, &one_tribute, 4); memcpy(tribute_answer + 8, &tribute_index, 4);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, tribute_answer, sizeof tribute_answer) == OCG_SEAT_OK);
+    const uint32_t low_release_index = 0u;
+    memcpy(tribute_answer + 8, &low_release_index, 4);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, tribute_answer, sizeof tribute_answer) == OCG_SEAT_BAD_ARGUMENT);
+
+    /* SELECT_SUM (23): optional count follows every 18-byte mandatory entry. */
+    memset(body, 0, sizeof body);
+    memcpy(body + 6, &min_cards, 4); memcpy(body + 10, &max_cards, 4);
+    memcpy(body + 18, &card_candidates, 4);
+    pid = install_test_prompt(&host, 0, 23, body, 76u);
+    memcpy(response32 + 8, indexes32, 8);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, response32, sizeof response32) == OCG_SEAT_OK);
+
+    /* SELECT_UNSELECT_CARD (26): finishable -1 and {1,index}. */
+    memset(body, 0, sizeof body);
+    body[1] = 1;
+    const uint32_t one_candidate = 1u, one_max = 1u;
+    memcpy(body + 7, &one_max, 4); memcpy(body + 11, &one_candidate, 4);
+    memcpy(body + 15, &one_candidate, 4);
+    body[15 + 14] = 1u;
+    pid = install_test_prompt(&host, 0, 26, body, 33u);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, &cancel, 4u) == OCG_SEAT_OK);
+    const int32_t select_mode = 1; const uint32_t second_index = 1u, bad_index = 2u;
+    uint8_t unselect_answer[8];
+    memcpy(unselect_answer, &select_mode, 4); memcpy(unselect_answer + 4, &second_index, 4);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, unselect_answer, 8u) == OCG_SEAT_OK);
+    memcpy(unselect_answer + 4, &bad_index, 4);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, unselect_answer, 8u) == OCG_SEAT_BAD_ARGUMENT);
+
+    /* SORT_CARD (25): one-byte -1 skip or a full permutation. */
+    memset(body, 0, sizeof body);
+    const uint32_t sort_count = 3u; memcpy(body + 1, &sort_count, 4);
+    pid = install_test_prompt(&host, 0, 25, body, 44u);
+    const uint8_t skip_sort[1] = {0xFFu}, sort_permutation[3] = {1, 0, 2}, duplicate_sort[3] = {1, 1, 2};
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, skip_sort, 1u) == OCG_SEAT_OK);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, sort_permutation, 3u) == OCG_SEAT_OK);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, duplicate_sort, 3u) == OCG_SEAT_BAD_ARGUMENT);
+
+    /* SELECT_PLACE/DISFIELD and SELECT_POSITION enforce exact bytes/fields. */
+    memset(body, 0, sizeof body); body[1] = 2;
+    pid = install_test_prompt(&host, 0, 18, body, 6u);
+    const uint8_t two_places[6] = {0, 4, 0, 0, 8, 0}, duplicate_places[6] = {0, 4, 0, 0, 4, 0};
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, two_places, 6u) == OCG_SEAT_OK);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, duplicate_places, 6u) == OCG_SEAT_BAD_ARGUMENT);
+
+    memset(body, 0, sizeof body); body[5] = 0x05u;
+    pid = install_test_prompt(&host, 0, 19, body, 6u);
+    const int32_t faceup_defense = 0x04, facedown_defense = 0x08;
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, &faceup_defense, 4u) == OCG_SEAT_OK);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, &facedown_defense, 4u) == OCG_SEAT_BAD_ARGUMENT);
+
+    /* ANNOUNCE_RACE (140) is a u64 bitmask, not a 32-bit index. */
+    memset(body, 0, sizeof body); body[1] = 2;
+    const uint64_t races_available = 0x05u; memcpy(body + 2, &races_available, 8);
+    pid = install_test_prompt(&host, 0, 140, body, 10u);
+    const uint64_t selected_races = 0x05u, invalid_races = 0x01u;
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, &selected_races, 8u) == OCG_SEAT_OK);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, &invalid_races, 8u) == OCG_SEAT_BAD_ARGUMENT);
+}
+
 int main(void) {
     test_tokens();
     test_prompt_binding();
     test_prompt_ids_are_per_seat();
     test_answer_shape_is_checked_before_consuming();
+    test_response_layouts_match_pinned_core_readers();
     printf("SEAT TESTS PASSED\n");
     return 0;
 }
