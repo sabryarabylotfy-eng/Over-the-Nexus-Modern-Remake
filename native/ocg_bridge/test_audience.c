@@ -134,10 +134,11 @@ static void test_unknown_types_are_counted(void) {
 
 static void test_classification_table(void) {
     /* Every type the three real duels in CI actually emit, classified. */
-    const uint8_t public_types[] = {1, 5, 32, 33, 40, 41, 60, 61, 63,
+    const uint8_t public_types[] = {1, 5, 32, 40, 41, 60, 61, 63,
                                     70, 71, 72, 73, 74, 83, 91, 110, 111, 113, 114};
     for (unsigned i = 0; i < sizeof public_types; i++)
         assert(ocg_audience_classify(public_types[i]) == OCG_AUD_PUBLIC);
+    assert(ocg_audience_classify(33) == OCG_AUD_HAND_SHUFFLE);
     assert(ocg_audience_classify(90) == OCG_AUD_DRAW);
     assert(ocg_audience_classify(50) == OCG_AUD_MOVE);
     /* MSG_HINT has a dedicated subtype-aware handler. CONFIRM_CARDS is
@@ -520,6 +521,67 @@ static void test_set_and_position_redaction(void) {
     assert(rd(view + 5) == 87654321u);
 }
 
+static void test_public_shapes_and_hand_shuffle_redaction(void) {
+    uint8_t view[512]; uint32_t vlen = 0; uint8_t refused = 0;
+    uint8_t body[64] = {0};
+
+    /* Fixed writer layouts: RETRY, WIN, SHUFFLE_DECK, NEW_TURN, NEW_PHASE,
+       SUMMONING/SPSUMMONING, SUMMONED, CHAINING and chain indices. */
+    assert(ocg_duel_view_batch(in, put_frame(in, 1, body, 0), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 5, body, 2), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 32, body, 1), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 40, body, 1), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 41, body, 2), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 60, body, 14), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 62, body, 14), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 61, body, 0), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 63, body, 0), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    body[28] = 1; /* chain count at payload offset 29 is tested separately below */
+    memset(body, 0, sizeof body); body[28] = 1;
+    assert(ocg_duel_view_batch(in, put_frame(in, 70, body, 32), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    body[0] = 1;
+    assert(ocg_duel_view_batch(in, put_frame(in, 71, body, 1), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 72, body, 1), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 73, body, 1), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 74, body, 0), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 113, body, 0), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 114, body, 0), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+
+    /* MSG_SHUFFLE_HAND: player=1, count=2, then two card codes. */
+    uint8_t hand[13] = {1, 2, 0, 0, 0};
+    wr(hand + 5, 89631139u); wr(hand + 9, 46986414u);
+    const uint32_t hlen = put_frame(in, 33, hand, sizeof hand);
+    assert(ocg_duel_view_batch(in, hlen, 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 10) == 89631139u && rd(view + 14) == 46986414u);
+    assert(ocg_duel_view_batch(in, hlen, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 10) == 0u && rd(view + 14) == 0u);
+
+    /* Count mismatch and invalid owner fail closed. */
+    hand[1] = 3;
+    assert(ocg_duel_view_batch(in, put_frame(in, 33, hand, sizeof hand), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    hand[1] = 2; hand[0] = 2;
+    assert(ocg_duel_view_batch(in, put_frame(in, 33, hand, sizeof hand), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+
+    /* Variable target list: count one, one 10-byte loc_info. */
+    memset(body, 0, sizeof body); body[0] = 1;
+    assert(ocg_duel_view_batch(in, put_frame(in, 83, body, 14), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    body[0] = 2;
+    assert(ocg_duel_view_batch(in, put_frame(in, 83, body, 14), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+}
+
+static void test_malformed_public_frames_are_refused(void) {
+    uint8_t view[256]; uint32_t vlen = 123; uint8_t refused = 0;
+    uint8_t bad[40] = {0};
+    /* Public fixed frames with extra/truncated bytes must not pass. */
+    assert(ocg_duel_view_batch(in, put_frame(in, 1, bad, 1), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    assert(vlen == 0);
+    assert(ocg_duel_view_batch(in, put_frame(in, 40, bad, 2), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    assert(vlen == 0);
+    bad[0] = 2;
+    assert(ocg_duel_view_batch(in, put_frame(in, 91, bad, 5), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    assert(vlen == 0);
+}
+
 int main(void) {
     test_draw_redacted_for_the_other_seat();
     test_move_visibility();
@@ -535,6 +597,8 @@ int main(void) {
     test_set_and_position_redaction();
     test_addressed_prompts_have_exact_shapes();
     test_remaining_addressed_prompts_have_exact_shapes();
+    test_public_shapes_and_hand_shuffle_redaction();
+    test_malformed_public_frames_are_refused();
     printf("AUDIENCE TESTS PASSED\n");
     return 0;
 }
