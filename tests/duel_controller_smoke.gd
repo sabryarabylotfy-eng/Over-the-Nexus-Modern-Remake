@@ -173,7 +173,7 @@ func _test_chain_prompt() -> void:
 	_expect(ids.size() == 3, "two chains plus the pass option are offered")
 	_expect(ids.has("chain:activate:0") and ids.has("chain:activate:1") and ids.has("chain:pass"), "chain option ids name the entry and the pass")
 	_expect(int(view.options[0].entry.code) == 55144522, "the chain entry keeps the engine's card code")
-	_expect(int(view.options[0].entry.position) == 1, "the chain entry keeps the loc_info position field")
+	_expect(not view.options[0].entry.has("position"), "the chain UI projection omits the loc_info position field")
 	var passed: Dictionary = _choose(controller, "chain:pass")
 	_expect(passed.ok and duel.responses.size() == 1, "passing on a chain submits one response")
 	_expect(duel.responses[0].decode_s32(0) == -1, "passing encodes -1")
@@ -352,15 +352,17 @@ func _test_select_card_prompt() -> void:
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "select_card", "a verified card selection becomes awaiting_choice")
 	var ids: Array = controller.option_ids()
-	_expect(ids.size() == 4 and ids.has("select_card:cancel"), "eight randomized cards plus cancel are offered")
+	_expect(ids.size() == 9 and ids.has("select_card:cancel"), "eight randomized cards plus cancel are offered")
 	var wanted_display_index := -1
 	var displayed_original_indices: Array[int] = []
 	for option in view.options:
-		if str(option.kind) == "card":
-			displayed_original_indices.append(int(option.entry.code) - 46986414)
-		if int(option.entry.code) == 46986415:
+		if str(option.kind) != "card":
+			continue
+		var entry: Dictionary = option.get("entry", {})
+		displayed_original_indices.append(int(entry.get("code", 0)) - 46986414)
+		if int(entry.get("code", 0)) == 46986415:
 			wanted_display_index = int(option.index)
-			_expect(not option.entry.has("sequence") and not option.entry.has("position"), "SELECT_CARD UI data hides exact card sequence and position")
+			_expect(not entry.has("sequence") and not entry.has("position"), "SELECT_CARD UI data hides exact card sequence and position")
 	_expect(displayed_original_indices.size() == 8 and displayed_original_indices != [0, 1, 2, 3, 4, 5, 6, 7], "SELECT_CARD candidates are not displayed in the core's original order")
 	_expect(wanted_display_index >= 0, "the eligible candidate identity remains visible to its selecting seat")
 	var chosen: Dictionary = _choose(controller, "select_card:%d" % wanted_display_index)
