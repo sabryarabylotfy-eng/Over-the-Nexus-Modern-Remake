@@ -91,7 +91,8 @@ func _run() -> void:
 					if replay_code != SEAT_ALREADY_ANSWERED:
 						return _fail("Native host did not refuse a replay for seat %d prompt %d (code %d)." % [seat, prompt_id, replay_code])
 				Controller.STATE_UNSUPPORTED:
-					if not str(view.get("options", [])).is_empty():
+					var unsupported_options: Array = view.get("options", [])
+					if not unsupported_options.is_empty():
 						return _fail("Unsupported prompt exposed an action option to the UI.")
 					unsupported_message = str(view.get("message", "Unsupported prompt"))
 					break
