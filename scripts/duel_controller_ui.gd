@@ -106,6 +106,7 @@ func _add_option_button(option: Dictionary, expected_prompt_id: int) -> void:
 	button.text = label
 	button.custom_minimum_size = Vector2(0, 40)
 	button.set_meta("option_id", str(option.get("id", "")))
+	button.set_meta("prompt_id", expected_prompt_id)
 	button.pressed.connect(_on_option_pressed.bind(str(option.get("id", "")), expected_prompt_id))
 	_options_box.add_child(button)
 
@@ -131,4 +132,13 @@ func option_button_ids() -> Array[String]:
 	for child in _options_box.get_children():
 		if child is Button:
 			ids.append(str(child.get_meta("option_id", "")))
+	return ids
+
+func option_button_prompt_ids() -> Array[int]:
+	var ids: Array[int] = []
+	if _options_box == null:
+		return ids
+	for child in _options_box.get_children():
+		if child is Button:
+			ids.append(int(child.get_meta("prompt_id", 0)))
 	return ids
