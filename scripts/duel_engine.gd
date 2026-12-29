@@ -12,6 +12,7 @@ const Ai = preload("res://scripts/duel_ai.gd")
 const Controller = preload("res://scripts/duel_controller.gd")
 const CardDataScript = preload("res://scripts/card_data.gd")
 const Board = preload("res://scripts/duel_board.gd")
+const BoardView = preload("res://scripts/duel_board_view.gd")
 
 const DECK_NAMES_PATH := "res://data/cards/deck_names.json"
 
@@ -49,6 +50,8 @@ var _autoplay := false
 var _autoplay_ai := false
 var _catalog
 var _board
+var _board_view
+var _card_images_dir := ""
 var _deck_names: Dictionary = {}
 var _choice_counts := {}
 var _smoke_done := false
@@ -149,6 +152,13 @@ func _build_ui() -> void:
 	_continue_button.disabled = true
 	_continue_button.pressed.connect(_on_continue)
 	column.add_child(_continue_button)
+	# The board is the screen now. The text HUD above stays in the tree because
+	# its labels are what the smoke checks read, but it is not shown: a duel is a
+	# table of cards, not a paragraph about a table of cards.
+	for node in [backdrop, margin]:
+		node.visible = false
+	_board_view = BoardView.new()
+	add_child(_board_view)
 	_refresh()
 
 func _start_duel() -> void:
@@ -159,6 +169,8 @@ func _start_duel() -> void:
 	if not ClassDB.class_exists("OCGDuel"):
 		_fail("The duel engine extension is not loaded in this build.")
 		return
+	# Card faces live beside the card data, never inside the exported pack.
+	_card_images_dir = String(data.get("scripts_dir", "")).get_base_dir().path_join("images")
 	const seed_value := 22
 	_duel = ClassDB.instantiate("OCGDuel")
 	if not _duel.open(seed_value, String(data["scripts_dir"]), String(data["cards_bin"])):
@@ -424,6 +436,9 @@ func _on_option_chosen(option_id: String) -> void:
 
 
 func _refresh() -> void:
+	if _board_view != null:
+		_board_view.configure(_card_images_dir, _deck_names)
+		_board_view.refresh(_board_state())
 	if _board != null:
 		_you_lp.text = "YUSEI  %d LP" % max(int(_board.lp[0]), 0)
 		_rival_lp.text = "RIVAL  %d LP" % max(int(_board.lp[1]), 0)
@@ -446,6 +461,26 @@ func _refresh() -> void:
 	else:
 		if _board != null:
 			_turn_label.text = "TURN %d - %s" % [int(_board.turns), "your move" if int(_board.turn_player) == 0 else "rival's move"]
+
+## Everything the board view is allowed to know. It is the board's public state,
+## not the engine's: hand counts for both seats, identities only for his own, and
+## a code of 0 wherever the identity was not his to see.
+func _board_state() -> Dictionary:
+	if _board == null:
+		return {}
+	return {
+		"lp": [max(int(_board.lp[0]), 0), max(int(_board.lp[1]), 0)],
+		"hand": (_board.hand[0] as Array).duplicate(),
+		"hand_counts": [(_board.hand[0] as Array).size(), (_board.hand[1] as Array).size()],
+		"mzones": _board.mzones,
+		"szones": _board.szones,
+		"graves": _board.graves,
+		"deck": _board.deck,
+		"turn_player": int(_board.turn_player),
+		"phase": String(_board.phase),
+		"message": String(_board.last_message),
+	}
+
 
 func _hand_text() -> String:
 	var codes: Array = _board.hand[0]

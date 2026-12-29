@@ -9,10 +9,12 @@ class_name DuelBoard
 
 const MSG_NEW_TURN := 40
 const MSG_MOVE := 50
+const MSG_NEW_PHASE := 41
 const MSG_DRAW := 90
 const MSG_DAMAGE := 91
 const MSG_RECOVER := 92
 
+const LOC_DECK := 0x01
 const LOC_HAND := 0x02
 const LOC_MZONE := 0x04
 const LOC_SZONE := 0x08
@@ -23,10 +25,20 @@ const START_LP := 8000
 var lp := [START_LP, START_LP]
 var hand: Array = [[], []]
 var monsters := [0, 0]
+## Zone grids for the board view. Each entry is {} when the slot is empty, or
+## {"code": int, "up": bool}. A hidden code is 0: the audience filter zeroes the
+## identity of a set or face-down card for the seat that may not see it, so the
+## view draws a back instead of a face. The slot is the sequence the core wrote
+## in MSG_MOVE, not a position this code invented.
+var mzones := [[{}, {}, {}, {}, {}], [{}, {}, {}, {}, {}]]
+var szones := [[{}, {}, {}, {}, {}], [{}, {}, {}, {}, {}]]
 var spells := [0, 0]
 var graves := [0, 0]
 var turn_player := 0
 var turns := 0
+## Deck and phase, for the board's corners and banner.
+var deck := [40, 40]
+var phase := ""
 var last_message := ""
 
 ## allow_codes is false for the seat this screen is not playing: its counts are
@@ -44,6 +56,8 @@ func ingest(events: Array, allow_codes: bool = true) -> void:
 					turns += 1
 			MSG_DRAW:
 				_draw(body, allow_codes)
+			MSG_NEW_PHASE:
+				_phase(body)
 			MSG_MOVE:
 				_move(body)
 			MSG_DAMAGE:
@@ -54,6 +68,23 @@ func ingest(events: Array, allow_codes: bool = true) -> void:
 				if body.size() >= 5:
 					lp[int(body[0])] = int(lp[int(body[0])]) + int(body.decode_u32(1))
 					last_message = "%s gains %d LP" % [_seat_name(int(body[0])), int(body.decode_u32(1))]
+
+func _phase(body: PackedByteArray) -> void:
+	# MSG_NEW_PHASE carries a u16 phase and nothing else (processor.cpp:2793), so
+	# there is no player byte in front of it.
+	if body.size() < 2:
+		return
+	match int(body.decode_u16(0)):
+		0x01: phase = "DRAW"
+		0x02: phase = "STANDBY"
+		0x04: phase = "MAIN 1"
+		0x08: phase = "BATTLE START"
+		0x10: phase = "BATTLE STEP"
+		0x20: phase = "BATTLE"
+		0x40: phase = "MAIN 2"
+		0x80: phase = "END"
+		_: phase = ""
+
 
 func _seat_name(seat: int) -> String:
 	return "Yusei" if seat == 0 else "Rival"
@@ -66,6 +97,7 @@ func _draw(body: PackedByteArray, allow_codes: bool) -> void:
 	var count := int(body.decode_u32(1))
 	if body.size() < 5 + count * 8:
 		return
+	deck[player] = max(0, int(deck[player]) - count)
 	for index in range(count):
 		var code := int(body.decode_u32(5 + index * 8))
 		# The count is public for both seats; the codes are only real for his.
@@ -79,15 +111,31 @@ func _move(body: PackedByteArray) -> void:
 	var code := int(body.decode_u32(0))
 	var from_controller := int(body[4])
 	var from_location := int(body[5])
+	var from_sequence := int(body.decode_u32(6))
 	var to_controller := int(body[14])
 	var to_location := int(body[15])
-	_leave(from_controller, from_location, code)
-	_arrive(to_controller, to_location, code)
+	var to_sequence := int(body.decode_u32(16))
+	var to_position := int(body.decode_u32(20))
+	_leave(from_controller, from_location, from_sequence, code)
+	_arrive(to_controller, to_location, to_sequence, code, to_position)
 
-func _leave(controller: int, location: int, code: int) -> void:
+func _zone_grid(controller: int, location: int) -> Array:
+	if location == LOC_MZONE:
+		return mzones[controller]
+	if location == LOC_SZONE:
+		return szones[controller]
+	return []
+
+
+func _leave(controller: int, location: int, sequence: int, code: int) -> void:
 	if controller < 0 or controller > 1:
 		return
+	var grid := _zone_grid(controller, location)
+	if not grid.is_empty() and sequence >= 0 and sequence < grid.size():
+		grid[sequence] = {}
 	match location:
+		LOC_DECK:
+			deck[controller] = max(0, int(deck[controller]) - 1)
 		LOC_MZONE:
 			monsters[controller] = max(0, int(monsters[controller]) - 1)
 		LOC_SZONE:
@@ -102,9 +150,14 @@ func _leave(controller: int, location: int, code: int) -> void:
 			elif not (hand[1] as Array).is_empty():
 				(hand[1] as Array).pop_back()
 
-func _arrive(controller: int, location: int, code: int) -> void:
+func _arrive(controller: int, location: int, sequence: int, code: int, position: int) -> void:
 	if controller < 0 or controller > 1:
 		return
+	var grid := _zone_grid(controller, location)
+	if not grid.is_empty() and sequence >= 0 and sequence < grid.size():
+		# A position bit of 0x1 (face-up attack) or 0x4 (face-up defense) is the
+		# only public reading: the core writes those when the card is visible.
+		grid[sequence] = {"code": code, "up": (position & 0x5) != 0}
 	match location:
 		LOC_MZONE:
 			monsters[controller] = int(monsters[controller]) + 1
