@@ -119,3 +119,20 @@ nor 1 is malformed rather than guessed at.
   3) are not written yet.
 - Candidate-order shuffling for the select prompts (Claude's finding 1) belongs
   with the select-prompt redaction, not before it.
+
+### What the board shows, and the two redaction edges
+
+A set card is drawn as a card back on the board, for its owner as much as for the
+rival. The board shows the table, and what the seat is allowed to know lives in
+the data, not in the picture: a card that is face down is face down. A card the
+core placed face up (an activated spell or trap, a summoned monster) is drawn as
+a face. `tests/duel_board_view_smoke.gd` pins all four cases: his face-up card, his
+own set card, the rival's face-up card, the rival's set card.
+
+Two redaction edges are deliberate and both are over-redaction rather than risk:
+
+- A non-public move keeps its code only when it starts and ends under the viewing
+  seat. A card crossing between seats stays zeroed for both, because "either end
+  is yours" is the one shape that could show a seat a card it never held.
+- MSG_MOVE arrives in both seats' batches. Each batch updates only its own seat's
+  draws and moves, so the rival's zeroed copy of a draw never lands in his hand.

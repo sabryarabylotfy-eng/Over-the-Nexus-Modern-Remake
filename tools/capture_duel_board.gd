@@ -13,6 +13,9 @@ func _run() -> void:
 	for step in range(1, 5):
 		for i in range(step):
 			await process_frame
+		var board_state = scene.get("_board")
+		if board_state != null:
+			print("STATE ", step, " MZ0 ", (board_state.mzones[0] as Array), " SZ0 ", (board_state.szones[0] as Array))
 		await RenderingServer.frame_post_draw
 		var image := get_root().get_texture().get_image()
 		var path := "user://board_%d.png" % step
@@ -21,4 +24,8 @@ func _run() -> void:
 		var board = scene.get("_board")
 		if board != null:
 			print("HAND ", (board.hand[0] as Array), " OPP ", (board.hand[1] as Array).size())
+			print("MZ0 ", (board.mzones[0] as Array))
+			print("SZ0 ", (board.szones[0] as Array))
+			print("MZ1 ", (board.mzones[1] as Array))
+			print("SZ1 ", (board.szones[1] as Array))
 	quit(0)
