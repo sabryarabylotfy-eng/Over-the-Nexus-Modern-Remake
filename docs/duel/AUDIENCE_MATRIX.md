@@ -19,8 +19,9 @@ show a seat when either
    message is emitted, or
 3. the code is redacted per seat before the batch leaves the bridge.
 
-Anything else is refused. A type that has not been verified is refused, because
-an unclassified type is exactly where a private identity would hide.
+Anything classified REFUSE is refused. A type that has not been verified must
+remain refused; an ADDRESSED type is not fully safe until its complete frame
+shape is validated as well as its player byte.
 
 ## Observed types
 
@@ -83,22 +84,24 @@ refused: 3, 4, 6, 7, 8, 12, 13, 14, 21, 22, 23, 24, 25, 30, 34, 35, 36, 37,
 
 ## What this slice does and does not give you
 
-Done:
-- A strict per-seat view that cannot pass an unclassified type.
-- Draw and move redaction, proven against the core's own bytes.
-- A classification table whose every entry points at a writer.
+Done in the current cutover branch:
+- A strict per-seat view that refuses unclassified message types.
+- Draw and move identity redaction, with native regression coverage.
+- Seat-bound view/answer/query entry points are wired through the GDExtension.
+- Nine addressed prompt types have exact frame-length/count validation.
+- Raw `process()`, `respond()` and `query_location(viewer, ...)` are not part of
+the production GDScript binding.
 
-Not done, and the reason the raw surface is still reachable:
-- Nothing observed in play is refused any more. Measured against the real core
-  and card data: seed 11 accepts 858 of 858 batches, seed 22 accepts 1,593 of
-  1,593, seed 33 accepts 666 of 666, zero refusals on all three. What is still
-  refused is everything nobody has classified, which is the point of the default
-  arm.
-- What the strict view still cannot do is drive a game, because the seat layer
-  is not wired to a duel yet. Until `ocg_duel_view(host, token)` and
-  `ocg_duel_answer(host, token, prompt_id, bytes)` exist and the raw surface is
-  withheld from GDScript, `process()`, `respond()` and `query_location(viewer,
-  ...)` stay exported.
+Still open:
+- Nine additional addressed prompt types listed below currently receive only
+  player-byte and minimum-length validation. They are classified ADDRESSED, so
+  they do not hit the REFUSE default. This is a real payload-validation gap,
+  not a claim that those types are fully validated.
+- The three-seed real-duel tests report zero refused batches on their exercised
+  paths; that does not prove the unvalidated prompt shapes are safe.
+- The seat API is an accidental-leak/API-misuse guard under the owner's
+  trusted-in-process-GDScript decision below. It is not a hostile-script
+  authentication boundary.
 
 ## Why prompts are addressed rather than redacted
 
@@ -115,36 +118,38 @@ delivered to the asked seat and omitted from the other seat's view. That also
 answers Claude's candidate-order finding: an order that never reaches the
 opponent cannot leak deck order to them. A prompt whose player byte is neither 0
 nor 1 is malformed rather than guessed at.
-- Seat tokens and prompt-bound answers (the host-bound authority half of slice
-  3) are not written yet.
-- Candidate-order shuffling for the select prompts (Claude's finding 1) belongs
-  with the select-prompt redaction, not before it.
+- The current seat API accepts seat-selectable calls and exposes the seat token
+  accessor to trusted GDScript. This is accepted for the approved in-process
+  threat model, not a claim of authentication against hostile scripts.
+- Candidate-order shuffling remains a separate hardening item if a future
+  untrusted consumer or cross-seat projection is introduced.
 
 ## What this surface does and does not defend against
 
 Stated once, plainly, because everything else here can be misread without it.
 
-All GDScript in this process is trusted. The seat surface is an API contract: it
-keeps our own code from projecting a card the player is not entitled to see, and
-the tests in this repository catch it when it does. `seat_view(seat)` returns a
+The owner explicitly approved this threat model on 29 Dec 2026: all GDScript
+running in this process is trusted. The seat surface is an API contract intended
+to prevent accidental privacy leaks and API misuse by the game's own code. It is
+not intended to isolate hostile scripts running in the same process. `seat_view(seat)` returns a
 seat-filtered batch, `seat_answer(seat, prompt_id, data)` only accepts an answer
 to the prompt that seat was actually handed, and an answer of the wrong shape is
 refused before the prompt is spent.
 
-None of this defends against a hostile script running in the same process. Any
-GDScript holding the duel object can ask for either seat, and `seat_token(seat)`
-hands out the tokens. That is deliberate and it is not a claim this surface makes:
-tokens here stop our own code from answering as the wrong seat, they are not an
-authentication boundary against a caller inside the process, and the entropy that
-mints them is caller-supplied and deterministic. A capability system, an OS
-CSPRNG and native typed schemas would change that, and they are a separate design
-decision, not a property of this cutover.
+Any GDScript holding the duel object can ask for either seat, and
+`seat_token(seat)` exposes the corresponding token. `seat_open(entropy)` also
+accepts caller-supplied deterministic entropy. These are not authentication
+controls against a hostile in-process script; that threat is explicitly out of
+scope under the owner's decision. Native capability isolation, an OS CSPRNG and
+full native typed schemas may be considered as future hardening, but are not
+blockers for this cutover. Per-seat redaction, fail-closed unknown/malformed
+frames, prompt ownership and response-shape validation remain mandatory.
 
 ### Payload shapes for the addressed prompts
 
-Each addressed prompt type now has an exact payload shape taken from the core's
-own writers, and a frame whose length does not match its type is refused instead
-of being routed to a seat. The shapes are read off `playerop.cpp` (with the line
+Nine addressed prompt types have exact payload-shape checks derived from the
+pinned core writers. The remaining addressed types below do not yet have exact
+shape checks and must not be described as fully validated. The shapes are read off `playerop.cpp` (with the line
 in the code) and `duel.cpp:167`, which writes `loc_info` field by field, so it is
 10 bytes on the wire and not `sizeof`.
 
