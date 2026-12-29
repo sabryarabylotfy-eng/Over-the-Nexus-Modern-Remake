@@ -290,7 +290,9 @@ static void test_response_layouts_match_pinned_core_readers(void) {
     memcpy(body + 7, &one_max, 4); memcpy(body + 11, &one_candidate, 4);
     memcpy(body + 15, &one_candidate, 4);
     body[15 + 14] = 1u;
-    pid = install_test_prompt(&host, 0, 26, body, 33u);
+    body[19 + 14] = 1u; /* unselectable entry controller */
+    body[20 + 14] = 0x04u; /* MZONE */
+    pid = install_test_prompt(&host, 0, 26, body, 47u);
     assert(ocg_seat_check_answer_shape(&host, 0, pid, &cancel, 4u) == OCG_SEAT_OK);
     const int32_t select_mode = 1; const uint32_t second_index = 1u, bad_index = 2u;
     uint8_t unselect_answer[8];
