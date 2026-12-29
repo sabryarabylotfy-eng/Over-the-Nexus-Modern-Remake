@@ -386,8 +386,13 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         const uint8_t controller = frame[10u];
         const uint8_t location = frame[11u];
         const uint32_t position = rd_u32(frame + 16u);
-        if (candidate_identity_hidden(controller, location, position, seat))
+        const int hidden = candidate_identity_hidden(controller, location, position, seat);
+        memset(frame + 12u, 0, 4u); /* exact sequence */
+        if (hidden) {
             wr_u32(frame + 6u, 0u);
+            memset(frame + 16u, 0, 4u);
+            memset(frame + 20u, 0, 9u); /* hidden effect description */
+        }
     } else if (type == 19u) { /* SELECT_POSITION has no loc_info: hide its code */
         if (frame_len == 7u) wr_u32(frame + 6u, 0u);
     } else if (type == 15u) { /* SELECT_CARD: fixed header then 14-byte candidates */
@@ -397,14 +402,19 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
             uint8_t *entry = frame + 19u + i * 14u;
             const uint8_t controller = entry[4];
             const uint32_t position = rd_u32(entry + 10u);
-            if (candidate_is_hidden_from_seat(controller, position, seat))
+            const int hidden = candidate_is_hidden_from_seat(controller, position, seat);
+            memset(entry + 6u, 0, 4u); /* exact sequence */
+            if (hidden) {
                 wr_u32(entry, 0u);
+                memset(entry + 10u, 0, 4u);
+            }
         }
     } else if (type == 20u) { /* SELECT_TRIBUTE: 11-byte entries, no position */
         if (frame_len < 15u) return;
         const uint32_t count = rd_u32(frame + 15u);
         for (uint32_t i = 0; i < count; ++i) {
             uint8_t *entry = frame + 19u + i * 11u;
+            memset(entry + 6u, 0, 4u); /* exact sequence */
             if (entry[4] != (uint8_t)seat || entry[5] == 0x01u) {
                 wr_u32(entry, 0u);
                 entry[10] = 0u; /* hidden/deck candidate's release value */
@@ -416,6 +426,7 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         for (uint32_t i = 0; i < count; ++i) {
             uint8_t *entry = frame + 10u + i * 13u;
             const uint32_t location = rd_u32(entry + 5u);
+            memset(entry + 9u, 0, 4u); /* exact sequence */
             /* The core also uses SORT_CARD for top-of-deck ordering. Deck
              * identity/order is hidden even from its owner under the project
              * contract, so never expose deck codes in a sort prompt. For
@@ -429,6 +440,7 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         const uint32_t count = rd_u32(frame + 10u);
         for (uint32_t i = 0; i < count; ++i) {
             uint8_t *entry = frame + 14u + i * 9u;
+            entry[6] = 0u; /* exact sequence */
             if (entry[4] != (uint8_t)seat || entry[5] == 0x01u) {
                 wr_u32(entry, 0u);
                 entry[7] = 0u; entry[8] = 0u; /* hidden/deck counter amount */
@@ -443,8 +455,11 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         uint8_t *entry = frame + 23u;
         for (uint32_t i = 0; i < mandatory; ++i, entry += 18u) {
             const uint32_t position = rd_u32(entry + 10u);
-            if (candidate_identity_hidden(entry[4], entry[5], position, seat)) {
+            const int hidden = candidate_identity_hidden(entry[4], entry[5], position, seat);
+            memset(entry + 6u, 0, 4u); /* exact sequence */
+            if (hidden) {
                 wr_u32(entry, 0u);
+                memset(entry + 10u, 0, 4u);
                 wr_u32(entry + 14u, 0u);
             }
         }
@@ -465,14 +480,22 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         uint8_t *entry = frame + 20u;
         for (uint32_t i = 0; i < selectable; ++i, entry += 14u) {
             const uint32_t position = rd_u32(entry + 10u);
-            if (candidate_identity_hidden(entry[4], entry[5], position, seat))
+            const int hidden = candidate_identity_hidden(entry[4], entry[5], position, seat);
+            memset(entry + 6u, 0, 4u); /* exact sequence */
+            if (hidden) {
                 wr_u32(entry, 0u);
+                memset(entry + 10u, 0, 4u);
+            }
         }
         entry = frame + (uint32_t)unselect_count_at + 4u;
         for (uint32_t i = 0; i < unselectable; ++i, entry += 14u) {
             const uint32_t position = rd_u32(entry + 10u);
-            if (candidate_identity_hidden(entry[4], entry[5], position, seat))
+            const int hidden = candidate_identity_hidden(entry[4], entry[5], position, seat);
+            memset(entry + 6u, 0, 4u); /* exact sequence */
+            if (hidden) {
                 wr_u32(entry, 0u);
+                memset(entry + 10u, 0, 4u);
+            }
         }
     }
 }
