@@ -529,7 +529,9 @@ static void test_public_shapes_and_hand_shuffle_redaction(void) {
     /* Fixed writer layouts: RETRY, WIN, SHUFFLE_DECK, NEW_TURN, NEW_PHASE,
        SUMMONING/SPSUMMONING, SUMMONED, CHAINING and chain indices. */
     assert(ocg_duel_view_batch(in, put_frame(in, 1, body, 0), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    body[0] = 2;
     assert(ocg_duel_view_batch(in, put_frame(in, 5, body, 2), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    body[0] = 0;
     assert(ocg_duel_view_batch(in, put_frame(in, 32, body, 1), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(ocg_duel_view_batch(in, put_frame(in, 40, body, 1), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     body[0] = 0x01; body[1] = 0x00;
@@ -547,6 +549,12 @@ static void test_public_shapes_and_hand_shuffle_redaction(void) {
     assert(ocg_duel_view_batch(in, put_frame(in, 72, body, 1), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(ocg_duel_view_batch(in, put_frame(in, 73, body, 1), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(ocg_duel_view_batch(in, put_frame(in, 74, body, 0), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    body[0] = 0; wr(body + 1, 800);
+    assert(ocg_duel_view_batch(in, put_frame(in, 91, body, 5), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    memset(body, 0, sizeof body); body[1] = 0x04; body[11] = 0x04;
+    assert(ocg_duel_view_batch(in, put_frame(in, 110, body, 20), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    memset(body, 0, sizeof body); body[1] = 0x04; body[20] = 0x04;
+    assert(ocg_duel_view_batch(in, put_frame(in, 111, body, 38), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(ocg_duel_view_batch(in, put_frame(in, 113, body, 0), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(ocg_duel_view_batch(in, put_frame(in, 114, body, 0), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
 
