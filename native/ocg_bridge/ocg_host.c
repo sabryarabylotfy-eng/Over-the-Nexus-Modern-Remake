@@ -67,49 +67,78 @@ int ocg_duel_view(ocg_seat_host *host, uint64_t token, uint8_t *out,
 
     /* Never pump while a prompt is unanswered: the core would re-run the
      * pending processor with the previous response still in its buffer. */
-    for (int k = 0; k < 2; k++) {
-        if (!ocg_seat_waiting(host, k)) continue;
-        if (k == seat && host->prompt_copy_len[seat] > 0) {
-            const uint32_t n = host->prompt_copy_len[seat];
-            if (n > out_capacity) return OCG_AUDIENCE_BUFFER_TOO_SMALL;
-            memcpy(out, host->prompt_copy[seat], n);
-            if (out_len) *out_len = n;
-            if (prompt_id) *prompt_id = host->prompt_id[seat];
-        }
+    int any_waiting = 0;
+    for (int k = 0; k < 2; ++k)
+        if (ocg_seat_waiting(host, k)) any_waiting = 1;
+    /* Both seats may have a prompt captured from the same native batch. A
+     * waiting prompt for the other seat must not prevent this seat retrieving
+     * its own already-captured frame. Never pump while either prompt is open. */
+    if (ocg_seat_waiting(host, seat)) {
+        const uint32_t n = host->prompt_copy_len[seat];
+        if (n == 0) return OCG_SEAT_BAD_ARGUMENT;
+        if (n > out_capacity) return OCG_AUDIENCE_BUFFER_TOO_SMALL;
+        memcpy(out, host->prompt_copy[seat], n);
+        if (out_len) *out_len = n;
+        if (prompt_id) *prompt_id = host->prompt_id[seat];
         return OCG_SEAT_OK;
     }
+    if (any_waiting) return OCG_SEAT_OK;
 
     uint32_t raw_len = 0;
     const uint8_t *raw = ocg_duel_process(host->duel, &raw_len);
     if (!raw || raw_len == 0) return OCG_SEAT_OK;
 
-    /* A prompt in this batch may be addressed to either seat, and the batch is
-     * consumed by this one pump. Capture every prompt frame for its own seat
-     * before filtering, or a prompt for the other seat is lost for good. */
-    {
-        uint32_t off = 0;
-        while (off + 4u <= raw_len) {
-            uint32_t fl = 0;
-            memcpy(&fl, raw + off, sizeof fl);
-            off += 4u;
-            if (fl < 1u || off + fl > raw_len) break;
-            const uint8_t type = raw[off];
-            if (is_prompt_type(type) && fl >= 2u) {
-                const uint8_t player = raw[off + 1u];
-                if (player <= 1u && 4u + fl <= sizeof host->prompt_copy[player]) {
-                    memcpy(host->prompt_copy[player], raw + off - 4u, 4u + fl);
-                    host->prompt_copy_len[player] = 4u + fl;
-                    if (!ocg_seat_waiting(host, player)) ocg_seat_arm_prompt(host, player);
-                }
-            }
-            off += fl;
-        }
-    }
-
     uint32_t view_len = 0;
     int rc = ocg_duel_view_batch(raw, raw_len, seat, out, out_capacity,
                                  &view_len, refused_type);
     if (rc != OCG_AUDIENCE_OK) return rc;
+
+    /* Validate the entire native batch before changing prompt state. The host
+     * stores one prompt frame per seat; multiple prompts for the same seat in
+     * one batch are refused rather than silently overwriting an earlier one. */
+    {
+        uint32_t counts[2] = {0, 0};
+        uint8_t prompt_types[2] = {0, 0};
+        uint32_t off = 0;
+        while (off < raw_len) {
+            if (off + 4u > raw_len) return OCG_AUDIENCE_MALFORMED;
+            uint32_t fl = 0;
+            memcpy(&fl, raw + off, sizeof fl);
+            if (fl < 1u || fl > raw_len - off - 4u) return OCG_AUDIENCE_MALFORMED;
+            const uint8_t type = raw[off + 4u];
+            if (is_prompt_type(type)) {
+                if (fl < 2u) return OCG_AUDIENCE_MALFORMED;
+                const uint8_t player = raw[off + 5u];
+                if (player > 1u) return OCG_AUDIENCE_MALFORMED;
+                counts[player]++;
+                prompt_types[player] = type;
+                if (counts[player] > 1u) {
+                    if (refused_type) *refused_type = type;
+                    return OCG_AUDIENCE_REFUSED;
+                }
+                if (4u + fl > sizeof host->prompt_copy[player])
+                    return OCG_AUDIENCE_BUFFER_TOO_SMALL;
+            }
+            off += 4u + fl;
+        }
+        if (off != raw_len) return OCG_AUDIENCE_MALFORMED;
+        for (int player = 0; player < 2; ++player) {
+            if (!counts[player]) continue;
+            uint32_t pos = 0;
+            while (pos < raw_len) {
+                uint32_t fl = 0;
+                memcpy(&fl, raw + pos, sizeof fl);
+                if (raw[pos + 4u] == prompt_types[player] &&
+                    raw[pos + 5u] == (uint8_t)player) {
+                    memcpy(host->prompt_copy[player], raw + pos, 4u + fl);
+                    host->prompt_copy_len[player] = 4u + fl;
+                    if (!ocg_seat_waiting(host, player)) ocg_seat_arm_prompt(host, player);
+                    break;
+                }
+                pos += 4u + fl;
+            }
+        }
+    }
 
     if (frame_is(out, view_len, 1u)) {
         if (seat == host->last_asked_seat && host->prompt_copy_len[seat] > 0) {
@@ -158,8 +187,11 @@ int ocg_duel_answer(ocg_seat_host *host, uint64_t token, uint32_t prompt_id,
         ocg_seat_record_refusal(host, shape, seat);
         return shape;
     }
-    int rc = ocg_seat_consume_answer(host, token, prompt_id);
-    if (rc != OCG_SEAT_OK) return rc;
+    /* OCG_DuelSetResponse is void: this call has no transactional accepted/
+     * rejected result. Do not describe this as engine acceptance. We complete
+     * local prompt consumption only after shape preflight and after issuing the
+     * native submission call; the host is single-threaded per duel. */
     ocg_duel_respond(host->duel, data, len);
-    return OCG_SEAT_OK;
+    int rc = ocg_seat_consume_answer(host, token, prompt_id);
+    return rc;
 }
