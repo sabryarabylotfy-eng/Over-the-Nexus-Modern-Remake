@@ -196,3 +196,44 @@ jobs:
             bin/ocgcore.dll
           if-no-files-found: error
           retention-days: 14
+
+      - name: Install the Windows export templates
+        shell: cmd
+        run: |
+          curl -sSL -o templates.tpz https://github.com/godotengine/godot/releases/download/%GODOT_VERSION%/Godot_v%GODOT_VERSION%_export_templates.tpz
+          powershell -NoProfile -Command "Expand-Archive -Path templates.tpz -DestinationPath templates"
+          mkdir "%APPDATA%\Godot\export_templates\4.8.stable" 2>nul
+          xcopy /E /I /Y templates\templates\* "%APPDATA%\Godot\export_templates\4.8.stable\"
+          dir "%APPDATA%\Godot\export_templates\4.8.stable\windows_release_x86_64.exe"
+
+      - name: Export the game for Windows
+        shell: cmd
+        run: |
+          if not exist build\windows mkdir build\windows
+          Godot_v%GODOT_VERSION%_win64.exe --headless --path . --export-release "Windows Desktop" build\windows\OverTheNexus.exe
+          if errorlevel 1 exit /b 1
+          copy /Y bin\libocgduel.dll build\windows\libocgduel.dll
+          copy /Y bin\ocgcore.dll build\windows\ocgcore.dll
+          xcopy /E /I /Y carddata build\windows\carddata
+          dir build\windows
+
+      - name: Play the exported build to a winner
+        shell: bash
+        run: |
+          set -uo pipefail
+          # The exported build is the thing he downloads, so the exported build is
+          # what has to play the duel. Same QA hook the exported Linux pack used.
+          export OTN_LOOP_SMOKE=1
+          export OTN_AUTOPLAY=ai
+          export OTN_CARD_DATA="$PWD/build/windows/carddata"
+          ./build/windows/OverTheNexus.exe --headless 2>&1 | tee /tmp/exported.txt
+          grep -q "QA_LOOP_RESULT" /tmp/exported.txt
+          grep -qE "duel_winner=[01]" /tmp/exported.txt
+
+      - name: Upload the Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: over-the-nexus-windows
+          path: build/windows/**
+          if-no-files-found: error
+          retention-days: 14
