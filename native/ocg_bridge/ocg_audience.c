@@ -165,7 +165,10 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
                   u32 min, u32 max, u32 count, count x (u32 code, loc_info) */
         if (frame_len < 15u) return 0;
         const uint32_t count = rd_u32(payload + 10);
-        return (uint64_t)frame_len == 15u + (uint64_t)count * 14u;
+        if ((uint64_t)frame_len != 15u + (uint64_t)count * 14u) return 0;
+        for (uint32_t i = 0; i < count; ++i)
+            if (payload[14u + i * 14u + 4u] > 1u) return 0;
+        return 1;
     }
     case 16: { /* MSG_SELECT_CHAIN (playerop.cpp:477): player, u8 spe_count,
                   u8 forced, u32 hint x2, u32 count,
@@ -182,7 +185,10 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
                   count x (u32 code, u8 ctrl, u8 loc, u32 seq, u8 release) */
         if (frame_len < 15u) return 0;
         const uint32_t count = rd_u32(payload + 10);
-        return (uint64_t)frame_len == 15u + (uint64_t)count * 11u;
+        if ((uint64_t)frame_len != 15u + (uint64_t)count * 11u) return 0;
+        for (uint32_t i = 0; i < count; ++i)
+            if (payload[14u + i * 11u + 4u] > 1u) return 0;
+        return 1;
     }
     case 11: { /* MSG_SELECT_IDLECMD (playerop.cpp:72): six u32-counted
                   groups, then to-BP, to-EP and shuffle flags. */
@@ -232,7 +238,13 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
         const uint64_t unselect_count_at = 15u + (uint64_t)selectable * 14u;
         if (unselect_count_at + 4u > payload_len) return 0;
         const uint32_t unselectable = rd_u32(payload + unselect_count_at);
-        return unselect_count_at + 4u + (uint64_t)unselectable * 14u == payload_len;
+        if (unselect_count_at + 4u + (uint64_t)unselectable * 14u != payload_len) return 0;
+        for (uint32_t i = 0; i < selectable; ++i)
+            if (payload[15u + i * 14u + 4u] > 1u) return 0;
+        const uint64_t unselect_entries_at = unselect_count_at + 4u;
+        for (uint32_t i = 0; i < unselectable; ++i)
+            if (payload[unselect_entries_at + (uint64_t)i * 14u + 4u] > 1u) return 0;
+        return 1;
     }
     case 31: { /* MSG_CONFIRM_CARDS (operations.cpp:490 and :2936):
                   player, u32 count, count x (u32 code, u8 ctrl, u8 loc,
