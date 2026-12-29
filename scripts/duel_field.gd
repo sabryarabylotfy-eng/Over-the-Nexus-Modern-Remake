@@ -12,6 +12,15 @@ const BOTTOM_HALF := 428.0
 const CENTER_X := 700.0
 ## Row depth boundaries: rival back row, rival monsters, middle, monsters, back row.
 const ROWS := [0.0, 0.215, 0.43, 0.54, 0.765, 1.0]
+## A card on the board stands up and faces the camera. It is drawn square-on, at
+## one size, at its natural aspect: the board carries the perspective, the cards
+## are pictures and never lie skewed on the tilted plane.
+const CARD_ASPECT := 0.693
+const ZONE_CARD_HEIGHT := 84.0
+const HAND_CARD_SIZE := Vector2(84, 121)
+const HAND_MARGIN_BOTTOM := 16.0
+## The rival's hidden hand sits right of the status line, clear of it.
+const RIVAL_HAND_X := 968.0
 const RIVAL_COLOR := Color("ff5d6c")
 const PLAYER_COLOR := Color("34e0ff")
 
@@ -87,7 +96,7 @@ func _draw() -> void:
 		draw_polyline(outline, Color(color, 0.65), 1.5, true)
 		var zone: String = key.get_slice("/", 1)
 		var caption := "M" if zone.begins_with("monster") else ("S/T" if zone.begins_with("spell") else zone.to_upper())
-		draw_string(font, Vector2(quad[3].x, quad[3].y - 4), caption, HORIZONTAL_ALIGNMENT_CENTER, quad[2].x - quad[3].x, 11, Color(color, 0.8))
+		draw_string(font, Vector2(quad[3].x, quad[3].y - 16), caption, HORIZONTAL_ALIGNMENT_CENTER, quad[2].x - quad[3].x, 11, Color(color, 0.8))
 
 func _build_ui() -> void:
 	_cards_layer = Control.new()
@@ -103,12 +112,14 @@ func _build_ui() -> void:
 	_player_lp = _label(Vector2(20, 660), 200, "")
 	_player_lp.add_theme_color_override("font_color", PLAYER_COLOR)
 	_title = _label(Vector2(20, 16), 220, "FIELD PREVIEW\nNo duel rules run here.")
-	_status = _label(Vector2(250, 44), 780, "")
+	_status = _label(Vector2(250, 44), 540, "")
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.add_theme_font_size_override("font_size", 15)
-	_button(Vector2(1160, 560), "New hand", deal_preview)
-	_button(Vector2(1160, 610), "Edit deck", func() -> void: get_tree().change_scene_to_file("res://scenes/deck/deck_editor.tscn"))
-	_button(Vector2(1160, 660), "Back to town", func() -> void: get_tree().change_scene_to_file("res://scenes/main.tscn"))
+	# Clear of the board's border: the widest point of the frame is the bottom
+	# right corner, so the column sits above it and to its right.
+	_button(Vector2(1164, 196), "New hand", deal_preview)
+	_button(Vector2(1164, 248), "Edit deck", func() -> void: get_tree().change_scene_to_file("res://scenes/deck/deck_editor.tscn"))
+	_button(Vector2(1164, 300), "Back to town", func() -> void: get_tree().change_scene_to_file("res://scenes/main.tscn"))
 
 ## What the seat layer is asking or refusing, drawn where a player will see it.
 ## The board itself never invents a message: the text comes from the seat source.
@@ -202,19 +213,22 @@ func set_state(next: Dictionary) -> void:
 				face.add_child(tag)
 	var hand: Array = state.get("player", {}).get("hand", [])
 	for i in hand.size():
-		_hand_card(library.get_card(int(hand[i])), false, i, hand.size(), 596.0, Vector2(80, 116))
+		_hand_card(library.get_card(int(hand[i])), false, i, hand.size(), size.y - HAND_CARD_SIZE.y - HAND_MARGIN_BOTTOM, HAND_CARD_SIZE)
 	var rival_count := int(state.get("rival", {}).get("hand_count", 0))
 	for i in rival_count:
-		_hand_card({}, true, i, rival_count, 12.0, Vector2(48, 70))
+		_hand_card({}, true, i, rival_count, 10.0, Vector2(46, 66), RIVAL_HAND_X)
 	_player_lp.text = "YOU  %d LP" % int(state.get("player", {}).get("lp", 0))
 	_rival_lp.text = "RIVAL  %d LP" % int(state.get("rival", {}).get("lp", 0))
 
 func _place(cell: Vector2i, id: int, face_down: bool, defense: bool) -> CardFace:
 	var quad := zone_quad(cell)
-	var height := (quad[3].y - quad[0].y) * 0.92
-	var card_size := Vector2(height * 0.69, height)
+	# One size for every zone, at the card's own aspect. A card scaled by the
+	# depth of its row reads as a polygon lying on the board rather than a card.
+	var card_size := Vector2(ZONE_CARD_HEIGHT * CARD_ASPECT, ZONE_CARD_HEIGHT)
+	var centre := (quad[0] + quad[1] + quad[2] + quad[3]) / 4.0
 	var face := CardFace.new(library.get_card(id), face_down, card_size)
-	face.position = (quad[0] + quad[1] + quad[2] + quad[3]) / 4.0 - card_size / 2.0
+	# Whole pixels keep the edge crisp instead of resampling it.
+	face.position = (centre - card_size / 2.0).round()
 	if defense:
 		face.pivot_offset = card_size / 2.0
 		face.rotation = PI / 2.0
@@ -222,10 +236,10 @@ func _place(cell: Vector2i, id: int, face_down: bool, defense: bool) -> CardFace
 	_cards_layer.add_child(face)
 	return face
 
-func _hand_card(card: Dictionary, is_hidden: bool, index: int, count: int, y: float, card_size: Vector2) -> void:
+func _hand_card(card: Dictionary, is_hidden: bool, index: int, count: int, y: float, card_size: Vector2, centre_x := CENTER_X) -> void:
 	var step := minf(card_size.x + 6.0, 620.0 / maxi(count, 1))
 	var face := CardFace.new(card, is_hidden, card_size)
-	face.position = Vector2(CENTER_X - (step * (count - 1) + card_size.x) / 2.0 + step * index, y)
+	face.position = Vector2(centre_x - (step * (count - 1) + card_size.x) / 2.0 + step * index, y).round()
 	face.hovered.connect(_inspect)
 	_cards_layer.add_child(face)
 
