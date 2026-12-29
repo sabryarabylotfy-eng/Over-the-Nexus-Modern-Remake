@@ -346,16 +346,21 @@ func _test_select_card_prompt() -> void:
 	duel.batches.append(_frame(15, _select_card_body(3, true, 1, 1)))
 	var controller = Controller.new()
 	controller.attach(duel)
+	controller._select_card_rng.seed = 8675309
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "select_card", "a verified card selection becomes awaiting_choice")
 	var ids: Array = controller.option_ids()
-	_expect(ids.size() == 4, "three cards plus cancel are offered")
-	_expect(ids.has("select_card:2") and ids.has("select_card:cancel"), "card options carry the index and the cancel")
-	_expect(int(view.options[1].entry.code) == 46986415, "the card entry keeps the engine's card code")
-	var chosen: Dictionary = _choose(controller, "select_card:2")
+	_expect(ids.size() == 4 and ids.has("select_card:cancel"), "three randomized cards plus cancel are offered")
+	var wanted_display_index := -1
+	for option in view.options:
+		if int(option.entry.code) == 46986415:
+			wanted_display_index = int(option.index)
+			_expect(not option.entry.has("sequence") and not option.entry.has("position"), "SELECT_CARD UI data hides exact card sequence and position")
+	_expect(wanted_display_index >= 0, "the eligible candidate identity remains visible to its selecting seat")
+	var chosen: Dictionary = _choose(controller, "select_card:%d" % wanted_display_index)
 	_expect(chosen.ok and duel.responses.size() == 1, "an offered card submits once")
 	_expect(duel.responses[0].size() == 12, "a single card response is type, count and index")
-	_expect(duel.responses[0].decode_s32(0) == 0 and duel.responses[0].decode_u32(4) == 1 and duel.responses[0].decode_u32(8) == 2, "the response selects type 0, one card, index 2")
+	_expect(duel.responses[0].decode_s32(0) == 0 and duel.responses[0].decode_u32(4) == 1 and duel.responses[0].decode_u32(8) == 1, "the displayed card maps back to its original engine candidate index")
 
 	var cancel_duel := FakeDuel.new()
 	cancel_duel.batches.append(_frame(15, _select_card_body(2, true, 1, 1)))
@@ -380,10 +385,15 @@ func _test_multi_card_selection() -> void:
 	duel.batches.append(_frame(15, _select_card_body(4, false, 2, 3)))
 	var controller = Controller.new()
 	controller.attach(duel)
+	controller._select_card_rng.seed = 424242
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_AWAITING_CHOICE, "a multi-card selection is answered instead of refused")
-	_expect(controller.option_ids().size() == 4, "every card is offered as a toggle and no submit yet")
+	_expect(controller.option_ids().size() == 4, "every randomized candidate is offered as a toggle and no submit yet")
 	_expect(not controller.option_ids().has("select_card:submit"), "no submit is offered before the minimum is met")
+	var response_index_by_display := {}
+	for option in view.options:
+		response_index_by_display[int(option.index)] = int(option.entry.code) - 46986414
+	_expect(response_index_by_display.size() == 4, "the display order contains every candidate identity exactly once")
 
 	var first: Dictionary = _choose(controller, "select_card:0")
 	_expect(first.ok and bool(first.get("toggled", false)) and not bool(first.get("submitted", true)), "choosing a card toggles it without submitting")
@@ -409,7 +419,7 @@ func _test_multi_card_selection() -> void:
 	var response: PackedByteArray = duel.responses[0]
 	_expect(response.size() == 16, "a two-card response is type, count and two indices")
 	_expect(response.decode_s32(0) == 0 and response.decode_u32(4) == 2, "the response declares type 0 and a count of two")
-	_expect(response.decode_u32(8) == 0 and response.decode_u32(12) == 2, "the response carries the selected indices")
+	_expect(response.decode_u32(8) == response_index_by_display[0] and response.decode_u32(12) == response_index_by_display[2], "the shuffled UI choices map back to the corresponding original engine indices")
 	_expect(controller.state == Controller.STATE_READY, "a submitted selection returns the controller to ready")
 
 
