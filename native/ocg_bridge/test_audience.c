@@ -165,7 +165,7 @@ static void test_strict_view_refuses_unclassified_types(void) {
     uint8_t view[256]; uint32_t vlen = 0; uint8_t refused_type = 0;
     const uint8_t hint_body[9] = {0};
     /* A batch of one public message passes untouched. */
-    const uint8_t phase_body[2] = {0x01, 0x02};
+    const uint8_t phase_body[2] = {0x01, 0x00};
     uint32_t len = put_frame(in, 41, phase_body, 2);
     assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
     assert(vlen == len && refused_type == 0);
@@ -532,7 +532,9 @@ static void test_public_shapes_and_hand_shuffle_redaction(void) {
     assert(ocg_duel_view_batch(in, put_frame(in, 5, body, 2), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(ocg_duel_view_batch(in, put_frame(in, 32, body, 1), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(ocg_duel_view_batch(in, put_frame(in, 40, body, 1), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    body[0] = 0x01; body[1] = 0x00;
     assert(ocg_duel_view_batch(in, put_frame(in, 41, body, 2), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    body[0] = 0; body[1] = 0;
     assert(ocg_duel_view_batch(in, put_frame(in, 60, body, 14), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(ocg_duel_view_batch(in, put_frame(in, 62, body, 14), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(ocg_duel_view_batch(in, put_frame(in, 61, body, 0), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
