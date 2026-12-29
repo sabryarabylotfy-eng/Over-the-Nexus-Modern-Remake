@@ -119,3 +119,41 @@ nor 1 is malformed rather than guessed at.
   3) are not written yet.
 - Candidate-order shuffling for the select prompts (Claude's finding 1) belongs
   with the select-prompt redaction, not before it.
+
+## What this surface does and does not defend against
+
+Stated once, plainly, because everything else here can be misread without it.
+
+All GDScript in this process is trusted. The seat surface is an API contract: it
+keeps our own code from projecting a card the player is not entitled to see, and
+the tests in this repository catch it when it does. `seat_view(seat)` returns a
+seat-filtered batch, `seat_answer(seat, prompt_id, data)` only accepts an answer
+to the prompt that seat was actually handed, and an answer of the wrong shape is
+refused before the prompt is spent.
+
+None of this defends against a hostile script running in the same process. Any
+GDScript holding the duel object can ask for either seat, and `seat_token(seat)`
+hands out the tokens. That is deliberate and it is not a claim this surface makes:
+tokens here stop our own code from answering as the wrong seat, they are not an
+authentication boundary against a caller inside the process, and the entropy that
+mints them is caller-supplied and deterministic. A capability system, an OS
+CSPRNG and native typed schemas would change that, and they are a separate design
+decision, not a property of this cutover.
+
+### Payload shapes for the addressed prompts
+
+Each addressed prompt type now has an exact payload shape taken from the core's
+own writers, and a frame whose length does not match its type is refused instead
+of being routed to a seat. The shapes are read off `playerop.cpp` (with the line
+in the code) and `duel.cpp:167`, which writes `loc_info` field by field, so it is
+10 bytes on the wire and not `sizeof`.
+
+Nine types are checked exactly today: `MSG_SELECT_BATTLECMD`,
+`MSG_SELECT_EFFECTYN`, `MSG_SELECT_YESNO`, `MSG_SELECT_OPTION`,
+`MSG_SELECT_CARD`, `MSG_SELECT_CHAIN`, `MSG_SELECT_POSITION`,
+`MSG_SELECT_TRIBUTE` and `MSG_CONFIRM_CARDS`. The rest of the addressed set
+(`MSG_SELECT_IDLECMD`, `MSG_SELECT_PLACE`, `MSG_SORT_CHAIN`,
+`MSG_SELECT_COUNTER`, `MSG_SELECT_SUM`, `MSG_SELECT_DISFIELD`, `MSG_SORT_CARD`,
+`MSG_SELECT_UNSELECT_CARD`, `MSG_ANNOUNCE_*`) still get only the addressed-player
+and minimum-length checks. They are named in the code's default arm so the gap is
+visible rather than implied.

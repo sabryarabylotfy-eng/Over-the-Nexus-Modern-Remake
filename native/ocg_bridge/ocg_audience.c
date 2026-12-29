@@ -97,6 +97,77 @@ int ocg_duel_filter_batch(const uint8_t *in, uint32_t in_len, int seat,
  * revealed to both seats by the rules at the moment the message is emitted.
  * REFUSE means the type either carries an identity this slice does not redact
  * yet, or its payload has not been verified: both fail closed. */
+/* Exact payload shape for the addressed prompts whose writers I have read. A
+ * frame that claims to be one of these and carries a different payload is
+ * refused rather than handed to a seat. `frame_len` counts the type byte, so
+ * every constant below is 1 + the payload the core writes; `payload` points at
+ * the addressed player byte. loc_info is 10 bytes on the wire because the core
+ * writes its four fields separately (duel.cpp:167).
+ *
+ * Types with no exact check yet keep the player-byte and minimum-length checks
+ * only, and they are named in the default arm so the gap stays visible. */
+static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t frame_len) {
+    switch (type) {
+    case 10: { /* MSG_SELECT_BATTLECMD (playerop.cpp:21):
+                  player, u32 chains, chains x 19, u32 attacks, attacks x 8,
+                  u8 to_m2, u8 to_ep */
+        if (frame_len < 12u) return 0;
+        const uint32_t chains = rd_u32(payload + 1);
+        const uint64_t after_chains = 5u + (uint64_t)chains * 19u;
+        /* +1 for the type byte: everything above is measured in payload bytes. */
+        if (after_chains + 4u + 2u + 1u > (uint64_t)frame_len) return 0;
+        const uint32_t attacks = rd_u32(payload + after_chains);
+        return (uint64_t)frame_len == after_chains + 4u + (uint64_t)attacks * 8u + 2u + 1u;
+    }
+    case 12: /* MSG_SELECT_EFFECTYN (playerop.cpp:169): player, u32 code,
+                loc_info, u64 desc */
+        return frame_len == 24u;
+    case 13: /* MSG_SELECT_YESNO (playerop.cpp:192): player, u64 desc */
+        return frame_len == 10u;
+    case 14: { /* MSG_SELECT_OPTION (playerop.cpp:220): player, u8 count,
+                  count x u64 desc */
+        if (frame_len < 3u) return 0;
+        return (uint64_t)frame_len == 3u + (uint64_t)payload[1] * 8u;
+    }
+    case 15: { /* MSG_SELECT_CARD (playerop.cpp:306): player, cancelable,
+                  u32 min, u32 max, u32 count, count x (u32 code, loc_info) */
+        if (frame_len < 15u) return 0;
+        const uint32_t count = rd_u32(payload + 10);
+        return (uint64_t)frame_len == 15u + (uint64_t)count * 14u;
+    }
+    case 16: { /* MSG_SELECT_CHAIN (playerop.cpp:477): player, u8 spe_count,
+                  u8 forced, u32 hint x2, u32 count,
+                  count x (u32 code, loc_info, u64 desc, u8 client_mode) */
+        if (frame_len < 16u) return 0;
+        const uint32_t count = rd_u32(payload + 11);
+        return (uint64_t)frame_len == 16u + (uint64_t)count * 23u;
+    }
+    case 19: /* MSG_SELECT_POSITION (playerop.cpp:624): player, u32 code,
+                u8 positions */
+        return frame_len == 7u;
+    case 20: { /* MSG_SELECT_TRIBUTE (playerop.cpp:665): player, cancelable,
+                  u32 min, u32 max, u32 count,
+                  count x (u32 code, u8 ctrl, u8 loc, u32 seq, u8 release) */
+        if (frame_len < 15u) return 0;
+        const uint32_t count = rd_u32(payload + 10);
+        return (uint64_t)frame_len == 15u + (uint64_t)count * 11u;
+    }
+    case 31: { /* MSG_CONFIRM_CARDS (operations.cpp:490 and :2936):
+                  player, u32 count, count x (u32 code, u8 ctrl, u8 loc,
+                  u32 seq) */
+        if (frame_len < 6u) return 0;
+        const uint32_t count = rd_u32(payload + 1);
+        return (uint64_t)frame_len == 6u + (uint64_t)count * 10u;
+    }
+    default:
+        /* No exact shape read yet: 11 MSG_SELECT_IDLECMD, 18 MSG_SELECT_PLACE,
+           21 MSG_SORT_CHAIN, 22 MSG_SELECT_COUNTER, 23 MSG_SELECT_SUM,
+           24 MSG_SELECT_DISFIELD, 25 MSG_SORT_CARD,
+           26 MSG_SELECT_UNSELECT_CARD, 140-143 MSG_ANNOUNCE_*. */
+        return 1;
+    }
+}
+
 int ocg_audience_classify(uint8_t type) {
     switch (type) {
     /* --- redacted per seat ------------------------------------------------ */
@@ -235,6 +306,9 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
             if (frame_len < 2u) return OCG_AUDIENCE_MALFORMED;
             const uint8_t addressed = in[read + player_at];
             if (addressed > 1u) return OCG_AUDIENCE_MALFORMED;
+            if (!addressed_payload_ok(type, in + read + 5u, frame_len)) {
+                return OCG_AUDIENCE_MALFORMED;
+            }
             const uint32_t keep_from = read;
             read += 4u + frame_len;
             if (addressed != (uint8_t)seat) continue; /* not this seat's frame */

@@ -294,9 +294,15 @@ static void test_card_hint_dropped_for_every_opponent_location(void) {
 
 static void test_prompt_reaches_only_the_asked_seat(void) {
     uint8_t view[256]; uint32_t vlen = 0; uint8_t refused_type = 0;
-    /* A prompt body: player byte first, then arbitrary candidate bytes. */
-    const uint8_t body[6] = {0x01, 0x00, 0x00, 0x00, 0x00, 0x00};
-    const uint32_t len = put_frame(in, 15 /* MSG_SELECT_CARD */, body, 6);
+    /* A real MSG_SELECT_CARD body: player, cancelable, u32 min, u32 max,
+     * u32 count, then count x (u32 code, loc_info). The prompt types now have
+     * exact shapes, so a made-up body is refused before it reaches a seat. */
+    uint8_t body[28] = {0};
+    body[0] = 1;          /* addressed to seat 1 */
+    body[1] = 1;          /* cancelable */
+    body[6] = 1;          /* max = 1 */
+    body[10] = 1;         /* count = 1 */
+    const uint32_t len = put_frame(in, 15 /* MSG_SELECT_CARD */, body, sizeof body);
     /* Addressed to seat 1. */
     assert(ocg_duel_view_batch(in, len, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
     assert(vlen == len && view[4] == 15);
@@ -347,6 +353,64 @@ static uint32_t put_pos_change(uint8_t *out, uint32_t code, uint8_t controler,
     return put_frame(out, 53, body, 9);
 }
 
+static void test_addressed_prompts_have_exact_shapes(void) {
+    uint8_t view[256]; uint32_t vlen = 0; uint8_t refused_type = 0;
+
+    /* MSG_SELECT_YESNO: player, u64 desc. One byte short is malformed. */
+    uint8_t yesno[9] = {0};
+    assert(ocg_duel_view_batch(in, put_frame(in, 13, yesno, sizeof yesno), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == 4u + 1u + sizeof yesno);
+    vlen = 99;
+    assert(ocg_duel_view_batch(in, put_frame(in, 13, yesno, 8), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+    assert(vlen == 0);
+
+    /* MSG_SELECT_OPTION: player, u8 count, count x u64. A count that does not
+     * match the bytes behind it is malformed, not a smaller prompt. */
+    uint8_t option[18] = {0};
+    option[1] = 2;
+    assert(ocg_duel_view_batch(in, put_frame(in, 14, option, sizeof option), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    vlen = 99;
+    assert(ocg_duel_view_batch(in, put_frame(in, 14, option, 10), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+    assert(vlen == 0);
+
+    /* MSG_SELECT_POSITION: player, u32 code, u8 positions - exactly 7. */
+    uint8_t position[6] = {0};
+    assert(ocg_duel_view_batch(in, put_frame(in, 19, position, sizeof position), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    vlen = 99;
+    assert(ocg_duel_view_batch(in, put_frame(in, 19, position, 5), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+
+    /* MSG_SELECT_BATTLECMD: a chain count the frame cannot hold is malformed. */
+    uint8_t battle[13] = {0};
+    battle[0] = 0;
+    battle[4] = 1;   /* one chain claimed, 19 bytes each, none present */
+    vlen = 99;
+    assert(ocg_duel_view_batch(in, put_frame(in, 10, battle, sizeof battle), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+    assert(vlen == 0);
+    /* An empty battle command is legal: player, 0 chains, 0 attacks, m2, ep. */
+    uint8_t empty[11] = {0};
+    assert(ocg_duel_view_batch(in, put_frame(in, 10, empty, sizeof empty), 0,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == 4u + 1u + sizeof empty);
+
+    /* MSG_CONFIRM_CARDS: player, u32 count, count x 10 bytes. */
+    uint8_t confirm[15] = {0};
+    confirm[0] = 1;   /* addressed to seat 1 */
+    confirm[1] = 1;   /* one card */
+    assert(ocg_duel_view_batch(in, put_frame(in, 31, confirm, sizeof confirm), 1,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    vlen = 99;
+    assert(ocg_duel_view_batch(in, put_frame(in, 31, confirm, 14), 1,
+                               view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+    assert(vlen == 0);
+}
+
 static void test_set_and_position_redaction(void) {
     uint8_t view[256]; uint32_t vlen = 0; uint8_t refused_type = 0;
     /* Seat 1 sets a card: seat 1 keeps the code, seat 0 sees a set card. */
@@ -382,6 +446,7 @@ int main(void) {
     test_card_hint_dropped_for_every_opponent_location();
     test_prompt_reaches_only_the_asked_seat();
     test_set_and_position_redaction();
+    test_addressed_prompts_have_exact_shapes();
     printf("AUDIENCE TESTS PASSED\n");
     return 0;
 }
