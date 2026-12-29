@@ -23,7 +23,7 @@ Personal single-player fan remake; original story/world stays central, compatibl
 - **PR #103** → `a5c4baa1870cf67d2f3a8d9c681c8a91a9da6246`; turn counter fixed in the presentation prototype. Pally exact-head graphical PASS at 1280×720 and 640×360 (25/25 checks each); Turns 1–5 correct; next-turn demo summon availability resets. This is not duel rules.
 
 ### Open
-- **PR #104** Draft: `claude/duel-field-deck-editor` @ `934573b719cede1fdec439ac325f15d408b94843`. Exact-head 4/4 CI green, includes deck editor smoke, field smoke, Windows demo export. Pally's graphical exact-head review is pending. Field is preview-only; editor does not implement banlist/effect text.
+- **PR #104** Draft: `claude/duel-field-deck-editor` @ `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc`. Exact-head 4/4 CI green, including short-saved-deck fallback and live copy-counter regressions, Deck Editor/field tests, and Windows demo export. Pally's graphical re-review is pending on this exact SHA. Field is preview-only; editor does not implement banlist/effect text.
 - **PR #73** old controller donor is not safe to merge: it still calls raw `process()/respond()`. Port verified prompt support to seat-scoped API.
 - **PR #79** Draft for main-project extension loading; the nested test harness proof is not main-project/exported-game proof.
 - **PR #91** Draft mission flow scaffold uses a fake driver; real driver, NPC/scene wiring, and end-to-end mission remain pending.
