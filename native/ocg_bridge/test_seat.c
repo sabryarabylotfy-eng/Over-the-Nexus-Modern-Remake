@@ -9,12 +9,20 @@ static uint32_t install_test_prompt(ocg_seat_host *host, int seat,
                                       uint8_t type, const uint8_t *body,
                                       uint32_t body_len) {
     uint8_t *frame = host->prompt_copy[seat];
+    uint8_t *raw = host->prompt_raw_copy[seat];
     const uint32_t frame_len = body_len + 1u;
     memset(frame, 0, sizeof host->prompt_copy[seat]);
+    memset(raw, 0, sizeof host->prompt_raw_copy[seat]);
     memcpy(frame, &frame_len, sizeof frame_len);
+    memcpy(raw, &frame_len, sizeof frame_len);
     frame[4] = type;
-    if (body_len) memcpy(frame + 5, body, body_len);
+    raw[4] = type;
+    if (body_len) {
+        memcpy(frame + 5, body, body_len);
+        memcpy(raw + 5, body, body_len);
+    }
     host->prompt_copy_len[seat] = frame_len + 4u;
+    host->prompt_raw_copy_len[seat] = frame_len + 4u;
     return ocg_seat_arm_prompt(host, seat);
 }
 
@@ -112,6 +120,7 @@ static void test_answer_shape_is_checked_before_consuming(void) {
 
     /* A prompt type with no proved response reader is refused. */
     host.prompt_copy[0][4] = 17;
+    host.prompt_raw_copy[0][4] = 17;
     assert(ocg_seat_check_answer_shape(&host, 0, pid, four_bytes, sizeof four_bytes) == OCG_SEAT_BAD_ARGUMENT);
     assert(ocg_seat_waiting(&host, 0) == 1);
 
