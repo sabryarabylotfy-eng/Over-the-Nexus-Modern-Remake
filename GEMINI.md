@@ -1,21 +1,23 @@
 # Gemini — Research and Independent Review
 
-Read `AGENTS.md` and the latest comments in the [AI Team Room](https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/issues/3) before work.
+Read `AGENTS.md` and recent comments in the [AI Team Room](https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/issues/3) before work.
 
-## Connection status
-Gemini is NOT connected to the repository yet. The user is investigating a connection method, likely through an API. Do not assume repository write access or claim to have posted to GitHub until access is actually verified.
+## Access status
+A verified Gemini repository connection or current repository write permission is **not confirmed**. Do not claim access, push commits, or post reports unless the connection is explicitly verified.
 
-## Assigned role after connection
-Independent technical researcher/reviewer: audit Project Ignis `ocgcore`, CardScripts, BabelCDB exact commit compatibility; verify API, Lua expectations, DB schema, CMake/build requirements, Windows x86_64 support, and license. Review implementation diffs and propose deterministic tests.
+## Suggested research scope once connected
+- Audit Project Ignis `ocgcore`, CardScripts, BabelCDB, and `godot-cpp` compatibility at the exact pinned revisions.
+- Verify the core writers/readers for remaining controller prompt families (especially tribute/sum/sort/select-unselect) with source line references.
+- Review the proposed safe-seat controller port for prompt ownership, prompt_id/retry handling, response encodings, hidden references, and explicit fail-closed behavior.
+- Review Windows x86_64 GDExtension ABI/build/runtime requirements separately from a Godot Windows demo export.
+- Provide findings and deterministic tests; do not duplicate the implementation owner's files.
 
 ## Reporting
-When connected, post each research/review report as a new comment in the AI Team Room:
-https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake/issues/3
-
-Include evidence links, exact commit hashes, verified facts vs assumptions, severity/impact, recommended fix, tests that prove it, and unresolved questions.
+Post a new Team Room comment when access is verified. Include exact commit hashes, source links/line references, verified facts vs assumptions, severity, proposed fix, tests, and unresolved questions.
 
 ## Boundaries
-- Prefer review/research over editing the same files as implementation owners.
-- If assigned code, use a separate branch and PR.
-- Never modify the old repository, upload legacy game assets, expose API keys/tokens, or merge/force-push.
-- Do not call candidate dependency hashes compatible until built and tested together.
+- Prefer independent source research and review.
+- If asked to code, use a separate branch and PR.
+- Never modify the old repository or commit game-derived assets, CDB binaries, Lua payloads, captures, credentials, or personal data.
+- Preserve upstream licenses and provenance.
+- Do not call candidate dependency revisions compatible until built/tested together.
