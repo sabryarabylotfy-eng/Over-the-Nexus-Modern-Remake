@@ -156,6 +156,16 @@ jobs:
           cp cards.bin carddata/cards.bin
           ls -l bin/ carddata/cards.bin
 
+      - name: The extension must load before anything else runs
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/extension_load_probe.gd 2>&1 | tee extension-load.log
+          if ! grep -q "EXTENSION LOAD PASSED" extension-load.log; then
+            echo "The extension did not load; stopping here rather than fifteen minutes from now."
+            exit 1
+          fi
+
       - name: Install Godot 4.8
         uses: chickensoft-games/setup-godot@v2
         with:
