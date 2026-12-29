@@ -101,23 +101,141 @@ int ocg_seat_consume_answer(ocg_seat_host *host, uint64_t token, uint32_t prompt
  * ProgressiveBuffer::at<T> returns zero when the buffer is short, so a one-byte
  * answer to a four-byte question was silently read as choice 0. Anything not
  * listed here is refused rather than guessed. */
-static int answer_shape(uint8_t type, uint32_t *bytes, int *multiple) {
-    *multiple = 0;
-    switch (type) {
-        case 10: case 11: case 12: case 13: case 16: case 19:
-        case 142: case 143:
-            *bytes = 4; return 1;
-        case 14:
-            *bytes = 1; return 1;
-        case 22:
-            *bytes = 16; return 1;
-        case 26: case 140: case 141:
-            *bytes = 8; return 1;
-        case 21: case 25:
-            *bytes = 1; *multiple = 1; return 1;
-        default:
-            return 0;
+static uint16_t seat_read_u16(const uint8_t *p) {
+    uint16_t value = 0;
+    memcpy(&value, p, sizeof value);
+    return value;
+}
+
+static uint32_t seat_read_u32(const uint8_t *p) {
+    uint32_t value = 0;
+    memcpy(&value, p, sizeof value);
+    return value;
+}
+
+static int32_t seat_read_i32(const uint8_t *p) {
+    int32_t value = 0;
+    memcpy(&value, p, sizeof value);
+    return value;
+}
+
+static uint32_t seat_popcount32(uint32_t value) {
+    uint32_t count = 0;
+    while (value) { value &= value - 1u; ++count; }
+    return count;
+}
+
+static uint32_t seat_popcount64(uint64_t value) {
+    uint32_t count = 0;
+    while (value) { value &= value - 1ull; ++count; }
+    return count;
+}
+
+/* Decode the pinned core's parse_response_cards wire formats:
+ * 0: i32 mode, u32 count, count * u32 indexes
+ * 1: i32 mode, u32 count, count * u16 indexes
+ * 2: i32 mode, u32 count, count * u8 indexes
+ * 3: i32 mode, ceil(candidate_count/8) selection bitmap
+ * -1: four-byte cancellation, only when the prompt permits it.
+ * Returns 1 for a selection, 2 for cancellation, 0 for malformed input. */
+static int seat_decode_card_selection(const void *data, uint32_t len,
+                                      uint32_t candidate_count,
+                                      int cancelable, uint8_t *selected,
+                                      uint32_t selected_capacity,
+                                      uint32_t *selected_count) {
+    if (selected_count) *selected_count = 0;
+    if (!data || !selected || !selected_count ||
+        candidate_count > selected_capacity || len < 4u)
+        return 0;
+    memset(selected, 0, selected_capacity);
+    const uint8_t *bytes = (const uint8_t *)data;
+    const int32_t mode = seat_read_i32(bytes);
+
+    if (mode == -1)
+        return cancelable && len == 4u ? 2 : 0;
+    if (mode < 0 || mode > 3) return 0;
+
+    if (mode == 3) {
+        const uint32_t mask_bytes = (candidate_count + 7u) / 8u;
+        if (len != 4u + mask_bytes) return 0;
+        for (uint32_t i = 0; i < candidate_count; ++i) {
+            if (bytes[4u + i / 8u] & (uint8_t)(1u << (i % 8u))) {
+                selected[i] = 1u;
+                ++*selected_count;
+            }
+        }
+        if (candidate_count % 8u && mask_bytes) {
+            const uint8_t valid_mask = (uint8_t)((1u << (candidate_count % 8u)) - 1u);
+            if ((bytes[4u + mask_bytes - 1u] & (uint8_t)~valid_mask) != 0u)
+                return 0;
+        }
+        return 1;
     }
+
+    if (len < 8u) return 0;
+    const uint32_t count = seat_read_u32(bytes + 4u);
+    const uint32_t width = mode == 0 ? 4u : (mode == 1 ? 2u : 1u);
+    if (count > candidate_count ||
+        (uint64_t)8u + (uint64_t)count * width != len)
+        return 0;
+
+    for (uint32_t i = 0; i < count; ++i) {
+        uint32_t index = 0;
+        const uint8_t *entry = bytes + 8u + i * width;
+        if (width == 4u) index = seat_read_u32(entry);
+        else if (width == 2u) index = seat_read_u16(entry);
+        else index = entry[0];
+        if (index >= candidate_count || selected[index]) return 0;
+        selected[index] = 1u;
+    }
+    *selected_count = count;
+    return 1;
+}
+
+static int seat_answer_select_cards(const uint8_t *frame, uint8_t type,
+                                    const void *data, uint32_t len) {
+    uint32_t min = 0, max = 0, candidates = 0;
+    uint8_t selected[4096];
+    uint32_t chosen = 0;
+    int allow_cancel = 0;
+    if (type == 15u || type == 20u) {
+        if (frame[0] < 15u) return 0;
+        allow_cancel = frame[6] != 0u;
+        min = seat_read_u32(frame + 7u);
+        max = seat_read_u32(frame + 11u);
+        candidates = seat_read_u32(frame + 15u);
+        if (type == 15u && min == 0u) allow_cancel = 1;
+    } else { /* SELECT_SUM (23): optional count follows mandatory 18-byte entries */
+        if (frame[0] < 23u) return 0;
+        min = seat_read_u32(frame + 11u);
+        max = seat_read_u32(frame + 15u);
+        const uint32_t mandatory = seat_read_u32(frame + 19u);
+        const uint64_t optional_count_at = 23ull + (uint64_t)mandatory * 18ull;
+        if (optional_count_at + 4ull > (uint64_t)frame[0] + 4ull) return 0;
+        candidates = seat_read_u32(frame + optional_count_at);
+    }
+    if (candidates > sizeof selected) return 0;
+    const int decoded = seat_decode_card_selection(data, len, candidates,
+                                                   allow_cancel, selected,
+                                                   sizeof selected, &chosen);
+    if (decoded == 0) return 0;
+    if (decoded == 2) return type != 23u;
+    if (type == 15u)
+        return chosen >= min && chosen <= max;
+    if (type == 20u) {
+        if (chosen > max) return 0;
+        /* Tribute's min is total release value, not the number of cards.
+         * The last byte of each 11-byte candidate is its release value. */
+        uint32_t release_total = 0;
+        for (uint32_t i = 0; i < candidates; ++i)
+            if (selected[i]) release_total += frame[19u + i * 11u + 10u];
+        return release_total >= min;
+    }
+    /* SELECT_SUM uses a more complex sum_param solver in the core. Here we
+     * validate the exact response encoding, unique in-range indexes, and the
+     * core's count bounds when max is nonzero; the core remains authoritative
+     * for the actual sum equation. */
+    return max == 0u || (chosen >= min && chosen <= max);
 }
 
 int ocg_seat_check_answer_shape(const ocg_seat_host *host, int seat,
@@ -130,63 +248,158 @@ int ocg_seat_check_answer_shape(const ocg_seat_host *host, int seat,
         return OCG_SEAT_NO_PROMPT;
     }
     if (prompt_id != host->prompt_id[seat]) return OCG_SEAT_STALE_PROMPT;
-    /* prompt_copy holds the frame with its 4-byte length prefix, so the message
-     * type sits at offset 4. */
+    const uint8_t *frame = host->prompt_copy[seat];
     if (host->prompt_copy_len[seat] < 5u) return OCG_SEAT_BAD_ARGUMENT;
-    const uint8_t type = host->prompt_copy[seat][4];
+    const uint32_t frame_len = seat_read_u32(frame);
+    if (frame_len < 1u || (uint64_t)frame_len + 4ull != host->prompt_copy_len[seat])
+        return OCG_SEAT_BAD_ARGUMENT;
+    const uint8_t type = frame[4];
     if (!data || len == 0) return OCG_SEAT_BAD_ARGUMENT;
 
-    /* SELECT_PLACE and SELECT_DISFIELD answer with one (player, location,
-     * sequence) triple per requested placement. The count is byte 2 of the
-     * prompt payload (absolute frame offset 6). */
-    if (type == 18u || type == 24u) {
-        if (host->prompt_copy_len[seat] < 11u) return OCG_SEAT_BAD_ARGUMENT;
-        const uint32_t count = host->prompt_copy[seat][6];
-        return len == count * 3u ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
+    switch (type) {
+    case 10: case 11: /* battle/idle command packed i32 */
+    case 142:          /* announce-card code i32 */
+        return len == 4u ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
+
+    case 12: case 13: { /* effect-yes/no and yes/no: i32 boolean */
+        if (len != 4u) return OCG_SEAT_BAD_ARGUMENT;
+        const int32_t value = seat_read_i32((const uint8_t *)data);
+        return (value == 0 || value == 1) ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
     }
 
-    /* SELECT_TRIBUTE (15) and SELECT_SUM (20) encode a signed response
-     * count followed by that many 32-bit candidate indices. Their expected
-     * answer length depends on the prompt's min/max/count fields. */
-    if (type == 15u || type == 20u) {
-        if (host->prompt_copy_len[seat] < 19u) return OCG_SEAT_BAD_ARGUMENT;
-        uint32_t min = 0, max = 0, count = 0;
-        memcpy(&min, host->prompt_copy[seat] + 7, 4);
-        memcpy(&max, host->prompt_copy[seat] + 11, 4);
-        memcpy(&count, host->prompt_copy[seat] + 15, 4);
-        uint32_t chosen = min > 0 ? min : (max > 0 ? 1u : 0u);
-        if (chosen > count) chosen = count;
-        return len == 8u + chosen * 4u ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
-    }
-    if (type == 21u || type == 25u) {
-        if (host->prompt_copy_len[seat] < 10u) return OCG_SEAT_BAD_ARGUMENT;
-        uint32_t count = 0;
-        memcpy(&count, host->prompt_copy[seat] + 6, 4);
-        return len == count ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
-    }
-    if (type == 23u) {
-        if (host->prompt_copy_len[seat] < 23u) return OCG_SEAT_BAD_ARGUMENT;
-        uint32_t mandatory = 0, selectable = 0;
-        memcpy(&mandatory, host->prompt_copy[seat] + 19, 4);
-        /* Each mandatory SELECT_SUM card is code(4) + loc_info(10) +
-         * sum_param(4) = 18 wire bytes, not 14. Use 64-bit arithmetic so
-         * malformed counts cannot wrap the offset before the bounds check. */
-        const uint64_t offset = 23u + (uint64_t)mandatory * 18u;
-        if (offset + 4u > host->prompt_copy_len[seat]) return OCG_SEAT_BAD_ARGUMENT;
-        memcpy(&selectable, host->prompt_copy[seat] + offset, 4);
-        const uint32_t chosen = selectable > 0 ? 1u : 0u;
-        return len == 8u + chosen * 4u ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
+    case 14: case 143: { /* option/number: i32 index */
+        if (len != 4u || frame_len < 3u) return OCG_SEAT_BAD_ARGUMENT;
+        const int32_t value = seat_read_i32((const uint8_t *)data);
+        const uint32_t count = frame[6];
+        return value >= 0 && (uint32_t)value < count
+            ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
     }
 
-    uint32_t bytes = 0;
-    int multiple = 0;
-    if (!answer_shape(type, &bytes, &multiple)) return OCG_SEAT_BAD_ARGUMENT;
-    if (multiple) {
-        if (len % bytes != 0) return OCG_SEAT_BAD_ARGUMENT;
-    } else if (len != bytes) {
+    case 15: case 20: case 23:
+        return seat_answer_select_cards(frame, type, data, len)
+            ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
+
+    case 16: { /* SELECT_CHAIN: i32 index, or -1 only when not forced */
+        if (len != 4u || frame_len < 16u) return OCG_SEAT_BAD_ARGUMENT;
+        const int32_t value = seat_read_i32((const uint8_t *)data);
+        const uint8_t forced = frame[7];
+        const uint32_t count = seat_read_u32(frame + 16u);
+        if (value == -1) return forced == 0u ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
+        return value >= 0 && (uint32_t)value < count
+            ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
+    }
+
+    case 18: case 24: { /* SELECT_PLACE / DISFIELD: count x (player,loc,seq) */
+        if (frame_len != 7u) return OCG_SEAT_BAD_ARGUMENT;
+        const uint32_t count = frame[6];
+        if ((uint64_t)count * 3ull != len) return OCG_SEAT_BAD_ARGUMENT;
+        const uint32_t forbidden = seat_read_u32(frame + 7u);
+        uint32_t occupied = forbidden;
+        const uint8_t prompt_player = frame[5];
+        const uint8_t *bytes = (const uint8_t *)data;
+        for (uint32_t i = 0; i < count; ++i) {
+            const uint8_t selected_player = bytes[i * 3u];
+            const uint8_t location = bytes[i * 3u + 1u];
+            const uint8_t sequence = bytes[i * 3u + 2u];
+            if (selected_player > 1u ||
+                (location != 0x04u && location != 0x08u) ||
+                sequence > (location == 0x04u ? 6u : 7u))
+                return OCG_SEAT_BAD_ARGUMENT;
+            const uint32_t shift = (location == 0x08u ? 8u : 0u) +
+                                   (selected_player == prompt_player ? 0u : 16u);
+            const uint32_t bit = 1u << (sequence + shift);
+            if (occupied & bit) return OCG_SEAT_BAD_ARGUMENT;
+            occupied |= bit;
+        }
+        return OCG_SEAT_OK;
+    }
+
+    case 19: { /* SELECT_POSITION: one permitted POS_* value as i32 */
+        if (frame_len != 7u || len != 4u) return OCG_SEAT_BAD_ARGUMENT;
+        const uint32_t value = seat_read_u32((const uint8_t *)data);
+        const uint8_t allowed = frame[10];
+        return (value == 0x01u || value == 0x02u ||
+                value == 0x04u || value == 0x08u) &&
+               (value & allowed) != 0u
+            ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
+    }
+
+    case 21: case 25: { /* SORT_CHAIN / SORT_CARD: -1 or a permutation */
+        if (frame_len < 6u) return OCG_SEAT_BAD_ARGUMENT;
+        const uint32_t count = seat_read_u32(frame + 6u);
+        if (len == 1u && ((const uint8_t *)data)[0] == 0xFFu)
+            return OCG_SEAT_OK;
+        if (len != count || count > 4096u) return OCG_SEAT_BAD_ARGUMENT;
+        uint8_t seen[4096] = {0};
+        const uint8_t *bytes = (const uint8_t *)data;
+        for (uint32_t i = 0; i < count; ++i) {
+            const uint8_t index = bytes[i];
+            if ((uint32_t)index >= count || seen[index]) return OCG_SEAT_BAD_ARGUMENT;
+            seen[index] = 1u;
+        }
+        return OCG_SEAT_OK;
+    }
+
+    case 22: { /* SELECT_COUNTER: one signed int16 per candidate */
+        if (frame_len < 10u) return OCG_SEAT_BAD_ARGUMENT;
+        const uint32_t count = seat_read_u32(frame + 10u);
+        const uint16_t required = seat_read_u16(frame + 8u);
+        if ((uint64_t)count * 2ull != len) return OCG_SEAT_BAD_ARGUMENT;
+        uint32_t total = 0;
+        const uint8_t *answer = (const uint8_t *)data;
+        for (uint32_t i = 0; i < count; ++i) {
+            int16_t value = 0;
+            memcpy(&value, answer + i * 2u, sizeof value);
+            const uint16_t available = seat_read_u16(frame + 14u + i * 9u + 7u);
+            if (value < 0 || (uint16_t)value > available)
+                return OCG_SEAT_BAD_ARGUMENT;
+            total += (uint16_t)value;
+        }
+        return total == required ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
+    }
+
+    case 26: { /* SELECT_UNSELECT_CARD: -1, or {1, candidate index} */
+        if (frame_len < 20u) return OCG_SEAT_BAD_ARGUMENT;
+        if (len == 4u && seat_read_i32((const uint8_t *)data) == -1)
+            return (frame[6] || frame[7]) ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
+        if (len != 8u || seat_read_i32((const uint8_t *)data) != 1)
+            return OCG_SEAT_BAD_ARGUMENT;
+        const uint32_t selectable = seat_read_u32(frame + 16u);
+        const uint64_t unselect_count_at = 20ull + (uint64_t)selectable * 14ull;
+        if (unselect_count_at + 4ull > (uint64_t)frame_len + 4ull)
+            return OCG_SEAT_BAD_ARGUMENT;
+        const uint32_t unselectable = seat_read_u32(frame + unselect_count_at);
+        const uint32_t index = seat_read_u32((const uint8_t *)data + 4u);
+        return index < selectable + unselectable
+            ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
+    }
+
+    case 140: { /* ANNOUNCE_RACE: u64 mask with exactly count allowed bits */
+        if (frame_len != 11u || len != 8u) return OCG_SEAT_BAD_ARGUMENT;
+        const uint64_t value = 0u;
+        uint64_t selected = 0;
+        memcpy(&selected, data, sizeof selected);
+        const uint64_t available = (uint64_t)seat_read_u32(frame + 7u) |
+                                   ((uint64_t)seat_read_u32(frame + 11u) << 32u);
+        (void)value;
+        return (selected & ~available) == 0u &&
+               seat_popcount64(selected) == frame[6]
+            ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
+    }
+
+    case 141: { /* ANNOUNCE_ATTRIB: u32 mask with exactly count allowed bits */
+        if (frame_len != 7u || len != 4u) return OCG_SEAT_BAD_ARGUMENT;
+        const uint32_t selected = seat_read_u32((const uint8_t *)data);
+        const uint32_t available = seat_read_u32(frame + 7u);
+        return (selected & ~available) == 0u &&
+               seat_popcount32(selected) == frame[6]
+            ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
+    }
+
+    default:
+        /* No response shape has been proved for this message family. */
         return OCG_SEAT_BAD_ARGUMENT;
     }
-    return OCG_SEAT_OK;
 }
 
 int ocg_seat_reopen_retry(ocg_seat_host *host, int seat) {
