@@ -127,6 +127,11 @@ func poll() -> Dictionary:
 		state = STATE_ERROR
 		message = "The seat session rejected the view: %s" % str(result.get("error", "unknown error"))
 		return ui_state()
+	if int(result.get("seat", -1)) != _seat:
+		_reset_prompt()
+		state = STATE_ERROR
+		message = "The session returned a view for a different seat than the controller requested."
+		return ui_state()
 
 	var batch_prompt_id := int(result.get("prompt_id", 0))
 	var batch_is_retry := bool(result.get("is_retry", false))
