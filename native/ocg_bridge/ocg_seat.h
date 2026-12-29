@@ -45,6 +45,12 @@ int ocg_seat_resolve(const ocg_seat_host *host, uint64_t token, int *seat);
 uint32_t ocg_seat_arm_prompt(ocg_seat_host *host, int seat);
 uint32_t ocg_seat_pending(const ocg_seat_host *host, uint64_t token, int *err);
 int ocg_seat_consume_answer(ocg_seat_host *host, uint64_t token, uint32_t prompt_id);
+/* Refuse an answer that cannot be what this prompt asked for, before any prompt
+ * state moves. Returns OCG_SEAT_OK when the answer is the right shape. */
+int ocg_seat_check_answer_shape(const ocg_seat_host *host, int seat,
+                                uint32_t prompt_id, const void *data,
+                                uint32_t len);
+
 int ocg_seat_reopen_retry(ocg_seat_host *host, int seat);
 int ocg_seat_waiting(const ocg_seat_host *host, int seat);
 int ocg_seat_last_asked(const ocg_seat_host *host);

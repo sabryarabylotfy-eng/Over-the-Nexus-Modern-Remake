@@ -82,10 +82,45 @@ static void test_prompt_ids_are_per_seat(void) {
     assert(ocg_seat_consume_answer(&host, host.token[0], s0) == OCG_SEAT_OK);
 }
 
+/* A malformed answer must be refused, and refusing it must not spend the
+ * prompt: the core reads a short buffer as zero, so a one-byte answer to a
+ * four-byte question used to become choice 0 in silence. */
+static void test_answer_shape_is_checked_before_consuming(void) {
+    ocg_seat_host host;
+    assert(ocg_seat_open(&host, 11) == OCG_SEAT_OK);
+    const uint32_t pid = ocg_seat_arm_prompt(&host, 0);
+    assert(pid != 0);
+    /* The frame the seat was handed: SELECT_IDLECMD (11), 4-byte length prefix. */
+    host.prompt_copy_len[0] = 6;
+    memset(host.prompt_copy[0], 0, sizeof host.prompt_copy[0]);
+    host.prompt_copy[0][3] = 2;
+    host.prompt_copy[0][4] = 11;
+    host.prompt_copy[0][5] = 0;
+
+    const uint8_t one_byte = 0;
+    const uint8_t four_bytes[4] = {0, 0, 0, 0};
+
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, &one_byte, 1) == OCG_SEAT_BAD_ARGUMENT);
+    /* Nothing moved: the prompt is still open and still answerable. */
+    assert(ocg_seat_waiting(&host, 0) == 1);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, &four_bytes, 4) == OCG_SEAT_OK);
+
+    /* A prompt type we have no writer proof for is refused, not guessed. */
+    host.prompt_copy[0][4] = 17;
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, &four_bytes, 4) == OCG_SEAT_BAD_ARGUMENT);
+    assert(ocg_seat_waiting(&host, 0) == 1);
+
+    /* A place prompt takes one byte; four is wrong for it. */
+    host.prompt_copy[0][4] = 18;
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, &four_bytes, 4) == OCG_SEAT_BAD_ARGUMENT);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, &one_byte, 1) == OCG_SEAT_OK);
+}
+
 int main(void) {
     test_tokens();
     test_prompt_binding();
     test_prompt_ids_are_per_seat();
+    test_answer_shape_is_checked_before_consuming();
     printf("SEAT TESTS PASSED\n");
     return 0;
 }

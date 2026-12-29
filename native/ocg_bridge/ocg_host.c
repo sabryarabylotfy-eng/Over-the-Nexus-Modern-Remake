@@ -150,6 +150,14 @@ int ocg_duel_view(ocg_seat_host *host, uint64_t token, uint8_t *out,
 int ocg_duel_answer(ocg_seat_host *host, uint64_t token, uint32_t prompt_id,
                     const void *data, uint32_t len) {
     if (!host || !host->duel) return OCG_SEAT_BAD_ARGUMENT;
+    /* Validate before consuming: a malformed answer must not spend the prompt. */
+    int seat = -1;
+    if (ocg_seat_resolve(host, token, &seat) != OCG_SEAT_OK) return OCG_SEAT_BAD_TOKEN;
+    int shape = ocg_seat_check_answer_shape(host, seat, prompt_id, data, len);
+    if (shape != OCG_SEAT_OK) {
+        ocg_seat_record_refusal(host, shape, seat);
+        return shape;
+    }
     int rc = ocg_seat_consume_answer(host, token, prompt_id);
     if (rc != OCG_SEAT_OK) return rc;
     ocg_duel_respond(host->duel, data, len);

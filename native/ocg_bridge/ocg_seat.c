@@ -96,6 +96,50 @@ int ocg_seat_consume_answer(ocg_seat_host *host, uint64_t token, uint32_t prompt
     return OCG_SEAT_OK;
 }
 
+/* What a response to this prompt type has to look like, read from the pinned
+ * core's own readers. The point is not completeness for its own sake: the core's
+ * ProgressiveBuffer::at<T> returns zero when the buffer is short, so a one-byte
+ * answer to a four-byte question was silently read as choice 0. Anything not
+ * listed here is refused rather than guessed. */
+static int answer_shape(uint8_t type, uint32_t *bytes, int *multiple) {
+    *multiple = 0;
+    switch (type) {
+        case 10: case 11: case 12: case 13: case 14: case 16:
+        case 20: case 22: case 23: case 26:
+            *bytes = 4; return 1;
+        case 15: case 21: case 25:
+            *bytes = 4; *multiple = 1; return 1;
+        case 18: case 19:
+        case 140: case 141: case 142: case 143:
+            *bytes = 1; return 1;
+        default:
+            return 0;
+    }
+}
+
+int ocg_seat_check_answer_shape(const ocg_seat_host *host, int seat,
+                                uint32_t prompt_id, const void *data,
+                                uint32_t len) {
+    if (!host || seat < 0 || seat > 1) return OCG_SEAT_BAD_ARGUMENT;
+    if (!host->prompt_open[seat] || prompt_id != host->prompt_id[seat]) {
+        return OCG_SEAT_STALE_PROMPT;
+    }
+    /* prompt_copy holds the frame with its 4-byte length prefix, so the message
+     * type sits at offset 4. */
+    if (host->prompt_copy_len[seat] < 5u) return OCG_SEAT_BAD_ARGUMENT;
+    const uint8_t type = host->prompt_copy[seat][4];
+    uint32_t bytes = 0;
+    int multiple = 0;
+    if (!answer_shape(type, &bytes, &multiple)) return OCG_SEAT_BAD_ARGUMENT;
+    if (!data || len == 0) return OCG_SEAT_BAD_ARGUMENT;
+    if (multiple) {
+        if (len % bytes != 0) return OCG_SEAT_BAD_ARGUMENT;
+    } else if (len != bytes) {
+        return OCG_SEAT_BAD_ARGUMENT;
+    }
+    return OCG_SEAT_OK;
+}
+
 int ocg_seat_reopen_retry(ocg_seat_host *host, int seat) {
     if (!host || seat < 0 || seat > 1) return OCG_SEAT_BAD_ARGUMENT;
     if (host->prompt_id[seat] == 0) return OCG_SEAT_NO_PROMPT;
