@@ -114,8 +114,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ocgduel-linux
+          # libocgbridge.so as well: the extension links against it, and an
+          # artifact with only libocgduel.so loads as "cannot open shared object
+          # file: libocgbridge.so", which looks exactly like a missing extension.
           path: |
             native/ocg_gdextension/project/bin/libocgduel.so
+            native/ocg_bridge/libocgbridge.so
             cards.bin
           if-no-files-found: error
 
@@ -139,8 +143,9 @@ jobs:
           set -euo pipefail
           mkdir -p bin carddata
           cp native/ocg_gdextension/project/bin/libocgduel.so bin/
+          cp native/ocg_bridge/libocgbridge.so bin/
           cp cards.bin carddata/cards.bin
-          ls -l bin/libocgduel.so carddata/cards.bin
+          ls -l bin/libocgduel.so bin/libocgbridge.so carddata/cards.bin
 
       - name: Install Godot 4.8
         uses: chickensoft-games/setup-godot@v2
