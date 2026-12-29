@@ -1,52 +1,49 @@
-# Session status — 2026-12-27
+# Session Status — 2026-12-29
 
-## Repository and safety boundary
-- Active repository: https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake
-- Work only in this repository.
-- The legacy `over-the-nexus-remake` repository is a read-only source. Copying selected files is allowed; modifying, deleting, renaming, or moving anything there is not allowed.
-- The modern GitHub repository is public. Do not commit legacy card scans or other game-derived binary assets; use the ignored local folder `assets/local_legacy/` instead.
+## Repository and scope
+- Active repository: https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake (PUBLIC by owner decision, 2026-12-28).
+- Old `over-the-nexus-remake` remains read-only; never modify it.
+- Engine: Godot 4.8. Personal, offline, PC-first single-player fan remake.
+- No ripped card art/game assets, CDB binaries, Lua payloads, credentials, or QA captures in Git history/releases/artifacts.
 
 ## Project direction
-- Personal, offline fan remake inspired by Yu-Gi-Oh! 5D's: Over the Nexus; not intended for public distribution.
-- Third-person 3D exploration, NPCs, dialogue, quests, story, and card-first duels.
-- Duels use card artwork; do not create 3D monster models.
-- Signature Ace summons may use distinct cinematic presentation.
-- User/Pally has graphically opened the Crash Town and duel prototype in Godot 4.8 and reported successful local tests and a Normal Summon presentation. This is user-reported graphical verification.
+The original 5D's story/world is the spine; expansion is controlled and classified. Third-person exploration, NPCs, dialogue and quests lead into OCG-backed hybrid duels. Monsters are cards, not 3D models. Ace summons may use original 2D/card-led cinematic presentation. Runtime remains offline.
 
-## Existing foundation
-- Godot 4 project skeleton and Crash Town greybox.
-- Third-person placeholder player and follow camera.
-- DialogueManager autoload, NPC interaction, and dialogue UI.
-- QuestManager autoload and first objective: `find_the_garage`.
-- Garage destination Area3D trigger and visible objective marker.
-- Standalone card-first duel presentation prototype.
+Seat identity invariant: seat 0 is always the human; seat 1 is always the AI/opponent. Coin toss only determines who starts.
 
-## Legacy asset inventory
-- The read-only legacy repository currently contains 4,058 JPG files under `app/assets/cards/`.
-- Also found `app/assets/cardback.png`, `app/decks/human.ydk`, `app/decks/ai.ydk`, and `app/public/decks.json`.
-- No standalone `.cdb`, `.sqlite`, or `.db` card database was found in the legacy repository tree.
-- Added a PowerShell copy-only import tool. It copies selected assets into `assets/local_legacy/`, skips existing destination files, and never writes to the legacy source. Run it locally; binary assets are intentionally not committed to the public modern repository.
+## Latest merged work
+- PR #100 merged: `adefc943b6b8be309059ba56f86282efa09f0ca5`. Issue #83 closed after all six exact-head workflows passed, Pally independent PASS on the exact SHA, native/GDExtension/Godot real-duel seeds 11/22/33, zero opponent draw identities exposed to seat 0, replay refusal, and removal of raw production GDScript process/respond/query_location(viewer,...) bindings. Four post-merge main workflows passed.
+- PR #103 merged: `a5c4baa1870cf67d2f3a8d9c681c8a91a9da6246`. Turn counter increments at each completed six-phase cycle. Pally graphical QA on exact SHA `cf0f734...`: Godot 4.8, 1280×720 and 640×360, 25/25 checks PASS at each resolution, Turns 1–5, next-turn summon reset; no viewport overflow. This remains presentation-only.
 
-## Duel engine decision
-- Leading candidate: Project Ignis fork `edo9300/ygopro-core` (ocgcore), not the full EDOPro desktop client.
-- EDOPro's README says its client is powered by its own ocgcore fork and is incompatible with other forks; use the matching core/scripts/database set.
-- Core exposes a C API for duel lifecycle, process/message/response, script loading, and state queries. GDExtension C++ wrapper is the proposed Godot integration boundary.
-- ocgcore is a rules engine, not a complete offline opponent. Add a local decision-making AI layer after core-driven legal choices work.
-- Exact core/scripts/database commits are not pinned yet; no core source or binaries have been integrated yet.
-- Existing duel prototype remains scripted presentation only until a real core drives it.
+## Current open work
+- **PR #104 — Deck Editor + Duel Field**, Draft at `934573b719cede1fdec439ac325f15d408b94843`.
+  - New Deck Editor over legacy card metadata; DeckModel supports Main/Extra/Side, size/copy/alias limits, Token restriction, saved deck persistence, legacy deck templates.
+  - New 30-zone tilted Duel Field presentation; `set_state()` accepts state for future controller use. It does not run duel rules.
+  - Coordinator fixes: token import reporting; validate every saved section and card ID before replacing in-memory state; reject malformed/string/fractional/negative IDs; preserve previous state on failed load; save-over-existing regression.
+  - Exact-head CI 4/4 PASS: Godot validation incl. Deck Editor/Duel Field tests and Windows demo export/artifact, Workflow lint, Progress table, Team Room page.
+  - Pally graphical QA at this exact SHA is still pending. No banlist or card effect text. Do not merge before review.
+- **DuelController integration**: PR #73 is a useful donor for 9 prompt families but uses raw `process()/respond()` and is not safe to integrate as-is. Port its verified behavior to `OCGDuelSession.poll_seat()/answer()`; enforce fixed seat identity, prompt owner, host prompt_id, retries/replay, and safe UI projections.
+- **PR #79**: Draft main-project extension load path. A native extension proof in the nested harness does not prove the main game or exported Windows game loads it.
+- **PR #91**: Draft mission seam/challenge/save pending marker uses a fake driver; real driver and production NPC/scene integration remain undone.
+- **Windows extension**: Linux native/GDExtension proof and Windows demo export exist, but Windows x86_64 GDExtension real-duel runtime is not proven.
+- Offline opponent AI is not included in ocgcore and remains a separate workstream.
 
-## CI and previous validation
-- Godot 4.8 CI currently covers fresh import, 120-frame main-scene smoke test, exploration functional tests, duel presentation tests, and Windows export.
-- CI Run #70 passed on commit `05ec208366b05ec18e56a4b18acdbbf24ba02450`, including Windows export and artifact upload.
-- Pally additionally reports local Godot 4.8 import, headless tests, and graphical Normal Summon review succeeded.
-- Headless CI is not a substitute for visual playtesting.
+## Native engine baseline
+Pinned revisions:
+- ocgcore: `edo9300/ygopro-core@e09e644dc833a73aec384355e7d2bc9187c4d329`
+- CardScripts: `247f3ba97eb1e163a64d8cb7c45262254b7db6a2`
+- BabelCDB: `9dca79decba18fb0cdd1fa036867945b6a5c915e`
+- godot-cpp: `27d9dd23c83871e0619fca5dc2cddfbfd69e926a`
 
-## Next actions
-1. Run `tools/import_legacy_assets.ps1` on the user's Windows checkout to populate local-only card art and decks.
-2. Pin compatible Project Ignis core, scripts, and card database revisions.
-3. Build a minimal Windows x86_64 core + GDExtension API-version smoke test.
-4. Create a local duel headlessly, then decode real engine messages before replacing the prototype.
-5. Add offline opponent decision logic after the real core is driving the duel.
+Full legacy data verification: 4,058 passcodes resolved; 3,827 script-marked cards have matching files; 231 no-script entries are Normal Monsters. File availability does not mean every effect has been executed/tested.
 
-## Resume instruction
-Continue only in the modern repository. Treat the legacy repository as read-only. Preserve all existing exploration work and keep private legacy assets out of the public Git history.
+## Next execution order
+1. Complete Pally's graphical QA for PR #104 exact head.
+2. Port DuelController to the safe seat API; preserve fail-closed behavior and add real GDScript seat-view tests.
+3. Load the native extension from the main game project and verify its real runtime path.
+4. Replace fake driver in the mission seam with the production controller; wire Crash Town NPC/quest.
+5. Prove actual win and loss, return to world, save/reload/recovery.
+6. Separately build and test Windows x86_64 native GDExtension; Windows demo export alone is insufficient.
+
+## Evidence rules
+Always distinguish exact-head code review, automated CI, native C harness, GDExtension load, graphical QA, and end-to-end gameplay. A request is not a completion. Never claim transactional response acceptance because pinned `OCG_DuelSetResponse` returns void.
