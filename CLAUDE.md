@@ -17,11 +17,12 @@ Do not assume task receipt, current quota, or availability without a new report/
 - The field remains preview-only until the safe controller and native seat state are wired into it. No rules or AI behavior is implied by the display.
 
 ## Next suitable implementation areas
-When assigned after #104 stabilizes:
-- Full legacy card browser using validated metadata, not duplicated card manifests.
-- Deck legality/banlist design only after a source/version is agreed.
-- Original environment/UI polish with approved project art direction.
-- Small prompt-family improvements only with pinned-core writer evidence and coordinator approval.
+Follow the requested order:
+1. Stabilize/merge #104 (Deck Editor + field presentation), then help connect the Duel Field to sanitized live OCG state through the safe controller.
+2. Only after the editor is merged and the field is engine-connected, implement/review the offline opponent AI for seat 1. Seat 0 remains the human.
+3. Only after AI works, copy selected legacy card records/deck definitions from the old repository into this new repository. Copy-only; never edit the old repository. Keep CDB binaries, Lua payloads, ripped art and protected game assets out of public history.
+4. Later, build a full legacy card browser and legality/banlist design from validated metadata and an agreed source/version.
+5. Continue original environment/UI polish with approved project art direction and source-derived prompt support.
 
 ## Work method
 1. Inspect current branch, exact files and overlapping PRs.
