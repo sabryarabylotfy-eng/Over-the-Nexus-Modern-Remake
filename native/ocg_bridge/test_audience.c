@@ -721,6 +721,57 @@ static void test_location_messages_reject_invalid_fields(void) {
     assert(ocg_duel_view_batch(in, put_frame(in, 160, body, 19), 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
 }
 
+static void test_sum_and_counter_prompts_redact_hidden_opponent_candidates(void) {
+    uint8_t view[512]; uint32_t vlen = 0; uint8_t refused = 0;
+    uint8_t body[128];
+
+    /* SELECT_COUNTER (22): this writer can include cards from both players.
+     * It has no position field, so opponent-controlled identities are hidden. */
+    memset(body, 0, sizeof body);
+    body[0] = 0; /* prompt owner */
+    const uint32_t counter_count = 2u;
+    const uint16_t required = 3u;
+    memcpy(body + 3, &required, 2u);
+    memcpy(body + 5, &counter_count, 4u);
+    wr(body + 9, 111u); body[13] = 1u; body[14] = 0x04u; body[16] = 2u;
+    wr(body + 18, 222u); body[22] = 0u; body[23] = 0x04u; body[25] = 1u;
+    const uint32_t counter_len = put_frame(in, 22u, body, 27u);
+    assert(ocg_duel_view_batch(in, counter_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 14u) == 0u);
+    assert(rd(view + 23u) == 222u);
+
+    /* SELECT_SUM (23): both mandatory and optional lists contain code,
+     * loc_info and sum_param. Hide both identity and sum parameter for hidden
+     * opponent cards, including in the mandatory prefix. */
+    memset(body, 0, sizeof body);
+    body[0] = 0u; /* prompt owner */
+    body[1] = 0u; /* mode */
+    const uint32_t minimum = 1u, maximum = 3u, mandatory_count = 1u, optional_count = 2u;
+    memcpy(body + 6, &minimum, 4u);
+    memcpy(body + 10, &maximum, 4u);
+    memcpy(body + 14, &mandatory_count, 4u);
+    /* Mandatory candidate: opponent-facedown. */
+    wr(body + 18, 333u); body[22] = 1u; body[23] = 0x04u;
+    const uint32_t facedown = 0x08u, sum_value = 0x1234u;
+    memcpy(body + 28, &facedown, 4u);
+    memcpy(body + 32, &sum_value, 4u);
+    memcpy(body + 36, &optional_count, 4u);
+    /* Optional candidate 1: opponent-facedown. */
+    wr(body + 40, 444u); body[44] = 1u; body[45] = 0x04u;
+    memcpy(body + 50, &facedown, 4u); memcpy(body + 54, &sum_value, 4u);
+    /* Optional candidate 2: opponent face-up, so it stays visible. */
+    wr(body + 58, 555u); body[62] = 1u; body[63] = 0x04u;
+    const uint32_t faceup = 0x01u;
+    memcpy(body + 68, &faceup, 4u); memcpy(body + 72, &sum_value, 4u);
+    const uint32_t sum_len = put_frame(in, 23u, body, 76u);
+    assert(ocg_duel_view_batch(in, sum_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    /* Mandatory first entry starts at full-frame offset 27. */
+    assert(rd(view + 27u) == 0u && rd(view + 41u) == 0u);
+    /* Optional first is at 45; second face-up entry is at 63. */
+    assert(rd(view + 45u) == 0u && rd(view + 59u) == 0u);
+    assert(rd(view + 63u) == 555u && rd(view + 77u) == sum_value);
+}
+
 static void test_swap_redacts_each_hidden_identity_independently(void) {
     uint8_t view[256]; uint32_t vlen = 0; uint8_t refused = 0;
     uint8_t body[28] = {0};
@@ -885,6 +936,7 @@ int main(void) {
     test_malformed_public_frames_are_refused();
     test_location_messages_reject_invalid_fields();
     test_hidden_opponent_candidates_are_redacted_in_prompts();
+    test_sum_and_counter_prompts_redact_hidden_opponent_candidates();
     test_swap_redacts_each_hidden_identity_independently();
     test_lp_and_flip_messages_are_exact_public_frames();
     printf("AUDIENCE TESTS PASSED\n");
