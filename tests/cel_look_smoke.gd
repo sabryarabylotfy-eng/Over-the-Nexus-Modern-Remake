@@ -18,6 +18,16 @@ func _expect(condition: bool, what: String) -> void:
 func _lum(p: Color) -> float:
 	return (p.r + p.g + p.b) / 3.0 * 255.0
 
+## Median luminance over a box, so one stray pixel (an ink line, a window) does
+## not decide whether two surfaces differ.
+func _patch(image: Image, x0: int, y0: int, x1: int, y1: int) -> float:
+	var values: Array[float] = []
+	for y in range(y0, y1):
+		for x in range(x0, x1):
+			values.append(_lum(image.get_pixel(x, y)))
+	values.sort()
+	return values[values.size() / 2]
+
 func _shoot(camera: Camera3D, at: Vector3, look: Vector3) -> Image:
 	camera.position = at
 	camera.look_at(look, Vector3.UP)
@@ -63,12 +73,18 @@ func _run() -> void:
 	var near_image: Image = await _shoot(camera, Vector3(4.0, 2.2, -2.5), Vector3(9.0, 1.8, -7.5))
 	var far_image: Image = await _shoot(camera, Vector3(1.0, 3.0, 14.0), Vector3(9.0, 2.2, -7.5))
 
-	# A lit wall against its shade side, and a roof against its wall.
-	var front := _lum(near_image.get_pixel(560, 300))
-	var side := _lum(near_image.get_pixel(690, 330))
-	_expect(abs(front - side) > 20.0, "a lit wall and its shade side differ (%.0f vs %.0f)" % [front, side])
+	# A lit wall against the shade side of the same building, from the street
+	# camera. The old pair here was the garage's front wall against its garage
+	# door, not against a shaded face: it read as a pass only while the door was
+	# bright, and a door is not a shade side.
+	var street_image: Image = await _shoot(camera, Vector3(2.0, 2.6, 16.0), Vector3(3.0, 1.6, -14.0))
+	var front := _patch(street_image, 350, 340, 420, 352)
+	var side := _patch(street_image, 490, 345, 520, 375)
+	_expect(front - side > 20.0, "a lit wall and its shade side differ (%.0f vs %.0f)" % [front, side])
+	# A roof against the wall under it, on the garage in the near shot.
 	var roof := _lum(near_image.get_pixel(620, 262))
-	_expect(abs(roof - front) > 6.0, "a roof and its wall differ (%.0f vs %.0f)" % [roof, front])
+	var garage_wall := _lum(near_image.get_pixel(560, 300))
+	_expect(abs(roof - garage_wall) > 6.0, "a roof and its wall differ (%.0f vs %.0f)" % [roof, garage_wall])
 
 	var near_ink := _ink_run(near_image, 550, 120, 400)
 	var far_ink := _ink_run(far_image, 620, 150, 420)

@@ -11,6 +11,10 @@ uniform float high_band : hint_range(0.0, 1.0) = 0.68;
 uniform float high_gain : hint_range(1.0, 1.6) = 1.12;
 uniform vec4 shade_tint : source_color = vec4(0.55, 0.62, 0.80, 1.0);
 uniform float shade_strength : hint_range(0.0, 1.0) = 0.62;
+// Trims the sun's own contribution. Neutral at 1.0: what was blowing the cream
+// walls to white was the sky ambient, not the sun, and that is fixed on the
+// environment instead. Kept as the lever for a frame that reads hot.
+uniform float sun_gain : hint_range(0.0, 1.5) = 1.0;
 
 void fragment() {
 	ALBEDO = albedo.rgb;
@@ -26,6 +30,6 @@ void light() {
 	vec3 band = mix(shaded, LIGHT_COLOR.rgb, lit);
 	// A roof and a front wall can both be lit; the third band keeps them from
 	// landing on exactly the same value.
-	band *= mix(1.0, high_gain, step(high_band, ndl));
+	band *= mix(1.0, high_gain, step(high_band, ndl)) * sun_gain;
 	DIFFUSE_LIGHT += band * ATTENUATION / PI;
 }
