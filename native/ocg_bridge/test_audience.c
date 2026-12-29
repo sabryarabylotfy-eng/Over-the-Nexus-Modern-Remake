@@ -787,7 +787,7 @@ static void test_sum_and_counter_prompts_redact_hidden_opponent_candidates(void)
     memset(body, 0, sizeof body);
     body[0] = 0u; /* prompt owner */
     body[1] = 0u; /* mode */
-    const uint32_t minimum = 1u, maximum = 3u, mandatory_count = 1u, optional_count = 2u;
+    const uint32_t minimum = 1u, maximum = 3u, mandatory_count = 1u, optional_count = 3u;
     memcpy(body + 6, &minimum, 4u);
     memcpy(body + 10, &maximum, 4u);
     memcpy(body + 14, &mandatory_count, 4u);
@@ -804,13 +804,19 @@ static void test_sum_and_counter_prompts_redact_hidden_opponent_candidates(void)
     wr(body + 58, 555u); body[62] = 1u; body[63] = 0x04u;
     const uint32_t faceup = 0x01u;
     memcpy(body + 68, &faceup, 4u); memcpy(body + 72, &sum_value, 4u);
-    const uint32_t sum_len = put_frame(in, 23u, body, 76u);
+    /* Optional candidate 3: own Deck card. Deck identity stays hidden even
+     * from its owner, unlike the explicit SELECT_CARD search exception. */
+    wr(body + 76u, 666u); body[80u] = 0u; body[81u] = 0x01u;
+    memcpy(body + 86u, &faceup, 4u); memcpy(body + 90u, &sum_value, 4u);
+    const uint32_t sum_len = put_frame(in, 23u, body, 94u);
     assert(ocg_duel_view_batch(in, sum_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     /* Mandatory first entry starts at full-frame offset 27. */
     assert(rd(view + 23u) == 0u && rd(view + 37u) == 0u);
     /* Optional first is at 45; second face-up entry is at 63. */
     assert(rd(view + 45u) == 0u && rd(view + 59u) == 0u);
     assert(rd(view + 63u) == 555u && rd(view + 77u) == sum_value);
+    /* Own Deck entry starts at frame offset 81; both code and sum_param hide. */
+    assert(rd(view + 81u) == 0u && rd(view + 95u) == 0u);
 }
 
 static void test_swap_redacts_each_hidden_identity_independently(void) {
@@ -969,11 +975,12 @@ static void test_hidden_opponent_candidates_are_redacted_in_prompts(void) {
     entry += 14u;
     wr(entry, 1u); /* zero unselectable candidates */
     entry += 4u;
-    wr(entry, 444u); entry[4] = 1; entry[5] = 0x04; wr(entry + 10, 0x01u);
+    wr(entry, 444u); entry[4] = 0; entry[5] = 0x01u; wr(entry + 10, 0x01u);
     len = put_frame(in, 26, body, 15u + 14u + 4u + 14u);
     assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(rd(view + 20u) == 0u);
-    assert(rd(view + 38u) == 444u);
+    /* Even a card owned by seat 0 stays hidden when it is in that seat's Deck. */
+    assert(rd(view + 38u) == 0u);
 }
 
 int main(void) {
