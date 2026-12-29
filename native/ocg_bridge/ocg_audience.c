@@ -393,11 +393,9 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
         if (cls == OCG_AUD_HAND_SHUFFLE) {
             /* MSG_SHUFFLE_HAND: player, u32 count, count x u32 code.
              * The owner may retain known hand identities; the opponent may not. */
-            if (frame_len < 6u || in[read + 5u] > 1u) if (refused_type) *refused_type = type;
-                return OCG_AUDIENCE_MALFORMED;
+            if (frame_len < 6u || in[read + 5u] > 1u) { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
             const uint32_t count = rd_u32(in + read + 6u);
-            if (6u + (uint64_t)count * 4u != frame_len) if (refused_type) *refused_type = type;
-                return OCG_AUDIENCE_MALFORMED;
+            if (6u + (uint64_t)count * 4u != frame_len) { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
             memcpy(out + write, in + read, 4u + frame_len);
             if (in[read + 5u] != (uint8_t)seat) {
                 for (uint32_t i = 0; i < count; ++i)
@@ -413,8 +411,7 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
              * batch still fails closed; this only makes malformed public
              * writer/layout mismatches actionable in CI logs. */
             if (refused_type) *refused_type = type;
-            if (refused_type) *refused_type = type;
-                return OCG_AUDIENCE_MALFORMED;
+            { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
         }
 
         if (cls == OCG_AUD_HINT) {
@@ -435,15 +432,13 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
              * Both appear in real duels: seeds 11, 22 and 33 emit only these
              * two subtypes, 11 bytes each. Refusing HINT_SELECTMSG stopped
              * every real duel on its first one. */
-            if (frame_len != 11u) if (refused_type) *refused_type = type;
-                return OCG_AUDIENCE_MALFORMED;
+            if (frame_len != 11u) { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
             if (in[read + 5u] != OCG_HINT_EVENT && in[read + 5u] != OCG_HINT_SELECTMSG) {
                 if (refused_type) *refused_type = type;
                 return OCG_AUDIENCE_REFUSED;
             }
             const uint8_t addressed = in[read + 6u];
-            if (addressed > 1u) if (refused_type) *refused_type = type;
-                return OCG_AUDIENCE_MALFORMED;
+            if (addressed > 1u) { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
             const uint32_t keep_from = read;
             read += 4u + frame_len;
             if (addressed != (uint8_t)seat) continue;
@@ -455,14 +450,11 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
         if (cls == OCG_AUD_ADDRESSED) {
             /* Every supported prompt starts with its addressed player byte. */
             const uint32_t player_at = 5u;
-            if (frame_len < 2u) if (refused_type) *refused_type = type;
-                return OCG_AUDIENCE_MALFORMED;
+            if (frame_len < 2u) { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
             const uint8_t addressed = in[read + player_at];
-            if (addressed > 1u) if (refused_type) *refused_type = type;
-                return OCG_AUDIENCE_MALFORMED;
+            if (addressed > 1u) { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
             if (!addressed_payload_ok(type, in + read + 5u, frame_len)) {
-                if (refused_type) *refused_type = type;
-                return OCG_AUDIENCE_MALFORMED;
+                { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
             }
             const uint32_t keep_from = read;
             read += 4u + frame_len;
@@ -476,12 +468,10 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
         uint8_t *payload = out + write + 4u;
 
         if (cls == OCG_AUD_DRAW) {
-            if (frame_len < 5u) if (refused_type) *refused_type = type;
-                return OCG_AUDIENCE_MALFORMED;
+            if (frame_len < 5u) { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
             const uint8_t owner = payload[1];
             const uint32_t count = rd_u32(payload + 2);
-            if ((uint64_t)6u + (uint64_t)count * 8u != frame_len) if (refused_type) *refused_type = type;
-                return OCG_AUDIENCE_MALFORMED;
+            if ((uint64_t)6u + (uint64_t)count * 8u != frame_len) { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
             if (owner != (uint8_t)seat) {
                 for (uint32_t i = 0; i < count; ++i) wr_u32(payload + 6u + i * 8u, 0u);
             }
@@ -491,8 +481,7 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
             if (type == 53u) {
                 /* u32 code, u8 controler, u8 location, u8 sequence,
                  * u8 previous_position, u8 current_position */
-                if (frame_len != 10u) if (refused_type) *refused_type = type;
-                return OCG_AUDIENCE_MALFORMED;
+                if (frame_len != 10u) { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
                 /* payload points at the type byte: code at +1, controler at +5,
                  * location +6, sequence +7, previous +8, current +9. */
                 const uint8_t controler = payload[5];
@@ -501,14 +490,12 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
                 const uint8_t prev = payload[8], cur = payload[9];
                 if (controler > 1u || !is_field_location(location) || sequence > 7u ||
                     !is_valid_position(prev) || !is_valid_position(cur))
-                    if (refused_type) *refused_type = type;
-                return OCG_AUDIENCE_MALFORMED;
+                    { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
                 if (controler != (uint8_t)seat && (prev & 0x0Au) && (cur & 0x0Au))
                     wr_u32(payload + 1, 0u);
             } else if (type == 54u) {
                 /* u32 code, then loc_info(10) */
-                if (frame_len != 15u) if (refused_type) *refused_type = type;
-                return OCG_AUDIENCE_MALFORMED;
+                if (frame_len != 15u) { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
                 /* code at +1, then loc_info: controler +5, location +6. */
                 const uint8_t controler = payload[5];
                 const uint8_t location = payload[6];
@@ -516,27 +503,23 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
                 const uint32_t position = rd_u32(payload + 11);
                 if (controler > 1u || !is_field_location(location) || sequence > 7u ||
                     (position != 0x02u && position != 0x08u))
-                    if (refused_type) *refused_type = type;
-                return OCG_AUDIENCE_MALFORMED;
+                    { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
                 if (controler != (uint8_t)seat) wr_u32(payload + 1, 0u);
             } else { /* 160 MSG_CARD_HINT: loc_info(10), u8 type, u64 value */
-                if (frame_len != 20u) if (refused_type) *refused_type = type;
-                return OCG_AUDIENCE_MALFORMED;
+                if (frame_len != 20u) { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
                 /* loc_info starts at +1: controler +1, location +2. */
                 const uint8_t controler = payload[1];
                 const uint8_t location = payload[2];
                 const uint32_t position = rd_u32(payload + 7);
                 if (controler > 1u || !is_valid_card_location(location) || position > 0x0Fu)
-                    if (refused_type) *refused_type = type;
-                return OCG_AUDIENCE_MALFORMED;
+                    { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
                 if (controler != (uint8_t)seat) {
                     read += 4u + frame_len;
                     continue; /* fail closed: no opponent CARD_HINT crosses the seat boundary */
                 }
             }
         } else if (cls == OCG_AUD_MOVE) {
-            if (frame_len != 29u) if (refused_type) *refused_type = type;
-                return OCG_AUDIENCE_MALFORMED;
+            if (frame_len != 29u) { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
             if (!move_is_public(payload + 1, frame_len - 1u)) wr_u32(payload + 1, 0u);
         }
 
