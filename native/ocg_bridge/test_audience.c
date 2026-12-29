@@ -338,6 +338,7 @@ static uint32_t put_set(uint8_t *out, uint32_t code, uint8_t controler, uint8_t 
     body[4] = controler;
     body[5] = location;
     memcpy(body + 6, &sequence, 4);
+    wr(body + 10, 0x02u); /* facedown position in the set writer */
     return put_frame(out, 54, body, 14);
 }
 
@@ -582,6 +583,38 @@ static void test_malformed_public_frames_are_refused(void) {
     assert(vlen == 0);
 }
 
+static void test_location_messages_reject_invalid_fields(void) {
+    uint8_t view[256]; uint32_t vlen = 0; uint8_t refused = 0;
+    uint8_t body[19] = {0};
+
+    /* POS_CHANGE: controller, MZONE/SZONE, 8-bit sequence and legal positions. */
+    body[4] = 1; body[5] = 0x04; body[6] = 6; body[7] = 0x08; body[8] = 0x04;
+    assert(ocg_duel_view_batch(in, put_frame(in, 53, body, 9), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    body[4] = 2;
+    assert(ocg_duel_view_batch(in, put_frame(in, 53, body, 9), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    body[4] = 1; body[5] = 0x02;
+    assert(ocg_duel_view_batch(in, put_frame(in, 53, body, 9), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    body[5] = 0x04; body[7] = 0x03;
+    assert(ocg_duel_view_batch(in, put_frame(in, 53, body, 9), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+
+    /* SET: must identify a field zone, a valid sequence and a facedown position. */
+    memset(body, 0, sizeof body); body[4] = 1; body[5] = 0x08;
+    wr(body + 10, 0x08u);
+    assert(ocg_duel_view_batch(in, put_frame(in, 54, body, 14), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    body[5] = 0x01;
+    assert(ocg_duel_view_batch(in, put_frame(in, 54, body, 14), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    body[5] = 0x08; wr(body + 10, 0x01u);
+    assert(ocg_duel_view_batch(in, put_frame(in, 54, body, 14), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+
+    /* CARD_HINT: loc_info controller/location/position are validated before drop/keep. */
+    memset(body, 0, sizeof body); body[0] = 1; body[1] = 0x02; body[10] = 7;
+    assert(ocg_duel_view_batch(in, put_frame(in, 160, body, 19), 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    body[0] = 2;
+    assert(ocg_duel_view_batch(in, put_frame(in, 160, body, 19), 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    body[0] = 1; body[1] = 0x03;
+    assert(ocg_duel_view_batch(in, put_frame(in, 160, body, 19), 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+}
+
 int main(void) {
     test_draw_redacted_for_the_other_seat();
     test_move_visibility();
@@ -599,6 +632,7 @@ int main(void) {
     test_remaining_addressed_prompts_have_exact_shapes();
     test_public_shapes_and_hand_shuffle_redaction();
     test_malformed_public_frames_are_refused();
+    test_location_messages_reject_invalid_fields();
     printf("AUDIENCE TESTS PASSED\n");
     return 0;
 }
