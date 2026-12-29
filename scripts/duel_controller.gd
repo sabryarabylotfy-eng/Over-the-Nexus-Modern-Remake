@@ -284,13 +284,25 @@ func ui_state() -> Dictionary:
 		"prompt": _visible_prompt(),
 	}
 
+func _visible_entry(value: Variant) -> Dictionary:
+	if not value is Dictionary:
+		return {}
+	var safe: Dictionary = {}
+	if value.has("code"):
+		safe["code"] = int(value["code"])
+	if value.has("direct_attackable"):
+		safe["direct_attackable"] = int(value["direct_attackable"])
+	return safe
+
 func _visible_options() -> Array[Dictionary]:
 	var visible: Array[Dictionary] = []
 	for option in _options:
 		var item: Dictionary = {}
-		for key in ["id", "kind", "action_type", "index", "entry", "selected", "indices"]:
+		for key in ["id", "kind", "action_type", "index", "selected", "indices"]:
 			if option.has(key):
 				item[key] = option[key].duplicate(true) if option[key] is Dictionary or option[key] is Array else option[key]
+		if option.has("entry"):
+			item["entry"] = _visible_entry(option["entry"])
 		visible.append(item)
 	return visible
 
@@ -299,7 +311,7 @@ func _visible_prompt() -> Dictionary:
 		"kind": str(_prompt.get("kind", "")),
 		"player": int(_prompt.get("player", -1)),
 	}
-	for key in ["min", "max", "cancelable", "multi", "forced", "spe_count", "count", "mask", "code", "entry", "description", "positions", "to_battle", "to_end", "can_shuffle", "to_main2"]:
+	for key in ["min", "max", "cancelable", "multi", "forced", "spe_count", "count", "mask", "description", "to_battle", "to_end", "can_shuffle", "to_main2"]:
 		if _prompt.has(key):
 			var value: Variant = _prompt[key]
 			visible[key] = value.duplicate(true) if value is Dictionary or value is Array else value
@@ -309,8 +321,8 @@ func _visible_prompt() -> Dictionary:
 			if candidate is Dictionary and candidate.get("entry", null) is PackedByteArray:
 				var raw_entry: PackedByteArray = candidate["entry"]
 				if raw_entry.size() == 14:
-					# Candidate identity is authorized; original sequence and
-					# private response index are deliberately not exposed.
+					# Candidate identities are authorized to the selecting seat;
+					# source ordering, sequence and position are not UI data.
 					visible_cards.append({"code": raw_entry.decode_u32(0)})
 		visible["cards"] = visible_cards
 	return visible
@@ -384,9 +396,11 @@ func _submit_response(response: PackedByteArray, option: Dictionary, option_id: 
 
 func _visible_option(option: Dictionary) -> Dictionary:
 	var visible: Dictionary = {}
-	for key in ["id", "kind", "action_type", "index", "entry", "selected", "indices"]:
+	for key in ["id", "kind", "action_type", "index", "selected", "indices"]:
 		if option.has(key):
 			visible[key] = option[key].duplicate(true) if option[key] is Dictionary or option[key] is Array else option[key]
+	if option.has("entry"):
+		visible["entry"] = _visible_entry(option["entry"])
 	return visible
 
 func _refresh_select_card_options() -> void:
