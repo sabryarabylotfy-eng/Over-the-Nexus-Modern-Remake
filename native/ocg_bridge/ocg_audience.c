@@ -336,8 +336,9 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
              *
              * HINT_SELECTMSG (3): MUST stay seat-addressed, never public. The
              * core writes a card code into its value in several places
-             * (playerop.cpp: pcard->data.code, pcard1/pcard2->data.code,
-             * target->data.code), so the opponent must not receive it at all.
+             * (operations.cpp writes card codes for several HINT_SELECTMSG prompts;
+             * libduel.cpp writes the caller-supplied description), so the
+             * opponent must not receive the addressed frame at all.
              *
              * Both appear in real duels: seeds 11, 22 and 33 emit only these
              * two subtypes, 11 bytes each. Refusing HINT_SELECTMSG stopped
