@@ -8,7 +8,7 @@ const COLUMNS := 7
 const TOP_Y := 92.0
 const BOTTOM_Y := 572.0
 const TOP_HALF := 300.0
-const BOTTOM_HALF := 440.0
+const BOTTOM_HALF := 428.0
 const CENTER_X := 700.0
 ## Row depth boundaries: rival back row, rival monsters, middle, monsters, back row.
 const ROWS := [0.0, 0.215, 0.43, 0.54, 0.765, 1.0]
