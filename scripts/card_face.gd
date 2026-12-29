@@ -23,7 +23,12 @@ signal picked(card: Dictionary)
 signal alternate(card: Dictionary)
 signal hovered(card: Dictionary)
 
-const IMAGE_DIR := "res://assets/local_legacy/cards/"
+## Where a card's picture is looked for, in order. None of these is in the
+## repository: the card art is Konami's, it is not ours to redistribute, and the
+## project rule is no ripped art in Git or in a release. The player fetches it
+## once on their own machine with tools/fetch_card_art.py and it lands in the
+## first of these, which is user://cardart/.
+const ART_DIRS := ["user://cardart/", "res://assets/local_legacy/cards/"]
 const BACK_FILL := Color("1a2340")
 const BACK_PATTERN := Color("c9a24a")
 const PLACEHOLDER_FILL := Color(0, 0, 0, 0.30)
@@ -72,10 +77,25 @@ static func frame_color(data: Dictionary) -> Color:
 	if type & 0x20: return Color("c0702e")
 	return Color("c9a24a")
 
+## The filesystem path of a card's picture, or "" when there is none. res:// only
+## exists in the editor and inside the exported pack, so a build reads art from
+## user:// or from a cardart/ folder beside the executable - the places a file the
+## player put there can actually live.
+static func art_path(id: int) -> String:
+	var file := "%d.jpg" % id
+	for dir in ART_DIRS:
+		var candidate: String = dir + file
+		if FileAccess.file_exists(candidate):
+			return ProjectSettings.globalize_path(candidate) if candidate.begins_with("res://") else candidate
+	var beside := OS.get_executable_path().get_base_dir().path_join("cardart").path_join(file)
+	if FileAccess.file_exists(beside):
+		return beside
+	return ""
+
 static func _texture(id: int) -> Texture2D:
 	if not _textures.has(id):
-		var path := IMAGE_DIR + "%d.jpg" % id
-		var image: Image = Image.load_from_file(ProjectSettings.globalize_path(path)) if FileAccess.file_exists(path) else null
+		var path := art_path(id)
+		var image: Image = Image.load_from_file(path) if not path.is_empty() else null
 		_textures[id] = ImageTexture.create_from_image(image) if image != null else null
 	return _textures[id]
 
