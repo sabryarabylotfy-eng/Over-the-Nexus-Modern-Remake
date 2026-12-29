@@ -121,7 +121,14 @@ func _attached(batches: Array) -> Array:
 	for batch in batches:
 		duel.batches.append(batch)
 	var controller = Controller.new()
-	return [controller, controller.attach(duel)]
+	var attached := controller.attach(duel)
+	# Hard precondition: a smoke that goes on to assert anything about the
+	# controller is meaningless if the controller never attached. This is the
+	# blindness that let the earlier version pass with nothing attached.
+	if not attached:
+		failures += 1
+		push_error("FAIL: the controller did not attach; every assertion after this would be empty")
+	return [controller, attached]
 
 func _run() -> void:
 	_test_opponent_draw()

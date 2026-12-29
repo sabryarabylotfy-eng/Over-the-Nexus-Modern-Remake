@@ -84,6 +84,7 @@ var state := STATE_UNAVAILABLE
 var message := ""
 var _message_owner_seat := -1
 var _prompt_id := 0
+var debug_message_counts := {}
 var _prompt_is_retry := false
 
 var _session = Session.new()
@@ -164,6 +165,10 @@ func poll() -> Dictionary:
 	_prompt_is_retry = bool(result.get("is_retry", false))
 
 	_events = result.get("events", [])
+	if OS.get_environment("OTN_CONTROLLER_TRACE") == "1":
+		for event in _events:
+			var key := "prompt" if str(event.get("kind", "")) == "prompt" else str(int(event.get("type", -1)))
+			debug_message_counts[key] = int(debug_message_counts.get(key, 0)) + 1
 	if _events.is_empty():
 		# Nothing new from the engine. Keep whatever is on screen, including a
 		# prompt that is still waiting for a choice.

@@ -33,6 +33,7 @@ var _ended := false
 var _failed := ""
 var _controller
 var _policy
+var _choice_counts := {}
 var _smoke_done := false
 
 var _title: Label
@@ -130,7 +131,12 @@ func _start_duel() -> void:
 		_fail("The duel controller refused the duel: " + str(_controller.message))
 		return
 
+func _trace_counts() -> void:
+	if OS.get_environment("OTN_CONTROLLER_TRACE") == "1" and _controller != null:
+		print("CONTROLLER_MESSAGE_COUNTS ", _controller.debug_message_counts)
+
 func _fail(message: String) -> void:
+	_trace_counts()
 	_failed = message
 	_ended = true
 	_log_label.text = message
@@ -168,14 +174,26 @@ func _step_once() -> bool:
 		var ids: Array = _controller.option_ids(seat)
 		if ids.is_empty():
 			continue
-		var result: Dictionary = _controller.choose_for_seat(seat, _policy.pick(ids))
+		var chosen_id := _policy.pick(ids)
+		var bucket := chosen_id.split(":")[0] + ":" + (chosen_id.split(":")[1] if chosen_id.split(":").size() > 1 else "")
+		_choice_counts[bucket] = int(_choice_counts.get(bucket, 0)) + 1
+		if OS.get_environment("OTN_CONTROLLER_TRACE") == "1" and _answered == 20000:
+			print("CHOICE_COUNTS ", _choice_counts)
+		var result: Dictionary = _controller.choose_for_seat(seat, chosen_id)
 		if not bool(result.get("ok", false)):
 			_fail("The controller refused the choice: " + str(result.get("error", "unknown")))
 			return false
+		if OS.get_environment("OTN_CONTROLLER_TRACE") == "1" and _answered % 10000 == 0:
+			_trace_counts()
+			print("CHOICE_COUNTS ", _choice_counts)
 		if OS.get_environment("OTN_TRACE_POLICY") == "1" and _answered % 500 == 0:
 			print("CHOICE %d %s" % [_answered, String(result.get("option", {}).get("id", "?"))])
+		if OS.get_environment("OTN_TRACE_BYTES") == "1" and _answered < 8:
+			var hex2 := ""
+			for byte in result.get("response", PackedByteArray()):
+				hex2 += "%02x" % byte
+			print("B id=%s bytes=%s" % [String(result.get("option", {}).get("id", "?")), hex2])
 		_answered += 1
-		_turns = int(_answered / 20)
 		answered_this_step = true
 		if _answered > ANSWER_CAP:
 			_fail("The duel did not finish within %d answers." % ANSWER_CAP)
@@ -189,14 +207,14 @@ func _refresh() -> void:
 		_smoke_done = true
 		_run_smoke_finish.call_deferred()
 	if _ended and _winner >= 0:
-		_turn_label.text = "TURN %d  -  %s WINS" % [_turns, "YUSEI" if _winner == 0 else "RIVAL"]
+		_turn_label.text = "%s WINS" % ("YUSEI" if _winner == 0 else "RIVAL")
 		_title.text = "DUEL OVER"
 		_continue_button.disabled = false
 		_continue_button.text = "RETURN TO CRASH TOWN"
 	elif _ended:
 		_turn_label.text = "DUEL STOPPED"
 	else:
-		_turn_label.text = "TURN %d  -  %d answers played" % [_turns, _answered]
+		_turn_label.text = "%d answers played" % _answered
 
 func _on_continue() -> void:
 	QuestManager.visible = true
