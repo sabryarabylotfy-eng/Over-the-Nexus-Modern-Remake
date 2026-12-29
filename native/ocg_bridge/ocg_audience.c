@@ -372,6 +372,19 @@ static int public_payload_ok(uint8_t type, const uint8_t *p, uint32_t frame_len)
     }
     case 91:
         return frame_len == 6u && p[1] <= 1u;
+    case 92: /* player, u32 amount; Recover emits only non-zero amounts */
+        return frame_len == 6u && p[1] <= 1u && rd_u32(p + 2) != 0u;
+    case 94: /* player, u32 resulting LP; zero is a valid state */
+        return frame_len == 6u && p[1] <= 1u;
+    case 100: /* player, u32 cost; PayLPCost emits only positive costs */
+        return frame_len == 6u && p[1] <= 1u && rd_u32(p + 2) != 0u;
+    case 112:
+        return frame_len == 1u;
+    case 64: /* code, loc_info; core sets the card face-up attack before writing */
+        return frame_len == 15u && p[5] <= 1u && p[6] == 0x04u &&
+               p[10] <= 6u && rd_u32(p + 11) == 0x01u;
+    case 65:
+        return frame_len == 1u;
     case 110:
         return frame_len == 21u && p[1] <= 1u && p[11] <= 1u;
     case 111:
@@ -390,6 +403,8 @@ int ocg_audience_classify(uint8_t type) {
         return OCG_AUD_DRAW;
     case 50: /* MSG_MOVE: field.cpp/processor.cpp write the moved code */
         return OCG_AUD_MOVE;
+    case 55: /* MSG_SWAP: two code + loc_info pairs; each identity is separately private */
+        return OCG_AUD_SWAP;
 
     /* --- public: no card identity in the payload ------------------------- */
     case 1:   /* MSG_RETRY */
@@ -399,6 +414,8 @@ int ocg_audience_classify(uint8_t type) {
     case 41:  /* MSG_NEW_PHASE */
     case 60:  /* MSG_SUMMONING: a normal summon is face-up */
     case 61:  /* MSG_SUMMONED */
+    case 64:  /* MSG_FLIPSUMMONING: core changes position to face-up before writing */
+    case 65:  /* MSG_FLIPSUMMONED */
     case 62:  /* MSG_SPSUMMONING: operations.cpp:3144 and :3361 already write a
                  zero code when the special summon is face-down */
     case 63:  /* MSG_SPSUMMONED */
@@ -409,8 +426,12 @@ int ocg_audience_classify(uint8_t type) {
     case 74:  /* MSG_CHAIN_END */
     case 83:  /* MSG_BECOME_TARGET: locations only */
     case 91:  /* MSG_DAMAGE */
+    case 92:  /* MSG_RECOVER: player + amount, operations.cpp Recover step 1 */
+    case 94:  /* MSG_LPUPDATE: player + resulting LP, field.cpp SetLP/tag-swap */
+    case 100: /* MSG_PAY_LPCOST: player + amount, operations.cpp PayLPCost */
     case 110: /* MSG_ATTACK: locations only */
     case 111: /* MSG_BATTLE: locations only */
+    case 112: /* MSG_ATTACK_DISABLED: no payload */
     case 113: /* MSG_DAMAGE_STEP_START */
     case 114: /* MSG_DAMAGE_STEP_END */
         return OCG_AUD_PUBLIC;
@@ -503,6 +524,46 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
         if (cls == OCG_AUD_REFUSE) {
             if (refused_type) *refused_type = type;
             return OCG_AUDIENCE_REFUSED;
+        }
+
+        if (cls == OCG_AUD_SWAP) {
+            /* MSG_SWAP (field.cpp swap_card): code1 + loc_info1 +
+             * code2 + loc_info2. Each loc_info is controller, location,
+             * u32 sequence, u32 position. The writer captures both locations
+             * before exchanging control; original controller retains knowledge
+             * of a facedown card, while face-up identities are public. */
+            if (frame_len != 29u) {
+                if (refused_type) *refused_type = type;
+                return OCG_AUDIENCE_MALFORMED;
+            }
+            const uint8_t controller1 = in[read + 9u];
+            const uint8_t location1 = in[read + 10u];
+            const uint32_t sequence1 = rd_u32(in + read + 11u);
+            const uint32_t position1 = rd_u32(in + read + 15u);
+            const uint8_t controller2 = in[read + 23u];
+            const uint8_t location2 = in[read + 24u];
+            const uint32_t sequence2 = rd_u32(in + read + 25u);
+            const uint32_t position2 = rd_u32(in + read + 29u);
+            if (controller1 > 1u || controller2 > 1u ||
+                !is_field_location(location1) || !is_field_location(location2) ||
+                sequence1 > (location1 == 0x04u ? 6u : 7u) ||
+                sequence2 > (location2 == 0x04u ? 6u : 7u) ||
+                position1 > 0x0Fu || !is_position_bits((uint8_t)position1) ||
+                position2 > 0x0Fu || !is_position_bits((uint8_t)position2)) {
+                if (refused_type) *refused_type = type;
+                return OCG_AUDIENCE_MALFORMED;
+            }
+            memcpy(out + write, in + read, 4u + frame_len);
+            uint8_t *swap_payload = out + write + 4u;
+            if (controller1 != (uint8_t)seat &&
+                (position1 & (OCG_POS_FACEUP_ATTACK | OCG_POS_FACEUP_DEFENSE)) == 0u)
+                wr_u32(swap_payload + 1u, 0u);
+            if (controller2 != (uint8_t)seat &&
+                (position2 & (OCG_POS_FACEUP_ATTACK | OCG_POS_FACEUP_DEFENSE)) == 0u)
+                wr_u32(swap_payload + 15u, 0u);
+            write += 4u + frame_len;
+            read += 4u + frame_len;
+            continue;
         }
 
         if (cls == OCG_AUD_HAND_SHUFFLE) {
