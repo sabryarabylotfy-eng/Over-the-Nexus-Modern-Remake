@@ -37,13 +37,13 @@ Pinned revisions:
 
 Full legacy data verification: 4,058 passcodes resolved; 3,827 script-marked cards have matching files; 231 no-script entries are Normal Monsters. File availability does not mean every effect has been executed/tested.
 
-## Next execution order
-1. Complete Pally's graphical QA for PR #104 exact head.
-2. Port DuelController to the safe seat API; preserve fail-closed behavior and add real GDScript seat-view tests.
-3. Load the native extension from the main game project and verify its real runtime path.
-4. Replace fake driver in the mission seam with the production controller; wire Crash Town NPC/quest.
-5. Prove actual win and loss, return to world, save/reload/recovery.
-6. Separately build and test Windows x86_64 native GDExtension; Windows demo export alone is insufficient.
+## Next execution order — owner's requested sequence
+1. Finish exact-head Pally graphical/code QA and merge PR #104 (Deck Editor + field presentation).
+2. Connect the Duel Field to real sanitized OCG state and legal prompts through the safe seat controller; load the extension from the main game project. Do not call it connected while it only accepts preview dictionaries.
+3. **After both Deck Editor merge and field-engine connection, implement the offline opponent AI** for seat 1. Seat 0 remains human; coin toss selects first player only.
+4. **After the AI is working, copy selected legacy card records and deck definitions** from the old project into the new project; validate passcodes/aliases/scripts against pinned data, and keep the old repository read-only.
+5. Complete the Crash Town NPC/quest → real duel → win/loss → return → save/reload/recovery loop.
+6. Separately prove Windows x86_64 GDExtension build/load/real-duel runtime; Windows demo export alone is insufficient.
 
 ## Evidence rules
 Always distinguish exact-head code review, automated CI, native C harness, GDExtension load, graphical QA, and end-to-end gameplay. A request is not a completion. Never claim transactional response acceptance because pinned `OCG_DuelSetResponse` returns void.
