@@ -18,6 +18,12 @@ extends Control
 ## The art is a local image when the player has imported one. When there is none
 ## the window shows a muted panel with a small mark, which reads as art that has
 ## not loaded rather than as a broken card.
+##
+## When the player has the printed card image, that image is the card: it is drawn
+## whole, edge to edge, and nothing of ours is drawn over it - no frame, no name
+## bar, no stat strip, no type colour. The printed border is the border. The card
+## drawn in code below is the fallback for a card whose image has not been
+## fetched, because a synthetic card is better than a hole.
 
 signal picked(card: Dictionary)
 signal alternate(card: Dictionary)
@@ -29,6 +35,10 @@ signal hovered(card: Dictionary)
 ## once on their own machine with tools/fetch_card_art.py and it lands in the
 ## first of these, which is user://cardart/.
 const ART_DIRS := ["user://cardart/", "res://assets/local_legacy/cards/"]
+## Where the printed card image is looked for, in order. Same rule: it is fetched
+## by the player, never committed, never bundled. tools/fetch_card_art.py writes
+## here by default.
+const FULL_DIRS := ["user://cardart/full/", "res://assets/local_legacy/cards/full/"]
 const BACK_FILL := Color("1a2340")
 const BACK_PATTERN := Color("c9a24a")
 const PLACEHOLDER_FILL := Color(0, 0, 0, 0.30)
@@ -37,6 +47,7 @@ const PLACEHOLDER_MARK := Color(1, 1, 1, 0.22)
 ## as a number instead. Field-scale cards are well under it.
 const STAR_MIN_RADIUS := 2.6
 static var _textures: Dictionary = {}
+static var _full_textures: Dictionary = {}
 
 var card: Dictionary = {}
 var face_down := false
@@ -92,12 +103,33 @@ static func art_path(id: int) -> String:
 		return beside
 	return ""
 
+## The filesystem path of a card's printed image, or "" when there is none. The
+## same res:// rule applies: a build reads it from user:// or from a cardart/full/
+## folder beside the executable.
+static func full_path(id: int) -> String:
+	var file := "%d.jpg" % id
+	for dir in FULL_DIRS:
+		var candidate: String = dir + file
+		if FileAccess.file_exists(candidate):
+			return ProjectSettings.globalize_path(candidate) if candidate.begins_with("res://") else candidate
+	var beside := OS.get_executable_path().get_base_dir().path_join("cardart").path_join("full").path_join(file)
+	if FileAccess.file_exists(beside):
+		return beside
+	return ""
+
 static func _texture(id: int) -> Texture2D:
 	if not _textures.has(id):
 		var path := art_path(id)
 		var image: Image = Image.load_from_file(path) if not path.is_empty() else null
 		_textures[id] = ImageTexture.create_from_image(image) if image != null else null
 	return _textures[id]
+
+static func _full_texture(id: int) -> Texture2D:
+	if not _full_textures.has(id):
+		var path := full_path(id)
+		var image: Image = Image.load_from_file(path) if not path.is_empty() else null
+		_full_textures[id] = ImageTexture.create_from_image(image) if image != null else null
+	return _full_textures[id]
 
 func _draw() -> void:
 	if card.is_empty() and not face_down:
@@ -120,11 +152,21 @@ func _draw() -> void:
 		body = Rect2(-Vector2(size.y, size.x) / 2.0, Vector2(size.y, size.x))
 	if face_down:
 		_draw_back(body)
-	else:
+	elif not _draw_printed(body):
 		_draw_face_body(body)
 		_draw_face_text(body)
 	if turn != 0.0:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+## The printed card, when the player has it: the image is the whole face and
+## nothing is drawn on top of it. Returns false when there is no image, so the
+## card falls back to the one drawn in code.
+func _draw_printed(rect: Rect2) -> bool:
+	var texture := _full_texture(int(card.get("id", 0)))
+	if texture == null:
+		return false
+	draw_texture_rect(texture, rect, false)
+	return true
 
 func _metrics(rect: Rect2) -> Dictionary:
 	var pad := clampf(rect.size.x * 0.055, 1.5, 12.0)
