@@ -77,6 +77,7 @@ var _duel: Object = null
 var _seat := 0
 var _prompt_id := 0
 var _is_retry := false
+var _select_card_rng := RandomNumberGenerator.new()
 var _prompt: Dictionary = {}
 var _options: Array[Dictionary] = []
 var _option_index: Dictionary = {}
@@ -98,6 +99,7 @@ func attach(duel: Object, seat: int = 0) -> bool:
 		message = "A seat-capable OCGDuel with seat_view() and seat_answer() is required."
 		return false
 	_duel = duel
+	_select_card_rng.randomize()
 	state = STATE_READY
 	message = "Seat %d attached. Poll for a seat-filtered engine view." % _seat
 	return true
@@ -298,9 +300,13 @@ func _visible_prompt() -> Dictionary:
 			visible[key] = value.duplicate(true) if value is Dictionary or value is Array else value
 	if _prompt.has("cards"):
 		var visible_cards: Array[Dictionary] = []
-		for card in _prompt.cards:
-			if card is PackedByteArray:
-				visible_cards.append(_decode_entry(card, 14))
+		for candidate in _prompt.cards:
+			if candidate is Dictionary and candidate.get("entry", null) is PackedByteArray:
+				var raw_entry: PackedByteArray = candidate["entry"]
+				if raw_entry.size() == 14:
+					# Candidate identity is authorized; original sequence and
+					# private response index are deliberately not exposed.
+					visible_cards.append({"code": raw_entry.decode_u32(0)})
 		visible["cards"] = visible_cards
 	return visible
 
@@ -382,14 +388,40 @@ func _refresh_select_card_options() -> void:
 	_options.clear()
 	_option_index.clear()
 	var cards: Array = _prompt.get("cards", [])
-	for card_index in range(cards.size()):
-		_add_select_card_option(card_index, cards[card_index])
+	for display_index in range(cards.size()):
+		_add_select_card_option(display_index, cards[display_index])
 	var minimum := int(_prompt.get("min", 1))
 	var maximum := int(_prompt.get("max", 1))
 	if _selection.size() >= minimum and _selection.size() <= maximum:
 		_add_submit_selection_option()
 	if bool(_prompt.get("cancelable", false)):
 		_add_cancel_option()
+
+func _add_select_card_option(display_index: int, candidate: Variant) -> void:
+	if not candidate is Dictionary:
+		return
+	var entry: Variant = candidate.get("entry", null)
+	var response_index := int(candidate.get("response_index", -1))
+	if not entry is PackedByteArray or entry.size() != 14 or response_index < 0:
+		return
+	# The response index stays private. The UI sees only the randomized order.
+	var response := PackedByteArray()
+	response.resize(12)
+	response.encode_s32(0, 0)
+	response.encode_u32(4, 1)
+	response.encode_u32(8, response_index)
+	var option := {
+		"id": "select_card:%d" % display_index,
+		"kind": "card",
+		"action_type": -1,
+		"index": display_index,
+		"response_index": response_index,
+		"entry": {"code": entry.decode_u32(0)},
+		"selected": _selection.has(display_index),
+		"response_bytes": response,
+	}
+	_options.append(option)
+	_option_index[str(option["id"])] = option
 
 func _add_submit_selection_option() -> void:
 	var option := {
@@ -430,8 +462,15 @@ func _submit_selection() -> Dictionary:
 	response.resize(8 + 4 * _selection.size())
 	response.encode_s32(0, 0)
 	response.encode_u32(4, _selection.size())
-	for index in range(_selection.size()):
-		response.encode_u32(8 + 4 * index, _selection[index])
+	var cards: Array = _prompt.get("cards", [])
+	for selected_index in range(_selection.size()):
+		var display_index := _selection[selected_index]
+		if display_index < 0 or display_index >= cards.size():
+			return _choice_failure("The selected display item no longer maps to a current candidate.")
+		var candidate: Variant = cards[display_index]
+		if not candidate is Dictionary or int(candidate.get("response_index", -1)) < 0:
+			return _choice_failure("The selected candidate has no valid private response mapping.")
+		response.encode_u32(8 + 4 * selected_index, int(candidate["response_index"]))
 	var submitted := {"id": "select_card:submit", "kind": "submit", "indices": _selection.duplicate()}
 	return _submit_response(response, submitted, "select_card:submit")
 
@@ -645,10 +684,20 @@ func _decode_select_card(body: PackedByteArray) -> Dictionary:
 		return {}
 	if 14 + count * 14 != body.size():
 		return {}
-	var entries: Array[PackedByteArray] = []
-	for index in range(count):
-		var start := 14 + index * 14
-		entries.append(body.slice(start, start + 14))
+	var entries: Array[Dictionary] = []
+	for response_index in range(count):
+		var start := 14 + response_index * 14
+		entries.append({
+			"entry": body.slice(start, start + 14),
+			"response_index": response_index,
+		})
+	# The owner may see eligible identities, but the original candidate order
+	# can reveal deck order. Shuffle presentation and retain a private mapping.
+	for i in range(entries.size() - 1, 0, -1):
+		var j := _select_card_rng.randi_range(0, i)
+		var candidate := entries[i]
+		entries[i] = entries[j]
+		entries[j] = candidate
 	return {
 		"player": int(body[0]),
 		"kind": "select_card",
