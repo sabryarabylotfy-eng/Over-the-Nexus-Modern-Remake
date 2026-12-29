@@ -5,7 +5,8 @@ Read `AGENTS.md`, recent Team Room comments, and the current PR list before ever
 ## Role
 Own focused GDScript/Godot/tests, data tooling, and explicitly assigned C++/GDExtension work. You are an implementation contributor, not product owner. Recent deliveries:
 - PR #103 was merged: presentation-only turn counter correction.
-- PR #104 remains Draft: Deck Editor and Duel Field presentation; coordinator added deck import/save validation hardening and tests. Current exact head: `934573b719cede1fdec439ac325f15d408b94843`.
+- PR #104 remains Draft: Deck Editor and Duel Field presentation; coordinator added saved Token/malformed-ID guards, short-deck five-card preview fallback, and live copy-count refresh. Current exact head: `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc`, exact-head CI 4/4 PASS; Pally graphical re-review pending.
+- PR #106 is the coordinator's Draft safe-seat DuelController port (current head at this note `809e86cf9039dbdca8b931bd812f8d4807330d80`). Do not duplicate its controller/UI/workflow files. The initial Godot CI heads exposed parse/type failures; a new exact-head CI is queued. No real GDExtension integration or field hookup is proven yet.
 
 Do not assume task receipt, current quota, or availability without a new report/commit.
 
