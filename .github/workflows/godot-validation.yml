@@ -1,8 +1,12 @@
 name: Godot validation
 
+# Every branch is validated, not just main. Until now this ran on pushes to
+# main and on pull requests into main, so the branches where the work actually
+# happens were never checked: the loop landed, this suite went red, and the
+# Windows build kept showing green on the same commit. A check that does not run
+# where the work happens is not a check.
 on:
   push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
