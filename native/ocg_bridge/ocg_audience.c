@@ -220,7 +220,10 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
     case 25: { /* MSG_SORT_CARD (playerop.cpp: process SortCard): 13-byte entries */
         if (frame_len < 6u) return 0;
         const uint32_t count = rd_u32(payload + 1);
-        return (uint64_t)frame_len == 6u + (uint64_t)count * 13u;
+        if ((uint64_t)frame_len != 6u + (uint64_t)count * 13u) return 0;
+        for (uint32_t i = 0; i < count; ++i)
+            if (payload[9u + i * 13u] > 1u) return 0;
+        return 1;
     }
     case 22: { /* MSG_SELECT_COUNTER: player, u16 type, u16 required,
                   u32 count, count x (code4, ctrl1, loc1, seq1, counters2) */
