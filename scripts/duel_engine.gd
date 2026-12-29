@@ -11,6 +11,7 @@ const QaCapture = preload("res://scripts/qa_capture.gd")
 const Ai = preload("res://scripts/duel_ai.gd")
 const Controller = preload("res://scripts/duel_controller.gd")
 const CardDataScript = preload("res://scripts/card_data.gd")
+const Board = preload("res://scripts/duel_board.gd")
 
 const DECK_NAMES_PATH := "res://data/cards/deck_names.json"
 
@@ -44,10 +45,15 @@ var _prompts_shown := 0
 var _no_control_prompts := 0
 var _autoplay := false
 var _catalog
+var _board
 var _deck_names: Dictionary = {}
 var _choice_counts := {}
 var _smoke_done := false
 
+var _board_row: HBoxContainer
+var _you_board: Label
+var _rival_board: Label
+var _hand_label: Label
 var _title: Label
 var _you_lp: Label
 var _rival_lp: Label
@@ -95,6 +101,21 @@ func _build_ui() -> void:
 	_rival_lp = Label.new()
 	_rival_lp.add_theme_font_size_override("font_size", 24)
 	lp_row.add_child(_rival_lp)
+
+	_board_row = HBoxContainer.new()
+	_board_row.add_theme_constant_override("separation", 40)
+	column.add_child(_board_row)
+	_you_board = Label.new()
+	_you_board.add_theme_font_size_override("font_size", 16)
+	_board_row.add_child(_you_board)
+	_rival_board = Label.new()
+	_rival_board.add_theme_font_size_override("font_size", 16)
+	_board_row.add_child(_rival_board)
+
+	_hand_label = Label.new()
+	_hand_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hand_label.add_theme_font_size_override("font_size", 15)
+	column.add_child(_hand_label)
 
 	_turn_label = Label.new()
 	_turn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -156,6 +177,7 @@ func _start_duel() -> void:
 	_autoplay = OS.get_environment("OTN_AUTOPLAY") == "1"
 	_catalog = CardCatalog.new()
 	_catalog.load_catalog()
+	_board = Board.new()
 
 func _trace_counts() -> void:
 	if OS.get_environment("OTN_CONTROLLER_TRACE") == "1" and _controller != null:
@@ -185,6 +207,8 @@ func _step_once() -> bool:
 	# One pump: the controller reads both seats through seat_view and owns the
 	# prompt id, so nothing can answer a prompt it was not handed.
 	var view: Dictionary = _controller.poll()
+	if _board != null:
+		_board.ingest(_controller.events_for(0))
 	var state := str(view.get("state", ""))
 	if state == "ended":
 		_winner = 0
@@ -365,8 +389,15 @@ func _on_option_chosen(option_id: String) -> void:
 
 
 func _refresh() -> void:
-	_you_lp.text = "YUSEI  %d LP" % max(_lp[0], 0)
-	_rival_lp.text = "RIVAL  %d LP" % max(_lp[1], 0)
+	if _board != null:
+		_you_lp.text = "YUSEI  %d LP" % max(int(_board.lp[0]), 0)
+		_rival_lp.text = "RIVAL  %d LP" % max(int(_board.lp[1]), 0)
+		_you_board.text = "YUSEI  HAND %d   MONSTERS %d   SPELLS/TRAPS %d   GRAVEYARD %d" % [(_board.hand[0] as Array).size(), int(_board.monsters[0]), int(_board.spells[0]), int(_board.graves[0])]
+		_rival_board.text = "RIVAL  HAND %d   MONSTERS %d   SPELLS/TRAPS %d   GRAVEYARD %d" % [(_board.hand[1] as Array).size(), int(_board.monsters[1]), int(_board.spells[1]), int(_board.graves[1])]
+		_hand_label.text = "YOUR HAND: " + _hand_text()
+	else:
+		_you_lp.text = "YUSEI  %d LP" % max(_lp[0], 0)
+		_rival_lp.text = "RIVAL  %d LP" % max(_lp[1], 0)
 	if _ended and _winner >= 0 and OS.get_environment("OTN_LOOP_SMOKE") == "1" and not _smoke_done:
 		_smoke_done = true
 		_run_smoke_finish.call_deferred()
@@ -379,6 +410,16 @@ func _refresh() -> void:
 		_turn_label.text = "DUEL STOPPED"
 	else:
 		_turn_label.text = "%d choices made" % _answered
+
+func _hand_text() -> String:
+	var codes: Array = _board.hand[0]
+	if codes.is_empty():
+		return "(empty)"
+	var names := PackedStringArray()
+	for code in codes:
+		names.append(_card_name(int(code)))
+	return ", ".join(names)
+
 
 func _on_continue() -> void:
 	QuestManager.visible = true

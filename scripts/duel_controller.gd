@@ -94,6 +94,7 @@ var _prompt_raw := PackedByteArray()
 var _options: Array[Dictionary] = []
 var _option_index: Dictionary = {}
 var _events: Array = []
+var _seat_events: Array = [[], []]
 var _selection: Array[int] = []
 
 func attach(duel: Object, seat_entropy: int = 1) -> bool:
@@ -146,6 +147,7 @@ func poll() -> Dictionary:
 	var prompt_seats := 0
 	for candidate in range(2):
 		var seat_result: Dictionary = _session.poll_seat(_duel, candidate)
+		_seat_events[candidate] = seat_result.get("events", [])
 		if not bool(seat_result.get("ok", false)):
 			_reset_prompt()
 			state = STATE_ERROR
@@ -367,6 +369,14 @@ func _entry_hidden_from_viewer(entry: Dictionary, viewer_seat: int) -> bool:
 		# Without a valid position field, visibility cannot be established.
 		return true
 	return (int(entry.get("position", 0)) & POSITION_FACEDOWN_MASK) != 0
+
+## The messages this seat was handed in the last poll, already filtered for that
+## seat by the extension. The board reads these; it never queries the engine.
+func events_for(seat: int) -> Array:
+	if seat < 0 or seat > 1:
+		return []
+	return _seat_events[seat]
+
 
 ## The prompt frame this controller is holding, type byte first, exactly as the
 ## seat surface handed it over. It exists so a caller can hand the same prompt to
