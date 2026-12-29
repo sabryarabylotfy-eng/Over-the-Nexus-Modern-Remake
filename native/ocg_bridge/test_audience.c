@@ -771,8 +771,12 @@ static void test_lp_and_flip_messages_are_exact_public_frames(void) {
         assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
         assert(vlen == len && memcmp(view, in, len) == 0);
     }
+    /* LPUPDATE permits zero LP; this is a resulting public state, not a delta. */
+    body[0] = 1u; memset(body + 1, 0, 4);
+    uint32_t len = put_frame(in, 94u, body, 5u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     body[0] = 2u;
-    uint32_t len = put_frame(in, 92u, body, 5u);
+    len = put_frame(in, 92u, body, 5u);
     assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
     assert(vlen == 0u && refused == 92u);
 
