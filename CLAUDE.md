@@ -6,7 +6,7 @@ Read `AGENTS.md`, recent Team Room comments, and the current PR list before ever
 Own focused GDScript/Godot/tests, data tooling, and explicitly assigned C++/GDExtension work. You are an implementation contributor, not product owner. Recent deliveries:
 - PR #103 was merged: presentation-only turn counter correction.
 - PR #104 remains Draft: Deck Editor and Duel Field presentation; coordinator added saved Token/malformed-ID guards, short-deck five-card preview fallback, and live copy-count refresh. Current exact head: `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc`, exact-head CI 4/4 PASS; Pally graphical re-review pending.
-- PR #106 is the coordinator's Draft safe-seat DuelController port at `4af394242df51a18e44cebebb86077d72fdbadea`. The prior `809e86c` Godot validation failed when the controller smoke test could not preload `duel_controller.gd`; the test helper was corrected to use a dynamic Variant parameter, but this exact head has no recorded CI result yet. Do not duplicate its controller/UI/workflow files. Instinct has been asked to diagnose the underlying Godot parser output. No real GDExtension duel proof or field hookup is established.
+- PR #106 is the coordinator's Draft safe-seat DuelController port at `e646849a9eab7c94330770c42de79c1353188db4`. Godot 4.8 exposed a duplicate SELECT_CARD option-builder and an out-of-scope `body` reference in unsupported-prompt ownership checking; both have been corrected, the latter in `e646849`. Exact-head CI is not yet recorded. Do not duplicate its controller/UI/workflow files. Instinct was asked to verify the new head. No real GDExtension duel proof or field hookup is established.
 
 Do not assume task receipt, current quota, or availability without a new report/commit.
 
