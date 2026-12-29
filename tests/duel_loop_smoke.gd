@@ -41,7 +41,22 @@ func _run() -> void:
 	var turns := int(duel_scene.get("_turns"))
 	var answered := int(duel_scene.get("_answered"))
 	print("duel: winner=%d turns=%d answered=%d failed=%s" % [winner, turns, answered, str(duel_scene.get("_failed"))])
-	_expect(answered > 0, "the duel was driven through the seat surface")
+	# These three are the ones a stub cannot write. A test that only reads
+	# _ended/_winner/_answered passes on an eight-line stub that sets those
+	# fields; it cannot pass on a stub that must also hold a live engine with real
+	# seat tokens and a deck it can still answer a card query for.
+	var engine = duel_scene.get("_duel")
+	var tokens_ok := false
+	var query_ok := false
+	if engine != null:
+		tokens_ok = int(engine.seat_token(0)) != 0 and int(engine.seat_token(1)) != 0 \
+			and int(engine.seat_token(0)) != int(engine.seat_token(1))
+		var deck_query: PackedByteArray = engine.seat_query_location(0, 0, 1, 0x1)
+		query_ok = deck_query.size() > 4 and deck_query.decode_u32(0) == deck_query.size() - 4
+	_expect(engine != null, "the loop holds a real duel object")
+	_expect(tokens_ok, "the duel object hands out two distinct seat tokens")
+	_expect(query_ok, "the duel object still answers a seat-relative card query")
+	_expect(answered >= 100, "the duel answered at least 100 engine prompts")
 	_expect(winner == 0, "seat 0 (the player) won the garage duel")
 
 	LoopState.finish_duel(winner, turns)

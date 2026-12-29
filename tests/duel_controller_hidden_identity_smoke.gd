@@ -12,12 +12,31 @@ class FakeDuel:
 	extends RefCounted
 	var batches: Array[PackedByteArray] = []
 	var responses: Array[PackedByteArray] = []
+	var tokens := {0: 111, 1: 222}
+	var prompt_ids := {0: 0, 1: 0}
 
-	func process() -> PackedByteArray:
-		return batches.pop_front() if not batches.is_empty() else PackedByteArray()
+	# The controller reads through the seat surface, so the fake offers it.
+	func seat_token(seat: int) -> int:
+		return int(tokens.get(seat, 0))
 
-	func respond(data: PackedByteArray) -> void:
+	func seat_open(_entropy: int) -> bool:
+		return true
+
+	func seat_view(seat: int) -> Dictionary:
+		var batch: PackedByteArray = batches.pop_front() if not batches.is_empty() else PackedByteArray()
+		return {
+			"ok": true,
+			"bytes": batch,
+			"prompt_id": 0,
+			"is_retry": false,
+			"refused_type": 0,
+			"error": "",
+			"seat": seat,
+		}
+
+	func seat_answer(_seat: int, _prompt_id: int, data: PackedByteArray) -> int:
 		responses.append(data)
+		return 0
 
 var failures := 0
 
@@ -66,12 +85,26 @@ func _contains_code(value: Variant, code: int) -> bool:
 			return str(value).contains(str(code))
 		TYPE_PACKED_BYTE_ARRAY:
 			return _holds_code_in_bytes(value, code)
+		TYPE_FLOAT:
+			# A float that renders as the code is the same leak as an int.
+			return int(value) == code or str(value).contains(str(code))
 		TYPE_ARRAY:
+			for item in value:
+				if _contains_code(item, code):
+					return true
+		TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY:
+			for item in value:
+				if _contains_code(item, code):
+					return true
+		TYPE_PACKED_STRING_ARRAY:
 			for item in value:
 				if _contains_code(item, code):
 					return true
 		TYPE_DICTIONARY:
 			for key in value:
+				# Keys render too: a code used as a key is still a code.
+				if _contains_code(key, code):
+					return true
 				if _contains_code(value[key], code):
 					return true
 	return false
@@ -110,6 +143,16 @@ func _test_opponent_draw() -> void:
 	_expect(str(ui.get("state", "")) != Controller.STATE_ERROR, "an opponent draw does not put the controller in an error state")
 	_expect(_contains_code(controller.get("_events"), OPPONENT_CODE), "the controller really did receive the opponent's drawn card code")
 	_expect(not _contains_code(ui, OPPONENT_CODE), "the opponent's drawn card code is absent from every nested UI field and byte array")
+
+	# Positive controls: the detector has to catch the code in every shape it can
+	# be carried in, not only as a plain int. These three are the shapes that used
+	# to walk past it.
+	var code_as_float := { "value": float(OPPONENT_CODE) }
+	var code_as_key := { OPPONENT_CODE: "hidden" }
+	var code_in_packed := { "list": PackedInt32Array([OPPONENT_CODE]) }
+	_expect(_contains_code(code_as_float, OPPONENT_CODE), "the detector catches the code carried as a float")
+	_expect(_contains_code(code_as_key, OPPONENT_CODE), "the detector catches the code carried as a dictionary key")
+	_expect(_contains_code(code_in_packed, OPPONENT_CODE), "the detector catches the code inside a PackedInt32Array")
 	_expect(ui.get("events", ["unset"]) == [], "no raw engine events reach the UI")
 
 func _test_own_draw() -> void:
