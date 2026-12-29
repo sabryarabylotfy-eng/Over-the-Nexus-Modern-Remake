@@ -17,7 +17,9 @@ const ROWS := [0.0, 0.215, 0.43, 0.54, 0.765, 1.0]
 ## are pictures and never lie skewed on the tilted plane.
 const CARD_ASPECT := 0.693
 const ZONE_CARD_HEIGHT := 84.0
-const HAND_CARD_SIZE := Vector2(84, 121)
+const HAND_CARD_SIZE := Vector2(78, 113)
+## The hand never touches the board: this much clear space sits above it.
+const HAND_GAP_ABOVE := 14.0
 const HAND_MARGIN_BOTTOM := 16.0
 ## The hand row never grows wider than this, whatever the count.
 const HAND_ROW_WIDTH := 620.0
@@ -222,8 +224,11 @@ func set_state(next: Dictionary) -> void:
 	if needed > HAND_ROW_WIDTH and hand.size() > 0:
 		var scale := HAND_ROW_WIDTH / needed
 		hand_size = Vector2(floorf(hand_size.x * scale), floorf(hand_size.y * scale))
+	# Lift the row clear of the board's bottom edge, and keep it clear of the
+	# viewport's bottom at the same time: whichever bound is tighter wins.
+	var hand_y := minf(size.y - hand_size.y - HAND_MARGIN_BOTTOM, BOTTOM_Y + HAND_GAP_ABOVE)
 	for i in hand.size():
-		_hand_card(library.get_card(int(hand[i])), false, i, hand.size(), size.y - hand_size.y - HAND_MARGIN_BOTTOM, hand_size)
+		_hand_card(library.get_card(int(hand[i])), false, i, hand.size(), hand_y, hand_size)
 	var rival_count := int(state.get("rival", {}).get("hand_count", 0))
 	for i in rival_count:
 		_hand_card({}, true, i, rival_count, 10.0, Vector2(46, 66), RIVAL_HAND_X)
@@ -235,6 +240,14 @@ func _place(cell: Vector2i, id: int, face_down: bool, defense: bool) -> CardFace
 	# One size for every zone, at the card's own aspect. A card scaled by the
 	# depth of its row reads as a polygon lying on the board rather than a card.
 	var card_size := Vector2(ZONE_CARD_HEIGHT * CARD_ASPECT, ZONE_CARD_HEIGHT)
+	if defense:
+		# A defence card is the whole card turned, which is a rule and not a
+		# style. What it must not do is crowd its zone: turned, its long side is
+		# horizontal, so the fit is against the zone's width and its height.
+		var zone_width := minf(quad[1].x - quad[0].x, quad[2].x - quad[3].x)
+		var zone_height := quad[3].y - quad[0].y
+		var turned_height := minf(zone_width * 0.86, zone_height / CARD_ASPECT * 0.86)
+		card_size = Vector2(turned_height * CARD_ASPECT, turned_height)
 	var centre := (quad[0] + quad[1] + quad[2] + quad[3]) / 4.0
 	var face := CardFace.new(library.get_card(id), face_down, card_size)
 	# Whole pixels keep the edge crisp instead of resampling it.
