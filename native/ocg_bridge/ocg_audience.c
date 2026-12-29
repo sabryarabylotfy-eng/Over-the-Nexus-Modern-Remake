@@ -225,6 +225,50 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
     }
 }
 
+/* Exact writer-derived shapes for the currently allowlisted public frames.
+ * frame_len includes the type byte. Variable-length messages use 64-bit
+ * arithmetic before comparing lengths so hostile counts cannot wrap. */
+static int public_payload_ok(uint8_t type, const uint8_t *p, uint32_t frame_len) {
+    switch (type) {
+    case 1: case 61: case 63: case 74: case 113: case 114:
+        return frame_len == 1u;
+    case 5:
+        return frame_len == 3u && (p[1] <= 1u || p[1] == 5u);
+    case 32: case 40:
+        return frame_len == 2u && p[1] <= 1u;
+    case 33: {
+        if (frame_len < 6u || p[1] > 1u) return 0;
+        const uint32_t count = rd_u32(p + 2);
+        return 6u + (uint64_t)count * 4u == frame_len;
+    }
+    case 41:
+        return frame_len == 3u;
+    case 60: case 62:
+        return frame_len == 15u && p[5] <= 1u;
+    case 70:
+        return frame_len == 33u && p[5] <= 1u && p[15] <= 1u &&
+               rd_u32(p + 29) != 0u;
+    case 71: case 72: case 73:
+        return frame_len == 2u && p[1] != 0u;
+    case 83: {
+        if (frame_len < 5u) return 0;
+        const uint32_t count = rd_u32(p + 1);
+        if (5u + (uint64_t)count * 10u != frame_len) return 0;
+        for (uint32_t i = 0; i < count; ++i)
+            if (p[5u + i * 10u] > 1u) return 0;
+        return 1;
+    }
+    case 91:
+        return frame_len == 6u && p[1] <= 1u;
+    case 110:
+        return frame_len == 21u && p[1] <= 1u && p[11] <= 1u;
+    case 111:
+        return frame_len == 39u && p[1] <= 1u && p[20] <= 1u;
+    default:
+        return 0;
+    }
+}
+
 int ocg_audience_classify(uint8_t type) {
     switch (type) {
     /* --- redacted per seat ------------------------------------------------ */
@@ -239,7 +283,6 @@ int ocg_audience_classify(uint8_t type) {
     case 1:   /* MSG_RETRY */
     case 5:   /* MSG_WIN */
     case 32:  /* MSG_SHUFFLE_DECK */
-    case 33:  /* MSG_SHUFFLE_HAND: counts, no codes */
     case 40:  /* MSG_NEW_TURN */
     case 41:  /* MSG_NEW_PHASE */
     case 60:  /* MSG_SUMMONING: a normal summon is face-up */
@@ -259,6 +302,8 @@ int ocg_audience_classify(uint8_t type) {
     case 113: /* MSG_DAMAGE_STEP_START */
     case 114: /* MSG_DAMAGE_STEP_END */
         return OCG_AUD_PUBLIC;
+    case 33: /* MSG_SHUFFLE_HAND: player, count, count card codes */
+        return OCG_AUD_HAND_SHUFFLE;
 
     /* --- addressed: only the named seat receives it ----------------------- */
     /* Prompts. Each one starts with the player byte of the seat that must
@@ -324,6 +369,25 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
             if (refused_type) *refused_type = type;
             return OCG_AUDIENCE_REFUSED;
         }
+
+        if (cls == OCG_AUD_HAND_SHUFFLE) {
+            /* MSG_SHUFFLE_HAND: player, u32 count, count x u32 code.
+             * The owner may retain known hand identities; the opponent may not. */
+            if (frame_len < 6u || in[read + 5u] > 1u) return OCG_AUDIENCE_MALFORMED;
+            const uint32_t count = rd_u32(in + read + 6u);
+            if (6u + (uint64_t)count * 4u != frame_len) return OCG_AUDIENCE_MALFORMED;
+            memcpy(out + write, in + read, 4u + frame_len);
+            if (in[read + 5u] != (uint8_t)seat) {
+                for (uint32_t i = 0; i < count; ++i)
+                    wr_u32(out + write + 10u + i * 4u, 0u);
+            }
+            write += 4u + frame_len;
+            read += 4u + frame_len;
+            continue;
+        }
+
+        if (cls == OCG_AUD_PUBLIC && !public_payload_ok(type, in + read + 4u, frame_len))
+            return OCG_AUDIENCE_MALFORMED;
 
         if (cls == OCG_AUD_HINT) {
             /* MSG_HINT payload: type, subtype, player, u64 value.
