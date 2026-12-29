@@ -62,6 +62,12 @@ func _run_tests() -> void:
 	if player == null or npc == null or trigger == null or dialogue_manager == null:
 		_fail("Player, NPC, or garage trigger is missing.")
 		return
+	# Let the player come to rest before this snapshot: it is authored at y=0.15
+	# and drops to the ground on the first frames, so a snapshot taken mid-fall
+	# makes the restart comparison below fail for a reason that has nothing to do
+	# with restart.
+	for _settle_before in range(10):
+		await process_frame
 	var initial_player_position: Vector3 = player.global_position
 
 	# Put the player in interaction range, then inject a physical E key event
@@ -131,9 +137,23 @@ func _run_tests() -> void:
 		return
 
 	# Restart must reload this scene while preserving in-memory quest progress.
+	# The player is authored at y=0.15 and falls to rest, so the comparison below
+	# has to be taken once it has settled: two frames after a restart leaves it
+	# mid-fall, exactly 0.1 above where the earlier snapshot found it, which is the
+	# assertion's own tolerance and fails for a reason that has nothing to do with
+	# restart. Settle both sides and compare resting positions.
+	# Move the player away before restarting. A restart check run against a player
+	# that never left the start proves nothing, so the move is asserted first: if
+	# it silently fails, this test would pass for the wrong reason.
+	var away: Vector3 = initial_player_position + Vector3(0.0, 0.0, 8.0)
+	player.global_position = away
+	await process_frame
+	if player.global_position.distance_to(initial_player_position) < 4.0:
+		_fail("The player could not be moved away from the scene start, so the restart check would prove nothing.")
+		return
 	pause_menu.call("_restart")
-	await process_frame
-	await process_frame
+	for _settle in range(10):
+		await process_frame
 	var restarted_scene: Node = current_scene
 	if restarted_scene == null:
 		_fail("Restart did not leave a current scene loaded.")
