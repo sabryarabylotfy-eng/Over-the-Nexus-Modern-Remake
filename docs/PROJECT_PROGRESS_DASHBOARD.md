@@ -30,12 +30,13 @@ Native harness wins, presentation-only UI, and Windows demo export do not satisf
 | Legacy data | Verified availability | 4,058 passcodes resolved; 3,827 script-marked entries have file matches. Not exhaustive effect-execution proof. |
 | Offline opponent AI | Not implemented | ocgcore is a rules engine, not an opponent decision maker. |
 
-## Immediate execution order
-1. Pally completes graphical QA of PR #104 exact SHA `934573b...`.
-2. Port DuelController to native seat API `poll_seat()/answer()`; bind every response to seat and prompt_id, validate owner, refuse stale/replay/wrong-seat, preserve poll gate and UI-safe state.
-3. Load the safe extension from the main game project (PR #79 workstream).
-4. Replace fake mission driver and wire NPC/quest to a real duel; prove win/loss/return/save/reload.
-5. Build and prove Windows x86_64 GDExtension runtime; then offline AI and wider content.
+## Immediate execution order — requested sequence
+1. Finish Pally exact-head QA and merge PR #104 (Deck Editor + field presentation).
+2. Connect the Duel Field to live sanitized OCG state/actions through the safe seat controller and main-project GDExtension. Until then, the board is preview-only.
+3. **Only after steps 1 and 2: build the offline opponent AI** for seat 1. Seat 0 remains the human.
+4. **Only after AI works: copy selected legacy card records/deck definitions** from the old project into the new project, copy-only; keep the old repository read-only and prohibited binaries/assets out of public history.
+5. Finish the Crash Town NPC/quest → duel → win/loss → return → save/reload loop.
+6. Validate Windows x86_64 GDExtension runtime separately.
 
 ## Evidence discipline
 - Do not infer project completion from number of closed PRs.
