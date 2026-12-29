@@ -127,6 +127,7 @@ jobs:
           path: |
             native/ocg_gdextension/project/bin/libocgduel.so
             native/ocg_bridge/libocgbridge.so
+            core/bin/release/libocgcore.so
             cards.bin
           if-no-files-found: error
 
@@ -151,8 +152,9 @@ jobs:
           mkdir -p bin carddata
           cp native/ocg_gdextension/project/bin/libocgduel.so bin/
           cp native/ocg_bridge/libocgbridge.so bin/
+          cp core/bin/release/libocgcore.so bin/
           cp cards.bin carddata/cards.bin
-          ls -l bin/libocgduel.so bin/libocgbridge.so carddata/cards.bin
+          ls -l bin/ carddata/cards.bin
 
       - name: Install Godot 4.8
         uses: chickensoft-games/setup-godot@v2
