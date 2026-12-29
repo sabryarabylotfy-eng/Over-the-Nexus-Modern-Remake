@@ -90,8 +90,8 @@ rotation = Vector3(-1.02, -0.72, 0)
 light_color = Color(1, 0.957, 0.898, 1)
 light_energy = 0.85
 shadow_enabled = true
-shadow_bias = 0.04
-shadow_blur = 1.4
+shadow_bias = 0.015
+shadow_blur = 0.6
 directional_shadow_max_distance = 70.0
 [node name="RoadMain" type="MeshInstance3D" parent="."]
 position = Vector3(2, 0.025, -4)

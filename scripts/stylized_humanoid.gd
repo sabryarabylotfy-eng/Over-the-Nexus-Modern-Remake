@@ -29,6 +29,38 @@ const PALETTE_GOLD := Color(0.949, 0.757, 0.306)    # #F2C14E
 
 func _ready() -> void:
 	_build_character()
+	_build_contact_shadow()
+
+## A soft patch of dark under his feet. The sun's own shadow is there, but on
+## dark asphalt it is too weak to plant him, and a character with nothing under
+## him reads as pasted onto the road. This is a real, unshaded patch of shade,
+## not a replacement for the cast shadow.
+func _build_contact_shadow() -> void:
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(0, 0, 0, 0.55))
+	gradient.set_color(1, Color(0, 0, 0, 0.0))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(0.5, 0.0)
+	texture.width = 128
+	texture.height = 128
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = texture
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.25, 1.55)
+	var patch := MeshInstance3D.new()
+	patch.name = "ContactShadow"
+	patch.mesh = quad
+	patch.material_override = material
+	patch.rotation = Vector3(-PI / 2.0, 0, 0)
+	patch.position = Vector3(0, 0.02, 0)
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(patch)
 
 func _flat(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
