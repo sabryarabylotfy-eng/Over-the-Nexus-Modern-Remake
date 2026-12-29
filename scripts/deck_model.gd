@@ -81,31 +81,57 @@ func problems() -> Array[String]:
 			if not _cards.has(id):
 				found.append("Unknown card %d." % id)
 				continue
-			if section != "side" and is_extra(_cards[id]) != (section == "extra"):
-				found.append("%s is in the wrong deck." % _cards[id]["name"])
+			var card: Dictionary = _cards[id]
+			if (int(card.get("type", 0)) & TYPE_TOKEN) != 0:
+				found.append("Tokens cannot go in a deck.")
+				continue
+			if section != "side" and is_extra(card) != (section == "extra"):
+				found.append("%s is in the wrong deck." % card["name"])
 			var key := _name_key(id)
 			if not seen.has(key) and copies(id) > MAX_COPIES:
-				found.append("Too many copies of %s." % _cards[id]["name"])
+				found.append("Too many copies of %s." % card["name"])
 			seen[key] = true
 	return found
 
 func save_to(path: String) -> Error:
-	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var directory_error := DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	if directory_error != OK:
+		return directory_error
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if file == null:
 		return FileAccess.get_open_error()
 	file.store_string(JSON.stringify(sections))
+	var write_error := file.get_error()
 	file.close()
+	if write_error != OK:
+		DirAccess.remove_absolute(path + ".tmp")
+		return write_error
 	return DirAccess.rename_absolute(path + ".tmp", path)
 
 func load_from(path: String) -> Error:
 	if not FileAccess.file_exists(path):
 		return ERR_FILE_NOT_FOUND
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return FileAccess.get_open_error()
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
 	if not parsed is Dictionary:
 		return ERR_FILE_CORRUPT
+
+	# Validate the entire document before replacing the current deck. This keeps
+	# an existing in-memory deck intact when a save is truncated or malformed.
+	var normalized: Dictionary = {}
 	for section in SECTIONS:
-		if not parsed.get(section) is Array:
+		var values: Variant = parsed.get(section)
+		if not values is Array:
 			return ERR_FILE_CORRUPT
-	load_deck(parsed)
+		var ids: Array[int] = []
+		for value in values:
+			if typeof(value) != TYPE_INT or int(value) < 0:
+				return ERR_FILE_CORRUPT
+			ids.append(int(value))
+		normalized[section] = ids
+
+	load_deck(normalized)
 	return OK
