@@ -218,10 +218,11 @@ jobs:
           if errorlevel 1 exit /b 1
           copy /Y bin\libocgduel.dll build\windows\libocgduel.dll
           copy /Y bin\ocgcore.dll build\windows\ocgcore.dll
-          xcopy /E /I /Y carddata build\windows\carddata
+          xcopy /E /I /Y /Q carddata build\windows\carddata >nul
           dir build\windows
 
       - name: Play the exported build to a winner
+        timeout-minutes: 8
         shell: bash
         run: |
           set -uo pipefail
@@ -230,7 +231,14 @@ jobs:
           export OTN_LOOP_SMOKE=1
           export OTN_AUTOPLAY=ai
           export OTN_CARD_DATA="$PWD/build/windows/carddata"
-          ./build/windows/OverTheNexus.exe --headless 2>&1 | tee /tmp/exported.txt
+          # A build that finishes the loop and then keeps running is a shipped
+          # defect, not just a slow CI step: bound it and say which happened.
+          timeout 300 ./build/windows/OverTheNexus.exe --headless 2>&1 | tee /tmp/exported.txt
+          RUN_EXIT=${PIPESTATUS[0]}
+          echo "EXPORTED_RUN_EXIT=$RUN_EXIT"
+          if [ "$RUN_EXIT" = "124" ]; then
+            echo "the exported build did not exit within 300 seconds"
+          fi
           grep -q "QA_LOOP_RESULT" /tmp/exported.txt
           grep -qE "duel_winner=[01]" /tmp/exported.txt
 
