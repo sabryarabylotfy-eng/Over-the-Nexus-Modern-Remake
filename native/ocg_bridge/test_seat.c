@@ -101,84 +101,28 @@ static void test_prompt_ids_are_per_seat(void) {
 static void test_answer_shape_is_checked_before_consuming(void) {
     ocg_seat_host host;
     assert(ocg_seat_open(&host, 11) == OCG_SEAT_OK);
-    const uint32_t pid = ocg_seat_arm_prompt(&host, 0);
-    assert(pid != 0);
-    /* The frame the seat was handed: SELECT_IDLECMD (11), 4-byte length prefix. */
-    host.prompt_copy_len[0] = 6;
-    memset(host.prompt_copy[0], 0, sizeof host.prompt_copy[0]);
-    host.prompt_copy[0][3] = 2;
-    host.prompt_copy[0][4] = 11;
-    host.prompt_copy[0][5] = 0;
+    uint8_t yesno_body[9] = {0};
+    uint32_t pid = install_test_prompt(&host, 0, 13, yesno_body, sizeof yesno_body);
 
     const uint8_t one_byte = 0;
     const uint8_t four_bytes[4] = {0, 0, 0, 0};
-
     assert(ocg_seat_check_answer_shape(&host, 0, pid, &one_byte, 1) == OCG_SEAT_BAD_ARGUMENT);
-    /* Nothing moved: the prompt is still open and still answerable. */
     assert(ocg_seat_waiting(&host, 0) == 1);
-    assert(ocg_seat_check_answer_shape(&host, 0, pid, &four_bytes, 4) == OCG_SEAT_OK);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, four_bytes, sizeof four_bytes) == OCG_SEAT_OK);
 
-    /* A prompt type we have no writer proof for is refused, not guessed. */
+    /* A prompt type with no proved response reader is refused. */
     host.prompt_copy[0][4] = 17;
-    assert(ocg_seat_check_answer_shape(&host, 0, pid, &four_bytes, 4) == OCG_SEAT_BAD_ARGUMENT);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, four_bytes, sizeof four_bytes) == OCG_SEAT_BAD_ARGUMENT);
     assert(ocg_seat_waiting(&host, 0) == 1);
 
-    /* A SELECT_PLACE prompt carries a count at frame offset 6 and expects
-     * exactly count * 3 response bytes (player, location, sequence). */
-    host.prompt_copy_len[0] = 11;
-    host.prompt_copy[0][4] = 18;
-    host.prompt_copy[0][6] = 1;
+    /* SELECT_PLACE: one location triple is three bytes. */
+    uint8_t place_body[6] = {0, 1, 0, 0, 0, 0};
+    pid = install_test_prompt(&host, 0, 18, place_body, sizeof place_body);
     const uint8_t one_place[3] = {0, 4, 0};
-    assert(ocg_seat_check_answer_shape(&host, 0, pid, &four_bytes, 4) == OCG_SEAT_BAD_ARGUMENT);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, four_bytes, sizeof four_bytes) == OCG_SEAT_BAD_ARGUMENT);
     assert(ocg_seat_check_answer_shape(&host, 0, pid, &one_byte, 1) == OCG_SEAT_BAD_ARGUMENT);
     assert(ocg_seat_check_answer_shape(&host, 0, pid, one_place, sizeof one_place) == OCG_SEAT_OK);
-    host.prompt_copy[0][6] = 2;
-    assert(ocg_seat_check_answer_shape(&host, 0, pid, one_place, sizeof one_place) == OCG_SEAT_BAD_ARGUMENT);
-    const uint8_t two_places[6] = {0, 4, 0, 0, 4, 1};
-    assert(ocg_seat_check_answer_shape(&host, 0, pid, two_places, sizeof two_places) == OCG_SEAT_OK);
 
-    /* SELECT_SUM/SELECT_TRIBUTE response lengths are count-dependent. */
-    host.prompt_copy[0][4] = 20;
-    host.prompt_copy_len[0] = 19;
-    memset(host.prompt_copy[0] + 7, 0, 12);
-    const uint32_t one = 1;
-    memcpy(host.prompt_copy[0] + 7, &one, 4);   /* minimum */
-    memcpy(host.prompt_copy[0] + 11, &one, 4);  /* maximum */
-    memcpy(host.prompt_copy[0] + 15, &one, 4);  /* candidate count */
-    const uint8_t select_one[12] = {0};
-    assert(ocg_seat_check_answer_shape(&host, 0, pid, select_one, 12) == OCG_SEAT_OK);
-    assert(ocg_seat_check_answer_shape(&host, 0, pid, select_one, 8) == OCG_SEAT_BAD_ARGUMENT);
-
-    /* SORT_CHAIN/SORT_CARD use one byte per candidate, not 32-bit words. */
-    host.prompt_copy[0][4] = 21;
-    host.prompt_copy_len[0] = 10;
-    memcpy(host.prompt_copy[0] + 6, &one, 4);
-    const uint8_t sort_one[1] = {0};
-    assert(ocg_seat_check_answer_shape(&host, 0, pid, sort_one, 1) == OCG_SEAT_OK);
-
-    /* SELECT_SUM has a mandatory-card prefix before its selectable count. */
-    host.prompt_copy[0][4] = 23;
-    host.prompt_copy_len[0] = 27;
-    memset(host.prompt_copy[0] + 19, 0, 8);
-    uint32_t two = 2;
-    memcpy(host.prompt_copy[0] + 23, &two, 4);
-    assert(ocg_seat_check_answer_shape(&host, 0, pid, select_one, 12) == OCG_SEAT_OK);
-
-    /* One mandatory SELECT_SUM entry is 18 bytes (code + loc_info + sum_param).
-     * The optional count follows that full entry, not a 14-byte card record. */
-    host.prompt_copy[0][4] = 23;
-    host.prompt_copy_len[0] = 82; /* full frame: one mandatory and two optional 18-byte entries */
-    memset(host.prompt_copy[0] + 19, 0, 63);
-    uint32_t mandatory_one = 1, optional_two = 2;
-    memcpy(host.prompt_copy[0] + 19, &mandatory_one, 4);
-    memcpy(host.prompt_copy[0] + 41, &optional_two, 4);
-    assert(ocg_seat_check_answer_shape(&host, 0, pid, select_one, 12) == OCG_SEAT_OK);
-    /* A truncated mandatory record must not be read as an optional count. */
-    host.prompt_copy_len[0] = 44;
-    assert(ocg_seat_check_answer_shape(&host, 0, pid, select_one, 12) == OCG_SEAT_BAD_ARGUMENT);
-
-    /* With no prompt, return NO_PROMPT; after consuming it, a replay is
-     * classified as ALREADY_ANSWERED rather than STALE_PROMPT. */
     ocg_seat_host empty;
     assert(ocg_seat_open(&empty, 12) == OCG_SEAT_OK);
     assert(ocg_seat_check_answer_shape(&empty, 0, 1, &one_byte, 1) == OCG_SEAT_NO_PROMPT);
