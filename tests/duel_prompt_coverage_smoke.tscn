@@ -1,0 +1,4 @@
+[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://tests/duel_prompt_coverage_smoke.gd" id="1_pc"]
+[node name="PromptCoverage" type="Node"]
+script = ExtResource("1_pc")

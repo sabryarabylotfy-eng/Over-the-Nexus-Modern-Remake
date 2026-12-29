@@ -46,6 +46,14 @@ var _prompts_shown := 0
 var _damage_frames := 0
 var _win_frames := 0
 var _no_control_prompts := 0
+## Prompts this screen could not read at all, and tribute prompts it did read.
+## A prompt nobody can read is a prompt the player cannot answer, so the count is
+## kept where a test can see it rather than inferred from a stall.
+var _invalid_prompts := 0
+var _tribute_prompts := 0
+var _place_prompts := 0
+var _place_zone_targets := 0
+var _place_prompts_with_targets := 0
 var _autoplay := false
 var _autoplay_ai := false
 var _catalog
@@ -270,6 +278,30 @@ func _step_once() -> bool:
 	if state != "awaiting_choice":
 		return true
 	var owner := int(view.get("player", -1))
+	if owner == 0:
+		if str(view.get("prompt_kind", "")) == "invalid_prompt":
+			_invalid_prompts += 1
+		if bool((view.get("prompt", {}) as Dictionary).get("tribute", false)):
+			_tribute_prompts += 1
+		if str(view.get("prompt_kind", "")) == "place":
+			_place_prompts += 1
+			# The same rule the board applies: a placement option is a zone target
+			# only when it names a seat and a slot the board can draw.
+			var zone_targets := 0
+			for entry in _option_entries(view.get("options", [])):
+				var location := int(entry.get("location", -1))
+				var seat := int(entry.get("controller", -1))
+				var sequence := int(entry.get("sequence", -1))
+				if (location == 0x04 or location == 0x08) and (seat == 0 or seat == 1) and sequence >= 0 and sequence < 5:
+					zone_targets += 1
+			_place_zone_targets += zone_targets
+			if zone_targets > 0:
+				_place_prompts_with_targets += 1
+	if OS.get_environment("OTN_PROMPT_TRACE") == "2":
+		print("PROMPTKIND seat=%d kind=%s" % [owner, str(view.get("prompt_kind", "?"))])
+	if OS.get_environment("OTN_PROMPT_TRACE") == "3" and str(view.get("prompt_kind", "")) == "invalid_prompt":
+		var raw: PackedByteArray = _controller.raw_prompt()
+		print("INVALID type=%d len=%d message=%s" % [int(raw[0]) if raw.size() > 0 else -1, raw.size(), str(_controller.get("message"))])
 	if owner == 1 or (owner == 0 and _autoplay_ai):
 		var raw: PackedByteArray = _controller.raw_prompt()
 		if raw.is_empty():
@@ -420,6 +452,12 @@ func _show_options(view: Dictionary) -> void:
 		_options_box.add_child(button)
 		_last_option_labels.append(button.text)
 	_waiting_for_human = true
+	if OS.get_environment("OTN_PROMPT_TRACE") == "1":
+		var targets := 0
+		for entry in _option_entries():
+			if int(entry.get("location", -1)) != -1:
+				targets += 1
+		print("PROMPT kind=%s options=%d board_targets=%d" % [str(view.get("prompt_kind", "?")), options.size(), targets])
 	if _autoplay and not options.is_empty():
 		# The autoplay used by the loop test takes the last control, which on an
 		# idle prompt is the one that ends the turn: a policy that always takes
@@ -495,15 +533,18 @@ func _board_state() -> Dictionary:
 ## What each option is allowed to be clicked as. The location and sequence come
 ## from the prompt's own entry, so the clickable thing is the thing the core asked
 ## about: a card in his hand, a zone, or a button for the rest.
-func _option_entries() -> Array:
+func _option_entries(options: Array = []) -> Array:
 	var entries: Array = []
-	for option in _current_options:
+	var source: Array = options if not options.is_empty() else _current_options
+	for option in source:
 		var entry: Dictionary = option.get("entry", {})
 		entries.append({
 			"id": str(option.get("id", "")),
 			"label": _option_text(option),
 			"code": int(entry.get("code", 0)),
-			"controller": int(entry.get("controller", -1)),
+			# Place prompts name the side as "player"; card prompts name it as
+			# "controller". Both are the seat that owns the slot.
+			"controller": int(entry.get("controller", entry.get("player", -1))),
 			"location": int(entry.get("location", -1)),
 			"sequence": int(entry.get("sequence", -1)),
 		})

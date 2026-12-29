@@ -198,6 +198,14 @@ jobs:
           ./"Godot_v${GODOT_VERSION}_win64.exe" --headless --path . res://tests/town_dressing_leak_smoke.tscn 2>&1 | tee /tmp/leak.txt
           grep -q "TOWN LEAK TESTS PASSED" /tmp/leak.txt
 
+      - name: Every prompt a real duel asks is one the screen can read
+        shell: bash
+        run: |
+          set -uo pipefail
+          export OTN_CARD_DATA="$PWD/carddata"
+          ./"Godot_v${GODOT_VERSION}_win64.exe" --headless --path . res://tests/duel_prompt_coverage_smoke.tscn 2>&1 | tee /tmp/prompts.txt
+          grep -q "PROMPT COVERAGE TESTS PASSED" /tmp/prompts.txt
+
       - name: The board draws a face only where the duel said there is one
         shell: bash
         run: |

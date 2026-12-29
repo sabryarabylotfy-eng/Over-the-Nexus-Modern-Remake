@@ -284,11 +284,20 @@ func _viewer_safe_prompt(prompt: Dictionary) -> Dictionary:
 		# SELECT_CARD is a targeted search prompt: its owner may identify
 		# eligible candidates, including cards in their own deck. Other-seat
 		# hidden candidates are redacted. Never expose deck sequence/order.
+		# SELECT_TRIBUTE shares this prompt kind but its entries are 11 bytes
+		# (code, controller, location, sequence, release parameter), and every
+		# candidate is a face-up monster on the field, so nothing in them is
+		# hidden. Reading a tribute entry as a 14-byte card entry turned every
+		# tribute prompt into invalid_prompt, which a player cannot answer.
+		var entry_width := int(safe_prompt.get("entry_width", 14))
 		var source_cards: Array = safe_prompt.get("cards", [])
 		var safe_cards: Array[PackedByteArray] = []
 		for candidate in source_cards:
-			if typeof(candidate) != TYPE_PACKED_BYTE_ARRAY or candidate.size() != 14:
+			if typeof(candidate) != TYPE_PACKED_BYTE_ARRAY or candidate.size() != entry_width:
 				return {"player": viewer_seat, "kind": "invalid_prompt"}
+			if entry_width == 11:
+				safe_cards.append(candidate)
+				continue
 			var entry := _decode_entry(candidate, 14)
 			var safe_candidate: PackedByteArray = candidate.duplicate()
 			if _entry_hidden_from_viewer(entry, viewer_seat):

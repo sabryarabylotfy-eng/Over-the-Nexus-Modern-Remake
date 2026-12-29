@@ -452,6 +452,11 @@ func _mark_hand(code: int, option_id: String) -> bool:
 	return matched
 
 func _mark_zone(controller: int, location: int, sequence: int, option_id: String) -> bool:
+	# A zone target must name a seat we can draw. Without this, an entry that lost
+	# its seat fell through to the opponent's rows and lit a zone the prompt never
+	# offered.
+	if controller != 0 and controller != 1:
+		return false
 	var rows: Array = _you_zones if controller == 0 else _opp_zones
 	var row := 0 if location == 0x04 else 1
 	if rows.size() <= row:
