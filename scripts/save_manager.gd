@@ -10,11 +10,17 @@ signal save_deleted(slot_name: String)
 
 const SAVE_DIRECTORY := "user://saves"
 const DEFAULT_SLOT := "main"
-const SAVE_SCHEMA_VERSION := 1
+const SAVE_SCHEMA_VERSION := 2
+## Schema 1 stored completed quests only. Schema 2 adds the duel that closed a
+## quest, so a reload can be checked against the result and not only the flag.
+const SAVE_SCHEMA_MIN := 1
 const LEGACY_QUEST_ID_ALIASES := {"find_the_garage": "quest.find_the_garage"}
 const SLOT_PATTERN := "^[A-Za-z0-9_-]{1,32}$"
 
 var last_error: String = ""
+## One entry per duel that closed a quest: quest id, winner seat, both life
+## totals and the step count, so a reload can be compared with what happened.
+var duel_results: Array[Dictionary] = []
 ## Integration tests can disable automatic checkpoints without disabling
 ## explicit save_game() calls to isolated test slots.
 var automatic_saves_enabled: bool = true
@@ -44,6 +50,7 @@ func save_game(slot_name: String = DEFAULT_SLOT) -> Error:
 	config.set_value("meta", "schema_version", SAVE_SCHEMA_VERSION)
 	config.set_value("meta", "saved_at_unix", int(Time.get_unix_time_from_system()))
 	config.set_value("progress", "completed_quest_ids", QuestManager.completed_quest_ids.duplicate())
+	config.set_value("progress", "duel_results", duel_results.duplicate(true))
 
 	var save_error := config.save(_slot_path(slot_name))
 	if save_error != OK:
@@ -63,7 +70,7 @@ func load_game(slot_name: String = DEFAULT_SLOT) -> Error:
 		return _set_error(load_error, "Could not read save slot '%s'." % slot_name)
 
 	var version: Variant = config.get_value("meta", "schema_version", -1)
-	if typeof(version) != TYPE_INT or version != SAVE_SCHEMA_VERSION:
+	if typeof(version) != TYPE_INT or int(version) < SAVE_SCHEMA_MIN or int(version) > SAVE_SCHEMA_VERSION:
 		return _set_error(ERR_FILE_UNRECOGNIZED, "Unsupported save schema version.")
 
 	var stored_ids: Variant = config.get_value("progress", "completed_quest_ids", [])
@@ -79,7 +86,21 @@ func load_game(slot_name: String = DEFAULT_SLOT) -> Error:
 		if not quest_id.is_empty() and not restored_ids.has(quest_id):
 			restored_ids.append(quest_id)
 
+	# The duel that closed each quest, so a reload can be checked against the
+	# result rather than only against the completion flag.
+	var stored_duels: Variant = config.get_value("progress", "duel_results", [])
+	if typeof(stored_duels) != TYPE_ARRAY:
+		return _set_error(ERR_FILE_CORRUPT, "Duel result data is not a list.")
+	var restored_duels: Array[Dictionary] = []
+	for value in stored_duels:
+		if typeof(value) != TYPE_DICTIONARY:
+			return _set_error(ERR_FILE_CORRUPT, "A saved duel result is not a dictionary.")
+		restored_duels.append((value as Dictionary).duplicate(true))
+
 	# Restore only durable progress. Scene-local state is intentionally untouched.
+	duel_results.clear()
+	for entry in restored_duels:
+		duel_results.append(entry)
 	QuestManager.completed_quest_ids.clear()
 	for quest_id in restored_ids:
 		QuestManager.completed_quest_ids.append(quest_id)
