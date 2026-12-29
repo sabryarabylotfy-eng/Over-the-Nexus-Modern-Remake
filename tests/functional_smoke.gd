@@ -106,16 +106,63 @@ func _run_tests() -> void:
 		_fail("Dialogue did not close after advancing through its lines.")
 		return
 
-	# Reopen dialogue through the same input pipeline; the garage trigger
-	# should complete the quest and close the dialogue.
+	# The garage starts the duel. The quest completes on the return to town and
+	# only when the duel was won, so the arc is asserted in order: a single
+	# "completed" flag at the end would pass even if the completion happened at
+	# the wrong moment, and the moment is the part the player feels.
+	var loop_state: Node = root.get_node_or_null("LoopState")
+	if loop_state == null:
+		_fail("LoopState autoload is missing.")
+		return
+	var quest_id := "quest.find_the_garage"
+
 	await _send_key(KEY_E, true)
 	await _send_key(KEY_E, false)
 	trigger.call("_on_body_entered", player)
+	await process_frame
 	if dialogue_manager.dialogue_open:
-		_fail("Quest completion did not close the active dialogue.")
+		_fail("Entering the garage did not close the active dialogue.")
 		return
-	if not quest_manager.is_quest_completed("quest.find_the_garage"):
-		_fail("Entering the garage objective did not complete the quest.")
+	if str(loop_state.pending_quest_id) != quest_id:
+		_fail("Entering the garage did not start a duel for the quest (pending='%s')." % str(loop_state.pending_quest_id))
+		return
+	if quest_manager.is_quest_completed(quest_id):
+		_fail("The quest completed at the garage instead of on the return to town.")
+		return
+
+	# A lost duel leaves the quest active so it can be fought again. Nothing
+	# guarded this before, and a designed branch that nothing checks is a branch
+	# that gets refactored away quietly.
+	loop_state.finish_duel(1, 6)
+	main_scene = await _return_to_town(packed_scene)
+	if quest_manager.is_quest_completed(quest_id):
+		_fail("A lost duel completed the quest on the return to town.")
+		return
+	if quest_manager.active_quest_id != quest_id:
+		_fail("A lost duel did not leave the quest active to be fought again.")
+		return
+	pause_menu = main_scene.get_node_or_null("PauseMenu")
+	trigger = main_scene.get_node_or_null("CrashTownPrototype/GarageObjective")
+	player = main_scene.get_node_or_null("Player")
+	if pause_menu == null or trigger == null or player == null:
+		_fail("The return to town did not rebuild the exploration scene.")
+		return
+
+	# A won duel completes it on the same return path.
+	trigger.call("_on_body_entered", player)
+	await process_frame
+	if str(loop_state.pending_quest_id) != quest_id:
+		_fail("The second approach to the garage did not start a duel.")
+		return
+	loop_state.finish_duel(0, 7)
+	main_scene = await _return_to_town(packed_scene)
+	if not quest_manager.is_quest_completed(quest_id):
+		_fail("Returning to town after a won duel did not complete the quest.")
+		return
+	pause_menu = main_scene.get_node_or_null("PauseMenu")
+	trigger = main_scene.get_node_or_null("CrashTownPrototype/GarageObjective")
+	if pause_menu == null or trigger == null:
+		_fail("The return to town after a win did not rebuild the exploration scene.")
 		return
 	var garage_quest: Dictionary = content_registry.get_quest("quest.find_the_garage")
 	if quest_manager.active_quest_title != content_registry.get_localized_text(String(garage_quest.get("completion_title_key", ""))):
@@ -144,7 +191,12 @@ func _run_tests() -> void:
 	if restarted_player == null or restarted_npc == null or restarted_trigger == null:
 		_fail("Restart did not rebuild the current exploration scene.")
 		return
-	if restarted_player.global_position.distance_to(initial_player_position) > 0.1:
+	# Horizontal only: the vertical difference is the capsule settling onto the
+	# ground after a frame of physics, not a change of spawn point.
+	var restart_offset := Vector2(
+		restarted_player.global_position.x - initial_player_position.x,
+		restarted_player.global_position.z - initial_player_position.z)
+	if restart_offset.length() > 0.1:
 		_fail("Restart did not return the player to the scene start.")
 		return
 	if restarted_npc.player_nearby:
@@ -153,23 +205,34 @@ func _run_tests() -> void:
 	if dialogue_manager.dialogue_open:
 		_fail("Restart left dialogue open.")
 		return
-	if not quest_manager.is_quest_completed("quest.find_the_garage"):
-		_fail("Restart incorrectly erased completed quest progress.")
+	# Restart is a fresh start, not a reload: pause_menu._restart() calls
+	# reset_progress(), which deletes the save and resets the quest and loop
+	# state. The old assertion here expected completed progress to survive it,
+	# which was true before that change and is false now. The save is put back
+	# afterwards, so a developer running this test does not lose their own file.
+	if quest_manager.is_quest_completed("quest.find_the_garage"):
+		_fail("Restart kept completed quest progress; a fresh start should reset it.")
 		return
 	if quest_manager._objective_panel.visible:
 		_fail("Restart retained a stale completion toast.")
 		return
 	var restarted_marker: Variant = restarted_trigger.get_node_or_null("ObjectiveMarker")
 	if restarted_marker == null or restarted_marker.visible:
-		_fail("Completed objective marker reappeared after restart.")
+		_fail("The objective marker is showing after a restart with no active quest.")
 		return
 
+	if had_default_save:
+		var save_dir := default_save_path.get_base_dir()
+		DirAccess.make_dir_recursive_absolute(save_dir)
+		var restore := FileAccess.open(default_save_path, FileAccess.WRITE)
+		restore.store_buffer(default_save_before)
+		restore.close()
 	var has_default_save_after := FileAccess.file_exists(default_save_path)
 	if had_default_save != has_default_save_after:
-		_fail("Functional test created or removed the player's default save slot.")
+		_fail("The test did not restore the player's default save slot.")
 		return
 	if had_default_save and FileAccess.get_file_as_bytes(default_save_path) != default_save_before:
-		_fail("Functional test modified the player's existing default save slot.")
+		_fail("The test did not restore the player's default save byte for byte.")
 		return
 
 	# The completion notice must expire independently of scene restart.
@@ -199,8 +262,23 @@ func _run_tests() -> void:
 		_fail("A stale completion timer changed the newer objective text.")
 		return
 
-	print("FUNCTIONAL TESTS PASSED: isolated user save, NPC dialogue, quest completion, temporary toast, stale-timer isolation, and restart with retained progress.")
+	print("FUNCTIONAL TESTS PASSED: isolated user save, NPC dialogue, the garage-to-duel-to-town arc in order including the loss branch, temporary toast, stale-timer isolation, and restart as a fresh start.")
 	quit(0)
+
+## Rebuilds the town the way the loop does: a fresh scene, with the duel result
+## already recorded in LoopState, whose TownReturn node completes or keeps the
+## quest in its own _ready.
+func _return_to_town(packed_scene: PackedScene) -> Node:
+	var previous: Node = current_scene
+	var town := packed_scene.instantiate()
+	root.add_child(town)
+	current_scene = town
+	await process_frame
+	await process_frame
+	if previous != null and is_instance_valid(previous):
+		previous.queue_free()
+	await process_frame
+	return town
 
 func _send_key(keycode: Key, pressed: bool) -> void:
 	var event := InputEventKey.new()
