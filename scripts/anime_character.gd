@@ -6,14 +6,15 @@ extends Node3D
 const TOON := preload("res://assets/shaders/anime_toon.gdshader")
 const OUTLINE := preload("res://assets/shaders/anime_outline.gdshader")
 
-@export var jacket_color := Color("2c4a7c")
+@export var jacket_color := Color("1f6f6a")
 @export var trim_color := Color("e8e3d3")
-@export var accent_color := Color("c8452f")
+@export var accent_color := Color("e0604f")
 @export var pants_color := Color("262a3d")
 @export var skin_color := Color("f6cfae")
-@export var hair_color := Color("1f3a4d")
-@export var streak_color := Color("f2c14e")
-@export var eye_color := Color("2fb8c9")
+@export var hair_color := Color("d8dbe8")
+@export var metal_color := Color("f2c14e")
+@export var tip_color := Color("7d6bd6")
+@export var eye_color := Color("d9822b")
 
 var head: Node3D
 var left_arm: Node3D
@@ -115,7 +116,7 @@ func _build_body() -> void:
 	var flat := Vector3(1, 1, 0.68)
 	_part(_torso, _tube(0.15, 0.17, 0.14), Vector3(0, 0.91, 0), pants_color, flat)
 	_part(_torso, _tube(0.175, 0.165, 0.06), Vector3(0, 0.99, 0), accent_color, flat)
-	_part(_torso, _box(0.07, 0.055, 0.03), Vector3(0, 0.99, -0.125), streak_color)
+	_part(_torso, _box(0.07, 0.055, 0.03), Vector3(0, 0.99, -0.125), metal_color)
 	_part(_torso, _tube(0.215, 0.14, 0.42), Vector3(0, 1.22, 0), jacket_color, flat)
 	_part(_torso, _ball(), Vector3(0, 1.42, 0), jacket_color, Vector3(0.22, 0.075, 0.145))
 	# Shirt, zip line and lapels.
@@ -128,12 +129,12 @@ func _build_body() -> void:
 		_part(_torso, _tube(0.07, 0.11, 0.40, 4), Vector3(side * 0.12, 0.79, 0.085), jacket_color, Vector3(1, 1, 0.3), Vector3(-0.16, side * 0.25, side * 0.16))
 		_part(_torso, _box(0.13, 0.03, 0.035), Vector3(side * 0.153, 0.60, 0.118), accent_color, Vector3.ONE, Vector3(-0.16, side * 0.25, side * 0.16))
 	# Diamond emblem on the back, matching the card back.
-	_part(_torso, _box(0.115, 0.115, 0.015), Vector3(0, 1.26, 0.133), streak_color, Vector3.ONE, Vector3(0.12, 0, PI / 4))
+	_part(_torso, _box(0.115, 0.115, 0.015), Vector3(0, 1.26, 0.133), metal_color, Vector3.ONE, Vector3(0.12, 0, PI / 4))
 	_part(_torso, _box(0.06, 0.06, 0.015), Vector3(0, 1.26, 0.143), jacket_color, Vector3.ONE, Vector3(0.12, 0, PI / 4), false)
 	_part(_torso, _tube(0.052, 0.058, 0.12), Vector3(0, 1.49, 0), skin_color)
 	_part(_torso, _tube(0.09, 0.105, 0.07), Vector3(0, 1.455, 0), accent_color, Vector3(1, 1, 0.85))
-	_scarf = _joint(_torso, "Scarf", Vector3(0.05, 1.45, 0.11))
-	_part(_scarf, _tube(0.045, 0.085, 0.42, 4), Vector3(0.03, -0.21, 0.02), accent_color, Vector3(1, 1, 0.22), Vector3(0, 0, 0.18))
+	_scarf = _joint(_torso, "Scarf", Vector3(-0.13, 1.44, 0.11))
+	_part(_scarf, _tube(0.045, 0.085, 0.42, 4), Vector3(-0.04, -0.21, 0.02), accent_color, Vector3(1, 1, 0.22), Vector3(0, 0, -0.22))
 
 	left_arm = _build_arm(-1.0)
 	right_arm = _build_arm(1.0)
@@ -142,7 +143,7 @@ func _build_body() -> void:
 
 func _build_arm(side: float) -> Node3D:
 	var arm := _joint(_torso, "LeftArm" if side < 0 else "RightArm", Vector3(side * 0.25, 1.39, 0))
-	_part(arm, _ball(0.082), Vector3.ZERO, jacket_color)
+	_part(arm, _ball(0.07), Vector3.ZERO, jacket_color)
 	_part(arm, _tube(0.068, 0.055, 0.30), Vector3(0, -0.15, 0), jacket_color)
 	_part(arm, _tube(0.07, 0.07, 0.045), Vector3(0, -0.29, 0), trim_color)
 	_part(arm, _tube(0.046, 0.036, 0.24), Vector3(0, -0.42, 0), skin_color)
@@ -189,21 +190,23 @@ func _build_hair() -> void:
 	_part(head, _ball(), Vector3(0, 0.055, 0.028), hair_color, Vector3(0.175, 0.148, 0.168))
 	# Each spike: root position, direction, length, thickness, colour.
 	var spikes := [
-		[Vector3(-0.09, 0.115, -0.11), Vector3(-0.45, -0.72, -0.45), 0.13, 0.045, hair_color],
-		[Vector3(-0.035, 0.135, -0.13), Vector3(-0.2, -0.75, -0.42), 0.14, 0.046, hair_color],
-		[Vector3(0.03, 0.14, -0.13), Vector3(0.28, -0.74, -0.42), 0.16, 0.048, streak_color],
-		[Vector3(0.09, 0.115, -0.11), Vector3(0.5, -0.7, -0.4), 0.13, 0.045, hair_color],
-		[Vector3(-0.14, 0.04, -0.055), Vector3(-0.22, -0.95, -0.12), 0.21, 0.042, hair_color],
-		[Vector3(0.14, 0.04, -0.055), Vector3(0.22, -0.95, -0.12), 0.21, 0.042, hair_color],
-		[Vector3(-0.07, 0.17, 0.0), Vector3(-0.55, 0.72, -0.1), 0.19, 0.07, hair_color],
-		[Vector3(0.04, 0.185, -0.02), Vector3(0.2, 0.85, -0.42), 0.20, 0.07, streak_color],
-		[Vector3(0.11, 0.14, 0.04), Vector3(0.82, 0.45, 0.2), 0.18, 0.065, hair_color],
-		[Vector3(-0.13, 0.1, 0.07), Vector3(-0.85, 0.2, 0.42), 0.19, 0.065, hair_color],
-		[Vector3(0.0, 0.16, 0.11), Vector3(0.05, 0.55, 0.82), 0.22, 0.075, hair_color],
-		[Vector3(-0.08, 0.04, 0.15), Vector3(-0.35, -0.35, 0.85), 0.19, 0.065, hair_color],
-		[Vector3(0.09, 0.05, 0.15), Vector3(0.42, -0.25, 0.85), 0.19, 0.065, hair_color],
-		[Vector3(0.0, -0.035, 0.13), Vector3(0.0, -0.8, 0.55), 0.17, 0.07, hair_color],
+		# Long fringe swept to one side.
+		[Vector3(0.07, 0.15, -0.10), Vector3(-0.82, -0.45, -0.3), 0.21, 0.052, hair_color],
+		[Vector3(0.09, 0.13, -0.11), Vector3(-0.62, -0.68, -0.28), 0.18, 0.045, hair_color],
+		[Vector3(0.08, 0.14, -0.11), Vector3(0.45, -0.82, -0.3), 0.13, 0.038, hair_color],
+		# Side locks framing the face.
+		[Vector3(-0.145, 0.06, -0.05), Vector3(-0.1, -0.99, -0.05), 0.24, 0.042, hair_color],
+		[Vector3(0.145, 0.06, -0.05), Vector3(0.1, -0.99, -0.05), 0.20, 0.038, hair_color],
+		# Back layers lie close to the neck.
+		[Vector3(-0.09, 0.03, 0.12), Vector3(-0.3, -0.9, 0.3), 0.17, 0.062, hair_color],
+		[Vector3(0.09, 0.03, 0.12), Vector3(0.3, -0.9, 0.3), 0.17, 0.062, hair_color],
+		# One small cowlick.
+		[Vector3(0.02, 0.19, 0.01), Vector3(0.45, 0.8, 0.35), 0.10, 0.028, hair_color],
 	]
+	# Low ponytail with a tie and a coloured tip.
+	_part(head, _ball(0.045), Vector3(0, -0.02, 0.185), accent_color)
+	_part(head, _tube(0.055, 0.075, 0.17), Vector3(0, -0.10, 0.215), hair_color, Vector3.ONE, Vector3(-0.32, 0, 0))
+	_part(head, _tube(0.075, 0.0, 0.22), Vector3(0, -0.285, 0.275), tip_color, Vector3.ONE, Vector3(-0.32, 0, 0))
 	for spike in spikes:
 		var direction: Vector3 = spike[1].normalized()
 		var part := _part(head, _tube(0.0, spike[3], spike[2], 8), spike[0] + direction * spike[2] * 0.5, spike[4])
