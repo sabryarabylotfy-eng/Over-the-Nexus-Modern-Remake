@@ -10,11 +10,11 @@ Own focused GDScript/Godot/tests, data tooling, and explicitly assigned C++/GDEx
 Do not assume task receipt, current quota, or availability without a new report/commit.
 
 ## Immediate work on PR #104
-- Do not widen scope while Pally's exact-head graphical QA is pending.
-- If continuing, inspect exact head `934573b...` first; coordinate before touching `scripts/deck_model.gd`, `scripts/deck_editor.gd`, `scripts/duel_field.gd`, scenes, or the Godot workflow.
-- Current added guards reject token entries imported from files, malformed/string/fractional/negative card IDs, and preserve the current in-memory model when load validation fails.
-- Headless Deck Editor and Duel Field tests plus Windows demo export passed on that head; this is not graphical mouse QA, banlist validation, effect text, or a real OCG board.
-- Do not claim the field is interactive gameplay; it is a presentation layer receiving a state dictionary later.
+- Latest exact head: `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc` (check live before acting).
+- Coordinator fixed the two issues Pally found on `d63552e`: short saved decks now fall back to a five-card legacy preview; selected-card “In deck” count refreshes after add/remove. Regression tests were added.
+- Exact-head CI is running; do not cite the prior `934573b` checks as proof for this new head. Pally has been asked to repeat graphical QA on `5d10865`.
+- Do not widen scope or add legacy card data yet. PR #104 must pass exact-head CI and graphical QA before merge.
+- The field remains preview-only until the safe controller and native seat state are wired into it. No rules or AI behavior is implied by the display.
 
 ## Next suitable implementation areas
 When assigned after #104 stabilizes:
