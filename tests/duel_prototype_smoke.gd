@@ -51,6 +51,23 @@ func _run_tests() -> void:
 		_fail("Ace presentation was available more than once.")
 		return
 
+	var phase_label: Label = duel.get("_phase_label")
+	if phase_label == null or not phase_label.text.begins_with("TURN 1 "):
+		_fail("Turn counter did not start at 1.")
+		return
+	var status_label: Label = duel.get("_status_label")
+	for expected_turn in [2, 3]:
+		# END is the last phase, so one more step starts the next turn.
+		while duel.get("phase_index") != 5:
+			duel.call("_on_next_phase")
+		duel.call("_on_next_phase")
+		if not phase_label.text.begins_with("TURN %d " % expected_turn):
+			_fail("Turn counter did not advance to %d: %s" % [expected_turn, phase_label.text])
+			return
+		if not status_label.text.begins_with("Turn %d begins." % expected_turn):
+			_fail("Turn message did not match turn %d: %s" % [expected_turn, status_label.text])
+			return
+
 	print("DUEL PROTOTYPE TESTS PASSED: catalog-backed card selection, phase flow, demo summon limit and Ace presentation.")
 	quit(0)
 
