@@ -337,7 +337,14 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         const uint32_t count = rd_u32(frame + 6u);
         for (uint32_t i = 0; i < count; ++i) {
             uint8_t *entry = frame + 10u + i * 13u;
-            if (entry[4] != (uint8_t)seat) wr_u32(entry, 0u);
+            const uint32_t location = rd_u32(entry + 5u);
+            /* The core also uses SORT_CARD for top-of-deck ordering. Deck
+             * identity/order is hidden even from its owner under the project
+             * contract, so never expose deck codes in a sort prompt. For
+             * other locations, hide opponent-controlled cards conservatively
+             * because this writer does not include position/visibility bits. */
+            if (location == 0x01u || entry[4] != (uint8_t)seat)
+                wr_u32(entry, 0u);
         }
     } else if (type == 22u) { /* SELECT_COUNTER: entries have no position field */
         if (frame_len < 10u) return;
