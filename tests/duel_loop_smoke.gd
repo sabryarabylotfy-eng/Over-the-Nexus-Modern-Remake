@@ -11,7 +11,7 @@ var failures := 0
 func _ready() -> void:
 	# The screen now waits for a person. This test plays the whole loop on its
 	# own, so it turns the autoplay on: the same button path, picked for it.
-	OS.set_environment("OTN_AUTOPLAY", "1")
+	OS.set_environment("OTN_AUTOPLAY", "ai")
 	await _run()
 	get_tree().quit(0 if failures == 0 else 1)
 

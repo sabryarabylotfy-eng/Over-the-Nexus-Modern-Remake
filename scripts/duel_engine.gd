@@ -46,6 +46,7 @@ var _damage_frames := 0
 var _win_frames := 0
 var _no_control_prompts := 0
 var _autoplay := false
+var _autoplay_ai := false
 var _catalog
 var _board
 var _deck_names: Dictionary = {}
@@ -173,7 +174,11 @@ func _start_duel() -> void:
 	if not _controller.attach(_duel, seed_value):
 		_fail("The duel controller refused the duel: " + str(_controller.message))
 		return
-	_autoplay = OS.get_environment("OTN_AUTOPLAY") == "1"
+	var autoplay_mode := OS.get_environment("OTN_AUTOPLAY")
+	_autoplay = autoplay_mode == "1"
+	# "ai" hands his seat to the duel AI as well, which is how the loop test
+	# plays a whole duel without a person and without a recorded script.
+	_autoplay_ai = autoplay_mode == "ai"
 	_catalog = CardCatalog.new()
 	_catalog.load_catalog()
 	_board = Board.new()
@@ -210,7 +215,11 @@ func _step_once() -> bool:
 		# His seat carries identities; the rival's seat is ours to drive but its
 		# cards are not ours to show, so only its counts are taken.
 		var seat_events: Array = _controller.events_for(0)
-		for event in seat_events:
+		# Damage and the win are public facts, so they are counted from both
+		# seats' views: whichever seat's batch carries them, the duel said them.
+		var all_events: Array = seat_events.duplicate()
+		all_events.append_array(_controller.events_for(1))
+		for event in all_events:
 			if str(event.get("kind", "")) == "raw_message":
 				var message_type := int(event.get("type", -1))
 				if message_type == 91:
@@ -230,16 +239,16 @@ func _step_once() -> bool:
 	if state != "awaiting_choice":
 		return true
 	var owner := int(view.get("player", -1))
-	if owner == 1:
+	if owner == 1 or (owner == 0 and _autoplay_ai):
 		var raw: PackedByteArray = _controller.raw_prompt()
 		if raw.is_empty():
 			_fail("The engine is waiting on the rival, but the surface did not hand the prompt over. Nothing was sent.")
 			return false
-		var response: PackedByteArray = _ai[1].answer(raw, _controller.prompt_is_retry())
+		var response: PackedByteArray = _ai[owner].answer(raw, _controller.prompt_is_retry())
 		if response.is_empty():
 			_fail("The rival's answerer has no response for prompt type %d. Nothing was sent." % int(raw[0]))
 			return false
-		var submitted: Dictionary = _controller.submit_raw(1, response)
+		var submitted: Dictionary = _controller.submit_raw(owner, response)
 		if not bool(submitted.get("ok", false)):
 			_fail("The engine refused the rival's answer: " + str(submitted.get("error", "unknown")))
 			return false
