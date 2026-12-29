@@ -18,8 +18,16 @@ func _refresh_name_tag() -> void:
 		return
 	var name_key := String(npc_data.get("display_name_key", ""))
 	name_tag.text = ContentRegistry.get_localized_text(name_key) if not name_key.is_empty() else ""
+	# A tag that is always on, at door height, reads as signage and competes with
+	# the sign of the building behind him. It shows over his head, and only when
+	# he is close enough to talk to.
+	name_tag.position = Vector3(0, 2.45, 0)
+	name_tag.visible = player_nearby
 
 func _process(_delta: float) -> void:
+	var name_tag := get_node_or_null("NameTag") as Label3D
+	if name_tag != null and name_tag.visible != player_nearby:
+		name_tag.visible = player_nearby
 	if player_nearby and not DialogueManager.dialogue_open:
 		DialogueManager.set_prompt(true)
 	elif not player_nearby:

@@ -72,6 +72,16 @@ func _add_building_details() -> void:
 	# A window mullion, in the same denim as the awning and in front of the glass.
 	# In cream it read as a stray white sliver between the panes.
 	_box(building_a, "WindowDivider", Vector3(0, 0.65, 2.60), Vector3(0.10, 1.25, 0.08), trim)
+	# Frames and sills: the glass was a bare rectangle with nothing holding it.
+	for side in [-1.45, 1.45]:
+		_box(building_a, "WindowFrame_%s" % str(side), Vector3(side, 0.65, 2.52), Vector3(1.20, 1.35, 0.07), trim)
+		_box(building_a, "WindowSill_%s" % str(side), Vector3(side, 0.04, 2.62), Vector3(1.30, 0.10, 0.24), concrete)
+	# The awning was a blue band with a red stripe hovering over the windows. It
+	# now slopes away from the wall and is carried by two brackets.
+	var awning := _box(building_a, "FrontAwning", Vector3(0, 1.45, 2.72), Vector3(5.35, 0.16, 0.62), trim)
+	awning.rotation = Vector3(-0.14, 0, 0)
+	for side in [-2.45, 2.45]:
+		_box(building_a, "AwningBracket_%s" % str(side), Vector3(side, 1.34, 2.62), Vector3(0.10, 0.30, 0.52), trim)
 	_box(building_a, "RoofLip", Vector3(0, 2.08, 0), Vector3(5.35, 0.16, 5.35), trim)
 	# The red board carried no name at all, so the shop was the unlabelled
 	# building. "SUPPLY" is a placeholder name: change it if the town's content
@@ -94,8 +104,17 @@ func _add_building_details() -> void:
 	_box(building_b, "RoofLip", Vector3(0, 2.08, 0), Vector3(5.35, 0.16, 5.35), trim)
 	_box(building_b, "SideWindow", Vector3(-2.57, 0.95, -0.7), Vector3(0.08, 0.9, 1.5), glass, 0.2)
 	_box(building_b, "SideWindowFrame", Vector3(-2.62, 0.95, -0.7), Vector3(0.10, 1.05, 1.65), trim)
+	# The panel lines were sunk inside the door slab, so the door read as a flat
+	# blue rectangle. They now stand proud of it, and the door gets jambs, a
+	# threshold and a handle.
 	for i in range(5):
-		_box(building_b, "GaragePanel_%d" % i, Vector3(-1.25 + i * 0.625, 0.95, 2.58), Vector3(0.035, 1.9, 0.035), Color(0.16, 0.22, 0.28), 0.25)
+		_box(building_b, "GaragePanel_%d" % i, Vector3(-1.25 + i * 0.625, 0.95, 2.70), Vector3(0.05, 1.9, 0.04), Color(0.12, 0.17, 0.24), 0.25)
+	for row in range(3):
+		_box(building_b, "GarageRail_%d" % row, Vector3(0, 0.35 + row * 0.62, 2.70), Vector3(2.5, 0.05, 0.04), Color(0.12, 0.17, 0.24), 0.25)
+	for side in [-1.66, 1.66]:
+		_box(building_b, "DoorJamb_%s" % str(side), Vector3(side, 1.12, 2.64), Vector3(0.16, 2.3, 0.20), concrete)
+	_box(building_b, "DoorThreshold", Vector3(0, 0.05, 2.70), Vector3(3.5, 0.10, 0.44), Color(0.30, 0.29, 0.27))
+	_box(building_b, "DoorHandle", Vector3(1.28, 1.05, 2.74), Vector3(0.10, 0.26, 0.10), A_GOLD, 0.4)
 	_box(building_b, "GarageHeader", Vector3(0, 2.05, 2.6), Vector3(3.5, 0.18, 0.18), concrete)
 	_box(building_b, "ServicePipe", Vector3(2.35, 0.9, 1.9), Vector3(0.12, 1.8, 0.12), Color(0.42, 0.46, 0.48), 0.45)
 	# The garage name hung on the bare wall with nothing behind it, so from the
