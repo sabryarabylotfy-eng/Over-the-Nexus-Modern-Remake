@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <time.h>
 
 #include "ocgapi.h"
 
@@ -130,6 +131,8 @@ int main(int argc, char **argv) {
     const int rc_create = OCG_CreateDuel(&duel, &options);
     if (rc_create != 0) { fprintf(stderr, "create duel failed rc=%d\n", rc_create); return 2; }
 
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
     FILE *codes = fopen(argv[3], "r");
     if (!codes) { perror(argv[3]); return 2; }
     char line[64];
@@ -163,8 +166,10 @@ int main(int argc, char **argv) {
         }
     }
     fclose(codes);
-    printf("SUMMARY total=%ld with_script=%ld loaded=%ld failed=%ld no_script=%ld\n",
-           total, with_script, loaded, failed, missing);
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    const double load_ms = (t1.tv_sec - t0.tv_sec) * 1000.0 + (t1.tv_nsec - t0.tv_nsec) / 1e6;
+    printf("SUMMARY total=%ld with_script=%ld loaded=%ld failed=%ld no_script=%ld load_ms=%.0f\n",
+           total, with_script, loaded, failed, missing, load_ms);
     fflush(stdout);
     /* Destroying a duel that has loaded thousands of scripts is slow enough to
      * look like a hang, so the numbers are out before it starts. */
