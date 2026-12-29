@@ -165,6 +165,9 @@ jobs:
       - name: Verify Godot version
         run: godot --version
 
+      - name: Import project resources
+        run: godot --headless --editor --path . --quit
+
       - name: The extension must load before anything else runs
         shell: bash
         run: |
@@ -174,9 +177,6 @@ jobs:
             echo "The extension did not load; stopping here rather than fifteen minutes from now."
             exit 1
           fi
-
-      - name: Import project resources
-        run: godot --headless --editor --path . --quit
 
       - name: Smoke test main scene (120 frames)
         shell: bash
