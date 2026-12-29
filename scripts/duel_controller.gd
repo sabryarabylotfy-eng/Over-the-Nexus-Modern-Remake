@@ -575,27 +575,6 @@ func _set_prompt(prompt: Dictionary) -> void:
 			_add_raw_option(str(POSITION_NAMES.get(int(position_value), "position_%d" % int(position_value))), int(position_value), PackedByteArray())
 	message = "A verified %s prompt is awaiting a choice from player %d." % [str(_prompt.get("kind", "")), int(_prompt.get("player", -1))]
 
-func _add_select_card_option(card_index: int, entry: PackedByteArray) -> void:
-	# The core reads a card selection as an int32 selection type, a uint32
-	# count and then the indices; type 0 uses 32-bit indices. A single card is
-	# therefore type 0, count 1, index card_index.
-	var response := PackedByteArray()
-	response.resize(12)
-	response.encode_s32(0, 0)
-	response.encode_u32(4, 1)
-	response.encode_u32(8, card_index)
-	var option := {
-		"id": "select_card:%d" % card_index,
-		"kind": "card",
-		"action_type": -1,
-		"index": card_index,
-		"entry": _decode_entry(entry, 14),
-		"selected": _selection.has(card_index),
-		"response_bytes": response,
-	}
-	_options.append(option)
-	_option_index[str(option["id"])] = option
-
 func _add_cancel_option() -> void:
 	var response := PackedByteArray()
 	response.resize(4)
