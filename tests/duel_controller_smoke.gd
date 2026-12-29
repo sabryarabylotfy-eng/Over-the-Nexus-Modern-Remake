@@ -47,7 +47,7 @@ class FakeDuel:
 		pending_prompt_seat = -1
 		return 0
 
-func _choose(controller: RefCounted, option_id: String) -> Dictionary:
+func _choose(controller: Variant, option_id: String) -> Dictionary:
 	return controller.choose(option_id, controller.current_prompt_id())
 
 func _contains_internal_fields(value: Variant) -> bool:
