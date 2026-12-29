@@ -87,6 +87,15 @@ jobs:
           set -euo pipefail
           ./native/ocg_bridge/test_shuffle
 
+      # The answer shape exists twice on purpose: the host enforces it and the
+      # controller predicts it. This fails on any difference between the two, and
+      # it needs no build, so it cannot pass because a build never ran.
+      - name: Verify the answer shape agrees in C and GDScript
+        run: |
+          set -euo pipefail
+          python3 tools/answer_shape_parity.py
+          python3 -m unittest tests.test_answer_shape_parity -v
+
       - name: Verify per-seat audience filtering
         run: |
           set -euo pipefail
