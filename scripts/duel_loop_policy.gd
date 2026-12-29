@@ -52,7 +52,14 @@ func _decide(ids: Array) -> String:
 		by_suffix[String(id).split(":")[-1]] = String(id)
 	# An offer to cancel is always taken: it is the way out of a state the
 	# policy has no opinion about.
-	if by_suffix.has("cancel"):
+	# Cancelling a selection the engine keeps asking for is a loop, not an exit:
+	# the core re-asks with a new prompt id every time. Cancel only when there is
+	# nothing to choose.
+	var card_ids: Array[String] = []
+	for id in ids:
+		if String(id).begins_with("select_card:") and String(id) != "select_card:submit" and String(id) != "select_card:cancel":
+			card_ids.append(String(id))
+	if by_suffix.has("cancel") and card_ids.is_empty():
 		return by_suffix["cancel"]
 	if by_suffix.has("pass"):
 		return by_suffix["pass"]
@@ -61,10 +68,7 @@ func _decide(ids: Array) -> String:
 	if by_suffix.has("submit"):
 		# Submitting an empty selection is legal and the engine simply asks again:
 		# that is a loop, not a move. Take cards first, then submit.
-		var cards: Array[String] = []
-		for id in ids:
-			if String(id).begins_with("select_card:") and String(id) != "select_card:submit":
-				cards.append(String(id))
+		var cards: Array[String] = card_ids
 		if not cards.is_empty() and _cards_toggled < 2:
 			_cards_toggled += 1
 			return cards[mini(_cards_toggled - 1, cards.size() - 1)]

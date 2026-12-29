@@ -170,15 +170,22 @@ func _step_once() -> bool:
 	if state != "awaiting_choice":
 		return true
 	var answered_this_step := false
+	if OS.get_environment("OTN_TRACE_PROMPT") == "1" and _answered < 200:
+		var pr0: Dictionary = _controller.get("_prompt")
+		print("PROMPT kind=%s player=%s pid=%s opts0=%d opts1=%d" % [str(pr0.get("kind", "?")), str(pr0.get("player", "?")), str(_controller.get("_prompt_id")), _controller.option_ids(0).size(), _controller.option_ids(1).size()])
 	for seat in range(2):
 		var ids: Array = _controller.option_ids(seat)
 		if ids.is_empty():
 			continue
-		var chosen_id := _policy.pick(ids)
-		var bucket := chosen_id.split(":")[0] + ":" + (chosen_id.split(":")[1] if chosen_id.split(":").size() > 1 else "")
+		var chosen_id: String = _policy.pick(ids)
+		var bucket: String = chosen_id.split(":")[0] + ":" + (chosen_id.split(":")[1] if chosen_id.split(":").size() > 1 else "")
 		_choice_counts[bucket] = int(_choice_counts.get(bucket, 0)) + 1
 		if OS.get_environment("OTN_CONTROLLER_TRACE") == "1" and _answered == 20000:
 			print("CHOICE_COUNTS ", _choice_counts)
+		if String(chosen_id).begins_with("select_card") and _answered < 400:
+			var hex3 := ""
+			var pr: Dictionary = _controller.get("_prompt")
+			print("B select_card seat=%d player=%d pid=%d chosen=%s opts=%s" % [seat, int(pr.get("player", -1)), int(_controller.get("_prompt_id")), chosen_id, str(ids)])
 		var result: Dictionary = _controller.choose_for_seat(seat, chosen_id)
 		if not bool(result.get("ok", false)):
 			_fail("The controller refused the choice: " + str(result.get("error", "unknown")))
