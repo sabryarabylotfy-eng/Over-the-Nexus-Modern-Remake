@@ -1,6 +1,6 @@
 # Project Progress Dashboard
 
-> Tracking-only document. Latest verified update: **2026-12-29**, main `a5c4baa1870cf67d2f3a8d9c681c8a91a9da6246`. This dashboard is not a weighted completion percentage. It must distinguish merged work, open PRs, automated CI, graphical QA, and unverified integration.
+> Tracking-only document. Latest verified update: **2026-12-29, 23:50 Cairo**, after PR #105 merge `3e2aee1ca660f0718da9cc92dfefefa696a66bbf`. This dashboard is not a weighted completion percentage. It must distinguish merged work, open PRs, automated CI, graphical QA, and unverified integration.
 
 ## Approved project direction
 - Fidelity: expanded; original story/world is the spine.
@@ -22,13 +22,13 @@ Native harness wins, presentation-only UI, and Windows demo export do not satisf
 | OCG per-seat boundary | Merged | PR #100 `adefc943...`; Issue #83 closed. Exact-head CI 6/6, Pally PASS, seeds 11/22/33 through native and GDExtension seat surface, zero opponent draw identities in seat 0, raw production process/respond/query_location(viewer,...) absent. |
 | Post-merge main | Passed | Native bridge, GDExtension, Godot validation, Workflow lint all passed after #100 merge. |
 | Turn counter prototype | Merged | PR #103 `a5c4baa...`; Pally graphical PASS at 1280×720 and 640×360, 25/25 checks per resolution; Turns 1–5 and demo summon reset. Presentation-only. |
-| Deck Editor + Duel Field | Draft / CI green | PR #104 head `5d10865...`; 4/4 workflows green including short-deck fallback and copy-counter regressions, Deck Editor, 30-zone field smoke, Windows demo export. Pally graphical re-review pending. No banlist/effect text; board is preview-only. |
-| Production duel controller | Draft safe-seat port | PR #106 head `9dcb6f0...`; seat-bound poll/answer, prompt_id, owner checks, stale/replay guard, UI-safe projection and SELECT_CARD shuffle mapping. Previous head `3306c7a` passed controller/UI suites and Windows export; latest head extends GDExtension workflow path filters for session/stream/decoder dependencies. Exact-head CI has restarted, real native controller smoke/Pally review pending. Field remains unconnected; no AI. |
-| Main-project GDExtension | Unverified | PR #79 remains Draft. Nested native harness success is not proof that main project loads or exports the extension. |
+| Deck Editor + Duel Field | Draft / CI green | PR #104 head `5d10865...`; 4/4 workflows green including short-deck fallback and copy-counter regressions, Deck Editor, 30-zone field smoke, Windows demo export. Pally verified code/headless fixes but did not repeat graphical QA on this SHA; exact-head graphical gate remains open. No banlist/effect text; board is preview-only. |
+| Production duel controller | Draft safe-seat port; exact CI green | PR #106 head `348cdd4...`; all five workflows green, including GDExtension. Real controller smoke: 196 prompts, 90 seat-0 answers, 106 seat-1 answers, stopped at unsupported prompt (`ended=false`). Native seat-surface duels passed seeds 11/22/33; seat 0 saw zero opponent draw identities. Pally's earlier review was preliminary on `3306c7a`; final exact-head review pending. Field remains unconnected; no AI. |
+| Main-project GDExtension | Unverified | PR #79 remains Draft and behind/diverged. It must be ported to current main and tested through the main game's production seat API. Nested harness success is not proof. |
 | Mission duel seam | Scaffold only | PR #91 uses a fake driver; real controller and NPC/scene wiring are not done. |
 | Windows native extension | Not proven | Windows demo EXE/PCK export is not a Windows x86_64 GDExtension real-duel runtime. |
 | Legacy data | Verified availability | 4,058 passcodes resolved; 3,827 script-marked entries have file matches. Not exhaustive effect-execution proof. |
-| Offline opponent AI | Not implemented | ocgcore is a rules engine, not an opponent decision maker. |
+| Offline opponent AI | Not implemented / gated | Do not begin until Deck Editor is merged and Duel Field is connected to sanitized live OCG state. ocgcore is a rules engine, not an opponent decision maker. |
 
 ## Immediate execution order — requested sequence
 1. Finish Pally exact-head QA and merge PR #104 (Deck Editor + field presentation).
@@ -50,4 +50,7 @@ Native harness wins, presentation-only UI, and Windows demo export do not satisf
 ## Recent verified changes
 - 2026-12-29: PR #100 merged; Issue #83 closed after exact-head native/GDExtension/Godot CI and Pally PASS.
 - 2026-12-29: PR #103 merged after exact-head CI and Pally graphical PASS at two resolutions.
-- 2026-12-29: PR #104 received coordinator fixes for Token imports, malformed saved IDs, five-card fallback when a saved Main Deck has fewer than five cards, and immediate selected-card copy-count refresh. Current head `5d10865...` passes all four workflows; Pally graphical re-review pending.
+- 2026-12-29: PR #104 received coordinator fixes for Token imports, malformed saved IDs, five-card fallback for short saved Main Decks, and immediate selected-card copy-count refresh. Current head `5d10865...` passes all four workflows; Pally has confirmed code/headless fixes but has not repeated graphical QA on this exact head.
+- 2026-12-29: PR #105 documentation/agent-brief refresh merged as `3e2aee1...`.
+- 2026-12-29: PR #106 advanced to `348cdd4...`; all five workflows including GDExtension passed. The bounded real-controller smoke recorded 196 prompts and passed its explicit marker, but ended before a full duel. Pally's final independent review on this exact head is pending.
+- 2026-12-29: PR #107 added a separate anime-style player model; its CI is green, but independent visual/style review is pending.
