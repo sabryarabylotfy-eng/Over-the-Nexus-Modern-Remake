@@ -47,7 +47,7 @@ class FakeDuel:
 		pending_prompt_seat = -1
 		return 0
 
-func _choose(controller: DuelController, option_id: String) -> Dictionary:
+func _choose(controller: RefCounted, option_id: String) -> Dictionary:
 	return controller.choose(option_id, controller.current_prompt_id())
 
 func _contains_internal_fields(value: Variant) -> bool:
@@ -589,9 +589,9 @@ func _test_owner_mismatch_and_retry() -> void:
 	var retry_view: Dictionary = retry_controller.poll()
 	_expect(retry_view.state == Controller.STATE_AWAITING_CHOICE and retry_view.is_retry, "the retry marker is preserved with the returned prompt")
 	_expect(retry_view.prompt_id > 0, "a retry prompt requires a current host prompt_id")
-	var old_prompt_id := retry_view.prompt_id
+	var old_prompt_id: int = int(retry_view.get("prompt_id", 0))
 	retry_duel.batches.append(_frame(13, _yesno_body()))
-	var accepted := retry_controller.choose("yesno:yes", old_prompt_id)
+	var accepted: Dictionary = retry_controller.choose("yesno:yes", old_prompt_id)
 	_expect(accepted.ok, "the retry prompt can be answered using its current prompt_id")
 	var next_view: Dictionary = retry_controller.poll()
 	_expect(next_view.state == Controller.STATE_AWAITING_CHOICE and next_view.prompt_id != old_prompt_id, "the next prompt receives a new host prompt_id")
