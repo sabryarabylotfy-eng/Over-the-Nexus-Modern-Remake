@@ -548,8 +548,8 @@ static void test_set_and_position_redaction(void) {
     assert(ocg_duel_view_batch(in, faceup, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
     assert(rd(view + 5) == 87654321u);
 
-    /* A value the core has no name for is still refused. */
-    const uint32_t unnamed = put_pos_change(in, 87654321u, 1, 0x08, 0x06);
+    /* A byte with a bit above the four defined position bits is still refused. */
+    const uint32_t unnamed = put_pos_change(in, 87654321u, 1, 0x08, 0x16);
     assert(ocg_duel_view_batch(in, unnamed, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
 
     /* A reveal (face-down to face-up) is public for both seats. */
@@ -577,6 +577,34 @@ static void test_set_redacts_the_code_at_every_accepted_position(void) {
         if (rd(view + 5) != 0u) {
             fprintf(stderr, "MSG_SET leaked the code at position 0x%02X\n", accepted[i]);
             assert(0);
+        }
+    }
+}
+
+/* The seat rule for a position change, over every position the validator now
+ * accepts. A change that starts and ends face-down hides the code; anything else
+ * is a reveal and the code is public. Widening the accepted set must not widen
+ * what a seat can see, and this fails loudly if it ever does. */
+static void test_position_change_disclosure_over_the_accepted_set(void) {
+    static const uint8_t prevs[] = {0x02u, 0x08u, 0x0Au};
+    const uint32_t code = 24681357u;
+    for (unsigned i = 0; i < sizeof prevs / sizeof prevs[0]; ++i) {
+        for (unsigned cur = 0x01u; cur <= 0x0Fu; ++cur) {
+            uint8_t view[256];
+            uint32_t vlen = 0;
+            uint8_t refused_type = 0;
+            const uint32_t len = put_pos_change(in, code, 1, prevs[i], (uint8_t)cur);
+            assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+            const int stays_facedown = (prevs[i] & 0x0Au) != 0u && ((uint8_t)cur & 0x0Au) != 0u;
+            const uint32_t seen = rd(view + 5);
+            if (stays_facedown && seen != 0u) {
+                fprintf(stderr, "POS_CHANGE leaked the code: prev=0x%02X cur=0x%02X\n", prevs[i], cur);
+                assert(0);
+            }
+            if (!stays_facedown && seen != code) {
+                fprintf(stderr, "POS_CHANGE hid a public reveal: prev=0x%02X cur=0x%02X\n", prevs[i], cur);
+                assert(0);
+            }
         }
     }
 }
@@ -663,8 +691,15 @@ static void test_location_messages_reject_invalid_fields(void) {
     assert(ocg_duel_view_batch(in, put_frame(in, 53, body, 9), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
     body[4] = 1; body[5] = 0x02;
     assert(ocg_duel_view_batch(in, put_frame(in, 53, body, 9), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    /* A position is a combination of the four bits the core defines, so 0x03 and
+     * 0x0C are positions; a byte with a bit above 0x08, or 0x00, is not. */
     body[5] = 0x04; body[7] = 0x03;
+    assert(ocg_duel_view_batch(in, put_frame(in, 53, body, 9), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    body[7] = 0x13;
     assert(ocg_duel_view_batch(in, put_frame(in, 53, body, 9), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    body[7] = 0x00;
+    assert(ocg_duel_view_batch(in, put_frame(in, 53, body, 9), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    body[7] = 0x08;
 
     /* SET: must identify a field zone, a valid sequence and a facedown position. */
     memset(body, 0, sizeof body); body[4] = 1; body[5] = 0x08;
@@ -698,6 +733,7 @@ int main(void) {
     test_prompt_reaches_only_the_asked_seat();
     test_set_and_position_redaction();
     test_set_redacts_the_code_at_every_accepted_position();
+    test_position_change_disclosure_over_the_accepted_set();
     test_addressed_prompts_have_exact_shapes();
     test_remaining_addressed_prompts_have_exact_shapes();
     test_public_shapes_and_hand_shuffle_redaction();

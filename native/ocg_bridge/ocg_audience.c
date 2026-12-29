@@ -44,17 +44,18 @@ static int move_is_public(const uint8_t *payload, uint32_t payload_len) {
 static int is_field_location(uint8_t location) {
     return location == 0x04u || location == 0x08u; /* MZONE or SZONE */
 }
-static int is_valid_position(uint8_t position) {
-    /* The four single-bit positions, plus the two combined values the core writes
-     * and that real duels produce: POS_FACEUP (0x05) and POS_FACEDOWN (0x0A).
-     *
-     * Both were missing, and both stopped real duels at seed 11: first a set spell
-     * or trap written as POS_FACEDOWN, then a position change written as
-     * POS_FACEUP. POS_ATTACK (0x03) and POS_DEFENSE (0x0C) are named constants too
-     * but no writer has been observed to produce them here, so they stay refused
-     * until one is - this list grows on evidence, not on the header. */
-    return position == 0x01u || position == 0x02u || position == 0x04u ||
-           position == 0x05u || position == 0x08u || position == 0x0Au;
+/* A position byte is a combination of the four bits the core defines:
+ * POS_FACEUP_ATTACK (0x01), POS_FACEDOWN_ATTACK (0x02), POS_FACEUP_DEFENSE
+ * (0x04), POS_FACEDOWN_DEFENSE (0x08).
+ *
+ * This is a bitfield, not an enumeration, and the core proves it: MSG_POS_CHANGE
+ * writes `position_param & 0xff`, where position_param comes either from a
+ * C++ caller's POS_* constant or from a card script's au/ad/du/dd arguments
+ * (field::change_position, operations.cpp:368-390), and those arguments are
+ * plain bytes. Any non-zero combination of the four bits can therefore reach
+ * this validator. 0x00 and anything with a bit above 0x08 are not positions. */
+static int is_position_bits(uint8_t position) {
+    return position != 0u && (position & 0xF0u) == 0u;
 }
 
 /* A set card is face-down by definition, so the position in MSG_SET is one of
@@ -536,7 +537,7 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
                 const uint8_t sequence = payload[7];
                 const uint8_t prev = payload[8], cur = payload[9];
                 if (controler > 1u || !is_field_location(location) || sequence > 7u ||
-                    !is_valid_position(prev) || !is_valid_position(cur))
+                    !is_position_bits(prev) || !is_position_bits(cur))
                     {
                         report_location_frame("MSG_POS_CHANGE", frame_len, controler, location, sequence, cur);
                         if (refused_type) *refused_type = type;
