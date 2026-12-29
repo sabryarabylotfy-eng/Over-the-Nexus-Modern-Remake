@@ -6,8 +6,8 @@
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_world"]
 sky_top_color = Color(0.035, 0.055, 0.12, 1)
 sky_horizon_color = Color(0.42, 0.53, 0.68, 1)
-ground_bottom_color = Color(0.10, 0.12, 0.16, 1)
-ground_horizon_color = Color(0.36, 0.42, 0.50, 1)
+ground_bottom_color = Color(0.07, 0.07, 0.08, 1)
+ground_horizon_color = Color(0.15, 0.16, 0.18, 1)
 [sub_resource type="Sky" id="Sky_world"]
 sky_material = SubResource("SkyMaterial_world")
 [sub_resource type="Environment" id="Environment_world"]
@@ -24,6 +24,10 @@ size = Vector3(50, 0.4, 50)
 size = Vector3(5, 4, 5)
 [sub_resource type="BoxShape3D" id="Box_building_collision"]
 size = Vector3(5, 4, 5)
+[sub_resource type="StandardMaterial3D" id="Material_ground"]
+albedo_color = Color(0.24, 0.21, 0.17, 1)
+roughness = 1.0
+metallic_specular = 0.15
 [sub_resource type="StandardMaterial3D" id="Material_building"]
 albedo_color = Color(0.18, 0.23, 0.31, 1)
 [sub_resource type="BoxMesh" id="Road_main_mesh"]
@@ -87,6 +91,7 @@ material_override = SubResource("Road_line_material")
 [node name="Ground" type="StaticBody3D" parent="."]
 [node name="Mesh" type="MeshInstance3D" parent="Ground"]
 mesh = SubResource("Plane_ground")
+material_override = SubResource("Material_ground")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Ground"]
 position = Vector3(0, -0.2, 0)
 shape = SubResource("Box_ground")

@@ -15,6 +15,9 @@ func _run() -> void:
 	for i in 40:
 		await process_frame
 	var img := root.get_texture().get_image()
-	img.save_png(OUT + "town_now.png")
-	print("SHOT town_now %dx%d" % [img.get_width(), img.get_height()])
+	var name := OS.get_environment("SHOT_NAME")
+	if name == "":
+		name = "town_now"
+	img.save_png(OUT + name + ".png")
+	print("SHOT %s %dx%d" % [name, img.get_width(), img.get_height()])
 	quit(0)
