@@ -98,9 +98,14 @@ func _build_ui() -> void:
 	for section in DeckModel.SECTIONS:
 		_titles[section] = _label(decks, section)
 		var grid := HFlowContainer.new()
-		grid.custom_minimum_size.y = 110
+		grid.custom_minimum_size.y = 98
 		decks.add_child(grid)
 		_grids[section] = grid
+	# Room under the last row: a row that scrolls out of view should read as "there
+	# is more below", not as a row cut off by the edge of the window.
+	var spacer := Control.new()
+	spacer.custom_minimum_size.y = 24
+	decks.add_child(spacer)
 
 	var right := _column(columns, 300)
 	_search = LineEdit.new()
@@ -229,7 +234,7 @@ func _refresh_deck() -> void:
 		var ids: Array = model.sections[section]
 		_titles[section].text = "%s Deck  %d / %d" % [section.capitalize(), ids.size(), DeckModel.LIMITS[section]]
 		for index in ids.size():
-			var face := CardFace.new(library.get_card(ids[index]), false, Vector2(72, 104))
+			var face := CardFace.new(library.get_card(ids[index]), false, Vector2(64, 92))
 			face.hovered.connect(inspect)
 			face.picked.connect(inspect)
 			face.alternate.connect(func(_card: Dictionary) -> void: remove_card.call_deferred(section, index))
