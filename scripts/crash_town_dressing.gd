@@ -6,6 +6,13 @@ extends Node3D
 ## denim #2C4A7C, cream #E8E3D3, red #C8452F, ink #1B1B1F, gold #F2C14E, in
 ## bright daylight, so the town and the characters read as one project.
 
+## Nothing in the lit band carries an albedo above this. The cel shader's lit
+## band takes a 0.91 cream to 255, and a surface that clips has no shade side to
+## speak of, so the ceiling is enforced where every material is made rather than
+## trusted to each colour constant. tests/palette_ceiling_smoke.gd proves no
+## material escapes it.
+const LIT_ALBEDO_CEILING := 0.85
+
 const A_DENIM := Color(0.173, 0.290, 0.486)
 # Cream sits at 0.82, not 0.91. At 0.91 the lit band on a cream face landed on
 # 255, so the door frame and the wall round it read as white paper and there was
@@ -29,9 +36,15 @@ func _ready() -> void:
 	_ink_hull(self, "BuildingA_Ink", Vector3(-8, 2, -7), Vector3(5, 4, 5))
 	_ink_hull(self, "BuildingB_Ink", Vector3(9, 2, -10), Vector3(5, 4, 5))
 
+func _clamped(color: Color) -> Color:
+	return Color(
+		minf(color.r, LIT_ALBEDO_CEILING),
+		minf(color.g, LIT_ALBEDO_CEILING),
+		minf(color.b, LIT_ALBEDO_CEILING))
+
 func _material(color: Color, roughness: float = 0.9, metallic: float = 0.0, emission: bool = false) -> StandardMaterial3D:
 	var result := StandardMaterial3D.new()
-	result.albedo_color = color
+	result.albedo_color = _clamped(color)
 	result.roughness = roughness
 	result.metallic = metallic
 	if emission:
@@ -91,6 +104,7 @@ func _add_building_details() -> void:
 	add_child(building_a)
 	var concrete := A_CREAM
 	var trim := A_DENIM
+	var roof_deck := Color(0.300, 0.255, 0.215)
 	# Dark enough to read as glass. At 0.62-0.86 the cel lit band took it to
 	# white paper, and a window that is the brightest thing on the wall pulls
 	# the eye off the sign.
@@ -113,6 +127,10 @@ func _add_building_details() -> void:
 	for side in [-2.45, 2.45]:
 		_box(building_a, "AwningBracket_%s" % str(side), Vector3(side, 1.34, 2.62), Vector3(0.10, 0.30, 0.52), trim)
 	_box(building_a, "RoofLip", Vector3(0, 2.08, 0), Vector3(5.35, 0.16, 5.35), trim)
+	# A roof deck in its own colour. With the roof and the wall both cream they
+	# measured 210 and 209 from overhead: the band cannot part two faces of the
+	# same albedo, so the roof stops being the same material as the wall.
+	_box(building_a, "RoofDeck", Vector3(0, 2.17, 0), Vector3(5.2, 0.06, 5.2), roof_deck)
 	# The red board carried no name at all, so the shop was the unlabelled
 	# building. "SUPPLY" is a placeholder name: change it if the town's content
 	# gives this shop a real one.
@@ -132,6 +150,7 @@ func _add_building_details() -> void:
 	building_b.position = Vector3(9, 0, -10)
 	add_child(building_b)
 	_box(building_b, "RoofLip", Vector3(0, 2.08, 0), Vector3(5.35, 0.16, 5.35), trim)
+	_box(building_b, "RoofDeck", Vector3(0, 2.17, 0), Vector3(5.2, 0.06, 5.2), roof_deck)
 	_box(building_b, "SideWindow", Vector3(-2.57, 0.95, -0.7), Vector3(0.08, 0.9, 1.5), glass, 0.2)
 	_box(building_b, "SideWindowFrame", Vector3(-2.62, 0.95, -0.7), Vector3(0.10, 1.05, 1.65), trim)
 	# The panel lines were sunk inside the door slab, so the door read as a flat

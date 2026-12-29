@@ -14,7 +14,7 @@ extends Node3D
 ## where screen-space outline passes are not available.
 
 const PALETTE_DENIM := Color(0.173, 0.290, 0.486)   # #2C4A7C
-const PALETTE_CREAM := Color(0.910, 0.890, 0.827)   # #E8E3D3
+const PALETTE_CREAM := Color(0.820, 0.800, 0.740)   # #E8E3D3 at the lit-band ceiling
 const PALETTE_RED := Color(0.784, 0.271, 0.184)     # #C8452F
 const PALETTE_INK := Color(0.106, 0.106, 0.122)     # #1B1B1F
 const PALETTE_GOLD := Color(0.949, 0.757, 0.306)    # #F2C14E
@@ -62,9 +62,16 @@ func _build_contact_shadow() -> void:
 	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(patch)
 
+## The lit-band ceiling from the town palette: above 0.85 the cel band clips and
+## the face reads as paper instead of as a lit surface.
+const LIT_ALBEDO_CEILING := 0.85
+
 func _flat(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
-	material.albedo_color = color
+	material.albedo_color = Color(
+		minf(color.r, LIT_ALBEDO_CEILING),
+		minf(color.g, LIT_ALBEDO_CEILING),
+		minf(color.b, LIT_ALBEDO_CEILING))
 	material.roughness = 1.0
 	material.metallic = 0.0
 	material.metallic_specular = 0.0
