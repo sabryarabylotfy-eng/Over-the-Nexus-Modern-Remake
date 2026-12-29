@@ -232,6 +232,13 @@ func _step_once() -> bool:
 					_damage_frames += 1
 				elif message_type == 5:
 					_win_frames += 1
+		# The turn count is counted where the turns are seen, not carried as a
+		# field nobody moves: one MSG_NEW_TURN (40) per turn on his own seat's
+		# batch. The rival's batch carries the same message, so counting both
+		# would double it.
+		for event in seat_events:
+			if str(event.get("kind", "")) == "raw_message" and int(event.get("type", -1)) == 40:
+				_turns += 1
 		_board.ingest(seat_events, true)
 		_board.ingest(_controller.events_for(1), false)
 	var state := str(view.get("state", ""))

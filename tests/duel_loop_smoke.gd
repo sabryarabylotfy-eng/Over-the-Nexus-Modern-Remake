@@ -67,6 +67,8 @@ func _run() -> void:
 	_expect(damage_frames > 0, "the duel carried at least one MSG_DAMAGE frame")
 	_expect(win_frames > 0, "the engine sent its own MSG_WIN frame")
 	_expect(winner == 0, "seat 0 (the player) won the garage duel")
+	# A result line that prints a number nobody increments is worse than no line.
+	_expect(turns > 0, "the duel counted the turns it played")
 
 	LoopState.finish_duel(winner, turns)
 	duel_scene.queue_free()

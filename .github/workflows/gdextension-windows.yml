@@ -249,6 +249,8 @@ jobs:
           # one right answer. Accepting either seat would pass on a run where the
           # rival won, which is not the thing being proved.
           grep -q "duel_winner=0" /tmp/exported.txt
+          # A result line that prints a number nobody increments is not evidence.
+          grep -qE "turns=[1-9][0-9]*" /tmp/exported.txt
           # No renderer on a runner, so the result must say the capture was
           # skipped. A frame-less run that says nothing reads like a lost picture.
           grep -q "capture=skipped: headless" /tmp/exported.txt
