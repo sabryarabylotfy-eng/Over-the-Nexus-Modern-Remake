@@ -179,6 +179,17 @@ jobs:
           printf 'res://ocgduel.gdextension\n' > .godot/extension_list.cfg
           cat .godot/extension_list.cfg
 
+      - name: Import the project once so its global classes exist
+        shell: bash
+        run: |
+          set -uo pipefail
+          # A fresh checkout has no .godot cache, so the first script that names a
+          # class_name (CardCatalog in the duel screen) fails to parse with
+          # "Identifier not declared". One editor pass writes the global class
+          # list before any test runs. Its exit code is not the gate: the tests are.
+          ./"Godot_v${GODOT_VERSION}_win64.exe" --headless --path . --editor --quit 2>&1 | tail -5 || true
+          ls -la .godot/global_script_class_cache.cfg
+
       - name: A town load leaves no orphaned nodes
         shell: bash
         run: |
