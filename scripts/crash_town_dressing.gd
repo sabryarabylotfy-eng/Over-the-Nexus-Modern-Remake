@@ -101,74 +101,98 @@ func _add_lamp(parent: Node3D, lamp_position: Vector3, suffix: String) -> void:
 
 ## The ground is 400 metres of flat plane, so on its own it meets the sky in a
 ## straight line and the town reads as a model on a table. Two rings of mesas fix
-## the horizon and a scatter of rocks fills the empty middle distance: a near ring
-## in the ground's own colour, a far ring paler and warmer because that is what air
-## does to distance at dusk, and rocks at three or four different sizes so the eye
-## has a scale to read the plain against. No fog, so colour does that job alone.
-## Everything sits inside the plane's 200-metre half-width, or it would float over
-## the sky, and it is all deterministic from one seed so frames can be compared.
+## the horizon and a scatter of boulders fills the empty middle distance: a near
+## ring in the ground's own colour, a far ring paler and warmer because that is
+## what air does to distance at dusk, and one landmark tall enough to be the thing
+## the eye lands on. Heights and widths vary by more than a factor of two across
+## each ring, or the skyline reads as one shape repeated. No fog, so colour does
+## the distance alone. Everything sits inside the plane's 200-metre half-width, or
+## it would float over the sky, and it is deterministic from one seed so two
+## frames can be compared.
 func _add_terrain_ring() -> void:
 	var ring := Node3D.new()
 	ring.name = "TerrainRing"
 	add_child(ring)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20110101
+	var near_material := _material(Color(0.26, 0.21, 0.18), 1.0, 0.0)
+	var far_material := _material(Color(0.41, 0.31, 0.26), 1.0, 0.0)
 	for band in [
-		{"name": "Near", "radius": 140.0, "count": 9, "height": Vector2(6.0, 18.0), "width": Vector2(18.0, 30.0), "color": Color(0.26, 0.21, 0.18)},
-		{"name": "Far", "radius": 180.0, "count": 16, "height": Vector2(15.0, 30.0), "width": Vector2(28.0, 46.0), "color": Color(0.41, 0.31, 0.26)},
+		{"name": "Near", "radius": 138.0, "count": 9, "height": Vector2(4.0, 26.0), "width": Vector2(13.0, 30.0), "material": near_material},
+		{"name": "Far", "radius": 180.0, "count": 16, "height": Vector2(9.0, 36.0), "width": Vector2(20.0, 48.0), "material": far_material},
 	]:
-		var material := _material(band["color"], 1.0, 0.0)
 		for i in range(int(band["count"])):
-			var angle := TAU * float(i) / float(band["count"]) + rng.randf_range(-0.10, 0.10)
-			var distance: float = float(band["radius"]) + rng.randf_range(-26.0, 26.0)
+			# Uneven spacing as well as uneven size: even spacing is half of what
+			# makes a ring of hills read as a repeated shape.
+			var angle := TAU * float(i) / float(band["count"]) + rng.randf_range(-0.20, 0.20)
+			var distance: float = float(band["radius"]) + rng.randf_range(-28.0, 28.0)
 			var height: float = rng.randf_range(band["height"].x, band["height"].y)
 			var width: float = rng.randf_range(band["width"].x, band["width"].y)
-			var mesa := MeshInstance3D.new()
-			mesa.name = "%sMesa_%d" % [str(band["name"]), i]
-			# A frustum with few sides: an angular mesa, not a smooth hill. Some
-			# keep their top nearly full width so the skyline is not a row of cones.
-			var mesh := CylinderMesh.new()
-			mesh.bottom_radius = width
-			mesh.top_radius = width * rng.randf_range(0.35, 0.85)
-			mesh.height = height
-			mesh.radial_segments = 7
-			mesh.rings = 1
-			mesa.mesh = mesh
-			# Sunk so the base never floats: the ring is seen from below its rim.
-			mesa.position = Vector3(cos(angle) * distance, height * 0.5 - 2.5, sin(angle) * distance)
-			mesa.rotation.y = rng.randf_range(0.0, TAU)
-			mesa.material_override = material
-			ring.add_child(mesa)
+			_add_mesa(ring, "%sMesa_%d" % [str(band["name"]), i], angle, distance, width, height, band["material"], rng)
 
-	# Boulders across the empty middle distance. A frustum at this range reads as
-	# a tent, so these are squashed spheres sunk halfway into the ground: round,
-	# half-buried, and dark enough to sit on the plain without glowing.
+	# One landmark, noticeably taller than the ring: a horizon needs a single thing
+	# for the eye to land on, or every crest has the same weight and none of them
+	# reads as far away.
+	_add_mesa(ring, "LandmarkMesa", -1.15, 158.0, 34.0, 44.0, near_material, rng)
+	# Two step mesas at intermediate distances, so the far ring shows between the
+	# near ones instead of behind a single even row.
+	_add_mesa(ring, "StepMesa_A", -1.02, 168.0, 26.0, 22.0, far_material, rng)
+	_add_mesa(ring, "StepMesa_B", -2.35, 152.0, 24.0, 17.0, near_material, rng)
+
+	# Boulders across the empty middle distance. A frustum reads as a tent and a
+	# plain ellipsoid reads as a lens, so each one is a coarse sphere with a
+	# different scale on every axis and a rotation on all three, and they come in
+	# clusters of two or three so no single outline has to carry the read alone.
 	var rock_material := _material(Color(0.30, 0.26, 0.22), 1.0, 0.0)
-	for i in range(24):
+	for cluster in range(11):
 		var angle := rng.randf_range(0.0, TAU)
 		# Close enough to read: at 60 metres a two-metre rock is a speck, and a
 		# rock nobody can see is wasted geometry pretending to be dressing.
 		var distance := rng.randf_range(20.0, 58.0)
-		var spot := Vector3(cos(angle) * distance, 0.0, sin(angle) * distance)
-		# Keep the street and the two lots clear: a rock in the road is a bug.
-		if abs(spot.x) < 9.0 and spot.z > -24.0 and spot.z < 16.0:
+		var centre := Vector3(cos(angle) * distance, 0.0, sin(angle) * distance)
+		if abs(centre.x) < 10.0 and centre.z > -25.0 and centre.z < 17.0:
 			continue
-		var height := rng.randf_range(0.8, 2.6)
-		var width := height * rng.randf_range(1.0, 1.8)
-		var rock := MeshInstance3D.new()
-		rock.name = "PlainRock_%d" % i
-		var mesh := SphereMesh.new()
-		mesh.radius = width
-		mesh.height = height * 2.0
-		mesh.radial_segments = 8
-		mesh.rings = 5
-		rock.mesh = mesh
-		# Sunk so it reads as half-buried rather than dropped on the ground.
-		rock.position = spot + Vector3(0, height * 0.25, 0)
-		rock.rotation.y = rng.randf_range(0.0, TAU)
-		rock.scale = Vector3(1.0, 1.0, rng.randf_range(0.7, 1.3))
-		rock.material_override = rock_material
-		ring.add_child(rock)
+		for stone in range(rng.randi_range(2, 3)):
+			var spot := centre + Vector3(rng.randf_range(-2.2, 2.2), 0.0, rng.randf_range(-2.2, 2.2))
+			if abs(spot.x) < 9.0 and spot.z > -24.0 and spot.z < 16.0:
+				continue
+			var height := rng.randf_range(0.7, 2.4)
+			var rock := MeshInstance3D.new()
+			rock.name = "Boulder_%d_%d" % [cluster, stone]
+			var mesh := SphereMesh.new()
+			mesh.radius = 1.0
+			mesh.height = 2.0
+			# Coarse on purpose: a smooth sphere reads as a lens, a faceted one
+			# reads as stone.
+			mesh.radial_segments = 5
+			mesh.rings = 3
+			rock.mesh = mesh
+			rock.scale = Vector3(height * rng.randf_range(0.9, 1.7), height, height * rng.randf_range(0.7, 1.5))
+			rock.rotation = Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(0.0, TAU), rng.randf_range(-0.5, 0.5))
+			# Sunk so it reads as half-buried rather than dropped on the ground.
+			rock.position = spot + Vector3(0, height * 0.35, 0)
+			rock.material_override = rock_material
+			ring.add_child(rock)
+
+func _add_mesa(parent: Node3D, node_name: String, angle: float, distance: float,
+		width: float, height: float, material: Material, rng: RandomNumberGenerator) -> MeshInstance3D:
+	var mesa := MeshInstance3D.new()
+	mesa.name = node_name
+	# A frustum with few sides: an angular mesa, not a smooth hill. Some keep
+	# their top nearly full width so the skyline is not a row of cones.
+	var mesh := CylinderMesh.new()
+	mesh.bottom_radius = width
+	mesh.top_radius = width * rng.randf_range(0.30, 0.85)
+	mesh.height = height
+	mesh.radial_segments = 7
+	mesh.rings = 1
+	mesa.mesh = mesh
+	# Sunk so the base never floats: the ring is seen from below its rim.
+	mesa.position = Vector3(cos(angle) * distance, height * 0.5 - 2.5, sin(angle) * distance)
+	mesa.rotation.y = rng.randf_range(0.0, TAU)
+	mesa.material_override = material
+	parent.add_child(mesa)
+	return mesa
 
 func _add_street_furniture() -> void:
 	_add_lamp(self, Vector3(-0.6, 0, -12), "West")
