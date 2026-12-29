@@ -579,7 +579,7 @@ static void test_malformed_public_frames_are_refused(void) {
     assert(ocg_duel_view_batch(in, put_frame(in, 40, bad, 2), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
     assert(vlen == 0);
     bad[0] = 2;
-    assert(ocg_duel_view_batch(in, put_frame(in, 91, bad, 5), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    assert(ocg_duel_view_batch(in, put_frame(in, 91, bad, 4), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
     assert(vlen == 0);
 }
 
