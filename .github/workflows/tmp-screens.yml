@@ -1,0 +1,18 @@
+name: Temporary screenshots
+on:
+  push:
+    branches: [claude/tmp-screens]
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.8.0
+          use-dotnet: false
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri
+      - run: godot --headless --editor --path . --quit
+      - run: timeout 120s xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 --resolution 1280x720 --script res://tests/tmp_screens.gd
