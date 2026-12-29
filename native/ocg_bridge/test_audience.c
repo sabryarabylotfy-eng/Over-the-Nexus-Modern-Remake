@@ -534,13 +534,13 @@ static void test_public_shapes_and_hand_shuffle_redaction(void) {
     assert(ocg_duel_view_batch(in, put_frame(in, 40, body, 1), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     body[0] = 0x01; body[1] = 0x00;
     assert(ocg_duel_view_batch(in, put_frame(in, 41, body, 2), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
-    body[0] = 0; body[1] = 0;
+    memset(body, 0, sizeof body); body[5] = 0x04;
     assert(ocg_duel_view_batch(in, put_frame(in, 60, body, 14), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(ocg_duel_view_batch(in, put_frame(in, 62, body, 14), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(ocg_duel_view_batch(in, put_frame(in, 61, body, 0), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(ocg_duel_view_batch(in, put_frame(in, 63, body, 0), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     body[28] = 1; /* chain count at payload offset 29 is tested separately below */
-    memset(body, 0, sizeof body); body[28] = 1;
+    memset(body, 0, sizeof body); body[5] = 0x04; body[14] = 1; body[15] = 0x04; body[28] = 1;
     assert(ocg_duel_view_batch(in, put_frame(in, 70, body, 32), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     body[0] = 1;
     assert(ocg_duel_view_batch(in, put_frame(in, 71, body, 1), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
@@ -566,7 +566,7 @@ static void test_public_shapes_and_hand_shuffle_redaction(void) {
     assert(ocg_duel_view_batch(in, put_frame(in, 33, hand, sizeof hand), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
 
     /* Variable target list: count one, one 10-byte loc_info. */
-    memset(body, 0, sizeof body); body[0] = 1;
+    memset(body, 0, sizeof body); body[0] = 1; body[5] = 0x04;
     assert(ocg_duel_view_batch(in, put_frame(in, 83, body, 14), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     body[0] = 2;
     assert(ocg_duel_view_batch(in, put_frame(in, 83, body, 14), 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
