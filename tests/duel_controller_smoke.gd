@@ -31,7 +31,7 @@ class FakeDuel:
 				pending_prompt_seat = int(batch[5])
 		var retry := next_is_retry
 		next_is_retry = false
-		return {"ok": true, "bytes": batch, "prompt_id": prompt_id, "is_retry": retry, "error": ""}
+		return {"ok": true, "bytes": batch, "prompt_id": prompt_id, "is_retry": retry, "seat": seat, "error": ""}
 
 	func seat_answer(seat: int, prompt_id: int, data: PackedByteArray) -> int:
 		if seat < 0 or seat > 1 or seat != pending_prompt_seat:
@@ -343,19 +343,23 @@ func _select_card_body(card_count: int, cancelable: bool, min_cards: int, max_ca
 
 func _test_select_card_prompt() -> void:
 	var duel := FakeDuel.new()
-	duel.batches.append(_frame(15, _select_card_body(3, true, 1, 1)))
+	duel.batches.append(_frame(15, _select_card_body(8, true, 1, 1)))
 	var controller = Controller.new()
 	controller.attach(duel)
 	controller._select_card_rng.seed = 8675309
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "select_card", "a verified card selection becomes awaiting_choice")
 	var ids: Array = controller.option_ids()
-	_expect(ids.size() == 4 and ids.has("select_card:cancel"), "three randomized cards plus cancel are offered")
+	_expect(ids.size() == 4 and ids.has("select_card:cancel"), "eight randomized cards plus cancel are offered")
 	var wanted_display_index := -1
+	var displayed_original_indices: Array[int] = []
 	for option in view.options:
+		if str(option.kind) == "card":
+			displayed_original_indices.append(int(option.entry.code) - 46986414)
 		if int(option.entry.code) == 46986415:
 			wanted_display_index = int(option.index)
 			_expect(not option.entry.has("sequence") and not option.entry.has("position"), "SELECT_CARD UI data hides exact card sequence and position")
+	_expect(displayed_original_indices.size() == 8 and displayed_original_indices != [0, 1, 2, 3, 4, 5, 6, 7], "SELECT_CARD candidates are not displayed in the core's original order")
 	_expect(wanted_display_index >= 0, "the eligible candidate identity remains visible to its selecting seat")
 	var chosen: Dictionary = _choose(controller, "select_card:%d" % wanted_display_index)
 	_expect(chosen.ok and duel.responses.size() == 1, "an offered card submits once")
