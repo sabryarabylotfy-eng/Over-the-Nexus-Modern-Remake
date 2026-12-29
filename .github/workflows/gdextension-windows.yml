@@ -238,6 +238,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: over-the-nexus-windows
-          path: build/windows/**
+          # Card data never leaves his machine through a public artifact. The
+          # folder is staged locally so the exported build can play on the
+          # runner; what is published is the game and the two DLLs.
+          path: |
+            build/windows/**
+            !build/windows/carddata/**
           if-no-files-found: error
           retention-days: 14
