@@ -42,7 +42,7 @@ The formal roadmap remains **Phase 1 of 5 — Game Foundation** until the first 
 - [ ] Build a searchable full card catalog using the complete legacy metadata.
 - [ ] Build a read-only browser for all 305 legacy decks, then a deck editor with legality/slot validation.
 - [ ] Connect selected legacy decks to the native duel engine and report unsupported/aliased/zero slots without guessing.
-- [ ] Add local card images only from user-provided or properly licensed assets; no ripped art in Git or releases.
+- [ ] Draw every card as its printed card image: fetched on the player's own machine at their request by `tools/fetch_card_art.py`, never committed, bundled or fetched by CI, with the card drawn in code as the fallback when an image is missing. Owner decision, 29 December 2026: the card images are necessary to finish this phase.
 - [ ] Add collection, rewards, shops, and progression after the first real duel loop is stable.
 
 ## Phase 4 — Full Story and World Build-out
