@@ -90,9 +90,13 @@ jobs:
           echo "core dll: $CORE_DLL"
           echo "core lib: $CORE_LIB"
           cd native/ocg_bridge
-          cl //nologo //LD //O2 //I "$PWD/../../core" \
+          # cl is a native Windows tool: it cannot read MSYS paths like /d/a/...
+          CORE_DIR_W=$(cygpath -w "$PWD/../../core")
+          CORE_LIB_W=$(cygpath -w "$CORE_LIB")
+          echo "linking against $CORE_LIB_W"
+          cl //nologo //LD //O2 //I "$CORE_DIR_W" \
             ocg_bridge.c ocg_audience.c ocg_seat.c ocg_host.c \
-            //Fe:libocgbridge.dll //link "$CORE_LIB"
+            //Fe:libocgbridge.dll //link "$CORE_LIB_W"
           ls -l libocgbridge.dll libocgbridge.lib
 
       - name: Fetch the pinned card data and scripts
@@ -142,7 +146,8 @@ jobs:
           cd native/ocg_gdextension
           cp -r ../../godot-cpp godot-cpp
           export OCG_DIR="$PWD/../../core"
-          export OCG_LIB="$(dirname "$(grep -m1 'ocgcore.lib$' /tmp/core_out.txt)")"
+          export OCG_LIB=$(cygpath -w "$(dirname "$(grep -m1 'ocgcore.lib$' /tmp/core_out.txt)")")
+          export OCG_DIR=$(cygpath -w "$PWD/../../core")
           export BRIDGE_DIR="$PWD/../ocg_bridge"
           echo "OCG_LIB=$OCG_LIB"
           python -m SCons build_library=no platform=windows target=template_release arch=x86_64 -j"$(nproc)"
