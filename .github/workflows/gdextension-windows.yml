@@ -179,6 +179,14 @@ jobs:
           printf 'res://ocgduel.gdextension\n' > .godot/extension_list.cfg
           cat .godot/extension_list.cfg
 
+      - name: A town load leaves no orphaned nodes
+        shell: bash
+        run: |
+          set -uo pipefail
+          export OTN_CARD_DATA="$PWD/carddata"
+          ./"Godot_v${GODOT_VERSION}_win64.exe" --headless --path . res://tests/town_dressing_leak_smoke.tscn 2>&1 | tee /tmp/leak.txt
+          grep -q "TOWN LEAK TESTS PASSED" /tmp/leak.txt
+
       - name: A capture helper cannot park a headless run
         shell: bash
         run: |

@@ -380,6 +380,13 @@ func _add_desert_terrain() -> void:
 
 	# Dry brush: a couple of thin cones, cheap and readable at a distance.
 	for i in range(8):
+		var brush_position := Vector3(-20.0 + float(i) * 5.6, 0.17, 6.0 - float(i % 3) * 5.0)
+		# Never on the asphalt: a lone cone on the road reads as a traffic cone.
+		# The skip comes before the node is built: building it first and then
+		# skipping left an orphan MeshInstance3D and its mesh behind on every town
+		# load, which is what the exit-time leak report was pointing at.
+		if (brush_position.x > -2.2 and brush_position.x < 6.2) or (brush_position.z > -9.4 and brush_position.z < -7.2):
+			continue
 		var brush := MeshInstance3D.new()
 		brush.name = "DryBrush_%d" % i
 		var mesh := CylinderMesh.new()
@@ -388,10 +395,6 @@ func _add_desert_terrain() -> void:
 		mesh.height = 0.34
 		mesh.radial_segments = 7
 		brush.mesh = mesh
-		var brush_position := Vector3(-20.0 + float(i) * 5.6, 0.17, 6.0 - float(i % 3) * 5.0)
-		# Never on the asphalt: a lone cone on the road reads as a traffic cone.
-		if (brush_position.x > -2.2 and brush_position.x < 6.2) or (brush_position.z > -9.4 and brush_position.z < -7.2):
-			continue
 		brush.position = brush_position
 		brush.material_override = _material(Color(0.371, 0.353, 0.235), 1.0)
 		terrain.add_child(brush)
