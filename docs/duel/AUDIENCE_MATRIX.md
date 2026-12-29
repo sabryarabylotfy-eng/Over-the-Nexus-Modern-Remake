@@ -88,6 +88,36 @@ The host now validates the complete native batch before mutating prompt state. I
 
 Important API limitation: the pinned core's `OCG_DuelSetResponse` returns void. The host validates the response shape before dispatch and only then consumes local prompt state, but it cannot claim transactional engine acceptance or distinguish a silent core-side rejection.
 
+## Exact PUBLIC and hand-shuffle frame arithmetic
+
+The strict view checks the type-inclusive frame length before copying any allowlisted public message:
+
+| Type | Writer | Required frame length |
+|---|---|---:|
+| 1 RETRY | retry sites in `playerop.cpp` | 1 |
+| 5 WIN | `processor.cpp:4420-4430`, `:4712-4727` | 3 |
+| 32 SHUFFLE_DECK | `field.cpp:990` | 2 |
+| 33 SHUFFLE_HAND | `field.cpp:970-975` | (6 + 4n), redacted by owner |
+| 40 NEW_TURN | `processor.cpp:3334` | 2 |
+| 41 NEW_PHASE | `processor.cpp:2787` and other phase writers | 3 |
+| 60 SUMMONING | `operations.cpp:2239` | 15 |
+| 61 SUMMONED | `operations.cpp:2309` | 1 |
+| 62 SPSUMMONING | `operations.cpp:3143`, `:3360` | 15 |
+| 63 SPSUMMONED | `operations.cpp:3223`, `:3454` | 1 |
+| 70 CHAINING | `processor.cpp:3700` | 33 |
+| 71 CHAINED | `processor.cpp:3893` | 2 |
+| 72 CHAIN_SOLVING | `processor.cpp:4113` | 2 |
+| 73 CHAIN_SOLVED | `processor.cpp:4279` | 2 |
+| 74 CHAIN_END | `processor.cpp:4339` | 1 |
+| 83 BECOME_TARGET | `operations.cpp:93` | (5 + 10n) |
+| 91 DAMAGE | `operations.cpp:603` | 6 |
+| 110 ATTACK | `processor.cpp:2118`, `:2886` | 21 |
+| 111 BATTLE | `processor.cpp:2444` | 39 |
+| 113 DAMAGE_STEP_START | `processor.cpp:2296` | 1 |
+| 114 DAMAGE_STEP_END | `processor.cpp:2720` | 1 |
+
+All variable-count arithmetic uses a wider integer type before comparing against the frame length. Player/controller fields are bounded to valid seats; phase values are checked against the pinned core's defined phase constants; location-bearing public frames validate their location/controller fields. The per-seat view refuses the complete batch on the first malformed frame.
+
 ## LOCATION field validation
 
 The bridge checks writer-sized frames before redaction. `MSG_POS_CHANGE` (53) requires a controller in 0..1, an MZONE/SZONE location, sequence 0..7, and previous/current positions in the four defined position values. `MSG_SET` (54) requires controller 0..1, MZONE/SZONE, sequence 0..7, and a facedown position. `MSG_CARD_HINT` (160) requires a valid controller, one of the eight defined card locations, and a position mask no wider than the four position bits before the conservative opponent drop is applied. The layouts are grounded in `operations.cpp:5278`, `operations.cpp:2742`, `operations.cpp:2804`, `operations.cpp:2925`, `field.cpp:981`, and `duel.cpp:167`.
