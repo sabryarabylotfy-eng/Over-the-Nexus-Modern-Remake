@@ -76,8 +76,11 @@ const uint8_t *ocg_duel_query_location(ocg_duel *d, int viewer, int target,
  *   MSG_DRAW (90):  u8 player, u32 count, count * (u32 code, u32 position)
  *   MSG_MOVE (50):  u32 code, loc_info from, loc_info to, u32 reason
  *                   loc_info is u8 controller, u8 location, u32 sequence,
- *                   u32 position - sizeof is 12, padding included, because the
- *                   core writes the struct by value.
+ *                   u32 position - ten bytes on the wire. The core writes the
+ *                   four fields one by one (field.h get_info_location), so there
+ *                   is no struct padding; an earlier comment here said twelve,
+ *                   which the MSG_MOVE frame length (1 + 4 + 10 + 10 + 4 = 29)
+ *                   contradicts.
  *
  * Rules in this slice:
  *   - MSG_DRAW: the drawn codes are kept for the drawing seat and zeroed for
