@@ -85,19 +85,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          CORE_DLL=$(grep -m1 'ocgcore.dll$' /tmp/core_out.txt)
-          CORE_LIB=$(grep -m1 'ocgcore.lib$' /tmp/core_out.txt)
-          echo "core dll: $CORE_DLL"
-          echo "core lib: $CORE_LIB"
+          CORE_DIR_W=$(cygpath -w "$PWD/core")
+          CORE_LIB_W=$(cygpath -w "$(grep -m1 'ocgcore.lib$' /tmp/core_out.txt)")
+          echo "core lib: $CORE_LIB_W"
           cd native/ocg_bridge
-          # cl is a native Windows tool: it cannot read MSYS paths like /d/a/...
-          CORE_DIR_W=$(cygpath -w "$PWD/../../core")
-          CORE_LIB_W=$(cygpath -w "$CORE_LIB")
-          echo "linking against $CORE_LIB_W"
-          cl //nologo //LD //O2 //I "$CORE_DIR_W" \
-            ocg_bridge.c ocg_audience.c ocg_seat.c ocg_host.c \
-            //Fe:libocgbridge.dll //link "$CORE_LIB_W"
-          ls -l libocgbridge.dll libocgbridge.lib
+          # The bridge exports nothing with __declspec(dllexport), so a /LD build
+          # produces a DLL with no import library and the extension cannot link.
+          # Build it as a static library instead and link it in.
+          cl //nologo //c //O2 //I "$CORE_DIR_W" ocg_bridge.c ocg_audience.c ocg_seat.c ocg_host.c
+          lib //nologo //OUT:libocgbridge.lib ocg_bridge.obj ocg_audience.obj ocg_seat.obj ocg_host.obj
+          ls -l libocgbridge.lib
+          echo "CORE_LIB_W=$CORE_LIB_W" >> "$GITHUB_ENV"
 
       - name: Fetch the pinned card data and scripts
         shell: bash
@@ -148,7 +146,7 @@ jobs:
           export OCG_DIR="$PWD/../../core"
           export OCG_LIB=$(cygpath -w "$(dirname "$(grep -m1 'ocgcore.lib$' /tmp/core_out.txt)")")
           export OCG_DIR=$(cygpath -w "$PWD/../../core")
-          export BRIDGE_DIR="$PWD/../ocg_bridge"
+          export BRIDGE_DIR=$(cygpath -w "$PWD/../ocg_bridge")
           echo "OCG_LIB=$OCG_LIB"
           python -m SCons build_library=no platform=windows target=template_release arch=x86_64 -j"$(nproc)"
           ls -l project/bin/
@@ -159,7 +157,7 @@ jobs:
           set -euo pipefail
           CORE_DLL=$(grep -m1 'ocgcore.dll$' /tmp/core_out.txt)
           cp "$(find native/ocg_gdextension/project/bin -name '*.dll' | head -1)" bin/libocgduel.dll
-          cp native/ocg_bridge/libocgbridge.dll bin/libocgbridge.dll
+          # The bridge is linked into the extension on Windows; nothing to copy.
           cp "$CORE_DLL" bin/ocgcore.dll
           ls -l bin/
 
@@ -203,7 +201,6 @@ jobs:
           name: ocgduel-windows
           path: |
             bin/libocgduel.dll
-            bin/libocgbridge.dll
             bin/ocgcore.dll
           if-no-files-found: error
           retention-days: 14
