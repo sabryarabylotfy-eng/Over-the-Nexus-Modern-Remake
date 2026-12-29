@@ -81,15 +81,28 @@ func _run() -> void:
 					var ids: Array = controller.option_ids()
 					if ids.is_empty():
 						return _fail("Seat %d prompt had no verified options." % seat)
-					var choice: Dictionary = controller.choose(str(ids[0]), prompt_id)
+					var option_id := str(ids[0])
+					if str(view.get("prompt_kind", "")) == "select_card" and bool(view.get("prompt", {}).get("multi", false)):
+						if ids.has("select_card:submit"):
+							option_id = "select_card:submit"
+						else:
+							option_id = ""
+							for candidate in view.get("options", []):
+								if str(candidate.get("kind", "")) == "card" and not bool(candidate.get("selected", false)):
+									option_id = str(candidate.get("id", ""))
+									break
+						if option_id.is_empty():
+							return _fail("Seat %d multi-card selection had no unselected candidate or valid submit option." % seat)
+					var choice: Dictionary = controller.choose(option_id, prompt_id)
 					if not bool(choice.get("ok", false)):
-						return _fail("Seat %d controller failed to dispatch its own offered option: %s" % [seat, str(choice.get("error", ""))])
-					answered[seat] += 1
+						return _fail("Seat %d controller failed to handle its own offered option: %s" % [seat, str(choice.get("error", ""))])
 					submitted_this_step = true
-					# The host, not the UI controller, must refuse a replayed prompt ID.
-					var replay_code := int(duel.call("seat_answer", seat, prompt_id, PackedByteArray([0])))
-					if replay_code != SEAT_ALREADY_ANSWERED:
-						return _fail("Native host did not refuse a replay for seat %d prompt %d (code %d)." % [seat, prompt_id, replay_code])
+					if not bool(choice.get("toggled", false)):
+						answered[seat] += 1
+						# The host, not the UI controller, must refuse a replayed prompt ID.
+						var replay_code := int(duel.call("seat_answer", seat, prompt_id, PackedByteArray([0])))
+						if replay_code != SEAT_ALREADY_ANSWERED:
+							return _fail("Native host did not refuse a replay for seat %d prompt %d (code %d)." % [seat, prompt_id, replay_code])
 				Controller.STATE_UNSUPPORTED:
 					var unsupported_options: Array = view.get("options", [])
 					if not unsupported_options.is_empty():
