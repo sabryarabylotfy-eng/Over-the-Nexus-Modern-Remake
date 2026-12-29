@@ -34,7 +34,7 @@ The agreed model trusts all in-process GDScript. This seat boundary reduces acci
 ## Active next step: safe DuelController port
 PR #73 has useful controller/prompt-family code but still relies on old raw `process()/respond()`; do not merge or wire it unchanged.
 
-PR #106 is the coordinator's Draft safe-seat controller port, current head `809e86cf9039dbdca8b931bd812f8d4807330d80`. It uses `OCGDuelSession.poll_seat()/answer()`, host prompt IDs, owner checks, stale/replay refusal, UI-safe projections and SELECT_CARD display shuffle mapping. Three workflows passed; Godot validation is still running after earlier GDScript parse/type failures. No real GDExtension duel proof or field connection is claimed yet.
+PR #106 is the coordinator's Draft safe-seat controller port, current head `3306c7a06d4b24146d4193f88ab174d8d85ea5c1`. It uses `OCGDuelSession.poll_seat()/answer()`, host prompt IDs, owner checks, stale/replay refusal, UI-safe projections and SELECT_CARD display shuffle mapping. Previous head `33a2def` passed controller/UI suites and Godot validation; current head adds a real GDExtension controller smoke in the pinned extension workflow. Workflow lint and Progress passed; Team Room/Godot/GDExtension are running. Pally review pending. This is not opponent AI or field integration.
 
 Port onto `OCGDuelSession.poll_seat()/answer()`. Mandatory behavior:
 1. Seat 0 is the human; seat 1 is AI/opponent. Coin toss never swaps identity.
