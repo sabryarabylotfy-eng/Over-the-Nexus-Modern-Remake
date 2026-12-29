@@ -70,6 +70,8 @@ const POSITION_NAMES := {
 }
 
 var state := STATE_UNAVAILABLE
+## Who won, from the win frame's player byte, or -1 while the duel runs.
+var winner := -1
 var message := ""
 
 var _session = Session.new()
@@ -88,6 +90,7 @@ var _selection: Array[int] = []
 func attach(duel: Object, seat: int = 0) -> bool:
 	_duel = null
 	_seat = seat
+	winner = -1
 	_reset_prompt()
 	_events.clear()
 	_session.reset()
@@ -200,6 +203,10 @@ func poll() -> Dictionary:
 			continue
 
 		if message_type == MSG_WIN:
+			# The win frame names the player who won. It is the one fact a UI
+			# needs from it, and it is public by rule.
+			if typeof(body_value) == TYPE_PACKED_BYTE_ARRAY and (body_value as PackedByteArray).size() >= 1:
+				winner = int((body_value as PackedByteArray)[0])
 			if prompt_seen:
 				_reset_prompt()
 				state = STATE_ERROR
@@ -207,7 +214,7 @@ func poll() -> Dictionary:
 				return ui_state()
 			_reset_prompt()
 			state = STATE_ENDED
-			message = "The duel has ended."
+			message = "The duel has ended. Player %d won." % winner
 			return ui_state()
 
 		if UNVERIFIED_PROMPT_TYPES.has(message_type):
@@ -337,6 +344,74 @@ func _visible_prompt() -> Dictionary:
 					visible_cards.append({"code": raw_entry.decode_u32(0)})
 		visible["cards"] = visible_cards
 	return visible
+
+## The codes this seat drew, and only those. A MSG_DRAW frame carries the player
+## byte first, then a count, then a 32-bit code and a 32-bit position per card;
+## frames addressed to the other seat are not this seat's information and are
+## ignored here. This is the one place the controller hands card identities to a
+## UI, so it is narrow on purpose.
+func own_draw_codes() -> Array[int]:
+	var codes: Array[int] = []
+	for event in _events:
+		if int(event.get("type", -1)) != 90:
+			continue
+		var body_value: Variant = event.get("body", PackedByteArray())
+		if typeof(body_value) != TYPE_PACKED_BYTE_ARRAY:
+			continue
+		var body: PackedByteArray = body_value
+		if body.size() < 5 or int(body[0]) != _seat:
+			continue
+		var count := body.decode_u32(1)
+		if 5 + count * 8 != body.size():
+			continue
+		for index in range(count):
+			codes.append(body.decode_u32(5 + index * 8))
+	return codes
+
+## Cards this seat moved onto its own field, from MSG_MOVE frames. A move frame
+## is code(4), from(controller, location, sequence, position), to(the same), and
+## only a move that ends on this seat's own field is this seat's board
+## information: a move onto the opponent's field is not shown here at all.
+func own_placements() -> Array[Dictionary]:
+	var placements: Array[Dictionary] = []
+	for event in _events:
+		var message_type := int(event.get("type", -1))
+		if message_type != 50 and message_type != 54:
+			continue
+		var body_value: Variant = event.get("body", PackedByteArray())
+		if typeof(body_value) != TYPE_PACKED_BYTE_ARRAY:
+			continue
+		var body: PackedByteArray = body_value
+		if message_type == 54:
+			# MSG_SET: player(1), code(4), then the same loc_info as a move's
+			# destination. A set card's identity is private to the other seat and
+			# this seat is the one that set it.
+			if body.size() != 15 or int(body[0]) != _seat:
+				continue
+			var set_location := int(body[6])
+			if set_location != 0x04 and set_location != 0x08:
+				continue
+			placements.append({
+				"code": body.decode_u32(1),
+				"location": set_location,
+				"sequence": body.decode_u32(7),
+				"position": body.decode_u32(11),
+			})
+			continue
+		if body.size() != 24:
+			continue
+		if int(body[14]) != _seat:
+			continue
+		var location := int(body[15])
+		if location != 0x04 and location != 0x08:
+			continue
+		placements.append({
+			"code": body.decode_u32(0),
+			"location": location,
+			"sequence": body.decode_u32(16),
+			"position": body.decode_u32(20),
+		})
+	return placements
 
 func is_awaiting_choice() -> bool:
 	return state == STATE_AWAITING_CHOICE
