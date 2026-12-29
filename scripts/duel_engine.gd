@@ -165,7 +165,7 @@ func _step_once() -> bool:
 		var ids: Array = _controller.option_ids(seat)
 		if ids.is_empty():
 			continue
-		var result: Dictionary = _controller.choose_for_seat(seat, String(ids[0]))
+		var result: Dictionary = _controller.choose_for_seat(seat, _pick(ids))
 		if not bool(result.get("ok", false)):
 			_fail("The controller refused the choice: " + str(result.get("error", "unknown")))
 			return false
@@ -203,3 +203,13 @@ func _run_smoke_finish() -> void:
 	print("QA_LOOP_RESULT duel_winner=%d turns=%d answered=%d" % [_winner, _turns, _answered])
 	await get_tree().create_timer(0.3).timeout
 	_on_continue()
+
+## The controller offers the legal options; which one to take is the caller's
+## business. Prefer the action that moves the duel forward to an ending instead
+## of taking the first entry forever.
+func _pick(ids: Array) -> String:
+	for wanted in ["end", "to_end", "no", "cancel", "submit"]:
+		for id in ids:
+			if String(id).to_lower().ends_with(wanted) or String(id).to_lower().contains(":" + wanted):
+				return String(id)
+	return String(ids[0])

@@ -29,7 +29,7 @@ const MSG_WIN := 5
 ## Prompt types decoded by OCGDuelSession's verified idle/battle decoders.
 ## Additional verified prompt families are listed separately below.
 const VERIFIED_PROMPT_TYPES := [10, 11]
-const VERIFIED_EXTRA_PROMPT_TYPES := [12, 13, 14, 15, 16, 18, 19]
+const VERIFIED_EXTRA_PROMPT_TYPES := [12, 13, 14, 15, 16, 18, 19, 20]
 
 ## Response-bearing message types not handled by either verified prompt list
 ## fail closed as STATE_UNSUPPORTED; no response is submitted for them.
@@ -530,7 +530,7 @@ func _set_prompt(prompt: Dictionary) -> void:
 		else:
 			var cards: Array = _prompt.get("cards", [])
 			for card_index in range(cards.size()):
-				_add_select_card_option(card_index, cards[card_index])
+				_add_select_card_option(card_index, cards[card_index], int(_prompt.get("entry_width", 14)))
 			if bool(_prompt.get("cancelable", false)):
 				_add_cancel_option()
 	elif str(_prompt.get("kind", "")) == "place":
@@ -554,7 +554,7 @@ func _set_prompt(prompt: Dictionary) -> void:
 			_add_raw_option(str(POSITION_NAMES.get(int(position_value), "position_%d" % int(position_value))), int(position_value), PackedByteArray())
 	message = "A verified %s prompt is awaiting a choice from player %d." % [str(_prompt.get("kind", "")), int(_prompt.get("player", -1))]
 
-func _add_select_card_option(card_index: int, entry: PackedByteArray) -> void:
+func _add_select_card_option(card_index: int, entry: PackedByteArray, entry_width: int = 14) -> void:
 	# The core reads a card selection as an int32 selection type, a uint32
 	# count and then the indices; type 0 uses 32-bit indices. A single card is
 	# therefore type 0, count 1, index card_index.
@@ -570,7 +570,7 @@ func _add_select_card_option(card_index: int, entry: PackedByteArray) -> void:
 		"index": card_index,
 		# The prompt owner may see eligible candidate identities, but never
 		# their deck sequence. Hidden opponent candidates remain redacted.
-		"entry": _select_card_view_entry(_decode_entry(entry, 14), int(_prompt.get("player", -1))),
+		"entry": _select_card_view_entry(_decode_entry(entry, entry_width), int(_prompt.get("player", -1))),
 		"selected": _selection.has(card_index),
 		"response_bytes": response,
 	}
@@ -685,6 +685,8 @@ func _decode_extra_prompt(message_type: int, body: PackedByteArray) -> Dictionar
 			return _decode_select_place(body)
 		19:
 			return _decode_select_position(body)
+		20:
+			return _decode_select_tribute(body)
 	return {}
 
 func _decode_select_card(body: PackedByteArray) -> Dictionary:
@@ -776,6 +778,34 @@ func _decode_select_option(body: PackedByteArray) -> Dictionary:
 		"player": int(body[0]),
 		"kind": "option",
 		"options": entries,
+	}
+
+func _decode_select_tribute(body: PackedByteArray) -> Dictionary:
+	# MSG_SELECT_TRIBUTE, playerop.cpp field::process(SelectTribute): playerid,
+	# cancelable, min, max, count, then count entries of a card code, controller,
+	# location, sequence and release parameter (4 + 1 + 1 + 4 + 1 = 11 bytes).
+	# It is answered like a card selection: an int32 selection type, a uint32
+	# count and the chosen indices (playerop.cpp parse_response_cards).
+	if body.size() < 14 or int(body[0]) > 1:
+		return {}
+	var count := body.decode_u32(10)
+	if count == 0 or count > 4096:
+		return {}
+	if 14 + count * 11 != body.size():
+		return {}
+	var entries: Array[PackedByteArray] = []
+	for index in range(count):
+		var start := 14 + index * 11
+		entries.append(body.slice(start, start + 11))
+	return {
+		"player": int(body[0]),
+		"kind": "select_card",
+		"tribute": true,
+		"entry_width": 11,
+		"cancelable": int(body[1]) != 0,
+		"min": body.decode_u32(2),
+		"max": body.decode_u32(6),
+		"cards": entries,
 	}
 
 func _decode_select_place(body: PackedByteArray) -> Dictionary:
