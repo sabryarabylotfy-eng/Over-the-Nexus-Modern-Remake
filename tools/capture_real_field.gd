@@ -47,7 +47,7 @@ func _pick(c: Variant, view: Dictionary) -> String:
 	# Poison of the Old Man offers recovery first and damage second; the burn run
 	# wants the damage choice so a life total actually falls.
 	for candidate in ids:
-		if str(candidate) == "option:select:1":
+		if str(candidate) == "option:select:0":
 			return str(candidate)
 	for prefix in ["idle:summon:", "idle:activate:", "option:select:", "idle:set_monster:", "idle:set_spell_trap:", "chain:activate:", "battle:attack:", "idle:to_battle:"]:
 		for candidate in ids:
