@@ -406,8 +406,13 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
             continue;
         }
 
-        if (cls == OCG_AUD_PUBLIC && !public_payload_ok(type, in + read + 4u, frame_len))
+        if (cls == OCG_AUD_PUBLIC && !public_payload_ok(type, in + read + 4u, frame_len)) {
+            /* Preserve the offending type for exact-head diagnostics. The
+             * batch still fails closed; this only makes malformed public
+             * writer/layout mismatches actionable in CI logs. */
+            if (refused_type) *refused_type = type;
             return OCG_AUDIENCE_MALFORMED;
+        }
 
         if (cls == OCG_AUD_HINT) {
             /* MSG_HINT payload: type, subtype, player, u64 value.
