@@ -3,7 +3,7 @@
 Read `AGENTS.md` and recent Team Room comments before every task. The active repository is PUBLIC by owner decision (2026-12-28).
 
 ## Current controller integration work
-PR #106 is open as a Draft safe-seat controller port on `chatgpt/seat-aware-duel-controller`, current head `595614d63f5546a89428c4c6bccb98cf2b3f51c7`. Workflow lint, Team Room and Progress passed. Godot controller/UI tests passed; Windows demo export is still running. The GDExtension workflow now stages controller/session scripts into the ephemeral nested project and runs the real controller through the seat API; it is still in progress. The real smoke handles multi-card toggle/submit explicitly and must not be described as AI. Pally independent review requested; do not connect the field or start AI in this PR.
+PR #106 is open as a Draft safe-seat controller port on `chatgpt/seat-aware-duel-controller`, current head `3306c7a06d4b24146d4193f88ab174d8d85ea5c1`. Workflow lint and Progress passed; Team Room, Godot validation, and GDExtension build/load are running. The real extension smoke stages controller/session GDScript only into the ephemeral nested test project and exercises the two native seats. This bounded driver is not AI. Do not duplicate/overwrite the controller branch; review exact-head results when available. Do not connect the field or start AI in this PR.
 
 ## Ordered delivery gates
 1. First finish PR #104 (Deck Editor) and wire the Duel Field to sanitized real OCG seat state through `OCGDuelSession.poll_seat()/answer()`; the field must stop being preview-only.
