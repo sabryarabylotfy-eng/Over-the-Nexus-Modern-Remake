@@ -331,14 +331,25 @@ static void test_prompt_reaches_only_the_asked_seat(void) {
     assert(vlen == 0);
 }
 
+static uint32_t put_set_at(uint8_t *out, uint32_t code, uint8_t controler,
+                           uint8_t location, uint32_t sequence, uint32_t position);
+
 static uint32_t put_set(uint8_t *out, uint32_t code, uint8_t controler, uint8_t location, uint32_t sequence) {
+    return put_set_at(out, code, controler, location, sequence, 0x02u);
+}
+
+/* The same frame with the position chosen by the caller. A set spell or trap is
+ * written with POS_FACEDOWN (0x0A), which is POS_FACEDOWN_ATTACK |
+ * POS_FACEDOWN_DEFENSE: face-down, with no battle position decided yet. */
+static uint32_t put_set_at(uint8_t *out, uint32_t code, uint8_t controler,
+                           uint8_t location, uint32_t sequence, uint32_t position) {
     uint8_t body[14];
     memset(body, 0, sizeof body);
     memcpy(body, &code, 4);
     body[4] = controler;
     body[5] = location;
     memcpy(body + 6, &sequence, 4);
-    wr(body + 10, 0x02u); /* facedown position in the set writer */
+    wr(body + 10, position);
     return put_frame(out, 54, body, 14);
 }
 
@@ -512,6 +523,21 @@ static void test_set_and_position_redaction(void) {
     /* Location and sequence still reach the other seat. */
     assert(view[5 + 5] == 0x08);
 
+    /* A set spell or trap is written with POS_FACEDOWN (0x0A), not 0x08: the
+     * card is face-down and its battle position is not decided. This is the
+     * frame that stopped seed 11, and the rule it teaches is that the position
+     * check is one rule for the field, not a list of the two values one writer
+     * happened to produce. */
+    const uint32_t facedown = put_set_at(in, 11223344u, 1, 0x08, 0, 0x0Au);
+    assert(ocg_duel_view_batch(in, facedown, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(rd(view + 5) == 11223344u);
+    assert(ocg_duel_view_batch(in, facedown, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(rd(view + 5) == 0u);
+
+    /* A position that is not a position at all is still refused. */
+    const uint32_t nonsense = put_set_at(in, 11223344u, 1, 0x08, 0, 0x0Fu);
+    assert(ocg_duel_view_batch(in, nonsense, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+
     /* A face-down position change keeps its code private. */
     const uint32_t flip = put_pos_change(in, 87654321u, 1, 0x08, 0x08);
     assert(ocg_duel_view_batch(in, flip, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
@@ -520,6 +546,29 @@ static void test_set_and_position_redaction(void) {
     const uint32_t reveal = put_pos_change(in, 87654321u, 1, 0x08, 0x04);
     assert(ocg_duel_view_batch(in, reveal, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
     assert(rd(view + 5) == 87654321u);
+}
+
+/* Widening the position rule must not widen disclosure. For every position the
+ * validator accepts, an opponent's copy of MSG_SET has the code zeroed and the
+ * owner's copy keeps it. This is a property over the accepted set rather than a
+ * case for the one value that was added, so a later widening cannot reopen the
+ * leak without failing here. */
+static void test_set_redacts_the_code_at_every_accepted_position(void) {
+    static const uint8_t accepted[] = {0x02u, 0x08u, 0x0Au};
+    const uint32_t code = 76543210u;
+    for (unsigned i = 0; i < sizeof accepted / sizeof accepted[0]; ++i) {
+        uint8_t view[256];
+        uint32_t vlen = 0;
+        uint8_t refused_type = 0;
+        const uint32_t len = put_set_at(in, code, 1, 0x08, 0, accepted[i]);
+        assert(ocg_duel_view_batch(in, len, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+        assert(rd(view + 5) == code);
+        assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+        if (rd(view + 5) != 0u) {
+            fprintf(stderr, "MSG_SET leaked the code at position 0x%02X\n", accepted[i]);
+            assert(0);
+        }
+    }
 }
 
 static void test_public_shapes_and_hand_shuffle_redaction(void) {
@@ -638,6 +687,7 @@ int main(void) {
     test_card_hint_dropped_for_every_opponent_location();
     test_prompt_reaches_only_the_asked_seat();
     test_set_and_position_redaction();
+    test_set_redacts_the_code_at_every_accepted_position();
     test_addressed_prompts_have_exact_shapes();
     test_remaining_addressed_prompts_have_exact_shapes();
     test_public_shapes_and_hand_shuffle_redaction();

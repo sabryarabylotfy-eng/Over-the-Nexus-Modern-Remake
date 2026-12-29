@@ -45,8 +45,20 @@ static int is_field_location(uint8_t location) {
     return location == 0x04u || location == 0x08u; /* MZONE or SZONE */
 }
 static int is_valid_position(uint8_t position) {
-    return position == 0x01u || position == 0x02u ||
-           position == 0x04u || position == 0x08u;
+    /* The four single-bit positions, plus POS_FACEDOWN (0x0A =
+     * POS_FACEDOWN_ATTACK | POS_FACEDOWN_DEFENSE), which the core writes for a
+     * card that is face-down with no battle position decided yet. */
+    return position == 0x01u || position == 0x02u || position == 0x04u ||
+           position == 0x08u || position == 0x0Au;
+}
+
+/* A set card is face-down by definition, so the position in MSG_SET is one of
+ * the face-down values: FACEDOWN_ATTACK (0x02), FACEDOWN_DEFENSE (0x08), or
+ * FACEDOWN (0x0A) for a set spell or trap whose battle position is undecided.
+ * This is the value that stopped seed 11; the check was missing it, not the
+ * seat rule. */
+static int is_facedown_position(uint8_t position) {
+    return position == 0x02u || position == 0x08u || position == 0x0Au;
 }
 static int is_valid_card_location(uint8_t location) {
     return location == 0x01u || location == 0x02u || location == 0x04u ||
@@ -541,7 +553,7 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
                 const uint32_t sequence = rd_u32(payload + 7);
                 const uint32_t position = rd_u32(payload + 11);
                 if (controler > 1u || !is_field_location(location) || sequence > 7u ||
-                    (position != 0x02u && position != 0x08u))
+                    !is_facedown_position((uint8_t)position))
                     {
                         report_location_frame("MSG_SET", frame_len, controler, location, sequence, position);
                         if (refused_type) *refused_type = type;
