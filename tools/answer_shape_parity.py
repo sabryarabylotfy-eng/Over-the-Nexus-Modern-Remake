@@ -20,10 +20,28 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 GD_ANSWER_SHAPE = REPO_ROOT / "scripts" / "ocg_answer_shape.gd"
 C_HOST = REPO_ROOT / "native" / "ocg_bridge" / "ocg_host.c"
 C_SEAT = REPO_ROOT / "native" / "ocg_bridge" / "ocg_seat.c"
+C_AUDIENCE = REPO_ROOT / "native" / "ocg_bridge" / "ocg_audience.c"
+
+# Addressed but not a question. MSG_CONFIRM_CARDS (31) is delivered to the seat
+# that is shown the cards, and the core does not wait for a response to it, so it
+# has no answer shape and no prompt id. It is named here rather than filtered out
+# silently, so that a second type arriving with no answer shape has to be looked at
+# and written down instead of disappearing into a rule that skips it.
+ADDRESSED_WITHOUT_ANSWER = {31: "MSG_CONFIRM_CARDS is shown to a seat, not answered by it"}
 
 
 def _block(text: str, start: str, end: str) -> str:
+    """The text between two markers, or "" when either is missing.
+
+    A missing marker is a parse failure, not a crash: it has to come back as a
+    reported problem so a reformat fails the check with a sentence instead of a
+    traceback, and so an empty parse can never compare nothing to nothing.
+    """
+    if start not in text:
+        return ""
     begin = text.index(start) + len(start)
+    if end not in text[begin:]:
+        return ""
     return text[begin:text.index(end, begin)]
 
 
@@ -95,8 +113,33 @@ def c_special_groups(text: str) -> dict[str, set[int]]:
     return groups
 
 
-def compare(gd_text: str, host_text: str, seat_text: str) -> list[str]:
-    """Every way the two copies of the rule disagree, as readable lines."""
+def c_addressed_types(text: str) -> set[int]:
+    """Message types the audience filter delivers to a named seat only.
+
+    These are the prompts, whatever the other two files believe: a type the filter
+    treats as addressed but the host does not treat as a prompt is a prompt the
+    core waits on and no seat ever captures. This is the list a new prompt type
+    reaches first, so it is the one that catches an addition the controller missed.
+    """
+    body = _block(text, "int ocg_audience_classify(uint8_t type) {", "default:")
+    found: set[int] = set()
+    pending: list[int] = []
+    for line in body.splitlines():
+        for number in re.findall(r"case\s+(\d+)\s*:", line):
+            pending.append(int(number))
+        if "return OCG_AUD_ADDRESSED;" in line:
+            found.update(pending)
+            pending = []
+        elif "return" in line and pending:
+            pending = []
+    return found
+
+
+def compare(gd_text: str, host_text: str, seat_text: str,
+            audience_text: str | None = None) -> list[str]:
+    """Every way the copies of the rule disagree, as readable lines."""
+    if audience_text is None:
+        audience_text = C_AUDIENCE.read_text(encoding="utf-8")
     problems: list[str] = []
 
     gd_types = gd_prompt_types(gd_text)
@@ -126,8 +169,42 @@ def compare(gd_text: str, host_text: str, seat_text: str) -> list[str]:
                 f"ocg_seat.c accepts {c_bytes}"
             )
 
+    # A new prompt type reaches ocg_audience_classify() first, because without an
+    # ADDRESSED classification the filter refuses the batch it arrives in. If it is
+    # addressed there and missing from either table, the core waits for a prompt
+    # nothing can answer.
+    addressed = c_addressed_types(audience_text)
+    if not addressed:
+        problems.append("could not read the addressed types from ocg_audience_classify()")
+    for message_type in sorted(addressed - set(ADDRESSED_WITHOUT_ANSWER)):
+        if message_type not in c_types:
+            problems.append(
+                f"prompt type {message_type} is addressed in ocg_audience.c but not a prompt in ocg_host.c"
+            )
+        if message_type not in gd_types:
+            problems.append(
+                f"prompt type {message_type} is addressed in ocg_audience.c but missing from PROMPT_TYPES"
+            )
+    for message_type in sorted(ADDRESSED_WITHOUT_ANSWER):
+        # An exception that outlives its reason is a hole: if the type became a
+        # prompt, this list has to lose it.
+        if message_type in c_types or message_type in gd_types:
+            problems.append(
+                f"prompt type {message_type} is listed in ADDRESSED_WITHOUT_ANSWER but is treated as a prompt"
+            )
+    for message_type in sorted(c_types - addressed):
+        problems.append(
+            f"prompt type {message_type} is a prompt in ocg_host.c but not addressed in ocg_audience.c"
+        )
+
     gd_groups = gd_special_groups(gd_text)
     c_groups = c_special_groups(seat_text)
+    if not gd_groups:
+        problems.append("could not read the variable-length families from ocg_answer_shape.gd")
+    if not c_groups:
+        problems.append("could not read the variable-length families from ocg_seat.c")
+    if not c_multiple:
+        problems.append("could not read the multiple-answer types from ocg_seat.c")
     for name in sorted(set(gd_groups) | set(c_groups)):
         if gd_groups.get(name) != c_groups.get(name):
             problems.append(

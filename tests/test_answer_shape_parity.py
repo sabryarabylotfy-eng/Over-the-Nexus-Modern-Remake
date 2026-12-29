@@ -58,6 +58,34 @@ class AnswerShapeParityTests(unittest.TestCase):
         problems = parity.compare(gd_text, host_text, mutated)
         self.assertTrue(any("select_card_or_tribute" in problem for problem in problems), problems)
 
+    def test_an_addressed_type_missing_from_both_tables_is_caught(self):
+        # This is how the next prompt type arrives: someone classifies it as
+        # addressed in ocg_audience.c and forgets the host and the controller.
+        gd_text, host_text, seat_text = _texts()
+        audience_text = parity.C_AUDIENCE.read_text(encoding="utf-8")
+        mutated = audience_text.replace(
+            "    case 143: /* MSG_ANNOUNCE_NUMBER */",
+            "    case 144: /* a new prompt nobody wired up */\n    case 143: /* MSG_ANNOUNCE_NUMBER */",
+        )
+        self.assertNotEqual(mutated, audience_text)
+        problems = parity.compare(gd_text, host_text, seat_text, mutated)
+        self.assertTrue(any("144" in problem for problem in problems), problems)
+        self.assertEqual(len([p for p in problems if "144" in p]), 2, problems)
+
+    def test_a_stale_exception_is_caught(self):
+        gd_text, host_text, seat_text = _texts()
+        audience_text = parity.C_AUDIENCE.read_text(encoding="utf-8")
+        mutated_gd = gd_text.replace("const PROMPT_TYPES := [\n", "const PROMPT_TYPES := [\n\t31,\n")
+        self.assertNotEqual(mutated_gd, gd_text)
+        problems = parity.compare(mutated_gd, host_text, seat_text, audience_text)
+        self.assertTrue(any("ADDRESSED_WITHOUT_ANSWER" in problem for problem in problems), problems)
+
+    def test_an_empty_parse_is_caught(self):
+        # A reformat that breaks a parser must fail, not compare nothing to nothing.
+        gd_text, host_text, seat_text = _texts()
+        problems = parity.compare("", host_text, seat_text)
+        self.assertTrue(any("could not read" in problem for problem in problems), problems)
+
     def test_a_prompt_type_with_no_rule_is_caught(self):
         gd_text, host_text, seat_text = _texts()
         mutated = gd_text.replace("\t143: 4,  # MSG_ANNOUNCE_NUMBER\n", "")
