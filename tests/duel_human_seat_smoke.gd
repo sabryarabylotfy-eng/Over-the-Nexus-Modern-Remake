@@ -102,6 +102,9 @@ func _pump(duel: Object, ai: Array, human_picks: Array, pick_index: Array, mode:
 			result["replay_seat"] = seat
 			result["replay_prompt_id"] = prompt_id
 			result["replay_response"] = response
+			# Replay it now, while the duel is still running and the prompt has
+			# just been spent. This is the check that a stub cannot fake.
+			result["live_replay_code"] = int(duel.seat_answer(seat, prompt_id, response))
 		result["answered"] = int(result["answered"]) + 1
 	return result
 
@@ -116,20 +119,23 @@ func _run(mode: String) -> Dictionary:
 	var winner := -1
 	var damage_frames := 0
 	var win_frames := 0
-	var replay := {"seat": -1, "prompt_id": 0, "response": PackedByteArray()}
+	var replay := {"seat": -1, "prompt_id": 0, "response": PackedByteArray(), "code": -1}
 	for step in range(200000):
 		var result := _pump(duel, ai, picks, pick_index, mode)
 		answered += int(result["answered"])
 		damage_frames += int(result["damage_frames"])
 		win_frames += int(result["win_frames"])
 		if int(replay["seat"]) < 0 and int(result["replay_seat"]) >= 0:
-			replay = {"seat": int(result["replay_seat"]), "prompt_id": int(result["replay_prompt_id"]), "response": result["replay_response"]}
+			replay = {"seat": int(result["replay_seat"]), "prompt_id": int(result["replay_prompt_id"]), "response": result["replay_response"], "code": int(result.get("live_replay_code", -1))}
 		if bool(result["ended"]):
 			winner = int(result["winner"])
 			break
 		if answered > ANSWER_CEILING:
 			break
-	return {"answered": answered, "winner": winner, "ended": winner >= 0, "damage_frames": damage_frames, "win_frames": win_frames, "replay_seat": replay["seat"], "replay_prompt_id": replay["prompt_id"], "replay_response": replay["response"]}
+	# Replay an answer against the duel that actually asked the question. A fresh
+	# duel can only say NO_PROMPT; this one has to say the prompt is spent.
+	var live_replay_code := int(replay.get("code", -1))
+	return {"answered": answered, "winner": winner, "ended": winner >= 0, "damage_frames": damage_frames, "win_frames": win_frames, "replay_seat": replay["seat"], "replay_prompt_id": replay["prompt_id"], "replay_response": replay["response"], "live_replay_code": live_replay_code}
 
 ## Record what the seat-0 player would pick, by letting the AI play that seat once.
 func _record_picks() -> Array:
@@ -200,13 +206,11 @@ func _main() -> void:
 	_expect(int(scripted.get("win_frames", 0)) > 0, "the engine sent its own MSG_WIN frame")
 	var replay_seat := int(scripted.get("replay_seat", -1))
 	var replay_id := int(scripted.get("replay_prompt_id", 0))
-	var replay_code := -1
-	if replay_seat >= 0 and replay_id != 0 and not (scripted.get("replay_response", PackedByteArray()) as PackedByteArray).is_empty():
-		replay_code = _replay(scripted, replay_seat, replay_id)
-	print("replay: seat=%d prompt_id=%d code=%d" % [replay_seat, replay_id, replay_code])
-	# A refusal is one of the host's own codes (1..5). -1 means the replay never
-	# reached the host, and that is a failure, not a pass.
-	_expect(replay_code >= 1 and replay_code <= 5, "a replayed answer is refused by the seat host (code %d)" % replay_code)
+	var replay_code := int(scripted.get("live_replay_code", -1))
+	print("replay on the live duel: seat=%d prompt_id=%d code=%d" % [replay_seat, replay_id, replay_code])
+	# The same duel must refuse its own spent prompt: 3 STALE_PROMPT or
+	# 4 ALREADY_ANSWERED. Any other code, or none, is a failure.
+	_expect(replay_code == 3 or replay_code == 4, "the live duel refuses a replayed answer to its own spent prompt (code %d)" % replay_code)
 
 	var silent := _run("silent")
 	print("silent human seat: answered=%d ended=%s" % [int(silent.get("answered", 0)), str(silent.get("ended", false))])
