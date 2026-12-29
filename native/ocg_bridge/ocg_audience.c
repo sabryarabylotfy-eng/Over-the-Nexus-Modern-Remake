@@ -10,6 +10,7 @@
 #define OCG_MSG_MOVE 50
 #define OCG_MSG_DRAW 90
 #define OCG_HINT_EVENT 1
+#define OCG_HINT_SELECTMSG 3
 
 #define OCG_LOC_GRAVE 0x10u
 #define OCG_POS_FACEUP 0x1u
@@ -150,6 +151,12 @@ int ocg_audience_classify(uint8_t type) {
     case 24:  /* MSG_SELECT_DISFIELD */
     case 25:  /* MSG_SORT_CARD */
     case 26:  /* MSG_SELECT_UNSELECT_CARD */
+    case 31:  /* MSG_CONFIRM_CARDS: u8 player, u32 count, then count x (u32 code,
+                 u8 controller, u8 location, u32 sequence) - libduel.cpp:891 and
+                 operations.cpp:490 and :2936. The first byte is the seat that is
+                 shown the cards (operations.cpp:491 writes 1 - playerid, i.e. the
+                 opponent of the player who drew), so the frame is one seat's
+                 information and the other seat must not receive it at all. */
     case 140: /* MSG_ANNOUNCE_RACE */
     case 141: /* MSG_ANNOUNCE_ATTRIB */
     case 142: /* MSG_ANNOUNCE_CARD */
@@ -192,10 +199,23 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
 
         if (cls == OCG_AUD_HINT) {
             /* MSG_HINT payload: type, subtype, player, u64 value.
-             * HINT_EVENT contains only an event/timing id, not a card code;
-             * route it to the named seat. Every other subtype remains refused. */
+             *
+             * Only the subtypes a real duel actually emits are routed, and both
+             * go to the named seat alone. Every other subtype stays refused.
+             *
+             * HINT_EVENT (1): an event/timing id, no card identity, but it is
+             * still one seat's information.
+             *
+             * HINT_SELECTMSG (3): MUST stay seat-addressed, never public. The
+             * core writes a card code into its value in several places
+             * (playerop.cpp: pcard->data.code, pcard1/pcard2->data.code,
+             * target->data.code), so the opponent must not receive it at all.
+             *
+             * Both appear in real duels: seeds 11, 22 and 33 emit only these
+             * two subtypes, 11 bytes each. Refusing HINT_SELECTMSG stopped
+             * every real duel on its first one. */
             if (frame_len != 11u) return OCG_AUDIENCE_MALFORMED;
-            if (in[read + 5u] != OCG_HINT_EVENT) {
+            if (in[read + 5u] != OCG_HINT_EVENT && in[read + 5u] != OCG_HINT_SELECTMSG) {
                 if (refused_type) *refused_type = type;
                 return OCG_AUDIENCE_REFUSED;
             }

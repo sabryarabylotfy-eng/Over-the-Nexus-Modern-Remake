@@ -36,7 +36,7 @@ extern "C" {
 #define OCG_AUD_ADDRESSED 3 /* addressed prompts only; ambiguous hint/confirm messages are refused */
 #define OCG_AUD_LOCATION 4 /* MSG_SET / MSG_POS_CHANGE redact hidden codes; opponent CARD_HINT
                              messages are dropped entirely */
-#define OCG_AUD_HINT  5  /* MSG_HINT: only HINT_EVENT is addressed; other subtypes refuse */
+#define OCG_AUD_HINT  5  /* MSG_HINT: HINT_EVENT and HINT_SELECTMSG are addressed; other subtypes refuse */
 #define OCG_AUD_REFUSE 6  /* not classified yet, or known to carry private
                              identities this slice does not redact: fail closed */
 
@@ -60,8 +60,10 @@ int ocg_audience_classify(uint8_t type);
  *   - OCG_AUD_LOCATION MSG_SET / MSG_POS_CHANGE codes are redacted for the
  *                     other seat; opponent-controlled MSG_CARD_HINT frames are
  *                     dropped for every location.
- *   - OCG_AUD_HINT   only HINT_EVENT is routed to its named seat; all other
- *                     MSG_HINT subtypes are refused until writer-level proof.
+ *   - OCG_AUD_HINT   HINT_EVENT and HINT_SELECTMSG are routed to the seat they
+ *                     name and to no other; every other MSG_HINT subtype is
+ *                     refused until writer-level proof. HINT_SELECTMSG is never
+ *                     public: the core writes card codes into its value.
  *   - OCG_AUD_REFUSE  the whole batch is refused: nothing is written, *out_len
  *                     stays 0, and *refused_type names the first type that
  *                     stopped it.

@@ -31,7 +31,7 @@ These are the types that actually appeared in the three real duels CI plays
 | Type | Name | Class | Why |
 |---|---|---|---|
 | 1 | MSG_RETRY | PUBLIC | no payload beyond the type |
-| 2 | MSG_HINT | **SUBTYPE-ADDRESSED** | only `HINT_EVENT` (subtype 1) is routed to its player byte; every other subtype still refuses because values may contain card identities or private selection data |
+| 2 | MSG_HINT | **SUBTYPE-ADDRESSED** | `HINT_EVENT` (1) and `HINT_SELECTMSG` (3) are routed to their player byte only; every other subtype still refuses. HINT_SELECTMSG may carry a card code, so it is never public |
 | 5 | MSG_WIN | PUBLIC | player and reason |
 | 10 | MSG_SELECT_BATTLECMD | **ADDRESSED** | `playerop.cpp:18`; the prompt goes only to the player byte it starts with |
 | 11 | MSG_SELECT_IDLECMD | **ADDRESSED** | `playerop.cpp:72`; delivered only to the seat it asks |
@@ -41,7 +41,7 @@ These are the types that actually appeared in the three real duels CI plays
 | 19 | MSG_SELECT_POSITION | **ADDRESSED** | carries the card code, but only to the seat that is choosing its position |
 | 20 | MSG_SELECT_TRIBUTE | **ADDRESSED** | tribute candidates are the asking seat's own cards |
 | 26 | MSG_SELECT_UNSELECT_CARD | **ADDRESSED** | `playerop.cpp:411`; delivered only to the seat it asks |
-| 31 | MSG_CONFIRM_CARDS | **REFUSE** | player byte alone is not a trustworthy audience proof; fail closed pending writer-level validation |
+| 31 | MSG_CONFIRM_CARDS | **ADDRESSED** | `u8 player`, `u32 count`, then `count x (u32 code, u8 controler, u8 location, u32 sequence)`; the named seat is shown the cards and the other seat never receives the frame |
 | 32 | MSG_SHUFFLE_DECK | PUBLIC | no codes |
 | 33 | MSG_SHUFFLE_HAND | PUBLIC | counts only |
 | 40 | MSG_NEW_TURN | PUBLIC | no codes |
@@ -67,7 +67,7 @@ These are the types that actually appeared in the three real duels CI plays
 | 114 | MSG_DAMAGE_STEP_END | PUBLIC | no codes |
 | 160 | MSG_CARD_HINT | **LOCATION** | loc_info + `u8 type` + `u64 value`; dropped for every opponent-controlled card until subtype and public-visibility semantics are proven |
 
-The strict view handles MSG_HINT (2) by subtype: HINT_EVENT (1) is routed only to its player byte, while all other subtypes are refused until their individual writers prove safe. MSG_CONFIRM_CARDS (31) remains refused. MSG_SELECT_PLACE (18) is routed only to its addressed seat. Opponent-controlled MSG_CARD_HINT (160) is dropped conservatively for every location.
+The strict view handles MSG_HINT (2) by subtype: HINT_EVENT (1) and HINT_SELECTMSG (3) are routed only to their player byte, while all other subtypes are refused until their individual writers prove safe. MSG_CONFIRM_CARDS (31) is addressed to its player byte. MSG_SELECT_PLACE (18) is routed only to its addressed seat. Opponent-controlled MSG_CARD_HINT (160) is dropped conservatively for every location.
 
 ## Everything else
 
@@ -102,7 +102,11 @@ Not done, and the reason the raw surface is still reachable:
 
 ## Why prompts are addressed rather than redacted
 
-`MSG_HINT` (2) is subtype-aware: only `HINT_EVENT` (1) is routed to its player byte after validating the exact 11-byte payload; every other subtype is refused. The pinned writers emit a player id and event/timing number for HINT_EVENT, not a card code. HINT_CARD, HINT_CODE, HINT_SELECTMSG, HINT_OPSELECTED, HINT_RACE, HINT_ATTRIB and HINT_NUMBER remain refused. `MSG_CONFIRM_CARDS` (31) is also refused because the player byte alone does not establish that all card identities in the payload are safe for that seat.
+`MSG_HINT` (2) is subtype-aware: `HINT_EVENT` (1) and `HINT_SELECTMSG` (3) are routed to their player byte only, after validating the exact 11-byte payload; every other subtype is refused. The pinned writers emit a player id and event/timing number for HINT_EVENT, not a card code. HINT_SELECTMSG is different and must never be public: `playerop.cpp` writes `pcard->data.code`, `pcard1/pcard2->data.code` and `target->data.code` into its value. HINT_CARD, HINT_CODE, HINT_OPSELECTED, HINT_RACE, HINT_ATTRIB and HINT_NUMBER remain refused.
+
+Measured, not assumed: a real duel emits exactly these two hint subtypes and `MSG_CONFIRM_CARDS`, and nothing else this table refuses. Seeds 11, 22 and 33 emit HINT_EVENT and HINT_SELECTMSG only (11-byte frames), and `MSG_CONFIRM_CARDS` (16-byte frames) appears once the hints pass. Refusing any of them stops every real duel at its first occurrence, which is what the three-seed run reported when only HINT_EVENT was routed.
+
+`MSG_CONFIRM_CARDS` (31) is addressed: `libduel.cpp:891`, `operations.cpp:490` and `operations.cpp:2936` all write the player byte first, and `operations.cpp:491` writes `1 - playerid`, i.e. the opponent of the player who drew is the seat that gets to see those cards. The payload carries card codes, so the frame goes to that seat and to no other.
 
 Every prompt type starts with the player byte of the seat that must answer it,
 and the candidate lists inside are that seat's own cards. The opponent is not

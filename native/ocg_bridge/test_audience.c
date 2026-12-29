@@ -140,9 +140,10 @@ static void test_classification_table(void) {
         assert(ocg_audience_classify(public_types[i]) == OCG_AUD_PUBLIC);
     assert(ocg_audience_classify(90) == OCG_AUD_DRAW);
     assert(ocg_audience_classify(50) == OCG_AUD_MOVE);
-    /* MSG_HINT has a dedicated subtype-aware handler; CONFIRM_CARDS refuses. */
+    /* MSG_HINT has a dedicated subtype-aware handler. CONFIRM_CARDS is
+     * addressed: its first payload byte is the seat that is shown the cards. */
     assert(ocg_audience_classify(2) == OCG_AUD_HINT);
-    const uint8_t refused[] = {31};
+    assert(ocg_audience_classify(31) == OCG_AUD_ADDRESSED);
     const uint8_t location_redacted[] = {53, 54, 160};
     for (unsigned i = 0; i < sizeof location_redacted; i++)
         assert(ocg_audience_classify(location_redacted[i]) == OCG_AUD_LOCATION);
@@ -151,8 +152,6 @@ static void test_classification_table(void) {
                                  22, 23, 24, 25, 26, 140, 141, 142, 143};
     for (unsigned i = 0; i < sizeof addressed; i++)
         assert(ocg_audience_classify(addressed[i]) == OCG_AUD_ADDRESSED);
-    for (unsigned i = 0; i < sizeof refused; i++)
-        assert(ocg_audience_classify(refused[i]) == OCG_AUD_REFUSE);
     /* Types never observed in play and never verified: refused, not passed. */
     const uint8_t unclassified[] = {0, 6, 8, 30, 34, 38, 42, 55, 56, 64, 65,
                                     80, 81, 93, 100, 120, 130, 161, 162, 163,
@@ -241,6 +240,15 @@ static void test_hint_event_is_addressed_and_other_hints_refuse(void) {
     assert(ocg_duel_view_batch(in, event1, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
     assert(vlen == 0);
 
+    /* HINT_SELECTMSG can carry a card code in its value (playerop.cpp writes
+     * pcard->data.code and target->data.code), so it is delivered to the seat it
+     * names and to no other seat. */
+    const uint32_t selectmsg0 = put_hint(in, 3 /* HINT_SELECTMSG */, 0, 89631139ull);
+    assert(ocg_duel_view_batch(in, selectmsg0, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == selectmsg0 && view[5] == 3);
+    assert(ocg_duel_view_batch(in, selectmsg0, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == 0);
+
     const uint32_t card_hint = put_hint(in, 10 /* HINT_CARD */, 0, 89631139ull);
     vlen = 99; refused_type = 0;
     assert(ocg_duel_view_batch(in, card_hint, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_REFUSED);
@@ -252,17 +260,21 @@ static void test_hint_event_is_addressed_and_other_hints_refuse(void) {
     assert(vlen == 0);
 }
 
-static void test_ambiguous_hint_and_confirm_fail_closed(void) {
+static void test_ambiguous_hint_fails_closed_and_confirm_is_addressed(void) {
     uint8_t view[256]; uint32_t vlen = 99; uint8_t refused_type = 0;
     const uint32_t hint = put_hint(in, 10 /* HINT_CARD */, 1, 89631139ull);
     assert(ocg_duel_view_batch(in, hint, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_REFUSED);
     assert(vlen == 0 && refused_type == 2);
 
-    const uint8_t confirm_body[8] = {1, 0, 0, 0, 0, 0, 0, 0};
+    /* MSG_CONFIRM_CARDS: u8 player, u32 count, then count x (code, controler,
+     * location, sequence). The named seat sees it, the other seat never does. */
+    const uint8_t confirm_body[5] = {1, 0, 0, 0, 0};
     const uint32_t confirm = put_frame(in, 31 /* MSG_CONFIRM_CARDS */, confirm_body, sizeof confirm_body);
     vlen = 99; refused_type = 0;
-    assert(ocg_duel_view_batch(in, confirm, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_REFUSED);
-    assert(vlen == 0 && refused_type == 31);
+    assert(ocg_duel_view_batch(in, confirm, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == confirm && view[4] == 31);
+    assert(ocg_duel_view_batch(in, confirm, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == 0);
 }
 
 static void test_card_hint_dropped_for_every_opponent_location(void) {
@@ -366,7 +378,7 @@ int main(void) {
     test_strict_view_refuses_unclassified_types();
     test_strict_view_redacts_draw_and_move();
     test_hint_event_is_addressed_and_other_hints_refuse();
-    test_ambiguous_hint_and_confirm_fail_closed();
+    test_ambiguous_hint_fails_closed_and_confirm_is_addressed();
     test_card_hint_dropped_for_every_opponent_location();
     test_prompt_reaches_only_the_asked_seat();
     test_set_and_position_redaction();
