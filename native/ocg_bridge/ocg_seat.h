@@ -22,6 +22,9 @@ extern "C" {
 #define OCG_SEAT_BAD_ARGUMENT 5
 
 #define OCG_SEAT_HISTORY 8
+/* A batch is pumped once and handed to one seat. Public frames belong to both
+ * seats, so the seat that did not pump keeps them here until it polls. */
+#define OCG_SEAT_PENDING_CAP (32u * 1024u)
 
 struct ocg_duel; /* ocg_bridge.h */
 
@@ -38,6 +41,11 @@ typedef struct ocg_seat_host {
     uint32_t last_answered[2];
     uint8_t history[OCG_SEAT_HISTORY][2];
     uint8_t history_len;
+    uint8_t pending[2][OCG_SEAT_PENDING_CAP];
+    uint32_t pending_len[2];
+    uint32_t pending_frames[2];
+    uint32_t pending_dropped[2];
+    uint32_t pending_drains[2];
 } ocg_seat_host;
 
 int ocg_seat_open(ocg_seat_host *host, uint64_t entropy);
@@ -56,6 +64,11 @@ int ocg_seat_waiting(const ocg_seat_host *host, int seat);
 int ocg_seat_last_asked(const ocg_seat_host *host);
 void ocg_seat_record_refusal(ocg_seat_host *host, int code, int seat);
 uint32_t ocg_seat_refusals(const ocg_seat_host *host, int code);
+/* Public-frame queue: how many frames are waiting, how many were delivered on a
+ * drain, and how many were dropped because the seat never came back for them. */
+uint32_t ocg_seat_pending_frames(const ocg_seat_host *host, int seat);
+uint32_t ocg_seat_pending_dropped(const ocg_seat_host *host, int seat);
+uint32_t ocg_seat_pending_drains(const ocg_seat_host *host, int seat);
 
 /* Duel-bound half (ocg_host.c). */
 int ocg_seat_host_bind(ocg_seat_host *host, struct ocg_duel *duel);

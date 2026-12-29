@@ -30,7 +30,7 @@ func _settle(n: int = 8) -> void:
 ## The policy the extension smoke uses: take an offered action, and for a
 ## multi-card selection submit when the range is satisfied, otherwise pick an
 ## unselected candidate. Never a toggle that cannot complete.
-func _pick(c: Variant, view: Dictionary) -> String:
+func _pick(c: Variant, view: Dictionary, first_option: bool = false) -> String:
 	var ids: Array = c.option_ids()
 	if ids.is_empty():
 		return ""
@@ -46,6 +46,20 @@ func _pick(c: Variant, view: Dictionary) -> String:
 	# the board, which is what made the first full-duel run look static.
 	# Poison of the Old Man offers recovery first and damage second; the burn run
 	# wants the damage choice so a life total actually falls.
+	if first_option:
+		# A passive driver: it declines every chain and ends every phase, so a run
+		# can show seat 0 winning on damage instead of both sides trading burn.
+		if OS.get_environment("RIVAL_PASSIVE") != "":
+			for candidate in ids:
+				if str(candidate).begins_with("chain:pass") or str(candidate).begins_with("idle:to_end") or str(candidate).begins_with("battle:to_end") or str(candidate).begins_with("idle:to_battle"):
+					return str(candidate)
+			return str(ids[ids.size() - 1])
+		# The rival is a bounded test driver, not an opponent: it takes the first
+		# choice its prompt offers. Seat 0 takes the damage branch, so a run can
+		# end on damage rather than on both sides recovering.
+		for candidate in ids:
+			if str(candidate).begins_with("option:select:"):
+				return str(candidate)
 	for candidate in ids:
 		if str(candidate) == "option:select:1":
 			return str(candidate)
@@ -105,7 +119,7 @@ func _run() -> void:
 		source.poll()                                  # seat 0 first: the batch is built for it
 		var rview: Dictionary = rival.poll()
 		if str(rview.get("state", "")) == Controller.STATE_AWAITING_CHOICE:
-			var rpick: String = _pick(rival, rview)
+			var rpick: String = _pick(rival, rview, true)
 			if not rpick.is_empty():
 				rival.choose(rpick, int(rview.get("prompt_id", 0)))
 			else:

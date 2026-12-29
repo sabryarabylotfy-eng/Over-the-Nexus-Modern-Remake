@@ -51,6 +51,65 @@ static uint32_t strip_frames(uint8_t *buf, uint32_t len, uint8_t type) {
     return w;
 }
 
+uint32_t ocg_seat_pending_frames(const ocg_seat_host *host, int seat) {
+    if (!host || seat < 0 || seat > 1) return 0;
+    return host->pending_frames[seat];
+}
+
+uint32_t ocg_seat_pending_dropped(const ocg_seat_host *host, int seat) {
+    if (!host || seat < 0 || seat > 1) return 0;
+    return host->pending_dropped[seat];
+}
+
+uint32_t ocg_seat_pending_drains(const ocg_seat_host *host, int seat) {
+    if (!host || seat < 0 || seat > 1) return 0;
+    return host->pending_drains[seat];
+}
+
+/* A pumped batch is filtered for one seat and handed to it. Every public frame
+ * in it also belongs to the other seat, which never pumps that batch, so keep
+ * those frames for it. Private frames never enter here: the audience filter
+ * decides, and the queue only ever carries what the filter calls public. */
+static uint32_t queue_public_frames(ocg_seat_host *host, int seat,
+                                    const uint8_t *raw, uint32_t raw_len) {
+    uint32_t routed = 0;
+    uint32_t off = 0;
+    while (off + 4u <= raw_len) {
+        uint32_t fl = 0;
+        memcpy(&fl, raw + off, sizeof fl);
+        if (fl < 1u || off + 4u + fl > raw_len) break;
+        const uint32_t total = 4u + fl;
+        const uint8_t type = raw[off + 4u];
+        if (ocg_audience_classify(type) == OCG_AUD_PUBLIC) {
+            if (host->pending_len[seat] + total > OCG_SEAT_PENDING_CAP) {
+                /* Drop the oldest whole frames, and count it. A silent drop is
+                 * the bug this queue exists to fix. */
+                uint32_t drop = 0;
+                while (drop + 4u <= host->pending_len[seat]) {
+                    uint32_t dl = 0;
+                    memcpy(&dl, host->pending[seat] + drop, sizeof dl);
+                    if (dl < 1u || drop + 4u + dl > host->pending_len[seat]) break;
+                    drop += 4u + dl;
+                    if (host->pending_len[seat] - drop + total <= OCG_SEAT_PENDING_CAP) break;
+                }
+                if (drop > host->pending_len[seat]) drop = host->pending_len[seat];
+                memmove(host->pending[seat], host->pending[seat] + drop,
+                        host->pending_len[seat] - drop);
+                host->pending_len[seat] -= drop;
+                host->pending_dropped[seat]++;
+            }
+            if (host->pending_len[seat] + total <= OCG_SEAT_PENDING_CAP) {
+                memcpy(host->pending[seat] + host->pending_len[seat], raw + off, total);
+                host->pending_len[seat] += total;
+                host->pending_frames[seat]++;
+                routed++;
+            }
+        }
+        off += total;
+    }
+    return routed;
+}
+
 int ocg_duel_view(ocg_seat_host *host, uint64_t token, uint8_t *out,
                   uint32_t out_capacity, uint32_t *out_len,
                   uint8_t *refused_type, uint32_t *prompt_id, int *is_retry) {
@@ -82,6 +141,32 @@ int ocg_duel_view(ocg_seat_host *host, uint64_t token, uint8_t *out,
         if (out_len) *out_len = n;
         if (prompt_id) *prompt_id = host->prompt_id[seat];
         return OCG_SEAT_OK;
+    }
+    /* Frames owed to this seat from a batch it did not pump. Draining here,
+     * before anything new is pumped, is what stops them being lost. */
+    if (host->pending_len[seat] > 0) {
+        uint32_t n = host->pending_len[seat];
+        if (n > out_capacity) {
+            /* The view buffer is smaller than the queue: hand over what fits and
+             * keep the rest, so nothing is silently discarded. */
+            uint32_t keep = 0;
+            while (keep + 4u <= n) {
+                uint32_t fl = 0;
+                memcpy(&fl, host->pending[seat] + keep, sizeof fl);
+                if (fl < 1u || keep + 4u + fl > n) break;
+                if (keep + 4u + fl > out_capacity) break;
+                keep += 4u + fl;
+            }
+            n = keep;
+        }
+        if (n > 0) {
+            memcpy(out, host->pending[seat], n);
+            if (out_len) *out_len = n;
+            memmove(host->pending[seat], host->pending[seat] + n, host->pending_len[seat] - n);
+            host->pending_len[seat] -= n;
+            host->pending_drains[seat]++;
+            return OCG_SEAT_OK;
+        }
     }
     if (any_waiting) return OCG_SEAT_OK;
 
@@ -141,6 +226,16 @@ int ocg_duel_view(ocg_seat_host *host, uint64_t token, uint8_t *out,
                 }
                 pos += 4u + fl;
             }
+        }
+    }
+
+    {
+        /* Give the other seat the public half of this batch. */
+        const int other = 1 - seat;
+        const uint32_t routed = queue_public_frames(host, other, raw, raw_len);
+        if (routed > 0) {
+            fprintf(stderr, "[seat] batch pumped by seat %d: %u public frames queued for seat %d (depth %u, dropped %u)\n",
+                    seat, routed, other, host->pending_len[other], host->pending_dropped[other]);
         }
     }
 
