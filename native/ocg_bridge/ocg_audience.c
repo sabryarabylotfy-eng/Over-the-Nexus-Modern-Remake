@@ -65,9 +65,17 @@ int ocg_duel_filter_batch(const uint8_t *in, uint32_t in_len, int seat,
     uint32_t unknown = 0;
 
     while (read < in_len) {
-        if (read + 4u > in_len) return OCG_AUDIENCE_MALFORMED;
+        /* Distinguish truncated length-prefix from an invalid declared frame
+         * length in exact-head CI without logging any message payload. */
+        if (in_len - read < 4u) {
+            if (refused_type) *refused_type = 0xFDu;
+            return OCG_AUDIENCE_MALFORMED;
+        }
         const uint32_t frame_len = rd_u32(in + read);
-        if (frame_len < 1u || frame_len > in_len - read - 4u) return OCG_AUDIENCE_MALFORMED;
+        if (frame_len < 1u || frame_len > in_len - read - 4u) {
+            if (refused_type) *refused_type = 0xFCu;
+            return OCG_AUDIENCE_MALFORMED;
+        }
         if (write + 4u + frame_len > out_capacity) return OCG_AUDIENCE_BUFFER_TOO_SMALL;
 
         memcpy(out + write, in + read, 4u + frame_len);
@@ -411,7 +419,7 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
              * batch still fails closed; this only makes malformed public
              * writer/layout mismatches actionable in CI logs. */
             if (refused_type) *refused_type = type;
-            { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
+            return OCG_AUDIENCE_MALFORMED;
         }
 
         if (cls == OCG_AUD_HINT) {
@@ -454,7 +462,8 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
             const uint8_t addressed = in[read + player_at];
             if (addressed > 1u) { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
             if (!addressed_payload_ok(type, in + read + 5u, frame_len)) {
-                { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
+                if (refused_type) *refused_type = type;
+                return OCG_AUDIENCE_MALFORMED;
             }
             const uint32_t keep_from = read;
             read += 4u + frame_len;
