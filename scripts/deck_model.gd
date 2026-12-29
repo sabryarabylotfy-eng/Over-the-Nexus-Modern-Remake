@@ -128,9 +128,13 @@ func load_from(path: String) -> Error:
 			return ERR_FILE_CORRUPT
 		var ids: Array[int] = []
 		for value in values:
-			if typeof(value) != TYPE_INT or int(value) < 0:
+			var value_type := typeof(value)
+			if value_type != TYPE_INT and value_type != TYPE_FLOAT:
 				return ERR_FILE_CORRUPT
-			ids.append(int(value))
+			var numeric_id := float(value)
+			if not is_finite(numeric_id) or numeric_id < 0.0 or floor(numeric_id) != numeric_id:
+				return ERR_FILE_CORRUPT
+			ids.append(int(numeric_id))
 		normalized[section] = ids
 
 	load_deck(normalized)
