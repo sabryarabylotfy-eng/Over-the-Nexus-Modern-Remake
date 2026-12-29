@@ -1,70 +1,73 @@
 # Roadmap
 
 ## Vision
+A personal, independent, offline, PC-first Godot 4.8 remake inspired by *Yu-Gi-Oh! 5D's: Over the Nexus*. The original story/world remains the spine; expanded and optional content must be classified and must not contradict/block required progression. Duels use the authentic OCG engine behind a readable card-first UI. Monsters remain cards, not 3D models; Ace summons can receive original 2D/card-led cinematics.
 
-A personal, offline, PC-first Godot 4.8 remake inspired by *Yu-Gi-Oh! 5D's: Over the Nexus*. Preserve the original story/world as the spine, with clearly classified expanded and optional content. The target is a complete local experience, not an online client or a commercial release.
-
-The formal roadmap remains **Phase 1 of 5 — Game Foundation** until the first full Crash Town mission-to-real-duel-to-return-and-save loop is playable.
+Formal phase remains **Phase 1 of 5 — Game Foundation** until the first full Crash Town NPC/quest → real duel → win/loss → return → save/reload loop is playable in the actual game.
 
 ## Phase 1 — Game Foundation
-
 - [x] Godot 4.8 project foundation, third-person controller/camera, Crash Town greybox, garage landmark, and world boundaries.
-- [x] NPC interaction, dialogue presentation, garage quest trigger, objective HUD, and pause menu prototype.
-- [x] Offline SaveManager foundation with first-run, valid-save-preservation, corrupt-save-preservation, and functional-flow tests.
-- [x] Data-driven content architecture, stable IDs, runtime registry prototype, legacy quest-ID migration, and quest prerequisite gate.
-- [x] Authoring/runtime content validation foundations for references, prerequisite cycles, dialogue choice IDs, required-area reachability, optional-content isolation, and localized runtime source-of-truth loading (PR #55).
-- [ ] Complete the Crash Town mission-to-duel-to-return-and-save loop with the native engine driving actual player actions.
-- [ ] Refine Crash Town lighting, materials, landmarks, atmosphere, and navigation after graphical QA.
-- [ ] Approve and implement the 5D's-inspired character/environment art direction with original or properly licensed assets.
+- [x] NPC interaction, dialogue, garage quest trigger, objective HUD, and pause menu prototype.
+- [x] Offline SaveManager foundation and first-run/valid-save/corrupt-save preservation tests.
+- [x] Data-driven content architecture, runtime registry, stable IDs, legacy quest-ID migration, quest prerequisite gate, and localization/validation foundations.
+- [x] Native OCG Linux x86_64 build/GDExtension proof foundation and safe per-seat cutover (#100, merged).
+- [x] Presentation prototype turn counter fix (#103, merged; no rules behavior).
+- [ ] Load the safe GDExtension from the main game project and prove its actual runtime path.
+- [ ] Port DuelController onto `poll_seat()/answer()` with prompt ownership, fixed seats, and UI-safe projections.
+- [ ] Complete Crash Town mission-to-duel-to-return-and-save loop with real engine actions and win/loss.
+- [ ] Graphical QA and polish the full exploration loop; maintain approved art direction.
 
 ## Phase 2 — Native Duel Engine and Player-Facing Duel UI
-
-- [x] Pin Project Ignis ocgcore, matching CardScripts, BabelCDB, and godot-cpp revisions.
-- [x] Build the native OCG core and C bridge for Linux x86_64.
-- [x] Build and load the Godot 4.8 GDExtension in its isolated proof project.
-- [x] Pass wrapper validation and deterministic real-duel proofs (three native-bridge seeds plus the in-Godot GDExtension proof), each ending with a winner.
-- [x] Verify all 4,058 legacy card passcodes resolve in the pinned BabelCDB export.
-- [x] Verify all 3,827 legacy entries marked as scripted have a matching official/pre-errata Lua file; 231 no-script entries are legacy Normal Monsters.
-- [ ] Build and test the native core/bridge/GDExtension for Windows x86_64, the first PC target. The current native proof is Linux-only.
-- [ ] Load the native extension from the main game project; the current proof runs in the nested native test harness.
-- [ ] Add a Godot DuelController that drives the player-facing UI from native prompts, responses, messages, field state, and legal actions.
-- [ ] Replace presentation-only summon/phase simulation with real engine-driven actions.
-- [ ] Exercise legacy decks, card effects/chains, battle, LP changes, win/loss, and save/reload from the actual game flow.
-- [ ] Add deterministic offline opponent decision-making and NPC duel personalities.
+- [x] Pin Project Ignis ocgcore, CardScripts, BabelCDB, and godot-cpp revisions.
+- [x] Build native OCG core/C bridge/GDExtension for Linux x86_64.
+- [x] Load GDExtension in the nested Godot 4.8 proof harness.
+- [x] Run deterministic real duels and verify winners through host-bound seat API, seeds 11/22/33.
+- [x] Strict per-seat audience filtering, fail-closed frame validation, prompt ownership/replay controls, and removal of raw production GDScript API (#100).
+- [ ] Load/validate native extension in the main game project (PR #79 workstream).
+- [ ] Adapt the controller donor to safe seat API and complete actual player-facing UI.
+- [ ] Add verified response encoders/decoders for remaining prompt families (tribute, sum, sort, select/unselect, etc.) with source-writer evidence.
+- [ ] Replace presentation-only actions on the real gameplay path with engine-driven state/legal choices.
+- [ ] Exercise effects/chains, battle, LP changes, win/loss, and save/reload from actual game flow.
+- [ ] Build/test Windows x86_64 GDExtension and prove it loads/duels inside the exported Windows game.
+- [ ] Add deterministic offline opponent decisions and NPC duel personalities.
 
 ## Phase 3 — Legacy Cards, Decks, and Collection
-
-- [x] Preserve the 4,058-passcode legacy card-pool manifest and 305 legacy decks.
-- [x] Preserve main/extra/side arrays, duplicate entries, and zero-slot placeholders in the imported deck data.
-- [x] Verify all non-zero legacy card passcodes resolve in the pinned BabelCDB export.
-- [x] Verify all 3,827 expected legacy effect-script files exist in the pinned CardScripts revision.
-- [x] Add a curated ten-card identity/presentation sample; it is a sample, not the full card browser.
-- [ ] Build a searchable full card catalog using the complete legacy metadata.
-- [ ] Build a read-only browser for all 305 legacy decks, then a deck editor with legality/slot validation.
-- [ ] Connect selected legacy decks to the native duel engine and report unsupported/aliased/zero slots without guessing.
-- [ ] Add local card images only from user-provided or properly licensed assets; no ripped art in Git or releases.
-- [ ] Add collection, rewards, shops, and progression after the first real duel loop is stable.
+- [x] Preserve 4,058-passcode legacy card-pool manifest and 305 legacy decks.
+- [x] Preserve Main/Extra/Side arrays, duplicate entries, and zero-slot placeholders in imported data.
+- [x] Verify 4,058/4,058 legacy passcodes resolve against pinned BabelCDB.
+- [x] Verify 3,827/3,827 script-marked legacy cards have matching pinned CardScripts files; no-script entries are Normal Monsters.
+- [x] Curated ten-card identity/presentation sample.
+- [ ] Merge and graphically QA full Deck Editor prototype (#104); then add complete legality/banlist policy.
+- [ ] Build searchable full card catalog from complete metadata and a read-only browser for all 305 legacy decks.
+- [ ] Connect validated legacy decks to real OCG duels; handle alias/zero/unsupported cards explicitly.
+- [ ] Add local card artwork only from user-provided or properly licensed sources; never commit ripped art.
+- [ ] Collection/rewards/shops/progression after real duel loop is stable.
 
 ## Phase 4 — Full Story and World Build-out
-
-- [ ] Rebuild original areas and connect them through validated area-unlock edges.
-- [ ] Implement the original story path and its required characters/events first.
-- [ ] Add explicitly classified expanded-canon material that does not contradict the original.
-- [ ] Add optional side quests, challenges, encounters, and rewards that never block the main story.
-- [ ] Add localization beyond the initial English catalog.
+- [ ] Rebuild original areas and connect them through validated unlock edges.
+- [ ] Implement required original story path and characters/events first.
+- [ ] Add explicitly classified expanded-canon material without contradicting the original.
+- [ ] Add optional side quests/challenges/rewards without blocking the main path.
+- [ ] Expand localization beyond initial English catalog.
 
 ## Phase 5 — QA and Final Preparation
+- [ ] Full story, quest, save migration, duel regression suites.
+- [ ] Validate required areas and main quests remain reachable without optional content.
+- [ ] Expand effect/chain coverage and test legacy deck imports in real duels.
+- [ ] Optimize performance and validate Windows x86_64 compatibility.
+- [ ] Prepare an offline PC build only after complete gameplay loop passes.
 
-- [ ] Run full story, quest, save migration, and duel regression suites.
-- [ ] Validate every required area is reachable and every main quest can be completed without optional content.
-- [ ] Expand card-effect/chain coverage and verify legacy deck imports in actual duels.
-- [ ] Optimize performance and verify Windows x86_64 compatibility.
-- [ ] Prepare a local offline PC build only after the complete gameplay loop passes.
+## Duel seat invariant
+Engine seat 0 is always the human player; seat 1 is always AI/opponent. Coin toss chooses only who starts, never swaps seat identity or ownership.
 
-## Build and validation rules
+## Privacy threat model
+All in-process GDScript is trusted. Seat boundary is an accidental-leak/API-misuse guard, not hostile-script isolation. Native capability isolation, OS CSPRNG and full typed-schema redesign are future hardening, not current cutover blockers. Per-seat redaction, fail-closed unknown/malformed frames, prompt ownership/replay checks, response-shape validation, and raw API removal remain mandatory. Pinned `OCG_DuelSetResponse` returns void; never call it transactional acceptance.
 
-- Godot 4.8 validation covers import, main-scene startup, functional exploration, content registry, save profiles, duel presentation, and input routing.
-- Native bridge/GDExtension workflows run on pull requests **and pushes to main** for their relevant paths. Both workflows use the same pinned BabelCDB/CardScripts revisions and run full legacy data verification.
-- Linux GDExtension proof does not imply Windows support or player-facing UI integration.
-- Headless CI cannot certify visual quality, input feel, or graphical collision behavior; Pally/Instinct graphical evidence belongs as PR/Team Room attachments only.
-- The target runtime is fully offline. Build-time CI may fetch pinned source data, but CDB/Lua payloads remain local/ephemeral and are not committed.
+## Validation rules
+- Godot 4.8 headless tests cover import, startup, exploration, content, save, UI logic and input routing.
+- Native/GDExtension CI and real-duel tests must be checked on exact SHA.
+- A native C harness does not prove GDScript controller integration.
+- Linux proof does not imply Windows support.
+- Windows demo export does not imply Windows GDExtension runtime.
+- Headless CI cannot certify visual quality; Pally/Instinct graphical evidence goes on PR/Team Room only.
+- Runtime must remain fully offline; CDB/Lua payloads stay local/ephemeral and out of Git.
