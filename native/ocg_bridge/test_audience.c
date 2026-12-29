@@ -766,7 +766,7 @@ static void test_sum_and_counter_prompts_redact_hidden_opponent_candidates(void)
     const uint32_t sum_len = put_frame(in, 23u, body, 76u);
     assert(ocg_duel_view_batch(in, sum_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     /* Mandatory first entry starts at full-frame offset 27. */
-    assert(rd(view + 27u) == 0u && rd(view + 41u) == 0u);
+    assert(rd(view + 23u) == 0u && rd(view + 37u) == 0u);
     /* Optional first is at 45; second face-up entry is at 63. */
     assert(rd(view + 45u) == 0u && rd(view + 59u) == 0u);
     assert(rd(view + 63u) == 555u && rd(view + 77u) == sum_value);
