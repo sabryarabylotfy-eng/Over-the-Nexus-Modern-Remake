@@ -21,6 +21,8 @@ on:
     paths:
       - "native/ocg_gdextension/**"
       - "native/ocg_bridge/**"
+      - "scripts/duel_controller.gd"
+      - "tests/duel_controller_extension_smoke.gd"
       - "data/cards/**"
       - "data/legacy/card_pool.json"
       - "tools/verify_card_catalog.py"
