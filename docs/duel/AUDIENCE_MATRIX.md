@@ -162,6 +162,29 @@ The host still cannot claim transactional engine acceptance: the pinned
 `OCG_DuelSetResponse` returns void. This preflight only proves the buffer
 matches the prompt's response contract before dispatch.
 
+### Additional addressed candidate redaction
+
+The B1 review was extended to two more candidate-bearing prompt families and a
+sort prompt whose writer carries no position field:
+
+- `MSG_SELECT_COUNTER` (22): candidate entries contain code, controller,
+  location, sequence and counter amount, but no position. Opponent-controlled
+  codes and counter amounts are zeroed conservatively; the owner's candidates
+  remain visible.
+- `MSG_SELECT_SUM` (23): both mandatory and optional lists are inspected.
+  Opponent-controlled facedown entries have both card code and sum parameter
+  zeroed; face-up and own candidates retain the fields. Response indexes and
+  candidate ordering are unchanged.
+- `MSG_SORT_CARD` (25): entries have controller/location/sequence but no
+  position, so opponent-controlled card codes are conservatively zeroed.
+  `MSG_SORT_CHAIN` (21) remains separate because the chain link is already
+  revealed by rule.
+
+Native tests assert the redaction of these extra families and hidden metadata.
+As before, a candidate's native index and count are not rewritten, so the
+engine still receives the original response index. Unknown families remain
+REFUSE.
+
 ## Host prompt lifecycle
 
 The host now validates the complete native batch before mutating prompt state. It captures at most one pending prompt per seat from a batch; if the same seat is addressed by multiple prompts in one batch, it refuses the batch rather than overwriting one prompt in its single-frame slot. When both seats receive a prompt in the same batch, each seat can retrieve its own stored frame even while the other seat is waiting. The new `test_host` native harness exercises the two-seat batch, duplicate same-seat refusal, malformed response preservation and the order of native response dispatch versus local prompt consumption.
