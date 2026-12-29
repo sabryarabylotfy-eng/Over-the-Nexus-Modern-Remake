@@ -14,13 +14,133 @@ on:
 permissions:
   contents: read
 
+env:
+  GODOT_VERSION: 4.8-stable
+  GODOT_CPP_SHA: 27d9dd23c83871e0619fca5dc2cddfbfd69e926a
+  OCG_REPO: https://github.com/edo9300/ygopro-core
+  OCG_COMMIT: e09e644dc833a73aec384355e7d2bc9187c4d329
+  BABELCDB_COMMIT: 9dca79decba18fb0cdd1fa036867945b6a5c915e
+  CARDSCRIPTS_COMMIT: 247f3ba97eb1e163a64d8cb7c45262254b7db6a2
+  BABELCDB_BLOB_SHA1: f6e9430b95bc3efc6fef521c29d6159ca5f18004
+
 jobs:
-  validate:
-    name: Import and headless smoke test
+  build-extension:
+    name: Build the duel extension
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Fetch the pinned core
+        run: |
+          set -euo pipefail
+          git clone --quiet "$OCG_REPO" core
+          cd core
+          git checkout --quiet "$OCG_COMMIT"
+          git submodule update --init --recursive --quiet
+          echo "core $(git rev-parse HEAD)"
+
+      - name: Build the core
+        run: |
+          set -euo pipefail
+          curl -sSL -o premake.tar.gz \
+            https://github.com/premake/premake-core/releases/download/v5.0.0-beta2/premake-5.0.0-beta2-linux.tar.gz
+          tar xzf premake.tar.gz
+          chmod +x premake5
+          cd core
+          ../premake5 gmake2
+          make -C build config=release ocgcoreshared -j"$(nproc)"
+          ls -l bin/release/libocgcore.so
+
+      - name: Build the bridge
+        run: |
+          set -euo pipefail
+          make -C native/ocg_bridge OCG_DIR="$PWD/core" OCG_LIB="$PWD/core/bin/release"
+
+      - name: Fetch the pinned card data and scripts
+        run: |
+          set -euo pipefail
+          curl -sSL -o cards.cdb \
+            "https://raw.githubusercontent.com/ProjectIgnis/BabelCDB/$BABELCDB_COMMIT/cards.cdb"
+          test "$(git hash-object cards.cdb)" = "$BABELCDB_BLOB_SHA1"
+          python3 native/ocg_bridge/cards_bin.py --cdb cards.cdb --out cards.bin
+          CARDS="$RUNNER_TEMP/cardscripts"
+          rm -rf "$CARDS"
+          mkdir -p "$CARDS"
+          curl -sSL -o "$RUNNER_TEMP/scripts.tar.gz" \
+            "https://codeload.github.com/ProjectIgnis/CardScripts/tar.gz/$CARDSCRIPTS_COMMIT"
+          tar xzf "$RUNNER_TEMP/scripts.tar.gz" -C "$CARDS" --strip-components=1
+          test -f "$CARDS/constant.lua"
+          test -f "$CARDS/utility.lua"
+          if find "$CARDS" -name '*.gd' | grep -q .; then
+            echo "the card scripts directory contains GDScript, refusing to use it"
+            exit 1
+          fi
+          python3 tools/verify_card_catalog.py --cdb cards.cdb --cards-bin cards.bin --scripts-dir "$CARDS"
+          python3 -m unittest tests.test_verify_card_catalog -v
+          cp cards.bin native/ocg_gdextension/project/cards.bin
+          rm -f native/ocg_gdextension/project/scripts
+          ln -s "$CARDS" native/ocg_gdextension/project/scripts
+
+      - name: Fetch the pinned godot-cpp
+        run: |
+          set -euo pipefail
+          git clone --quiet https://github.com/godotengine/godot-cpp.git godot-cpp
+          cd godot-cpp
+          git checkout --quiet "$GODOT_CPP_SHA"
+          git submodule update --init --recursive --quiet
+          echo "godot-cpp $(git rev-parse HEAD)"
+
+      - name: Build godot-cpp
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet scons
+          cd godot-cpp
+          python3 -m SCons platform=linux target=template_release arch=x86_64 -j"$(nproc)"
+
+      - name: Build the extension
+        run: |
+          set -euo pipefail
+          cd native/ocg_gdextension
+          ln -s "$PWD/../../godot-cpp" godot-cpp
+          export OCG_DIR="$PWD/../../core"
+          export OCG_LIB="$PWD/../../core/bin/release"
+          export BRIDGE_DIR="$PWD/../ocg_bridge"
+          python3 -m SCons build_library=no platform=linux target=template_release arch=x86_64 -j"$(nproc)"
+          ls -l project/bin/libocgduel.so
+
+      - name: Upload the extension and its card data
+        uses: actions/upload-artifact@v4
+        with:
+          name: ocgduel-linux
+          path: |
+            native/ocg_gdextension/project/bin/libocgduel.so
+            cards.bin
+          if-no-files-found: error
+
+  validate:
+    name: Import and headless smoke test
+    needs: build-extension
+    runs-on: ubuntu-latest
+    env:
+      OTN_CARD_DATA: ${{ github.workspace }}/carddata
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download the built extension
+        uses: actions/download-artifact@v4
+        with:
+          name: ocgduel-linux
+
+      - name: Place the extension and card data where the project looks for them
+        run: |
+          set -euo pipefail
+          mkdir -p bin carddata
+          cp native/ocg_gdextension/project/bin/libocgduel.so bin/
+          cp cards.bin carddata/cards.bin
+          ls -l bin/libocgduel.so carddata/cards.bin
 
       - name: Install Godot 4.8
         uses: chickensoft-games/setup-godot@v2
