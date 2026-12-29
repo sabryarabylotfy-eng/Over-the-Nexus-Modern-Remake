@@ -151,6 +151,12 @@ int ocg_duel_view(ocg_seat_host *host, uint64_t token, uint8_t *out,
                         return sanitize_rc == OCG_AUDIENCE_OK
                             ? OCG_AUDIENCE_REFUSED : sanitize_rc;
                     }
+                    /* Keep private validation input separate from display data:
+                     * redaction intentionally zeroes some candidate metadata which
+                     * the response preflight still needs to validate legal answers.
+                     * The raw copy is never returned from seat_view/GDScript. */
+                    memcpy(host->prompt_raw_copy[player], raw + pos, 4u + fl);
+                    host->prompt_raw_copy_len[player] = 4u + fl;
                     memcpy(host->prompt_copy[player], sanitized, sanitized_len);
                     host->prompt_copy_len[player] = sanitized_len;
                     if (!ocg_seat_waiting(host, player)) ocg_seat_arm_prompt(host, player);
