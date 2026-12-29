@@ -2,13 +2,15 @@
 
 Read `AGENTS.md` and recent Team Room comments before every task. The active repository is PUBLIC by owner decision (2026-12-28).
 
-## Current primary task — safe DuelController port
-The old PR #73 controller branch has useful prompt decoders and UI projections, but it uses the obsolete raw `process()/respond()` path. Do **not** merge or integrate it as-is.
+## Current controller integration work
+The coordinator is preparing a separate safe-seat controller branch/PR based on the #73 donor. Do not duplicate or overwrite it. Review its exact head when the PR appears; focus on prompt owner, prompt_id, stale/replay, UI projection, SELECT_CARD display shuffling and real GDExtension duel behavior.
 
-Create a new branch from current main (currently `a5c4baa1870cf67d2f3a8d9c681c8a91a9da6246`) and port the verified controller behavior to:
-- `OCGDuelSession.poll_seat(duel, seat)`
-- `OCGDuelSession.answer(duel, seat, prompt_id, response)`
-- Native `seat_view/seat_answer` surface only.
+## Ordered delivery gates
+1. First finish PR #104 (Deck Editor) and wire the Duel Field to sanitized real OCG seat state through `OCGDuelSession.poll_seat()/answer()`; the field must stop being preview-only.
+2. **Only after both Deck Editor merge and real field-engine connection:** implement the offline opponent AI for seat 1. Seat 0 remains the human; coin toss never swaps ownership.
+3. **Only after AI is working:** copy selected legacy card records/deck definitions into the new project from the old repo, read-only. Never edit the old repo, and keep CDB binaries/Lua payloads/ripped assets out of the public repository.
+
+ocgcore remains the rules engine, not the opponent decision layer.
 
 Acceptance:
 1. Fixed identity: seat 0 human; seat 1 AI/opponent. Never swap ownership on coin toss.
