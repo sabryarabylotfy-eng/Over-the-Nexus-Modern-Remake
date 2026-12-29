@@ -70,7 +70,7 @@ func _run() -> void:
 	var scripts_dir := OS.get_environment("SCRIPTS_DIR") if OS.get_environment("SCRIPTS_DIR") != "" else ProjectSettings.globalize_path("res://cardscripts")
 	var result: Dictionary = {}
 	var used_seed := -1
-	for seed_value in [11, 3, 5, 7, 13, 17, 21, 23, 29, 31]:
+	for seed_value in [11, 3, 5, 7, 13, 17, 21, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73]:
 		var duel = Mission.new()
 		duel.quest_id = quest_id
 		var opened: bool = duel.open(seed_value, DECK, scripts_dir, ProjectSettings.globalize_path("res://cards.bin"), 0)

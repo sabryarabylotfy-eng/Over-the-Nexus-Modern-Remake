@@ -11,6 +11,9 @@ const Opponent = preload("res://scripts/duel_opponent.gd")
 var source = null
 var rival = null
 var opponent = null
+## The player's seat is driven by the same policy as the opponent: it stands in
+## for a person at the keyboard, and a weaker stand-in only measures the stand-in.
+var player_ai = null
 var quest_id := ""
 var winner := -1
 var player_lp := 0
@@ -25,6 +28,7 @@ func open(seed_value: int, deck: Array, scripts_dir: String, cards_path: String,
 	rival = Controller.new()
 	rival.attach(source._duel, 1)
 	opponent = Opponent.new(rival)
+	player_ai = Opponent.new(source.controller)
 	return true
 
 ## Drive the duel to its end. Seat 0 is the player's seat and polls first, so the
