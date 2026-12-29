@@ -137,6 +137,7 @@ jobs:
       - name: Stage the Windows package in bin/
         shell: cmd
         run: |
+          if not exist bin mkdir bin
           copy /Y native\ocg_gdextension\project\bin\ocgduel.dll bin\libocgduel.dll
           copy /Y core\bin\x64\release\ocgcore.dll bin\ocgcore.dll
           dir bin
