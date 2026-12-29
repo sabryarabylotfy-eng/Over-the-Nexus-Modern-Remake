@@ -30,7 +30,7 @@ Use Godot 4.8 graphical runtime, exact SHA. Attach focused screenshots/recording
 
 **PR #106 — seat-aware DuelController**
 - Branch `chatgpt/seat-aware-duel-controller`, exact current head `9dcb6f07d2f1db5104646c312f7cc1ab6f1e7223`.
-- The previous head `33a2def` passed the full Godot validation, including both controller and UI suites. The current head adds a real GDExtension controller smoke after building/loading the pinned Linux x86_64 extension; exact-head GDExtension build/load and Godot validation are still running.
+- Previous head `3306c7a` passed full Godot validation, including controller/UI suites and Windows demo export. Current head `9dcb6f0` updates the GDExtension workflow's path filters to include session/stream/decoder dependencies. Exact-head CI has just restarted; the real extension test remains unverified until its workflow finishes.
 - Once those checks finish, review owner/seat binding (seat 0 human, seat 1 opponent), host prompt_id, stale/delayed UI action and replay refusal, poll gate, fail-closed unsupported/malformed prompts, UI projection leakage, and SELECT_CARD display shuffle with its private original-index response mapping.
 - The new extension smoke is a bounded first-legal-option test driver, not opponent AI and not a full-duel win claim. Do not approve or call this production field integration unless the real GDExtension run passes on this exact SHA.
 
