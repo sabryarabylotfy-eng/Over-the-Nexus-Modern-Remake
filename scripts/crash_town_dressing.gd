@@ -88,7 +88,10 @@ func _add_building_details() -> void:
 	add_child(building_a)
 	var concrete := A_CREAM
 	var trim := A_DENIM
-	var glass := Color(0.62, 0.80, 0.86)
+	# Dark enough to read as glass. At 0.62-0.86 the cel lit band took it to
+	# white paper, and a window that is the brightest thing on the wall pulls
+	# the eye off the sign.
+	var glass := Color(0.30, 0.43, 0.51)
 	_box(building_a, "FrontAwning", Vector3(0, 1.45, 2.57), Vector3(5.35, 0.18, 0.42), trim)
 	_box(building_a, "FrontSignBoard", Vector3(0, 1.92, 2.57), Vector3(2.5, 0.48, 0.12), A_RED)
 	_box(building_a, "WindowLeft", Vector3(-1.45, 0.65, 2.56), Vector3(1.0, 1.15, 0.08), glass, 0.2)
@@ -295,9 +298,12 @@ func _add_window_light() -> void:
 		glow.name = "WindowGlow_%d" % i
 		glow.position = windows[i]
 		glow.light_color = warm
-		glow.light_energy = 0.9
-		glow.omni_range = 5.5
-		glow.omni_attenuation = 1.4
+		# A pool on the frame, not a blob on the wall. It was 0.9 energy at 5.5 m
+		# range sitting a hand's width inside the glass, which lit the reveal and
+		# the sill to white.
+		glow.light_energy = 0.35
+		glow.omni_range = 2.6
+		glow.omni_attenuation = 1.8
 		lights.add_child(glow)
 
 func _add_road_continuation() -> void:
