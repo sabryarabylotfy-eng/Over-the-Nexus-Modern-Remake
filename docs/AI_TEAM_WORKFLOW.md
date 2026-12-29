@@ -42,12 +42,13 @@ Post starts, progress, blockers, reviews, and playtest results as new comments. 
 - Linux x86_64 native/GDExtension real-duel proof exists. A Windows demo EXE/PCK export is not Windows GDExtension runtime proof.
 - Legacy card data checks: 4,058/4,058 passcodes resolved; 3,827/3,827 expected scripts found. This is not exhaustive effect-execution coverage.
 
-## Current priority order
-1. Adapt DuelController onto `poll_seat()/answer()` and the native seat surface, with fixed seat ownership, prompt owner/prompt_id, stale/replay refusal, UI-safe projections, poll gating, and fail-closed unsupported prompts.
-2. Integrate/load the extension from the main game project and prove its actual runtime path.
-3. Wire real driver/controller into Crash Town: NPC/quest → real duel → win/loss → return → save/reload/recovery.
-4. Extend verified prompt families and connect the board only to sanitized engine state.
-5. Prove Windows x86_64 GDExtension runtime; then progress offline AI and later content expansion.
+## Owner-defined execution order (2026-12-29)
+1. Finish exact-head CI and Pally graphical QA for PR #104, then merge the Deck Editor and field presentation.
+2. Connect the Duel Field to real sanitized OCG state and legal prompts through the safe controller and main-project GDExtension. The field is still preview-only until this is proven.
+3. **Only after #104 is merged and the field is engine-connected, implement offline opponent AI** for seat 1. Seat 0 remains the human; coin toss only chooses who starts.
+4. **Only after AI works, copy selected legacy card records/deck definitions** from the old repository into the new project. Copy only; never modify the old repo. Keep CDB binaries, Lua payloads, ripped card art and protected assets out of public Git history/releases/artifacts.
+5. Finish Crash Town NPC/quest → real duel → win/loss → return → save/reload/recovery.
+6. Prove Windows x86_64 GDExtension runtime separately; a Windows demo export is not extension proof.
 
 ## Collaboration and reporting rules
 - One implementation owner per task; announce base SHA, files, acceptance, and tests.
