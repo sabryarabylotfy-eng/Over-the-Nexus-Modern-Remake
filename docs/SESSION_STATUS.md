@@ -16,12 +16,13 @@ Seat identity invariant: seat 0 is always the human; seat 1 is always the AI/opp
 - PR #103 merged: `a5c4baa1870cf67d2f3a8d9c681c8a91a9da6246`. Turn counter increments at each completed six-phase cycle. Pally graphical QA on exact SHA `cf0f734...`: Godot 4.8, 1280×720 and 640×360, 25/25 checks PASS at each resolution, Turns 1–5, next-turn summon reset; no viewport overflow. This remains presentation-only.
 
 ## Current open work
-- **PR #104 — Deck Editor + Duel Field**, Draft at `934573b719cede1fdec439ac325f15d408b94843`.
-  - New Deck Editor over legacy card metadata; DeckModel supports Main/Extra/Side, size/copy/alias limits, Token restriction, saved deck persistence, legacy deck templates.
-  - New 30-zone tilted Duel Field presentation; `set_state()` accepts state for future controller use. It does not run duel rules.
+- **PR #104 — Deck Editor + Duel Field**, Draft at `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc`.
+  - Deck Editor covers Main/Extra/Side, size/copy/alias limits, Token restrictions, saved deck persistence and legacy templates.
+  - Duel Field is a 30-zone presentation preview; `set_state()` accepts state but it is not yet connected to OCG rules/state.
   - Coordinator fixes: token import reporting; validate every saved section and card ID before replacing in-memory state; reject malformed/string/fractional/negative IDs; preserve previous state on failed load; save-over-existing regression.
-  - Exact-head CI 4/4 PASS: Godot validation incl. Deck Editor/Duel Field tests and Windows demo export/artifact, Workflow lint, Progress table, Team Room page.
-  - Pally graphical QA at this exact SHA is still pending. No banlist or card effect text. Do not merge before review.
+  - Pally's prior graphical report on `d63552e` found a short-hand preview case and stale copy counter; coordinator fixed both and added regressions.
+  - Exact-head CI 4/4 PASS on `5d10865`: Deck Editor tests, Duel Field tests, Godot validation, Windows demo export, Workflow lint, Progress table, Team Room page.
+  - Pally graphical re-review on this exact SHA is still pending. No banlist or card effect text. Do not merge before review.
 - **DuelController integration**: PR #73 is a useful donor for 9 prompt families but uses raw `process()/respond()` and is not safe to integrate as-is. Port its verified behavior to `OCGDuelSession.poll_seat()/answer()`; enforce fixed seat identity, prompt owner, host prompt_id, retries/replay, and safe UI projections.
 - **PR #79**: Draft main-project extension load path. A native extension proof in the nested harness does not prove the main game or exported Windows game loads it.
 - **PR #91**: Draft mission seam/challenge/save pending marker uses a fake driver; real driver and production NPC/scene integration remain undone.
