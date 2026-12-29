@@ -759,11 +759,11 @@ static void test_battle_idle_and_chain_prompts_hide_deck_and_opponent_identity(v
     wr(body + 41u, 555u); body[45u] = 1u; body[46u] = 0x04u;
     memcpy(body + 47u, &seq, 4u); memcpy(body + 51u, &desc, 8u); body[59u] = 1u;
     /* three trailing boolean flags at body offsets 60..62 */
-    const uint32_t idle_len = put_frame(in, 11u, body, 63u);
+    const uint32_t idle_len = put_frame(in, 11u, body, 67u);
     assert(ocg_duel_view_batch(in, idle_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(rd(view + 10u) == 0u && rd(view + 16u) == 0u);
     assert(rd(view + 24u) == 444u && rd(view + 30u) == 0u);
-    assert(rd(view + 46u) == 0u && rd(view + 52u) == 0u && rd(view + 56u) == 0u);
+    assert(rd(view + 50u) == 0u && rd(view + 52u) == 0u && rd(view + 56u) == 0u);
 
     /* SELECT_CHAIN (16): own Deck, opponent-facedown, and own face-up
      * candidates. Only the face-up own candidate keeps its code; exact
