@@ -201,7 +201,11 @@ jobs:
         shell: cmd
         run: |
           curl -sSL -o templates.tpz https://github.com/godotengine/godot/releases/download/%GODOT_VERSION%/Godot_v%GODOT_VERSION%_export_templates.tpz
-          powershell -NoProfile -Command "Expand-Archive -Path templates.tpz -DestinationPath templates"
+          if errorlevel 1 exit /b 1
+          rem A .tpz is a zip with another name, and Expand-Archive only takes .zip.
+          copy /Y templates.tpz templates.zip
+          powershell -NoProfile -Command "Expand-Archive -Path templates.zip -DestinationPath templates -Force"
+          if not exist templates\templates exit /b 1
           mkdir "%APPDATA%\Godot\export_templates\4.8.stable" 2>nul
           xcopy /E /I /Y templates\templates\* "%APPDATA%\Godot\export_templates\4.8.stable\"
           dir "%APPDATA%\Godot\export_templates\4.8.stable\windows_release_x86_64.exe"
