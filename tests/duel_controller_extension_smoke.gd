@@ -93,6 +93,13 @@ func _init() -> void:
 				var repeated_view: Dictionary = controller.ui_state(active_seat)
 				_expect(repeated_view.state == Controller.STATE_AWAITING_CHOICE, "a repeated poll leaves the real engine prompt awaiting input")
 				_expect(str(repeated_view.get("prompt_kind", "")) == prompt_kind_before and int(repeated_view.get("player", -1)) == player_before, "a repeated poll preserves the real prompt identity")
+				# Comparing two absences is not a check. The payload has to be
+				# there, and non-empty, before anything is said about it.
+				_expect(view.has("prompt") and repeated_view.has("prompt"), "both views carry a prompt payload at all")
+				var prompt_payload: Variant = view.get("prompt", null)
+				_expect(typeof(prompt_payload) == TYPE_DICTIONARY and not (prompt_payload as Dictionary).is_empty(), "the real-engine prompt payload is present and not empty")
+				var flags_payload: Variant = view.get("flags", null)
+				_expect(typeof(flags_payload) == TYPE_DICTIONARY and not (flags_payload as Dictionary).is_empty(), "the real-engine prompt flags are present and not empty")
 				_expect(repeated_view.get("prompt", {}) == view.get("prompt", {}), "a repeated poll preserves the complete real-engine prompt payload")
 				_expect(repeated_view.get("flags", {}) == view.get("flags", {}), "a repeated poll preserves the prompt flags")
 				_expect(controller.option_ids(active_seat) == ids, "a repeated poll preserves the exact real-engine option list")

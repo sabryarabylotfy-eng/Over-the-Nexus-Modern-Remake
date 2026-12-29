@@ -1,0 +1,4 @@
+[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://tests/ui_state_payload_smoke.gd" id="1_u"]
+[node name="UiStatePayload" type="Node"]
+script = ExtResource("1_u")

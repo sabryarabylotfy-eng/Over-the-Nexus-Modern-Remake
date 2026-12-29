@@ -52,7 +52,7 @@ func _new_duel(seed_value: int) -> Object:
 
 ## One pump over both seats. Returns what happened.
 func _pump(duel: Object, ai: Array, human_picks: Array, pick_index: Array, mode: String) -> Dictionary:
-	var result := {"answered": 0, "ended": false, "winner": -1}
+	var result := {"answered": 0, "ended": false, "winner": -1, "damage_frames": 0, "win_frames": 0, "replay_seat": -1, "replay_prompt_id": 0, "replay_response": PackedByteArray()}
 	for seat in range(2):
 		var view: Dictionary = duel.seat_view(seat)
 		if not bool(view.get("ok", false)):
@@ -69,6 +69,9 @@ func _pump(duel: Object, ai: Array, human_picks: Array, pick_index: Array, mode:
 			if kind == 5 and length >= 2:
 				result["ended"] = true
 				result["winner"] = int(bytes[offset + 1])
+				result["win_frames"] = int(result["win_frames"]) + 1
+			if kind == 91:
+				result["damage_frames"] = int(result["damage_frames"]) + 1
 			if (kind >= 10 and kind <= 26) or (kind >= 140 and kind <= 143):
 				prompt = bytes.slice(offset, offset + length)
 			offset += length
@@ -95,6 +98,10 @@ func _pump(duel: Object, ai: Array, human_picks: Array, pick_index: Array, mode:
 			continue
 		if int(duel.seat_answer(seat, prompt_id, response)) != 0:
 			return result
+		if int(result["replay_seat"]) < 0:
+			result["replay_seat"] = seat
+			result["replay_prompt_id"] = prompt_id
+			result["replay_response"] = response
 		result["answered"] = int(result["answered"]) + 1
 	return result
 
@@ -107,15 +114,22 @@ func _run(mode: String) -> Dictionary:
 	var pick_index := [0]
 	var answered := 0
 	var winner := -1
+	var damage_frames := 0
+	var win_frames := 0
+	var replay := {"seat": -1, "prompt_id": 0, "response": PackedByteArray()}
 	for step in range(200000):
 		var result := _pump(duel, ai, picks, pick_index, mode)
 		answered += int(result["answered"])
+		damage_frames += int(result["damage_frames"])
+		win_frames += int(result["win_frames"])
+		if int(replay["seat"]) < 0 and int(result["replay_seat"]) >= 0:
+			replay = {"seat": int(result["replay_seat"]), "prompt_id": int(result["replay_prompt_id"]), "response": result["replay_response"]}
 		if bool(result["ended"]):
 			winner = int(result["winner"])
 			break
 		if answered > ANSWER_CEILING:
 			break
-	return {"answered": answered, "winner": winner, "ended": winner >= 0}
+	return {"answered": answered, "winner": winner, "ended": winner >= 0, "damage_frames": damage_frames, "win_frames": win_frames, "replay_seat": replay["seat"], "replay_prompt_id": replay["prompt_id"], "replay_response": replay["response"]}
 
 ## Record what the seat-0 player would pick, by letting the AI play that seat once.
 func _record_picks() -> Array:
@@ -150,6 +164,23 @@ func _record_picks() -> Array:
 				return picks
 	return picks
 
+## Answer the same prompt id a second time. A stub cannot refuse this; the seat
+## host can, because the prompt was already answered and closed.
+func _replay(result: Dictionary, seat: int, prompt_id: int) -> int:
+	var data: Dictionary = CardDataScript.resolve()
+	if not bool(data.get("ok", false)):
+		return -1
+	var duel: Object = ClassDB.instantiate("OCGDuel")
+	if not duel.open(22, String(data["scripts_dir"]), String(data["cards_bin"])):
+		return -1
+	var deck := PackedInt32Array(DECK)
+	duel.add_deck(0, deck)
+	duel.add_deck(1, deck)
+	duel.start()
+	duel.seat_open(22)
+	return int(duel.seat_answer(seat, prompt_id, result.get("replay_response", PackedByteArray())))
+
+
 func _ready() -> void:
 	await _main()
 
@@ -163,6 +194,19 @@ func _main() -> void:
 	_expect(bool(scripted.get("ended", false)), "the duel ends with a scripted human seat and the AI on the other side")
 	_expect(int(scripted.get("winner", -1)) == 0 or int(scripted.get("winner", -1)) == 1, "the winner comes from the engine, not from a field")
 	_expect(int(scripted.get("answered", 0)) <= ANSWER_CEILING, "the duel ends inside the answer ceiling")
+	# The three signals that separate a real duel from a stub: damage was dealt,
+	# the engine declared a winner, and a replayed answer is refused by the host.
+	_expect(int(scripted.get("damage_frames", 0)) > 0, "the duel carried at least one MSG_DAMAGE frame")
+	_expect(int(scripted.get("win_frames", 0)) > 0, "the engine sent its own MSG_WIN frame")
+	var replay_seat := int(scripted.get("replay_seat", -1))
+	var replay_id := int(scripted.get("replay_prompt_id", 0))
+	var replay_code := -1
+	if replay_seat >= 0 and replay_id != 0 and not (scripted.get("replay_response", PackedByteArray()) as PackedByteArray).is_empty():
+		replay_code = _replay(scripted, replay_seat, replay_id)
+	print("replay: seat=%d prompt_id=%d code=%d" % [replay_seat, replay_id, replay_code])
+	# A refusal is one of the host's own codes (1..5). -1 means the replay never
+	# reached the host, and that is a failure, not a pass.
+	_expect(replay_code >= 1 and replay_code <= 5, "a replayed answer is refused by the seat host (code %d)" % replay_code)
 
 	var silent := _run("silent")
 	print("silent human seat: answered=%d ended=%s" % [int(silent.get("answered", 0)), str(silent.get("ended", false))])
