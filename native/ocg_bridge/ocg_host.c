@@ -61,6 +61,7 @@ int ocg_duel_view(ocg_seat_host *host, uint64_t token, uint8_t *out,
     if (!host || !host->duel || !out) return OCG_SEAT_BAD_ARGUMENT;
     int seat = -1;
     if (ocg_seat_resolve(host, token, &seat) != OCG_SEAT_OK) {
+        if (refused_type) *refused_type = 0xFFu; /* diagnostic: token resolution */
         ocg_seat_record_refusal(host, OCG_SEAT_BAD_TOKEN, -1);
         return OCG_SEAT_BAD_TOKEN;
     }
@@ -91,7 +92,10 @@ int ocg_duel_view(ocg_seat_host *host, uint64_t token, uint8_t *out,
     uint32_t view_len = 0;
     int rc = ocg_duel_view_batch(raw, raw_len, seat, out, out_capacity,
                                  &view_len, refused_type);
-    if (rc != OCG_AUDIENCE_OK) return rc;
+    if (rc != OCG_AUDIENCE_OK) {
+        if (refused_type && *refused_type == 0u) *refused_type = 0xFEu; /* malformed framing/field */
+        return rc;
+    }
 
     /* Validate the entire native batch before changing prompt state. The host
      * stores one prompt frame per seat; multiple prompts for the same seat in
