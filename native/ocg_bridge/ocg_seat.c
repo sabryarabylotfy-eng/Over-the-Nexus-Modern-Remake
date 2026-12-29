@@ -149,7 +149,7 @@ int ocg_seat_check_answer_shape(const ocg_seat_host *host, int seat,
      * count followed by that many 32-bit candidate indices. Their expected
      * answer length depends on the prompt's min/max/count fields. */
     if (type == 15u || type == 20u) {
-        if (host->prompt_copy_len[seat] < 15u) return OCG_SEAT_BAD_ARGUMENT;
+        if (host->prompt_copy_len[seat] < 19u) return OCG_SEAT_BAD_ARGUMENT;
         uint32_t min = 0, max = 0, count = 0;
         memcpy(&min, host->prompt_copy[seat] + 7, 4);
         memcpy(&max, host->prompt_copy[seat] + 11, 4);
@@ -159,8 +159,9 @@ int ocg_seat_check_answer_shape(const ocg_seat_host *host, int seat,
         return len == 8u + chosen * 4u ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
     }
     if (type == 21u || type == 25u) {
-        if (host->prompt_copy_len[seat] < 7u) return OCG_SEAT_BAD_ARGUMENT;
-        const uint32_t count = host->prompt_copy[seat][6];
+        if (host->prompt_copy_len[seat] < 10u) return OCG_SEAT_BAD_ARGUMENT;
+        uint32_t count = 0;
+        memcpy(&count, host->prompt_copy[seat] + 6, 4);
         return len == count ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
     }
     if (type == 23u) {
