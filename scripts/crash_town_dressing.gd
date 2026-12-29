@@ -81,8 +81,10 @@ func _add_lamp(parent: Node3D, lamp_position: Vector3, suffix: String) -> void:
 	glow.name = "WarmLampGlow"
 	glow.position = Vector3(0.68, 3.55, 0)
 	glow.light_color = Color(1.0, 0.68, 0.34)
-	glow.light_energy = 0.65
-	glow.omni_range = 7.0
+	# Dusk, so the lamps have a reason to be on: a real pool of light under the
+	# head, not a glowing box that lights nothing.
+	glow.light_energy = 2.4
+	glow.omni_range = 11.0
 	lamp.add_child(glow)
 
 func _add_street_furniture() -> void:
