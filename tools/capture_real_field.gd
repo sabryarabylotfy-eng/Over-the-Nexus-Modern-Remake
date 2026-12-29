@@ -44,6 +44,11 @@ func _pick(c: Variant, view: Dictionary) -> String:
 	# Play the game rather than pass it: summon, activate, then set, and only
 	# then end a phase. A policy that ends the turn first never puts a card on
 	# the board, which is what made the first full-duel run look static.
+	# Poison of the Old Man offers recovery first and damage second; the burn run
+	# wants the damage choice so a life total actually falls.
+	for candidate in ids:
+		if str(candidate) == "option:select:1":
+			return str(candidate)
 	for prefix in ["idle:summon:", "idle:activate:", "option:select:", "idle:set_monster:", "idle:set_spell_trap:", "chain:activate:", "battle:attack:", "idle:to_battle:"]:
 		for candidate in ids:
 			if str(candidate).begins_with(prefix):
@@ -69,7 +74,12 @@ func _run() -> void:
 	await _settle(3)
 
 	var source = Source.new()
-	var opened: bool = source.open(int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 11, DECK, ProjectSettings.globalize_path("res://cardscripts"), ProjectSettings.globalize_path("res://cards.bin"), 0)
+	var deck: Array = DECK
+	if OS.get_environment("BURN") != "":
+		deck = []
+		for i in range(40):
+			deck.append(8842266)
+	var opened: bool = source.open(int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 11, deck, ProjectSettings.globalize_path("res://cardscripts"), ProjectSettings.globalize_path("res://cards.bin"), 0)
 	print("OPEN=%s phase=%s message=%s" % [str(opened), source.phase, source.message])
 	if not opened:
 		quit(1)
@@ -90,6 +100,7 @@ func _run() -> void:
 	var got_zone := false
 	var rival_hand_cards: Array = []
 	var got_damage := false
+	var stale_polls := 0
 	for step in range(2500):
 		source.poll()                                  # seat 0 first: the batch is built for it
 		var rview: Dictionary = rival.poll()
@@ -141,6 +152,14 @@ func _run() -> void:
 						answered_prompt = true
 						field.set_status("Answered prompt %d through the seat API: %s." % [int(answer.get("prompt_id", 0)), pick], "ok")
 						await _shot("real_prompt_answered")
+		if source.phase == "error" and str(source.message).contains("code 3"):
+			# The host built this batch for the other seat, so this seat's view is
+			# stale until that seat answers. Drive it and poll this seat again
+			# instead of treating a normal ordering turn as a fatal refusal.
+			stale_polls += 1
+			if stale_polls <= 2:
+				print("STALE step=%d msg=%s" % [step, str(source.message)])
+			continue
 		if source.phase == "unsupported":
 			await _shot("real_unsupported")
 			break

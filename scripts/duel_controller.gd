@@ -122,6 +122,12 @@ func poll() -> Dictionary:
 		return ui_state()
 	# The native host controls engine pumping. This controller polls only from
 	# READY, never while its seat has an outstanding choice.
+	if state == STATE_ERROR and _recoverable_refusal:
+		# The host refused one view at transport level (a batch it could not
+		# hand this seat). That is not a state the duel is stuck in, so try
+		# again rather than staying wedged for the rest of the game.
+		_recoverable_refusal = false
+		state = STATE_READY
 	if state != STATE_READY:
 		return ui_state()
 
@@ -129,7 +135,8 @@ func poll() -> Dictionary:
 	if not bool(result.get("ok", false)):
 		_reset_prompt()
 		state = STATE_ERROR
-		message = "The seat session rejected the view: %s" % str(result.get("error", "unknown error"))
+		_recoverable_refusal = int(result.get("code", 0)) > 0
+		message = "The seat session rejected the view: %s (code %d, refused type %d)" % [str(result.get("error", "unknown error")), int(result.get("code", 0)), int(result.get("refused_type", 0))]
 		return ui_state()
 	if int(result.get("seat", -1)) != _seat:
 		_reset_prompt()
@@ -522,6 +529,7 @@ func _submit_response(response: PackedByteArray, option: Dictionary, option_id: 
 ## a set or a placement option already names the card and the zone it goes to:
 ## the player chose it, so it is this seat's information and not a guess about
 ## anyone else's. Empty for every other action.
+var _recoverable_refusal: bool = false
 var _pending_place_code: int = 0
 var _pending_place_face_down: bool = false
 

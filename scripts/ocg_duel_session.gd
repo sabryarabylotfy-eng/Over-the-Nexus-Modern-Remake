@@ -21,7 +21,13 @@ func poll_seat(duel: Object, seat: int) -> Dictionary:
 	if typeof(view) != TYPE_DICTIONARY:
 		return _failure("OCGDuel.seat_view() did not return a dictionary.")
 	if not bool(view.get("ok", false)):
-		return _failure(str(view.get("error", "the seat view was refused")))
+		var refused := _failure(str(view.get("error", "the seat view was refused")))
+		# A refused view is a transport-level refusal, not a bad prompt: keep the
+		# code and the offending message type so the caller can tell a transient
+		# refusal from a state the duel cannot recover from.
+		refused["code"] = int(view.get("code", 0))
+		refused["refused_type"] = int(view.get("refused_type", 0))
+		return refused
 	var batch: Variant = view.get("bytes", PackedByteArray())
 	if typeof(batch) != TYPE_PACKED_BYTE_ARRAY:
 		return _failure("OCGDuel.seat_view() did not carry a byte array.")

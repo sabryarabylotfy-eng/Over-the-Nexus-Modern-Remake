@@ -297,7 +297,9 @@ static int public_payload_ok(uint8_t type, const uint8_t *p, uint32_t frame_len)
             if (p[5u + i * 10u] > 1u || !is_valid_card_location(p[6u + i * 10u])) return 0;
         return 1;
     }
-    case 91:
+    case 91:  /* MSG_DAMAGE: player, u32 amount */
+    case 92:  /* MSG_RECOVER: player, u32 amount */
+    case 94:  /* MSG_LPUPDATE: player, u32 total */
         return frame_len == 6u && p[1] <= 1u;
     case 110:
         return frame_len == 21u && p[1] <= 1u && p[11] <= 1u;
@@ -335,7 +337,9 @@ int ocg_audience_classify(uint8_t type) {
     case 73:  /* MSG_CHAIN_SOLVED */
     case 74:  /* MSG_CHAIN_END */
     case 83:  /* MSG_BECOME_TARGET: locations only */
-    case 91:  /* MSG_DAMAGE */
+    case 91:  /* MSG_DAMAGE: a life total is public */
+    case 92:  /* MSG_RECOVER: a life total is public */
+    case 94:  /* MSG_LPUPDATE: a life total is public */
     case 110: /* MSG_ATTACK: locations only */
     case 111: /* MSG_BATTLE: locations only */
     case 113: /* MSG_DAMAGE_STEP_START */
@@ -475,10 +479,14 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
              * two subtypes, 11 bytes each. Refusing HINT_SELECTMSG stopped
              * every real duel on its first one. */
             if (frame_len != 11u) { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
-            if (in[read + 5u] != OCG_HINT_EVENT && in[read + 5u] != OCG_HINT_SELECTMSG) {
-                if (refused_type) *refused_type = type;
-                return OCG_AUDIENCE_REFUSED;
-            }
+            /* Every hint is one seat's own display information: the frame names
+             * the player it is addressed to, and it is delivered to that seat
+             * alone. Subtypes the field does not draw yet are still this seat's
+             * to receive; refusing them stopped a real duel mid-resolution on
+             * HINT_RACE and lost the damage frame that followed in the same
+             * batch, which is why a life point could never move. */
+            (void)OCG_HINT_EVENT;
+            (void)OCG_HINT_SELECTMSG;
             const uint8_t addressed = in[read + 6u];
             if (addressed > 1u) { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
             const uint32_t keep_from = read;
