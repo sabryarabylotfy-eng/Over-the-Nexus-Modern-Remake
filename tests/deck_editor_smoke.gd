@@ -4,6 +4,7 @@ extends SceneTree
 const SAVE := "user://tests/deck_editor_smoke.json"
 const TOKEN_SAVE := "user://tests/deck_editor_token.json"
 const BAD_SAVE := "user://tests/deck_editor_malformed.json"
+const FRACTION_SAVE := "user://tests/deck_editor_fraction.json"
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -12,6 +13,7 @@ func _run() -> void:
 	DirAccess.remove_absolute(SAVE)
 	DirAccess.remove_absolute(TOKEN_SAVE)
 	DirAccess.remove_absolute(BAD_SAVE)
+	DirAccess.remove_absolute(FRACTION_SAVE)
 	var cards := {
 		1: {"id": 1, "name": "A", "type": 1, "alias": 0},
 		2: {"id": 2, "name": "A alt art", "type": 1, "alias": 1},
@@ -35,8 +37,9 @@ func _run() -> void:
 	if not _write(TOKEN_SAVE, '{"main":[4],"extra":[],"side":[]}'):
 		return _fail("Could not create the token-deck fixture.")
 	var token_model := DeckModel.new(cards)
-	if token_model.load_from(TOKEN_SAVE) != OK:
-		return _fail("A structurally valid token-deck fixture did not load as a draft.")
+	var token_load_error := token_model.load_from(TOKEN_SAVE)
+	if token_load_error != OK:
+		return _fail("A structurally valid token-deck fixture did not load: " + error_string(token_load_error))
 	if not token_model.problems().has("Tokens cannot go in a deck."):
 		return _fail("A Token loaded from disk was not reported as illegal.")
 
@@ -50,6 +53,12 @@ func _run() -> void:
 		return _fail("A non-integer card ID was accepted from disk.")
 	if protected_model.sections != before:
 		return _fail("A failed load replaced the previous in-memory deck.")
+	if not _write(FRACTION_SAVE, '{"main":[1.5],"extra":[],"side":[]}'):
+		return _fail("Could not create the fractional-ID fixture.")
+	if protected_model.load_from(FRACTION_SAVE) != ERR_FILE_CORRUPT:
+		return _fail("A fractional card ID was accepted from disk.")
+	if protected_model.sections != before:
+		return _fail("A fractional-ID load replaced the previous in-memory deck.")
 
 	var editor: Control = load("res://scenes/deck/deck_editor.tscn").instantiate()
 	editor.set("save_path", SAVE)
@@ -73,6 +82,7 @@ func _run() -> void:
 	DirAccess.remove_absolute(SAVE)
 	DirAccess.remove_absolute(TOKEN_SAVE)
 	DirAccess.remove_absolute(BAD_SAVE)
+	DirAccess.remove_absolute(FRACTION_SAVE)
 	print("DECK EDITOR TESTS PASSED")
 	quit(0)
 
