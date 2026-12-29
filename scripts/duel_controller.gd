@@ -205,7 +205,7 @@ func poll() -> Dictionary:
 			return ui_state()
 
 		if UNVERIFIED_PROMPT_TYPES.has(message_type):
-			if not _unsupported_prompt_owner_matches(message_type, body, batch_prompt_id, batch_is_retry):
+			if not _unsupported_prompt_owner_matches(message_type, body_value, batch_prompt_id, batch_is_retry):
 				return ui_state()
 			_options.clear()
 			_option_index.clear()
