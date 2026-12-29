@@ -59,9 +59,13 @@ func ingest_batch(batch: PackedByteArray) -> Dictionary:
 			var decoded: Dictionary = _decoder.decode(frame)
 			if not bool(decoded.get("ok", false)):
 				return _failure("Invalid OCG prompt type %d: %s" % [message_type, str(decoded.get("error", "unknown decoder error"))])
+			# The prompt carries its own message type: the answer shape depends
+			# on it, and a prompt without one cannot be answered safely.
+			var prompt: Dictionary = decoded.prompt
+			prompt["type"] = message_type
 			events.append({
 				"kind": "prompt",
-				"prompt": decoded.prompt,
+				"prompt": prompt,
 				"raw": frame.get("raw", PackedByteArray())
 			})
 		else:
@@ -94,6 +98,17 @@ func encode_idle_choice(prompt: Dictionary, action_type: int, index: int = 0) ->
 	if typeof(flag_value) != TYPE_BOOL or not flag_value:
 		return _response_failure("The requested idle action is not offered by this prompt.")
 	return _encode_command(action_type, 0)
+
+## MSG_SELECT_OPTION answers with a single byte index. The core reads it as
+## uint8_t, so a four-byte answer is not a wider version of the same thing: the
+## native host refuses it outright (ocg_seat.c answer_shape, case 14).
+func encode_option_choice(index: int) -> Dictionary:
+	if index < 0 or index > 255:
+		return _response_failure("The option index does not fit in the one byte this prompt accepts.")
+	var response := PackedByteArray()
+	response.resize(1)
+	response[0] = index
+	return {"ok": true, "response": response, "packed_value": index, "error": ""}
 
 func encode_battle_choice(prompt: Dictionary, action_type: int, index: int = 0) -> Dictionary:
 	if str(prompt.get("kind", "")) != "battle":
