@@ -44,7 +44,7 @@ These are the types that actually appeared in the three real duels CI plays
 | 26 | MSG_SELECT_UNSELECT_CARD | **ADDRESSED** | `playerop.cpp:411`; delivered only to the seat it asks |
 | 31 | MSG_CONFIRM_CARDS | **ADDRESSED** | `u8 player`, `u32 count`, then `count x (u32 code, u8 controler, u8 location, u32 sequence)`; the named seat is shown the cards and the other seat never receives the frame |
 | 32 | MSG_SHUFFLE_DECK | PUBLIC | no codes |
-| 33 | MSG_SHUFFLE_HAND | PUBLIC | counts only |
+| 33 | MSG_SHUFFLE_HAND | **HAND-SHUFFLE REDACTED** | `u8 player`, `u32 count`, then `count x u32 code`; codes are retained only for the hand owner and zeroed for the opponent (`field.cpp:970`) |
 | 40 | MSG_NEW_TURN | PUBLIC | no codes |
 | 41 | MSG_NEW_PHASE | PUBLIC | phase only |
 | 50 | MSG_MOVE | **REDACTED** | code kept only when face-up at either end or landing in the graveyard |
@@ -68,7 +68,7 @@ These are the types that actually appeared in the three real duels CI plays
 | 114 | MSG_DAMAGE_STEP_END | PUBLIC | no codes |
 | 160 | MSG_CARD_HINT | **LOCATION** | loc_info + `u8 type` + `u64 value`; dropped for every opponent-controlled card until subtype and public-visibility semantics are proven |
 
-The strict view handles MSG_HINT (2) by subtype: HINT_EVENT (1) and HINT_SELECTMSG (3) are routed only to their player byte, while all other subtypes are refused until their individual writers prove safe. MSG_CONFIRM_CARDS (31) is addressed to its player byte. MSG_SELECT_PLACE (18) is routed only to its addressed seat. Opponent-controlled MSG_CARD_HINT (160) is dropped conservatively for every location.
+The strict view validates every allowlisted PUBLIC frame against its pinned writer layout before copying it. `MSG_SHUFFLE_HAND` (33) is not public: its card codes are kept for the owner and zeroed for the opponent. The strict view handles MSG_HINT (2) by subtype: HINT_EVENT (1) and HINT_SELECTMSG (3) are routed only to their player byte, while all other subtypes are refused until their individual writers prove safe. MSG_CONFIRM_CARDS (31) is addressed to its player byte. MSG_SELECT_PLACE (18) is routed only to its addressed seat. Opponent-controlled MSG_CARD_HINT (160) is dropped conservatively for every location.
 
 ## Everything else
 
@@ -85,7 +85,8 @@ refused: 3, 4, 6, 7, 8, 12, 13, 14, 21, 22, 23, 24, 25, 30, 34, 35, 36, 37,
 ## What this slice does and does not give you
 
 Done in the current cutover branch:
-- A strict per-seat view that refuses unclassified message types.
+- A strict per-seat view that refuses unclassified message types and validates every allowlisted PUBLIC frame shape.
+- MSG_SHUFFLE_HAND (33) is redacted by owner: the opponent never receives hand card codes.
 - Draw and move identity redaction, with native regression coverage.
 - Seat-bound view/answer/query entry points are wired through the GDExtension.
 - All 21 addressed prompt message types have exact frame-length/count validation (the nine original checks plus twelve added in the current follow-up).
@@ -93,9 +94,7 @@ Done in the current cutover branch:
 the production GDScript binding.
 
 Still open:
-- The latest follow-up adds exact writer-derived frame-shape checks for the
-  previously uncovered addressed types. The new exact-head CI and native
-  malformed-frame tests must pass before this can be called verified.
+- LOCATION message field validation and adversarial host prompt-lifecycle tests remain open; exact public-frame shape checks are now implemented but require exact-head CI and independent review.
 - The seat API is an accidental-leak/API-misuse guard under the owner's
   trusted-in-process-GDScript decision below. It is not a hostile-script
   authentication boundary.
