@@ -453,15 +453,16 @@ static void test_remaining_addressed_prompts_have_exact_shapes(void) {
     assert(ocg_duel_view_batch(in, put_frame(in, 22, body, 9), 0,
                                view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
 
-    /* SELECT_SUM: both mandatory and optional lists have 18-byte entries. */
-    memset(body, 0, 23);
-    assert(ocg_duel_view_batch(in, put_frame(in, 23, body, 23), 0,
+    /* SELECT_SUM: player/mode + three u32 params + two u32 counts = 22 bytes;
+       both mandatory and optional lists have 18-byte entries. */
+    memset(body, 0, 22);
+    assert(ocg_duel_view_batch(in, put_frame(in, 23, body, 22), 0,
                                view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
     body[14] = 1; /* mandatory count, but no mandatory entry */
-    assert(ocg_duel_view_batch(in, put_frame(in, 23, body, 23), 0,
+    assert(ocg_duel_view_batch(in, put_frame(in, 23, body, 22), 0,
                                view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
-    memset(body, 0, 23); body[18] = 1; /* optional count, no optional entry */
-    assert(ocg_duel_view_batch(in, put_frame(in, 23, body, 23), 0,
+    memset(body, 0, 22); body[18] = 1; /* optional count, no optional entry */
+    assert(ocg_duel_view_batch(in, put_frame(in, 23, body, 22), 0,
                                view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
 
     /* SELECT_UNSELECT_CARD: two count-prefixed lists of 14-byte entries. */
