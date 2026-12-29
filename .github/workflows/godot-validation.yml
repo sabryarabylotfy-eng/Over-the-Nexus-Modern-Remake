@@ -166,6 +166,14 @@ jobs:
             exit 1
           fi
 
+      - name: Anime character tests
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 90s godot --headless --path . --script res://tests/anime_character_smoke.gd 2>&1 | tee godot-anime.log
+          if grep -E '(ERROR|WARNING):' godot-anime.log; then exit 1; fi
+          grep -F "ANIME CHARACTER TESTS PASSED" godot-anime.log
+
       - name: Card catalog smoke tests
         shell: bash
         run: |
