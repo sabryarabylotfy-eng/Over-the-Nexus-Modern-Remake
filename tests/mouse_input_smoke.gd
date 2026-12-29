@@ -163,17 +163,50 @@ func _run_tests() -> void:
 	if not dialogue_manager.dialogue_open:
 		_fail("The dialogue did not reopen.")
 		return
+	# The garage starts the duel now; the quest completes on the return to town
+	# after a win. The old assertion here expected entering the garage to
+	# complete it, which was true before the loop landed and is false now.
+	var loop_state: Node = root.get_node_or_null("LoopState")
+	if loop_state == null:
+		_fail("LoopState autoload is missing.")
+		return
 	trigger.call("_on_body_entered", player)
 	await process_frame
 	if dialogue_manager.dialogue_open:
-		_fail("Quest completion did not close the active dialogue.")
+		_fail("Entering the garage did not close the active dialogue.")
+		return
+	if str(loop_state.pending_quest_id) != "quest.find_the_garage":
+		_fail("Entering the garage did not start a duel for the quest (pending='%s')." % str(loop_state.pending_quest_id))
+		return
+	if quest_manager.is_quest_completed("quest.find_the_garage"):
+		_fail("The quest completed at the garage instead of on the return to town.")
+		return
+
+	# Back to town the way the loop returns the player, with the duel won, so the
+	# movement checks below run in a live town rather than in the duel scene.
+	loop_state.finish_duel(0, 7)
+	var previous: Node = current_scene
+	var town: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(town)
+	current_scene = town
+	await process_frame
+	await process_frame
+	if previous != null and is_instance_valid(previous):
+		previous.queue_free()
+	for i in range(3):
+		await process_frame
+	main_scene = town
+	player = town.get_node_or_null("Player")
+	if player == null:
+		_fail("The return to town did not rebuild the exploration scene.")
 		return
 	if not quest_manager.is_quest_completed("quest.find_the_garage"):
-		_fail("Entering the garage did not complete the quest.")
+		_fail("Returning to town after a won duel did not complete the quest.")
 		return
-	var marker: Variant = trigger.get_node_or_null("ObjectiveMarker")
+	var returned_trigger: Variant = town.get_node_or_null("CrashTownPrototype/GarageObjective")
+	var marker: Variant = returned_trigger.get_node_or_null("ObjectiveMarker") if returned_trigger != null else null
 	if marker == null or marker.visible:
-		_fail("The garage objective marker did not hide after completion.")
+		_fail("The garage objective marker did not hide after the quest completed.")
 		return
 
 	# WASD movement still moves the player while the HUD is on screen.
