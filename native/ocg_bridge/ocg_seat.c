@@ -168,8 +168,11 @@ int ocg_seat_check_answer_shape(const ocg_seat_host *host, int seat,
         if (host->prompt_copy_len[seat] < 23u) return OCG_SEAT_BAD_ARGUMENT;
         uint32_t mandatory = 0, selectable = 0;
         memcpy(&mandatory, host->prompt_copy[seat] + 19, 4);
-        const uint32_t offset = 23u + mandatory * 14u;
-        if (host->prompt_copy_len[seat] < offset + 4u) return OCG_SEAT_BAD_ARGUMENT;
+        /* Each mandatory SELECT_SUM card is code(4) + loc_info(10) +
+         * sum_param(4) = 18 wire bytes, not 14. Use 64-bit arithmetic so
+         * malformed counts cannot wrap the offset before the bounds check. */
+        const uint64_t offset = 23u + (uint64_t)mandatory * 18u;
+        if (offset + 4u > host->prompt_copy_len[seat]) return OCG_SEAT_BAD_ARGUMENT;
         memcpy(&selectable, host->prompt_copy[seat] + offset, 4);
         const uint32_t chosen = selectable > 0 ? 1u : 0u;
         return len == 8u + chosen * 4u ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
