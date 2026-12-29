@@ -434,7 +434,8 @@ func _refresh() -> void:
 	elif _ended:
 		_turn_label.text = "DUEL STOPPED"
 	else:
-		_turn_label.text = "TURN %d - %s" % [int(_board.turns), "your move" if int(_board.turn_player) == 0 else "rival's move"]
+		if _board != null:
+			_turn_label.text = "TURN %d - %s" % [int(_board.turns), "your move" if int(_board.turn_player) == 0 else "rival's move"]
 
 func _hand_text() -> String:
 	var codes: Array = _board.hand[0]

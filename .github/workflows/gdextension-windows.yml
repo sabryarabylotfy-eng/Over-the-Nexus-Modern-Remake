@@ -242,6 +242,19 @@ jobs:
           grep -q "QA_LOOP_RESULT" /tmp/exported.txt
           grep -qE "duel_winner=[01]" /tmp/exported.txt
 
+      - name: Walk into the garage in the exported build
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -uo pipefail
+          # No QA loop flag. The player walks to the resident, presses E to take
+          # the quest, walks to the garage, and the duel scene announces itself.
+          # This is the case he hit on his PC.
+          export OTN_WALKIN=1
+          export OTN_CARD_DATA="$PWD/build/windows/carddata"
+          timeout 150 ./build/windows/OverTheNexus.exe --headless 2>&1 | tee /tmp/walkin.txt
+          grep -q "WALKIN_DUEL_STARTED" /tmp/walkin.txt
+
       - name: Upload the Windows package
         uses: actions/upload-artifact@v4
         with:

@@ -19,6 +19,7 @@ class_name PlayerController
 
 var _yaw := 0.0
 var _pitch := -0.18
+var _walkin_frame := 0
 
 func _ready() -> void:
 	camera_pivot.top_level = true
@@ -55,13 +56,27 @@ func _camera_owns_mouse() -> bool:
 	# only "nothing modal is open", so the orbit is testable without a real mouse.
 	return true
 
-## Direction toward the garage trigger, expressed as the same input a player gives.
+## Where the walk-in autopilot is heading: the resident until the quest is taken,
+## then the garage.
+func _walkin_target() -> Node3D:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return null
+	if not QuestManager.is_quest_active("quest.find_the_garage"):
+		var npc := scene.find_child("TestNPC", true, false)
+		return npc as Node3D if npc is Node3D else null
+	return scene.find_child("GarageObjective", true, false) as Node3D
+
+
+## Direction toward that target, expressed as the same input a player gives.
 func _walkin_input() -> Vector2:
 	var scene := get_tree().current_scene
 	if scene == null:
 		return Vector2.ZERO
-	var target_node := scene.find_child("GarageObjective", true, false)
-	if target_node == null or not (target_node is Node3D):
+	if DialogueManager.dialogue_open:
+		return Vector2.ZERO
+	var target_node := _walkin_target()
+	if target_node == null:
 		return Vector2.ZERO
 	var to_target: Vector3 = (target_node as Node3D).global_position - global_position
 	to_target.y = 0.0
@@ -77,9 +92,29 @@ func _walkin_input() -> Vector2:
 	return Vector2(want.dot(right), want.dot(forward))
 
 
+## Presses E the way a person does: to open the resident's dialogue and to step
+## through it, so the quest is accepted through the game's own path.
+func _walkin_press_every(frames: int) -> void:
+	_walkin_frame += 1
+	if _walkin_frame % frames != 0:
+		return
+	var event := InputEventKey.new()
+	event.keycode = KEY_E
+	event.physical_keycode = KEY_E
+	event.pressed = true
+	Input.parse_input_event(event)
+	event = InputEventKey.new()
+	event.keycode = KEY_E
+	event.physical_keycode = KEY_E
+	event.pressed = false
+	Input.parse_input_event(event)
+
+
 func _process(_delta: float) -> void:
 	# The pivot follows him without becoming part of him.
 	camera_pivot.global_position = global_position + Vector3(0, 1.5, 0)
+	if OS.get_environment("OTN_WALKIN") == "1":
+		_walkin_press_every(25)
 	# A dialogue or the pause menu gets the cursor back.
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _camera_owns_mouse():
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
