@@ -234,3 +234,13 @@ func _refresh_deck() -> void:
 			face.picked.connect(inspect)
 			face.alternate.connect(func(_card: Dictionary) -> void: remove_card.call_deferred(section, index))
 			grid.add_child(face)
+	_refresh_selected_info()
+
+func _refresh_selected_info() -> void:
+	if _selected <= 0:
+		return
+	var card := library.get_card(_selected)
+	if card.is_empty():
+		_info.text = "Selected card is unavailable."
+		return
+	inspect(card)
