@@ -41,6 +41,19 @@ jobs:
         with:
           arch: x64
 
+      - name: Locate the MSVC tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          VSWHERE="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
+          test -x "$VSWHERE"
+          MSBUILD=$("$VSWHERE" -latest -products '*' -requires Microsoft.Component.MSBuild -find 'MSBuild\\**\\Bin\\MSBuild.exe' | head -1)
+          test -n "$MSBUILD"
+          echo "MSBUILD=$MSBUILD" >> "$GITHUB_ENV"
+          echo "found MSBuild: $MSBUILD"
+          echo "command -v cl: $(command -v cl || echo 'not on PATH')"
+          echo "command -v msbuild: $(command -v msbuild || echo 'not on PATH')"
+
       - name: Fetch the pinned core
         shell: bash
         run: |
@@ -62,7 +75,8 @@ jobs:
           cd core
           ../premake5.exe vs2022
           ls build/*.sln
-          msbuild build/ocgcore.sln //t:ocgcoreshared //p:Configuration=Release //p:Platform=x64 //m //v:minimal
+          # msbuild is not always on PATH for the bash shell on Windows runners.
+          "$MSBUILD" build/ocgcore.sln //t:ocgcoreshared //p:Configuration=Release //p:Platform=x64 //m //v:minimal
           echo "=== core output ==="
           find . -name "ocgcore.dll" -o -name "ocgcore.lib" | tee /tmp/core_out.txt
           test -s "$(grep -m1 'ocgcore.dll$' /tmp/core_out.txt)"
