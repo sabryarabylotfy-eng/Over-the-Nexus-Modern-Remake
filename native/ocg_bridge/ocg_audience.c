@@ -275,7 +275,7 @@ static int public_payload_ok(uint8_t type, const uint8_t *p, uint32_t frame_len)
         const uint32_t count = rd_u32(p + 1);
         if (5u + (uint64_t)count * 10u != frame_len) return 0;
         for (uint32_t i = 0; i < count; ++i)
-            if (p[5u + i * 10u] > 1u) return 0;
+            if (p[5u + i * 10u] > 1u || !is_valid_card_location(p[6u + i * 10u])) return 0;
         return 1;
     }
     case 91:
