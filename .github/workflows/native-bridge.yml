@@ -97,6 +97,11 @@ jobs:
           set -euo pipefail
           ./native/ocg_bridge/test_seat
 
+      - name: Verify host prompt lifecycle
+        run: |
+          set -euo pipefail
+          ./native/ocg_bridge/test_host
+
       - name: Drive real duels through the seat surface
         env:
           OCG_CARDS_BIN: ${{ github.workspace }}/cards.bin
