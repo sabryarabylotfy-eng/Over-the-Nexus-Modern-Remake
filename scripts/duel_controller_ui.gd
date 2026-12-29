@@ -115,7 +115,7 @@ func _on_option_pressed(option_id: String, expected_prompt_id: int) -> void:
 		return
 	var result: Dictionary = controller.choose(option_id, expected_prompt_id)
 	if not bool(result.get("ok", false)):
-		_message_label.text = "The engine did not accept that choice: " + str(result.get("error", "unknown error"))
+		_message_label.text = "The seat host refused this choice or the prompt is no longer current: " + str(result.get("error", "unknown error"))
 	render(controller.ui_state())
 
 func _clear_options() -> void:
