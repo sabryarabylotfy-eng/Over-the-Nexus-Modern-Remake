@@ -83,12 +83,22 @@ func _add_lamp(parent: Node3D, lamp_position: Vector3, suffix: String) -> void:
 	glow.light_color = Color(1.0, 0.68, 0.34)
 	# Dusk, so the lamps have a reason to be on: a real pool of light under the
 	# head, not a glowing box that lights nothing.
-	glow.light_energy = 2.4
-	glow.omni_range = 11.0
+	glow.light_energy = 6.0
+	glow.omni_range = 7.5
 	lamp.add_child(glow)
+	# A second, wider and weaker light under the same head: the tight one gives
+	# the pool an edge you can point at, this one gives it falloff, so the lamp
+	# lights a stretch of street instead of a dot.
+	var spill := OmniLight3D.new()
+	spill.name = "WarmLampSpill"
+	spill.position = Vector3(0.68, 3.4, 0)
+	spill.light_color = Color(1.0, 0.7, 0.38)
+	spill.light_energy = 1.1
+	spill.omni_range = 16.0
+	lamp.add_child(spill)
 
 func _add_street_furniture() -> void:
-	_add_lamp(self, Vector3(-2.2, 0, -12), "West")
+	_add_lamp(self, Vector3(-0.6, 0, -12), "West")
 	_add_lamp(self, Vector3(5.5, 0, -15), "East")
 	_add_lamp(self, Vector3(13.0, 0, -1.0), "Crossroad")
 	var props := Node3D.new()

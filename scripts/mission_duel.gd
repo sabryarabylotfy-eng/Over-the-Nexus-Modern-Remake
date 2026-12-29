@@ -14,6 +14,10 @@ var opponent = null
 ## The player's seat is driven by the same policy as the opponent: it stands in
 ## for a person at the keyboard, and a weaker stand-in only measures the stand-in.
 var player_ai = null
+## How often the run yields a frame to the engine. Zero means never.
+var yield_every := 25
+## When true the player's seat is driven by the full opponent policy.
+var use_player_ai := false
 var quest_id := ""
 var winner := -1
 var player_lp := 0
@@ -41,7 +45,7 @@ func run_to_end(max_steps: int = 2500) -> Dictionary:
 		steps = step
 		# The extension finishes work on a frame boundary, so a long run has to
 		# give the engine one now and then or both seats end up idle.
-		if step % 25 == 24 and tree is SceneTree:
+		if yield_every > 0 and step % yield_every == yield_every - 1 and tree is SceneTree:
 			await tree.process_frame
 		source.poll()
 		var rival_view: Dictionary = rival.poll()
@@ -51,7 +55,11 @@ func run_to_end(max_steps: int = 2500) -> Dictionary:
 				rival.choose(str(decision["id"]), int(rival_view.get("prompt_id", 0)))
 		if source.phase == "awaiting_choice":
 			var ids: Array = source.controller.option_ids()
-			var pick := _player_pick(ids, str(source.prompt.get("kind", "")), source.options, source.prompt)
+			var pick := ""
+			if use_player_ai:
+				pick = str(player_ai.decide({"prompt_kind": str(source.prompt.get("kind", "")), "prompt": source.prompt, "options": source.options, "seat": 0}).get("id", ""))
+			else:
+				pick = _player_pick(ids, str(source.prompt.get("kind", "")), source.options, source.prompt)
 			if not pick.is_empty():
 				source.answer(pick)
 		if source.phase == "error" and str(source.message).contains("code 3"):

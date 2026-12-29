@@ -70,15 +70,24 @@ func _run() -> void:
 	var scripts_dir := OS.get_environment("SCRIPTS_DIR") if OS.get_environment("SCRIPTS_DIR") != "" else ProjectSettings.globalize_path("res://cardscripts")
 	var result: Dictionary = {}
 	var used_seed := -1
-	for seed_value in [11, 3, 5, 7, 13, 17, 21, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73]:
+	var seeds: Array = [11, 3, 5, 7, 13, 17, 21, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73]
+	if OS.get_environment("SEED_LIST") != "":
+		seeds = []
+		for part in OS.get_environment("SEED_LIST").split(","):
+			seeds.append(int(part))
+	for seed_value in seeds:
 		var duel = Mission.new()
 		duel.quest_id = quest_id
+		if OS.get_environment("NO_YIELD") != "":
+			duel.yield_every = 0
 		var opened: bool = duel.open(seed_value, DECK, scripts_dir, ProjectSettings.globalize_path("res://cards.bin"), 0)
 		_check("mission duel opens (seed %d)" % seed_value, opened, "scripts=%s" % scripts_dir)
 		# The extension finishes opening the duel on a frame, so give it one before
 		# driving: without this the first polls read a seat that has nothing yet.
 		await _settle(6)
-		result = await duel.run_to_end(2500)
+		if OS.get_environment("BOTH_AI") != "":
+			duel.use_player_ai = true
+		result = await duel.run_to_end(int(OS.get_environment("MAX_STEPS")) if OS.get_environment("MAX_STEPS") != "" else 2500)
 		used_seed = seed_value
 		if bool(result.get("ended", false)) and int(result.get("winner", -1)) == 0:
 			break

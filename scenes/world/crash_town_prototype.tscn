@@ -52,7 +52,7 @@ noise = SubResource("Noise_road")
 [sub_resource type="StandardMaterial3D" id="Material_ground"]
 albedo_color = Color(0.42, 0.36, 0.29, 1)
 albedo_texture = SubResource("NoiseTex_ground")
-uv1_scale = Vector3(110, 110, 110)
+uv1_scale = Vector3(400, 400, 400)
 roughness = 1.0
 metallic_specular = 0.15
 [sub_resource type="FastNoiseLite" id="Noise_wall"]
@@ -85,7 +85,7 @@ size = Vector3(18, 0.012, 0.12)
 [sub_resource type="StandardMaterial3D" id="Road_asphalt_material"]
 albedo_color = Color(0.13, 0.135, 0.145, 1)
 albedo_texture = SubResource("NoiseTex_road")
-uv1_scale = Vector3(3, 18, 3)
+uv1_scale = Vector3(6, 40, 6)
 roughness = 1.0
 [sub_resource type="StandardMaterial3D" id="Road_line_material"]
 albedo_color = Color(0.92, 0.68, 0.18, 1)
