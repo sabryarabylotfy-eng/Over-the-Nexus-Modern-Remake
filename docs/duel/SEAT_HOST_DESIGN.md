@@ -164,3 +164,9 @@ seat surface only, on seeds 11, 22 and 33, with a winner required on each. The
 GDExtension workflow runs those three seeds. Until that run is green the
 cutover is unproven, and `9a4af7b` on `instinct/ocg-seat-audience` remains the
 proven head.
+
+## Before you change this path
+
+`docs/duel/PITFALLS.md` lists the traps in the seat, audience and card-script
+path, each with the symptom and what catches it. Every one of them fails
+silently, so read it first.

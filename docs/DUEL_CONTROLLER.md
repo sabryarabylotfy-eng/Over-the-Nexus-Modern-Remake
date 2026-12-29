@@ -33,3 +33,5 @@ This initial controller does not yet implement a separate offline AI policy for 
 
 ## Integration gate
 Do not connect this controller to the main Crash Town scene until the extension is loadable from the main project and the seat-surface controller path passes a real GDExtension duel on exact SHA. The older PR #73 raw-API branch is a code donor only; its `process()/respond()` calls are not production-compatible and must not be reintroduced.
+
+- `docs/duel/PITFALLS.md`: the traps in the duel path, with how each one bites and what catches it.
