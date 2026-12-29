@@ -1,6 +1,6 @@
 # Project Handoff — Over-the-Nexus Modern Remake
-Last updated: 2026-12-29
-Verified main: `a5c4baa1870cf67d2f3a8d9c681c8a91a9da6246`
+Last updated: 2026-12-29 (verified update, 23:50 Cairo)
+Verified main includes PR #105 merge `3e2aee1ca660f0718da9cc92dfefefa696a66bbf`
 
 > Read this current snapshot first. Older notes below are historical and must not override the verified status here.
 
@@ -23,12 +23,14 @@ Personal single-player fan remake; original story/world stays central, compatibl
 - **PR #103** → `a5c4baa1870cf67d2f3a8d9c681c8a91a9da6246`; turn counter fixed in the presentation prototype. Pally exact-head graphical PASS at 1280×720 and 640×360 (25/25 checks each); Turns 1–5 correct; next-turn demo summon availability resets. This is not duel rules.
 
 ### Open
-- **PR #104** Draft: `claude/duel-field-deck-editor` @ `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc`. Exact-head 4/4 CI green, including short-saved-deck fallback and live copy-counter regressions, Deck Editor/field tests, and Windows demo export. Pally's graphical re-review is pending on this exact SHA. Field is preview-only; editor does not implement banlist/effect text.
+- **PR #104** Draft: `claude/duel-field-deck-editor` @ `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc`. Exact-head 4/4 CI green, including short-saved-deck fallback and live copy-counter regressions, Deck Editor/field tests, and Windows demo export. Pally verified code/headless behavior on this SHA but explicitly did not rerun graphical QA; the earlier 62 PASS / 1 FAIL report was on older `d63552e`. Exact-head graphical QA remains a merge gate. Field is preview-only; editor does not implement banlist/effect text.
 - **PR #73** old controller donor is not safe to merge: it still calls raw `process()/respond()`. Its safe-seat port is PR #106 (Draft, current head `9dcb6f07d2f1db5104646c312f7cc1ab6f1e7223`). Previous head `3306c7a` passed Godot controller/UI suites and Windows demo export; current head expands GDExtension workflow triggers to cover session/stream/decoder dependencies. Exact-head CI restarted; native controller smoke and Pally review remain pending. This controller PR does not connect the field and is not AI.
-- **PR #79** Draft for main-project extension loading; the nested test harness proof is not main-project/exported-game proof.
+- **PR #79** Draft for main-project extension loading at `fbeb55cdd3c2bdbc4805bb489acf54456932dd31`; it is behind/diverged from current main. Instinct was asked to port it onto merged #100's seat surface; no newer main-project runtime proof is confirmed. The nested test harness proof is not main-project/exported-game proof.
 - **PR #91** Draft mission flow scaffold uses a fake driver; real driver, NPC/scene wiring, and end-to-end mission remain pending.
-- **PR #98** Draft Crash Town art-direction pass; movement and graphic QA remain separate gates.
+- **PR #98** Draft Crash Town art-direction pass at `4928d853c0f72b26d67fa864f0e016bf6b0f9b2e`; street/garage views rendered, but W movement was not verified and overview/wide views timed out. Road-line intersections and distant grey blocks still need correction.
 - **PR #102** reference-text vendoring only; skills/router do not execute or change game behavior.
+- **PR #107** Draft anime-style player model at `f5b6a119b56f2ba6fcedb8d18df24bc5ec6e503d`; 4/4 CI green. Review its visual fit with the approved art direction and the separate #98 player-scene changes before merge.
+- **PR #105** documentation/agent-brief refresh merged as `3e2aee1ca660f0718da9cc92dfefefa696a66bbf`.
 
 ## 4. OCG architecture/status
 Pinned:
@@ -53,9 +55,11 @@ Phase 1 remains in progress until all of these happen in the actual game:
 A C harness, native proof, a headless UI prototype, or Windows demo export alone is not completion.
 
 ## 6. Next actions — requested order
-1. Pally: re-run PR #104 graphical QA on exact head `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc`, including the five-card preview fallback and live copy counter. Merge Deck Editor/field presentation only after exact-head CI and QA pass.
-2. Finish the safe DuelController port and connect the Duel Field to real OCG seat state/legal choices through the main-project GDExtension. Until then, the field is preview-only.
-3. **Only after Deck Editor is merged and the field is engine-connected, implement the offline opponent AI** for fixed seat 1; human stays seat 0.
-4. **Only after the AI works, copy selected card records/deck definitions from the old project** into the new project. Use copy-only operations; never modify the old repository. Keep CDB binaries, Lua payloads, ripped artwork and protected game assets out of the public repo.
-5. Complete NPC/quest → real duel → win/loss → return → save/reload/recovery.
-6. Prove Windows x86_64 GDExtension runtime independently.
+1. Pally: complete exact-head graphical QA for #104 (`5d1086530ad86784af8aa32c3d0ec9d1f2039bfc`) including short-deck fallback and live copy counter; merge only after PASS.
+2. Pally: finish independent code review for #106 at `348cdd4680297debda54eae921b1ba51f6f82632`; all five CI workflows and bounded real GDExtension controller smoke are green, but this is not full duel/field proof.
+3. Port/rebase #79 onto current main and prove main-project GDExtension load/real duel through the production seat surface.
+4. Connect Duel Field to sanitized live OCG state/prompts through the reviewed controller; until then, it is preview-only.
+5. **Only after Deck Editor merge and live field connection, implement offline opponent AI** for fixed seat 1; human stays seat 0.
+6. **Only after AI works, copy selected card records/deck definitions from the old project** into the new project. Copy-only; never edit old repo; keep CDB binaries, Lua payloads, ripped art and protected assets out of public history.
+7. Complete NPC/quest → real duel → win/loss → return → save/reload/recovery.
+8. Prove Windows x86_64 GDExtension runtime independently.
