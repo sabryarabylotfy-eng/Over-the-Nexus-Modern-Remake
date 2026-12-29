@@ -16,3 +16,6 @@ native/ocg_bridge/test_bridge
 
 # Godot-generated extension project metadata
 native/ocg_gdextension/project/*.uid
+
+# Built extension and exported packs
+bin/

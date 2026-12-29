@@ -21,6 +21,7 @@ DialogueManager="*res://scripts/dialogue_manager.gd"
 QuestManager="*res://scripts/quest_manager.gd"
 SaveManager="*res://scripts/save_manager.gd"
 ContentRegistry="*res://scripts/content_registry.gd"
+LoopState="*res://scripts/loop_state.gd"
 
 [input]
 move_forward={"deadzone":0.2,"events":[Object(InputEventKey,"physical_keycode":87)]}

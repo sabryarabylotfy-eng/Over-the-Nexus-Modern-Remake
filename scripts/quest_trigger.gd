@@ -23,6 +23,10 @@ func _update_marker_visibility() -> void:
 func _on_body_entered(body: Node3D) -> void:
 	if _triggered or not body is PlayerController:
 		return
-	if QuestManager.is_quest_active(quest_id):
-		QuestManager.complete_quest(quest_id)
-		_triggered = one_shot
+	if not QuestManager.is_quest_active(quest_id):
+		return
+	# Reaching the garage does not finish the quest any more: it starts the duel,
+	# and the quest completes when that duel is won back in town.
+	LoopState.begin_duel(quest_id)
+	_triggered = one_shot
+	get_tree().change_scene_to_file("res://scenes/duel/duel_engine.tscn")
