@@ -297,7 +297,7 @@ static void test_prompt_reaches_only_the_asked_seat(void) {
     /* A real MSG_SELECT_CARD body: player, cancelable, u32 min, u32 max,
      * u32 count, then count x (u32 code, loc_info). The prompt types now have
      * exact shapes, so a made-up body is refused before it reaches a seat. */
-    uint8_t body[28] = {0};
+    uint8_t body[29] = {0};
     body[0] = 1;          /* addressed to seat 1 */
     body[1] = 1;          /* cancelable */
     body[6] = 1;          /* max = 1 */
@@ -309,8 +309,8 @@ static void test_prompt_reaches_only_the_asked_seat(void) {
     assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
     assert(vlen == 0);
     /* Addressed to seat 0. */
-    const uint8_t body0[6] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
-    const uint32_t len0 = put_frame(in, 11 /* MSG_SELECT_IDLECMD */, body0, 6);
+    const uint8_t body0[28] = {0}; /* player + six u32 counts + three flags */
+    const uint32_t len0 = put_frame(in, 11 /* MSG_SELECT_IDLECMD */, body0, sizeof body0);
     assert(ocg_duel_view_batch(in, len0, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
     assert(vlen == len0);
     assert(ocg_duel_view_batch(in, len0, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
