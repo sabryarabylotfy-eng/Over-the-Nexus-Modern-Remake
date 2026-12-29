@@ -9,6 +9,21 @@
 using namespace godot;
 
 namespace {
+/* 50 bytes, matching cards_bin.py's record. __attribute__((packed)) is GCC's;
+ * MSVC spells it #pragma pack, and it is the only compiler that builds the
+ * Windows DLL, so both are spelled out rather than relying on a macro. */
+#if defined(_MSC_VER)
+#pragma pack(push, 1)
+struct rec {
+    uint32_t code, alias, type, level, attribute;
+    uint64_t race;
+    int32_t atk, def;
+    uint32_t lscale, rscale, link;
+    uint16_t setcode;
+};
+#pragma pack(pop)
+static_assert(sizeof(rec) == 50, "card record must stay 50 bytes");
+#else
 struct rec {
     uint32_t code, alias, type, level, attribute;
     uint64_t race;
@@ -16,6 +31,8 @@ struct rec {
     uint32_t lscale, rscale, link;
     uint16_t setcode;
 } __attribute__((packed));
+static_assert(sizeof(rec) == 50, "card record must stay 50 bytes");
+#endif
 }
 
 OCGDuel::OCGDuel() {}
