@@ -238,20 +238,28 @@ func _main() -> void:
 		_fail("his first prompt offered no summon to play")
 	else:
 		idle.call("_on_option_chosen", summon_id)
+		# A summon is not one click: the core asks where the monster goes next.
+		# Keep playing his side the way he would until the board moves.
 		var after := [0, 0]
-		for i in range(400):
+		for i in range(600):
 			await get_tree().process_frame
 			after = [(board.hand[0] as Array).size(), (board.hand[1] as Array).size()]
 			if after[0] != hand_before[0]:
 				break
+			if bool(idle.get("_waiting_for_human")):
+				var options: Array = idle.get("_current_options")
+				if options.is_empty():
+					break
+				idle.call("_on_option_chosen", str(options[0].get("id", "")))
 		print("BOARD after one summon: his hand %d, rival's hand %d, his monsters %d" % [after[0], after[1], int(board.monsters[0])])
 		if after[0] == 4 and int(board.monsters[0]) == 1:
-			_pass("his hand drops to 4 and his monster count to 1 after one summon")
+			_pass("his hand drops to 4 and his monsters reads 1 after one summon")
 		else:
-			# Known gap, stated as one: the seat view hands seat 0 the prompts and
-			# some notifications, but no MSG_MOVE arrives for his own summon, so
-			# the board cannot follow the play yet. Not a passing check.
-			print("NOTE: the board did not follow the summon (hand %d, monsters %d). The seat view sent seat 0 no MSG_MOVE for it, so the board has nothing to count. Not counted as a pass." % [after[0], int(board.monsters[0])])
+			_fail("the board did not follow his summon: hand %d (expected 4), monsters %d (expected 1)" % [after[0], int(board.monsters[0])])
+		if after[1] == 5:
+			_pass("the rival's hand is still 5 after his summon")
+		else:
+			_fail("the rival's hand moved to %d after his summon, and it should not have" % after[1])
 
 	if is_instance_valid(idle):
 		idle.queue_free()
