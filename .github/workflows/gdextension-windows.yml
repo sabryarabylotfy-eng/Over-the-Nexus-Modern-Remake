@@ -59,6 +59,7 @@ jobs:
           cd core
           ..\premake5.exe vs2022
           msbuild build\ocgcore.sln /t:ocgcoreshared /p:Configuration=Release /p:Platform=x64 /m /v:minimal
+          if errorlevel 1 exit /b 1
           dir /s /b bin\x64\release\ocgcore.dll bin\x64\release\ocgcore.lib
 
       - name: Build the bridge with MSVC
@@ -66,8 +67,10 @@ jobs:
         run: |
           cd native\ocg_bridge
           cl /nologo /c /O2 /I ..\..\core ocg_bridge.c ocg_audience.c ocg_seat.c ocg_host.c
-          lib /nologo /OUT:libocgbridge.lib ocg_bridge.obj ocg_audience.obj ocg_seat.obj ocg_host.obj
-          dir libocgbridge.lib
+          rem SCons links against ocgbridge.lib on Windows, so the archive must
+          rem carry that exact name: a lib-prefixed one is not found.
+          lib /nologo /OUT:ocgbridge.lib ocg_bridge.obj ocg_audience.obj ocg_seat.obj ocg_host.obj
+          dir ocgbridge.lib
 
       - name: Fetch the pinned card data and scripts
         shell: bash
@@ -117,6 +120,7 @@ jobs:
           python -m pip install --quiet scons
           cd godot-cpp
           python -m SCons platform=windows target=template_release arch=x86_64
+          if errorlevel 1 exit /b 1
 
       - name: Build the extension for Windows
         shell: cmd
@@ -127,6 +131,7 @@ jobs:
           set OCG_LIB=%CD%\..\..\core\bin\x64\release
           set BRIDGE_DIR=%CD%\..\ocg_bridge
           python -m SCons build_library=no platform=windows target=template_release arch=x86_64
+          if errorlevel 1 exit /b 1
           dir project\bin
 
       - name: Stage the Windows package in bin/
