@@ -1,6 +1,6 @@
 extends SceneTree
 
-const Projection = preload("res://scripts/ocg_field_projection.gd")
+const FieldProjectionScript = preload("res://scripts/ocg_field_projection.gd")
 const Decoder = preload("res://scripts/ocg_location_decoder.gd")
 
 class FakeDuel:
@@ -41,7 +41,7 @@ func _run() -> void:
 	duel.replies["0:64"] = _query(_empty_slots(15))
 	duel.replies["1:64"] = _query(_empty_slots(15))
 
-	var projection := Projection.new()
+	var projection := FieldProjectionScript.new()
 	var result: Dictionary = projection.snapshot(duel, 0)
 	_expect(bool(result.get("ok", false)), "seat-scoped snapshot should decode")
 	if not bool(result.get("ok", false)):
