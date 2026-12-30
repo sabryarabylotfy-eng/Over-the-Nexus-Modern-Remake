@@ -125,7 +125,7 @@ func _run() -> void:
 				_fail("seat %d failed closed before a supported answer/verified next prompt: %s" % [seat, unsupported_message])
 				return
 			if state_name == Controller.STATE_AWAITING_CHOICE:
-				var prompt_id := controller.current_prompt_id()
+				var prompt_id: int = controller.current_prompt_id()
 				if answered_seat < 0:
 					var ids: Array[String] = controller.option_ids()
 					if ids.is_empty() or prompt_id <= 0:
