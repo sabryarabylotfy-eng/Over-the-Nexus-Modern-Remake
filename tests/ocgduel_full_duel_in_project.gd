@@ -220,13 +220,16 @@ var battle_to_m2 := 0
 var battle_to_ep := 0
 var battle_first := 0xff
 var idle_streak := 0
+var opponent_mzone_hidden_card_seen := false
 
 func idle_retry_choice() -> int:
+	if idle_first != 0xff:
+		return idle_first
 	if idle_to_ep:
 		return 7
 	if idle_to_bp:
 		return 6
-	return idle_first if idle_first != 0xff else 0
+	return 0
 
 func battle_retry_choice() -> int:
 	if battle_to_ep:
@@ -491,7 +494,6 @@ func _init() -> void:
 	var seat0_opp := 0
 	var hand_redaction_tested := false
 	var opponent_mzone_card_seen := false
-	var opponent_mzone_hidden_card_seen := false
 	var deck_query_tested := false
 	var seen_prompt_id := 0
 
