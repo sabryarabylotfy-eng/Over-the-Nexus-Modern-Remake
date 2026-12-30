@@ -92,3 +92,9 @@ external-PCK route, which is still an open proposal rather than what the preset
 does today. The current export workflow does not build or stage the DLL and its
 dependencies, nor run a Windows Godot smoke against the exported EXE. Windows
 OCG support is therefore not claimed yet.
+
+## Full-duel test
+
+`tests/ocgduel_full_duel_in_project.gd` plays seeds 11, 22 and 33 to a winner
+from the main project and checks hidden-card redaction and replay refusal. CI
+runs it after staging the extension and `ocg/` data.
