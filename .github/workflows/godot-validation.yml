@@ -291,14 +291,15 @@ jobs:
           mkdir -p build/windows
           godot --headless --path . --export-release "Windows Desktop" build/windows/OverTheNexusDemo.exe
           test -s build/windows/OverTheNexusDemo.exe
-          # embed_pck=false creates a sibling PCK; the executable is not a
-          # complete runnable demo without that external resource pack.
-          test -s build/windows/OverTheNexusDemo.pck
+          # binary_format/embed_pck=true puts the project resources inside the
+          # executable, so this export has no sibling .pck to assert on. The
+          # earlier external-PCK check failed the job as soon as the preset went
+          # back to embedded; the executable alone is the artifact.
 
       - name: Upload Windows demo artifact
         uses: actions/upload-artifact@v4
         with:
           name: over-the-nexus-windows-demo
-          path: build/windows/
+          path: build/windows/OverTheNexusDemo.exe
           if-no-files-found: error
           retention-days: 14
