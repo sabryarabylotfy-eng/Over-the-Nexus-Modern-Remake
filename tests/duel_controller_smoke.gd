@@ -493,6 +493,28 @@ func _test_multi_card_selection() -> void:
 	_expect(zero_min_result.ok and zero_min_duel.responses.size() == 1, "the fake host validates the empty zero-minimum response")
 	_expect(zero_min_duel.responses[0].size() == 8 and zero_min_duel.responses[0].decode_u32(4) == 0, "an empty selection uses the eight-byte type/count encoding")
 
+	# D6: a zero-to-one range is classified as single-select, but its empty
+	# submit still needs the eight-byte count-prefixed SELECT_CARD response.
+	var zero_min_single_duel := FakeDuel.new()
+	zero_min_single_duel.batches.append(_frame(15, _select_card_body(2, false, 0, 1)))
+	var zero_min_single_controller = Controller.new()
+	zero_min_single_controller.attach(zero_min_single_duel, 0)
+	var zero_min_single_view: Dictionary = zero_min_single_controller.poll()
+	_expect(not bool(zero_min_single_view.prompt.get("multi", true)), "a zero-to-one SELECT_CARD range remains a single-select prompt")
+	_expect(zero_min_single_controller.option_ids().has("select_card:submit"), "a zero-to-one SELECT_CARD range offers an empty submit")
+	var zero_min_single_result: Dictionary = _choose(zero_min_single_controller, "select_card:submit")
+	_expect(zero_min_single_result.ok and zero_min_single_duel.responses.size() == 1, "submitting zero cards for a zero-to-one range succeeds")
+	_expect(zero_min_single_duel.responses[0].size() == 8 and zero_min_single_duel.responses[0].decode_u32(4) == 0, "zero-of-one uses the eight-byte type/count encoding")
+
+	var one_of_one_duel := FakeDuel.new()
+	one_of_one_duel.batches.append(_frame(15, _select_card_body(2, false, 0, 1)))
+	var one_of_one_controller = Controller.new()
+	one_of_one_controller.attach(one_of_one_duel, 0)
+	one_of_one_controller.poll()
+	var one_of_one_result: Dictionary = _choose(one_of_one_controller, "select_card:0")
+	_expect(one_of_one_result.ok and one_of_one_duel.responses.size() == 1, "choosing one card in a zero-to-one range succeeds")
+	_expect(one_of_one_duel.responses[0].size() == 12 and one_of_one_duel.responses[0].decode_u32(4) == 1, "one-of-one retains the twelve-byte type/count/index encoding")
+
 
 func _test_poll_gate() -> void:
 	var duel := FakeDuel.new()
