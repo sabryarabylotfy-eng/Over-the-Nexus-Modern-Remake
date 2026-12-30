@@ -2,6 +2,12 @@ extends Control
 ## Duel field presentation: a tilted board with every zone. It holds no rules.
 ## A controller can feed it through set_state(). Without one it shows a preview
 ## hand dealt from the saved deck.
+##
+## No phase strip is drawn, and it is not an oversight. set_state() carries
+## player and rival, each with hand, zones, deck and extra counts, and nothing
+## else: there is no current phase in the data the field is given. A strip drawn
+## now would have to assume one. It waits on the engine putting the current phase
+## into the state; until then a strip would be a lie about the turn.
 
 const COLUMNS := 7
 ## Board trapezoid in the 1280x720 base viewport.
@@ -355,6 +361,10 @@ func _place(cell: Vector2i, id: int, face_down: bool, defense: bool) -> CardFace
 		# style: its long side runs across the zone and its short side into it.
 		edge_x = Vector2(card_size.x, 0.0).lerp(vy * card_size.x, CARD_TILT)
 		edge_y = Vector2(0.0, card_size.y).lerp(ux * card_size.y, CARD_TILT)
+	# Known and accepted: the mouse target is this unsheared rectangle, while the
+	# drawn card is the sheared parallelogram, so the pick area leans off the card
+	# by up to about 18 px in the corner zones and about 10 px mid-board. It still
+	# hits; hand-rolling quad hit-testing would buy accuracy nobody can feel.
 	face.size = card_size
 	face.pivot_offset = Vector2.ZERO
 	face.rotation = 0.0
