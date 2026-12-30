@@ -3,6 +3,8 @@ extends Control
 ## A controller can feed it through set_state(). Without one it shows a preview
 ## hand dealt from the saved deck.
 
+const FieldProjection = preload("res://scripts/ocg_field_projection.gd")
+
 const COLUMNS := 7
 ## Board trapezoid in the 1280x720 base viewport.
 const TOP_Y := 92.0
@@ -23,6 +25,9 @@ var _preview: CardFace
 var _info: Label
 var _player_lp: Label
 var _rival_lp: Label
+var _live_duel: Object = null
+var _live_viewer := 0
+var _field_projection = FieldProjection.new()
 
 ## Zone names: monster0..4, spell0..4, field, grave, banished, deck, extra.
 static func zone_cells() -> Dictionary:
@@ -39,6 +44,15 @@ static func zone_cells() -> Dictionary:
 		"rival/field": Vector2i(6, 1), "rival/extra": Vector2i(6, 0),
 		"rival/grave": Vector2i(0, 1), "rival/deck": Vector2i(0, 0),
 		"rival/banished": Vector2i(0, 2),
+		# Extra Monster Zones are shared physical cells; rival sequence numbers mirror.
+		"player/extra_monster0": Vector2i(2, 2),
+		"player/extra_monster1": Vector2i(4, 2),
+		"rival/extra_monster0": Vector2i(4, 2),
+		"rival/extra_monster1": Vector2i(2, 2),
+		"player/pendulum0": Vector2i(1, 2),
+		"player/pendulum1": Vector2i(5, 2),
+		"rival/pendulum0": Vector2i(5, 2),
+		"rival/pendulum1": Vector2i(1, 2),
 	})
 	return cells
 
@@ -77,6 +91,8 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	var cells := zone_cells()
 	for key in cells:
+		if key.begins_with("rival/extra_monster") or key.begins_with("rival/pendulum"):
+			continue
 		var quad := zone_quad(cells[key])
 		var color := PLAYER_COLOR if key.begins_with("player") else RIVAL_COLOR
 		draw_colored_polygon(quad, Color(color, 0.07))
@@ -84,7 +100,7 @@ func _draw() -> void:
 		outline.append(quad[0])
 		draw_polyline(outline, Color(color, 0.65), 1.5, true)
 		var zone: String = key.get_slice("/", 1)
-		var caption := "M" if zone.begins_with("monster") else ("S/T" if zone.begins_with("spell") else zone.to_upper())
+		var caption := "M" if zone.begins_with("monster") else ("EMZ" if zone.begins_with("extra_monster") else ("P" if zone.begins_with("pendulum") else ("S/T" if zone.begins_with("spell") else zone.to_upper())))
 		draw_string(font, Vector2(quad[3].x, quad[3].y - 4), caption, HORIZONTAL_ALIGNMENT_CENTER, quad[2].x - quad[3].x, 11, Color(color, 0.8))
 
 func _build_ui() -> void:
@@ -160,7 +176,14 @@ func set_state(next: Dictionary) -> void:
 			var key := "%s/%s" % [seat, zone]
 			if cells.has(key):
 				var entry: Dictionary = zones[zone]
-				_place(cells[key], int(entry.get("id", 0)), entry.get("face_down", false), entry.get("defense", false))
+				var face := _place(cells[key], int(entry.get("id", 0)), entry.get("face_down", false), entry.get("defense", false))
+				if zone == "grave" or zone == "banished":
+					var pile_count := int(data.get("grave_count" if zone == "grave" else "banished_count", 0))
+					if pile_count > 0:
+						var tag := Label.new()
+						tag.text = str(pile_count)
+						tag.position = Vector2(2, 0)
+						face.add_child(tag)
 		for pile in ["deck", "extra"]:
 			var count := int(data.get(pile, 0))
 			if count > 0:
@@ -209,3 +232,39 @@ func _hand_card(card: Dictionary, is_hidden: bool, index: int, count: int, y: fl
 func _inspect(card: Dictionary) -> void:
 	_preview.set_card(card)
 	_info.text = str(card.get("name", ""))
+
+ 
+## Attach a live duel already created by the game/session layer.
+## The Field reads only seat-scoped snapshots; it never pumps the engine,
+## answers prompts, or exposes raw OCG buffers.
+func attach_live_duel(duel: Object, viewer: int = 0) -> bool:
+	if viewer < 0 or viewer > 1:
+		_info.text = "Invalid field viewer seat."
+		return false
+	if duel == null or not duel.has_method("seat_query_location"):
+		_info.text = "A live seat-scoped OCGDuel is required."
+		return false
+	_live_duel = duel
+	_live_viewer = viewer
+	return refresh_live_duel()
+
+## Call after the duel/session layer receives an engine update or accepted
+## player action. No background polling is performed by the presentation layer.
+func refresh_live_duel() -> bool:
+	if _live_duel == null:
+		_info.text = "No live duel is attached."
+		return false
+	var result: Dictionary = _field_projection.snapshot(_live_duel, _live_viewer)
+	if not bool(result.get("ok", false)):
+		_info.text = "Live field update failed: " + str(result.get("error", "unknown error"))
+		return false
+	set_state(result.get("state", {}))
+	_info.text = "Live OCG field — viewer seat %d." % _live_viewer
+	return true
+
+func detach_live_duel() -> void:
+	_live_duel = null
+	_info.text = "Live duel detached."
+
+func _lp_text(label: String, value: int) -> String:
+	return "%s  — LP" % label if value < 0 else "%s  %d LP" % [label, value]
