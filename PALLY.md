@@ -15,19 +15,29 @@ Do not start AI or call the current #104 board live. When Instinct delivers the 
 - PR #103, exact SHA `cf0f73411c825d3e1de74467d837c6b4979051ca`: PASS. Godot 4.8 stable graphical testing at 1280×720 and 640×360, 25/25 checks per resolution. Turns 1–5 advanced correctly; demo summon reset for the next turn; no controls outside viewport. Headless fault-injection checks also failed correctly when counter/header/message behavior was broken. PR #103 was then merged as `a5c4baa1870cf67d2f3a8d9c681c8a91a9da6246`.
 - PR #100 / Issue #83: exact-head Pally PASS on `179e367cdfb0a3eceb41623a93f386dc869803bf`; PR merged. Issue #83 closed.
 
-## Next independent reviews — exact current targets
+## Completed independent reviews and outstanding owners
 
-**Completed exact-head reports**
-- #109 `afdaeae79a6eec8022c38f2d6967e61d2e52ae3f`: Pally native B1/B2/B3 + audit/golden PASS and ASan/UBSan checks clean; CI 7/7. Claude still owes independent source audit.
-- #106 `9f5b3cafff3cdea4416fbca22a7066a267ee352f`: Pally D6 PASS, 191 PASS / 0 FAIL + fault injection; CI 6/6. D1 full-range/cancel is still gated on #109 merge/rebase/native proof. Claude still owes independent controller review.
-- #112 `522a4010edc2cfc956bd05c9b9599b6349de467e`: Pally exact-head PASS; CI 6/6. This proves main-project extension load + first prompt progression only, not a full duel/Field. Claude still owes independent integration review.
+**Pally reviews completed on exact heads**
+- #109 `afdaeae79a6eec8022c38f2d6967e61d2e52ae3f`: native B1/B2/B3 + audit/golden PASS; ASan/UBSan clean; 53 stores / 0 unresolved; CI 7/7. Claude still owes an independent source audit.
+- #106 `9f5b3cafff3cdea4416fbca22a7066a267ee352f`: D6 PASS, 191 PASS / 0 FAIL + fault injection; CI 6/6. D1 full-range/cancel remains gated on #109 acceptance, rebase and native-host proof. Claude still owes an independent controller review.
+- #112 `522a4010edc2cfc956bd05c9b9599b6349de467e`: Pally exact-head PASS; CI 6/6. This proves main-project extension load + first prompt progression only, not a full duel/Field. Claude still owes an independent integration review.
+- #114 current head `4725060ba09ad6e686b9ef48a90256ac9876009c`: Pally PASS, exact CI 5/5, decoder smoke 46 PASS / 0 FAIL. The implementation is unchanged from fully audited parser `4a845614`; supported-mask real-core probe 336/336, broad mask rejected, 1,304 hidden opponent cards with zero identity leaks, and five mutation attempts detected their targeted regressions. The `4725060` delta is test-style only (`Decoder.QUERY_DEFENSE` instead of a numeric literal). Claude's independent parser audit remains outstanding.
+- #115 current head `e34a5a1b3ec57f9864fa3d06ede672befe9b01fc`: Pally PASS, exact CI 5/5. The initial `e235063` FAIL was corrected, then `786f7b0` PASSed and final `bin` symlink ignore pattern was verified on `e34a5a1`. 136 tracked files checked, none hidden. README/Playtest match the actual EXE-only embedded-resource artifact; Windows OCG DLL runtime is not included.
+- #116 implementation/test head `351e305024f2f7ed36d7b20f1304d6b1d65b4ce1`: Pally PASS, exact CI 5/5, local Godot 4.8 and 10 extra suites pass, exact-head fault injection proves positive-int and float assertions non-vacuous. Current PR head `3c7e197d6cebe896ec50d73dfcc4da2eb7e25d72` adds comments only beside those unchanged assertions and records the fault-injection proof in the commit message; exact CI is 5/5. The comment-only follow-up does not change the reviewed test or production logic.
 
-**PR #114 — completed exact-head parser review**
-- Current head `4a845614a3018e5930dc263ff265831205686f49`; Pally PASS, exact CI 5/5, decoder smoke 46 PASS / 0 FAIL.
-- Review confirmed the explicit supported-query mask, signed ATTACK/DEFENSE, exact pinned-core field widths, hidden-opponent redaction, and zero identity leaks across 978 hidden cards. The supported-mask real-buffer matrix passed 224/224. Low notes only: mutation injection was not rerun in that round; test uses a literal defense-mask value. Claude's independent parser audit remains outstanding.
+**PR #108 documentation handoff**
+- Exact current head `52a8a7de5f124a29e7fff49c343eba8bca06d4ee`: documentation-only, Pally PASS, exact CI 5/5. Eleven agent/handoff/roadmap files were checked against current PR heads and main. No code, workflows or assets changed.
+
+**Outstanding independent source reviews — Claude**
+- #109 native B1/B2/B3, privacy exceptions, sequence/deck masking, raw/sanitized isolation, response legality and fail-closed unknown behavior.
+- #106 controller response correctness and D1 full-range/cancel limitation.
+- #112 main-project seat-only extension/host progression and retry/prompt ownership.
+- #114 decoder bounds/format/privacy audit on current parser head.
 
 **Future visual QA — live Field adapter**
-- Do not call the current #104 board live. Once Instinct lands the adapter on a fresh branch, review 1280×720 and 640×360, seat-0 legal action round-trips, hidden opponent placeholders, zone order/counts, stale/wrong-seat refusal, retries, and terminal-state handling. Captures stay attached to PR/Team Room only.
+- Do not call the current #104 board live. Once Instinct lands the adapter on a fresh branch, review 1280×720 and 640×360, seat-0 legal action round-trips, hidden opponent placeholders, zone order/counts, stale/wrong-seat refusal, retries, malformed/unsupported prompts, and terminal-state handling. Captures stay attached to PR/Team Room only.
+
+All PRs stay Draft/unmerged until their independent review and integration gates close.
 
 ## After these gates
 - AI begins only after the Deck Editor is merged and the Duel Field consumes proven sanitized live OCG state. Seat 0 remains the human; seat 1 remains the opponent; coin toss only selects who starts.
