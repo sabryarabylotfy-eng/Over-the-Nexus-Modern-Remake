@@ -82,12 +82,13 @@ return-and-save cycle. The runtime boundary is seat-only: GDScript reads via
 raw `process()`, `respond()`, and viewer-number query methods are not part of
 the GDScript-facing wrapper API.
 
-The Windows export preset keeps the PCK external (`binary_format/embed_pck=false`)
-so a native library can be shipped beside the executable. However, the current
-Windows demo export job does not yet build, stage, and smoke-test the Windows
-OCG DLL and its runtime dependencies. Do not treat the ordinary Windows demo
-artifact as containing a working duel engine until that separate packaging
-proof passes.
+The Windows export preset embeds the PCK inside the executable
+(`binary_format/embed_pck=true`), so there is no separate `.pck` to place beside
+it. The external-PCK route that a sidecar native library would want is still an
+open proposal, not what the preset does today. And the current Windows demo
+export job does not build, stage, or smoke-test the Windows OCG DLL and its
+runtime dependencies, so do not treat the ordinary Windows demo artifact as
+containing a working duel engine until that separate packaging proof passes.
 
 The pinned `ocg/cards.bin` and `ocg/scripts/` are ignored staging paths.
 Never upload the card database, Lua scripts, or extracted copyrighted artwork

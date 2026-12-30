@@ -86,7 +86,9 @@ ignored. Run `tests/ocgduel_extension_load_smoke.gd` and
 
 ## Windows
 
-The Windows export preset writes an external PCK so a native GDExtension can
-be loaded from a sidecar DLL. The current export workflow does not build or
-stage the DLL and its dependencies, nor run a Windows Godot smoke against the
-exported EXE. Windows OCG support is therefore not claimed yet.
+The Windows export preset embeds the PCK inside the executable
+(`binary_format/embed_pck=true`); a sidecar native library would need the
+external-PCK route, which is still an open proposal rather than what the preset
+does today. The current export workflow does not build or stage the DLL and its
+dependencies, nor run a Windows Godot smoke against the exported EXE. Windows
+OCG support is therefore not claimed yet.
