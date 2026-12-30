@@ -18,6 +18,7 @@ on:
       - "tests/duel_controller_extension_smoke.gd"
       - "tests/ocgduel_extension_load_smoke.gd"
       - "tests/ocgduel_real_duel_in_project.gd"
+      - "tests/ocgduel_full_duel_in_project.gd"
       - "scripts/duel_controller.gd"
       - "addons/ocgduel/**"
       - "export_presets.cfg"
@@ -41,6 +42,7 @@ on:
       - "tests/duel_controller_extension_smoke.gd"
       - "tests/ocgduel_extension_load_smoke.gd"
       - "tests/ocgduel_real_duel_in_project.gd"
+      - "tests/ocgduel_full_duel_in_project.gd"
       - "addons/ocgduel/**"
       - "export_presets.cfg"
       - ".gitignore"
@@ -307,6 +309,34 @@ jobs:
             echo "The real-duel proof failed."
             exit 1
           fi
+
+      # Full duels to a winner through the seat surface, with the hidden-card,
+      # replay-refusal and seat-token checks that the one-step proof above does
+      # not make. Reuses the staging from the two main-project steps.
+      - name: Play full duels from the main game project
+        run: |
+          set -euo pipefail
+          GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
+          for seed in 11 22 33; do
+            set +e
+            timeout 600 "$GODOT" --headless --path . --script res://tests/ocgduel_full_duel_in_project.gd -- --seed=$seed 2>&1 | tee "full-duel-$seed.log"
+            DUEL_EXIT=${PIPESTATUS[0]}
+            set -e
+            echo "FULL_DUEL seed=$seed EXIT=$DUEL_EXIT"
+            if [ "$DUEL_EXIT" -ne 0 ]; then
+              echo "full duel failed on seed $seed"
+              exit 1
+            fi
+            if grep -qE '^(SCRIPT )?ERROR:' "full-duel-$seed.log"; then
+              echo "seed $seed reported engine or script errors"
+              exit 1
+            fi
+            if ! grep -q "WIN player=" "full-duel-$seed.log"; then
+              echo "seed $seed produced no winner through the seat surface"
+              exit 1
+            fi
+            grep -E "seat surface:|seat0 view:|WIN player=" "full-duel-$seed.log"
+          done
 
       - name: Diagnose extension import crash
         if: failure()
