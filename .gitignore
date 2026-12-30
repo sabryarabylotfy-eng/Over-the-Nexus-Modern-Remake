@@ -9,10 +9,25 @@ Thumbs.db
 # Personal legacy game assets (keep out of the public repository)
 /assets/local_legacy/
 
+# Private, generated OCG card table and Lua scripts. Never commit these.
+/ocg/
+
 # Native bridge build output
 native/ocg_bridge/*.so
+native/ocg_bridge/*.dll
+native/ocg_bridge/*.dylib
 native/ocg_bridge/*.o
 native/ocg_bridge/test_bridge
 
 # Godot-generated extension project metadata
 native/ocg_gdextension/project/*.uid
+native/ocg_gdextension/.sconsign.dblite
+native/ocg_gdextension/compile_commands.json
+native/ocg_gdextension/godot-cpp
+native/ocg_gdextension/project/bin/
+*.os
+
+# Generated main-project GDExtension descriptor and native libraries.
+# They are built locally/ephemerally; never commit generated binaries.
+addons/ocgduel/bin/
+addons/ocgduel/ocgduel.gdextension
