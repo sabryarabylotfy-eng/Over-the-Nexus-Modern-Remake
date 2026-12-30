@@ -152,6 +152,20 @@ jobs:
             exit 1
           fi
 
+      - name: OCG seat-location decoder tests
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/ocg_location_decoder_smoke.gd 2>&1 | tee godot-ocg-location-decoder-test.log
+          if grep -E '(ERROR|WARNING):' godot-ocg-location-decoder-test.log; then
+            echo "Godot reported errors or warnings during OCG location decoder tests."
+            exit 1
+          fi
+          if ! grep -F "OCG LOCATION DECODER TESTS PASSED" godot-ocg-location-decoder-test.log; then
+            echo "OCG location decoder tests did not reach their success marker."
+            exit 1
+          fi
+
       - name: OCG duel session adapter tests
         shell: bash
         run: |
