@@ -66,6 +66,21 @@ func _run() -> void:
 	field.call("set_state", malformed_lp_state)
 	if player_lp.text != "YOU  — LP" or rival_lp.text != "RIVAL  — LP":
 		return _fail("Malformed or negative LP was not kept unknown.")
+
+	# A valid positive integer remains visible; a float is not silently coerced.
+	var positive_lp_state: Dictionary = unknown_lp_state.duplicate(true)
+	positive_lp_state["player"]["lp"] = 4000
+	positive_lp_state["rival"]["lp"] = 4000
+	field.call("set_state", positive_lp_state)
+	if player_lp.text != "YOU  4000 LP" or rival_lp.text != "RIVAL  4000 LP":
+		return _fail("A valid positive integer LP value was not displayed.")
+	var float_lp_state: Dictionary = unknown_lp_state.duplicate(true)
+	float_lp_state["player"]["lp"] = 4000.0
+	float_lp_state["rival"]["lp"] = 4000.0
+	field.call("set_state", float_lp_state)
+	if player_lp.text != "YOU  — LP" or rival_lp.text != "RIVAL  — LP":
+		return _fail("A floating-point LP value was coerced instead of kept unknown.")
+
 	var zero_lp_state: Dictionary = unknown_lp_state.duplicate(true)
 	zero_lp_state["player"]["lp"] = 0
 	zero_lp_state["rival"]["lp"] = 0
