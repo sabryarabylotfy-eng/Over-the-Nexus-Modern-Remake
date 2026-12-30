@@ -70,6 +70,32 @@ These are the types that actually appeared in the three real duels CI plays
 
 The strict view validates every allowlisted PUBLIC frame against its pinned writer layout before copying it. `MSG_SHUFFLE_HAND` (33) is not public: its card codes are kept for the owner and zeroed for the opponent. The strict view handles MSG_HINT (2) by subtype: HINT_EVENT (1) and HINT_SELECTMSG (3) are routed only to their player byte, while all other subtypes are refused until their individual writers prove safe. MSG_CONFIRM_CARDS (31) is addressed to its player byte. MSG_SELECT_PLACE (18) is routed only to its addressed seat. Opponent-controlled MSG_CARD_HINT (160) is dropped conservatively for every location.
 
+## Additional public state events verified from pinned writers (B3)
+
+Pally's live-field design review identified that strict fail-closed handling also
+needs common public LP and battle-state messages. The following writer layouts
+are now allowlisted only after exact type-inclusive frame validation:
+
+| Type | Message | Pinned writer | Frame length | Validation |
+|---|---|---|---:|---|
+| 55 | MSG_SWAP | `field.cpp:401` | 29 | Two independent `code + loc_info` pairs. Each code is retained for its original controller or when face-up; a facedown code is zeroed for the other seat. Both loc_info controllers, field locations, sequence bounds and position bits are validated. |
+| 64 | MSG_FLIPSUMMONING | `operations.cpp:2373` | 15 | Code + loc_info; the writer sets the card face-up attack before sending. Require controller 0/1, MZONE, sequence 0..6 and face-up attack position. |
+| 65 | MSG_FLIPSUMMONED | `operations.cpp:2408` | 1 | Type only. |
+| 92 | MSG_RECOVER | `operations.cpp:674` | 6 | Player 0/1 and non-zero u32 amount. |
+| 94 | MSG_LPUPDATE | `libduel.cpp:48`, `field.cpp:1243` | 6 | Player 0/1 and resulting u32 LP (zero is valid). |
+| 100 | MSG_PAY_LPCOST | `operations.cpp:749` | 6 | Player 0/1 and non-zero u32 cost. |
+| 112 | MSG_ATTACK_DISABLED | `processor.cpp:2174` | 1 | Type only. |
+
+Types 92/94/100 are numeric public state only; they contain no card identity.
+Type 55 is **not** copied as a public raw frame: its two identities are sanitized
+independently because a swap can exchange facedown cards across seats. The strict
+view refuses malformed frame lengths or impossible controller/location/position
+values before copying any of these events.
+
+This is still a source-audited partial allowlist, not a claim that every
+message in every possible duel is implemented. New or unverified message types
+remain REFUSE by default.
+
 ## Everything else
 
 Every type not listed above is REFUSE by default. That is the whole point of
@@ -81,6 +107,178 @@ refused: 3, 4, 6, 7, 8, 12, 13, 14, 21, 22, 23, 24, 25, 30, 34, 35, 36, 37,
 38, 39, 42, 55, 56, 64, 65, 80, 81, 92, 93, 94, 95, 96, 97, 100, 101, 102,
 112, 120, 121, 122, 123, 130, 131, 132, 133, 140, 141, 142, 143, 161, 162,
 163, 164, 165, 170, 180, 190.
+
+## Hidden identities inside addressed selection prompts
+
+Addressing a whole prompt to one seat is not sufficient: some candidate lists
+can contain cards controlled by the opponent. Before an addressed prompt is
+copied to a seat, the strict view now redacts candidate codes in these writer-
+verified families:
+
+- `MSG_SELECT_CARD` (15): each 14-byte candidate is code + loc_info. An
+  opponent-controlled candidate whose position is not face-up has its code
+  zeroed. Face-up opponent candidates and the selecting seat's own candidates
+  retain their codes. The candidate count, location, sequence and position
+  fields are retained for engine index mapping.
+- `MSG_SELECT_TRIBUTE` (20): each 11-byte candidate has a controller but no
+  position field, so opponent-controlled candidate codes are conservatively
+  zeroed; own candidate identities remain.
+- `MSG_SELECT_UNSELECT_CARD` (26): both selectable and unselectable 14-byte
+  lists are checked. Opponent-controlled facedown candidate codes are zeroed;
+  face-up and own candidate identities remain.
+
+This runs both for the immediate view and for the host's cached prompt copy.
+The cache is later returned while a seat is waiting, so storing raw prompt
+bytes and sanitizing only the first view would leave a replay/poll privacy
+bypass. A native regression confirms the cached prompt remains redacted on
+the initial and repeated seat reads. Candidate order is not rewritten at the
+native boundary; the seat-aware DuelController shuffles the presented
+SELECT_CARD options and keeps the original response-index map private.
+
+### Separate private preflight copy from the redacted seat view
+
+Redaction must not destroy native rule metadata needed to determine whether an
+answer is legal. The host therefore retains two distinct prompt copies:
+- `prompt_copy`: sanitized per-seat frame, returned by `seat_view` and on
+  repeated polls; this is the only prompt buffer that can reach GDScript.
+- `prompt_raw_copy`: original native prompt, stored only inside the native
+  host and used exclusively by `ocg_seat_check_answer_shape`. It is not
+  returned by the view API or exposed through GDExtension bindings.
+
+This matters for `SELECT_COUNTER` (22) and `SELECT_TRIBUTE` (20): the
+redacted UI view zeroes opponent-controlled counter/release metadata, but the
+engine may permit the answering player to distribute counters or tribute an
+opponent's card (e.g. effects that allow opponent cards). Preflight must use
+the original per-candidate amounts while the UI continues to see zeroed hidden
+metadata. Native host regressions verify that both a legal mixed-seat counter
+assignment and selecting an opponent tribute candidate pass preflight without
+restoring the hidden values in either the immediate or cached seat view.
+
+### Battle/idle/chain candidate fields and exact sequence
+
+The addressed candidate audit now also covers the three command/chain prompts
+whose writers carry card references:
+- `MSG_SELECT_BATTLECMD` (10): both chain candidates (19-byte entries) and
+  attack candidates (8-byte entries) are scanned. Because these records do not
+  include a position bit, opponent-controlled or Deck candidates have their
+  code hidden; hidden chain descriptions/client mode are also zeroed.
+- `MSG_SELECT_IDLECMD` (11): all six count-prefixed groups are scanned using
+  the pinned entry widths `10, 10, 7, 10, 10, 19`. Opponent-controlled and Deck
+  candidate codes are hidden; hidden activation descriptions/client mode are
+  zeroed.
+- `MSG_SELECT_CHAIN` (16): each 23-byte candidate has a loc_info position, so
+  opponent-facedown and Deck identities are hidden; associated description and
+  client mode are also zeroed for hidden candidates.
+
+The exact sequence field is zeroed in all scanned command/selection candidate
+records, even when the card code is legitimately visible. The per-seat display
+path therefore does not carry the engine's candidate sequence. Original order,
+counts and indexes are retained for response semantics; the controller's
+presentation mapping remains private. The native-only raw preflight copy keeps
+the original prompt for validating the submitted response.
+
+## Response-shape preflight against the pinned readers
+
+`ocg_seat_check_answer_shape` now follows the response readers in
+`edo9300/ygopro-core@e09e644dc833a73aec384355e7d2bc9187c4d329` rather than
+assuming a fixed byte count per prompt:
+- `SELECT_OPTION` is a 4-byte signed index; `ANNOUNCE_RACE` is an 8-byte
+  mask; `ANNOUNCE_ATTRIB` is a 4-byte mask.
+- `SELECT_COUNTER` is one signed 16-bit value per candidate, bounded by each
+  candidate's available counter count, with the sum exactly equal to the
+  requested count.
+- `SELECT_CARD`, `SELECT_TRIBUTE` and `SELECT_SUM` accept the core's four
+  index encodings (u32 list, u16 list, u8 list, or bitset), validate exact
+  lengths, candidate bounds and duplicates, and apply each prompt's own
+  cancel/count/release constraints. SELECT_SUM's sum equation remains
+  authoritative in the pinned core and is not duplicated by the host.
+- `SELECT_UNSELECT_CARD` accepts the exact 4-byte finish/cancel response or
+  an 8-byte selection-and-index response. `SORT_CHAIN`/`SORT_CARD` accept
+  the one-byte skip value or a complete candidate permutation.
+- Place/disfield responses are exact triples with field-zone and duplicate-
+  occupancy checks; position answers must be one of the offered POS_* values.
+  Boolean and index prompts are bounded against their respective choices.
+
+The native seat tests cover these response forms and rejected counterexamples.
+The host still cannot claim transactional engine acceptance: the pinned
+`OCG_DuelSetResponse` returns void. This preflight only proves the buffer
+matches the prompt's response contract before dispatch.
+
+### Deck identity/order: hidden, except the addressed player's own Deck in two prompts
+
+A player's Deck identity/order is hidden from the other seat, and hidden from
+its owner in most prompt families. Two owner decisions define the exceptions:
+
+- An effect-search `SELECT_CARD` (15) prompt shows its eligible candidate
+  identities to the addressed player.
+- `SELECT_SUM` (23) and `SELECT_UNSELECT_CARD` (26) show the addressed player
+  the identities of cards in **its own** Deck, in both of their candidate
+  lists (owner decision, 2026-12-30: when an effect makes you pick from your
+  own Deck, you see the cards). The sum parameter stays with the identity: it
+  is shown when the identity is shown and hidden when it is hidden.
+
+That second exception is scoped to the seat that is reading, not to the card.
+A prompt addressed to the opponent that lists those same Deck cards still gets
+them zeroed, so nothing here relaxes the seat privacy contract; it decides what
+a player may see of their own cards.
+
+Every other family keeps Deck identity hidden:
+- `SELECT_EFFECTYN` (12) hides the code when loc_info identifies DECK even
+  if the addressed player is the card's controller.
+- `SELECT_TRIBUTE` (20) hides opponent-controlled candidates and any candidate
+  whose location is DECK, plus its release value.
+- `SELECT_COUNTER` (22) hides opponent-controlled candidates and Deck
+  candidates, including their counter amount.
+- `SORT_CARD` (25) hides all Deck candidate codes regardless of controller,
+  including the addressed player's own Deck; the 2026-12-30 decision does not
+  touch it. Other opponent-controlled codes are hidden because this writer
+  carries no position field.
+
+Native tests cover the owner-visible Deck identity in both lists of SELECT_SUM
+and SELECT_UNSELECT_CARD, the same cards redacted when the prompt is addressed
+to the other seat, the unchanged SORT_CARD redaction, and the explicit
+SELECT_CARD effect-search exception. This preserves response indices and engine
+candidate order.
+
+### Effect and position prompts without safe visible identity
+
+Two additional addressed prompts now receive explicit identity handling:
+
+- `MSG_SELECT_EFFECTYN` (12) includes a single code + loc_info + description.
+  If its controller differs from the addressed seat and the position is not
+  face-up, the code is zeroed; a face-up opponent card remains visible.
+- `MSG_SELECT_POSITION` (19) carries a card code and allowed positions but no
+  loc_info. The frame cannot prove the card's controller or current visibility,
+  so the code is zeroed for both seats while the addressed player still receives
+  the legal position mask. This is intentionally conservative rather than
+  guessing ownership from the prompt's player byte.
+
+Native tests cover hidden and face-up SELECT_EFFECTYN, plus both-seat
+SELECT_POSITION redaction. The position control remains usable because its
+response is determined by the permitted position bits, not by the card code.
+
+### Additional addressed candidate redaction
+
+The B1 review was extended to two more candidate-bearing prompt families and a
+sort prompt whose writer carries no position field:
+
+- `MSG_SELECT_COUNTER` (22): candidate entries contain code, controller,
+  location, sequence and counter amount, but no position. Opponent-controlled
+  codes and counter amounts are zeroed conservatively; the owner's candidates
+  remain visible.
+- `MSG_SELECT_SUM` (23): both mandatory and optional lists are inspected.
+  Opponent-controlled facedown entries have both card code and sum parameter
+  zeroed; face-up and own candidates retain the fields. Response indexes and
+  candidate ordering are unchanged.
+- `MSG_SORT_CARD` (25): entries have controller/location/sequence but no
+  position, so opponent-controlled card codes are conservatively zeroed.
+  `MSG_SORT_CHAIN` (21) remains separate because the chain link is already
+  revealed by rule.
+
+Native tests assert the redaction of these extra families and hidden metadata.
+As before, a candidate's native index and count are not rewritten, so the
+engine still receives the original response index. Unknown families remain
+REFUSE.
 
 ## Host prompt lifecycle
 

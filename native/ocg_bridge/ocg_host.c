@@ -134,8 +134,31 @@ int ocg_duel_view(ocg_seat_host *host, uint64_t token, uint8_t *out,
                 memcpy(&fl, raw + pos, sizeof fl);
                 if (raw[pos + 4u] == prompt_types[player] &&
                     raw[pos + 5u] == (uint8_t)player) {
-                    memcpy(host->prompt_copy[player], raw + pos, 4u + fl);
-                    host->prompt_copy_len[player] = 4u + fl;
+                    /* The cached prompt is later returned directly while the
+                     * seat is waiting. Store the same sanitized frame that the
+                     * per-seat view would expose; caching raw bytes here would
+                     * bypass candidate redaction on every subsequent poll. */
+                    uint8_t sanitized[4096];
+                    uint8_t sanitize_refused = 0;
+                    uint32_t sanitized_len = 0;
+                    const int sanitize_rc = ocg_duel_view_batch(
+                        raw + pos, 4u + fl, player, sanitized,
+                        sizeof sanitized, &sanitized_len, &sanitize_refused);
+                    if (sanitize_rc != OCG_AUDIENCE_OK ||
+                        sanitized_len != 4u + fl) {
+                        if (refused_type) *refused_type = sanitize_refused
+                            ? sanitize_refused : prompt_types[player];
+                        return sanitize_rc == OCG_AUDIENCE_OK
+                            ? OCG_AUDIENCE_REFUSED : sanitize_rc;
+                    }
+                    /* Keep private validation input separate from display data:
+                     * redaction intentionally zeroes some candidate metadata which
+                     * the response preflight still needs to validate legal answers.
+                     * The raw copy is never returned from seat_view/GDScript. */
+                    memcpy(host->prompt_raw_copy[player], raw + pos, 4u + fl);
+                    host->prompt_raw_copy_len[player] = 4u + fl;
+                    memcpy(host->prompt_copy[player], sanitized, sanitized_len);
+                    host->prompt_copy_len[player] = sanitized_len;
                     if (!ocg_seat_waiting(host, player)) ocg_seat_arm_prompt(host, player);
                     break;
                 }

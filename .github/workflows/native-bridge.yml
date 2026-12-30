@@ -87,6 +87,21 @@ jobs:
           set -euo pipefail
           ./native/ocg_bridge/test_shuffle
 
+      - name: Audit native audience store bounds
+        run: |
+          set -euo pipefail
+          python3 native/ocg_bridge/audit/bounds_audit.py native/ocg_bridge/ocg_audience.c > /tmp/bounds_audit.txt
+          diff -u native/ocg_bridge/audit/bounds_audit.txt /tmp/bounds_audit.txt
+          grep -F 't=15   counted  (15, 14)' /tmp/bounds_audit.txt
+          grep -F 't=16   counted  (16, 23)' /tmp/bounds_audit.txt
+          grep -F 't=20   counted  (15, 11)' /tmp/bounds_audit.txt
+          grep -F 't=22   counted  (10, 9)' /tmp/bounds_audit.txt
+          grep -F 't=25   counted  (6, 13)' /tmp/bounds_audit.txt
+          grep -F 't=14   counted  (3, 8)' /tmp/bounds_audit.txt
+          grep -F 't=31   counted  (6, 10)' /tmp/bounds_audit.txt
+          grep -F 't=143  counted  (3, 8)' /tmp/bounds_audit.txt
+          grep -F 'stores audited: 53   not clean: 0' /tmp/bounds_audit.txt
+
       - name: Verify per-seat audience filtering
         run: |
           set -euo pipefail

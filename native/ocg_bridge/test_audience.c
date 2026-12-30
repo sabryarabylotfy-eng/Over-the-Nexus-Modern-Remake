@@ -134,13 +134,15 @@ static void test_unknown_types_are_counted(void) {
 
 static void test_classification_table(void) {
     /* Every type the three real duels in CI actually emit, classified. */
-    const uint8_t public_types[] = {1, 5, 32, 40, 41, 60, 61, 63,
-                                    70, 71, 72, 73, 74, 83, 91, 110, 111, 113, 114};
+    const uint8_t public_types[] = {1, 5, 32, 40, 41, 60, 61, 63, 64, 65,
+                                    70, 71, 72, 73, 74, 83, 91, 92, 94, 100,
+                                    110, 111, 112, 113, 114};
     for (unsigned i = 0; i < sizeof public_types; i++)
         assert(ocg_audience_classify(public_types[i]) == OCG_AUD_PUBLIC);
     assert(ocg_audience_classify(33) == OCG_AUD_HAND_SHUFFLE);
     assert(ocg_audience_classify(90) == OCG_AUD_DRAW);
     assert(ocg_audience_classify(50) == OCG_AUD_MOVE);
+    assert(ocg_audience_classify(55) == OCG_AUD_SWAP);
     /* MSG_HINT has a dedicated subtype-aware handler. CONFIRM_CARDS is
      * addressed: its first payload byte is the seat that is shown the cards. */
     assert(ocg_audience_classify(2) == OCG_AUD_HINT);
@@ -154,8 +156,8 @@ static void test_classification_table(void) {
     for (unsigned i = 0; i < sizeof addressed; i++)
         assert(ocg_audience_classify(addressed[i]) == OCG_AUD_ADDRESSED);
     /* Types never observed in play and never verified: refused, not passed. */
-    const uint8_t unclassified[] = {0, 6, 8, 30, 34, 38, 42, 55, 56, 64, 65,
-                                    80, 81, 93, 100, 120, 130, 161, 162, 163,
+    const uint8_t unclassified[] = {0, 6, 8, 30, 34, 38, 42, 56,
+                                    80, 81, 93, 120, 130, 161, 162, 163,
                                     164, 165, 170, 180, 190, 255};
     for (unsigned i = 0; i < sizeof unclassified; i++)
         assert(ocg_audience_classify(unclassified[i]) == OCG_AUD_REFUSE);
@@ -719,6 +721,438 @@ static void test_location_messages_reject_invalid_fields(void) {
     assert(ocg_duel_view_batch(in, put_frame(in, 160, body, 19), 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
 }
 
+static void test_battle_idle_and_chain_prompts_hide_deck_and_opponent_identity(void) {
+    uint8_t view[512]; uint32_t vlen = 0; uint8_t refused = 0;
+    uint8_t body[128];
+
+    /* SELECT_BATTLECMD (10): chain candidate from own Deck and an opponent
+     * attack candidate. Neither identity nor sequence/description escapes. */
+    memset(body, 0, sizeof body);
+    body[0] = 0u;
+    const uint32_t one = 1u;
+    memcpy(body + 1u, &one, 4u); /* one chain candidate */
+    wr(body + 5u, 111u); body[9u] = 0u; body[10u] = 0x01u;
+    const uint32_t seq = 4u, desc = 0xAABBCCDDu;
+    memcpy(body + 11u, &seq, 4u); memcpy(body + 15u, &desc, 4u);
+    memcpy(body + 19u, &desc, 4u); body[23u] = 1u;
+    memcpy(body + 24u, &one, 4u); /* one attack candidate */
+    wr(body + 28u, 222u); body[32u] = 1u; body[33u] = 0x04u; body[34u] = 5u;
+    body[36u] = 1u; body[37u] = 1u;
+    const uint32_t battle_len = put_frame(in, 10u, body, 38u);
+    assert(ocg_duel_view_batch(in, battle_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 10u) == 0u && rd(view + 16u) == 0u && rd(view + 20u) == 0u);
+    assert(rd(view + 33u) == 0u && view[39u] == 0u);
+
+    /* SELECT_IDLECMD (11): group 0 has own Deck card (hidden), group 1 own
+     * hand card (identity retained), and group 5 opponent activation (hidden). */
+    memset(body, 0, sizeof body);
+    body[0] = 0u;
+    memcpy(body + 1u, &one, 4u); /* group 0 */
+    wr(body + 5u, 333u); body[9u] = 0u; body[10u] = 0x01u;
+    memcpy(body + 11u, &seq, 4u);
+    memcpy(body + 15u, &one, 4u); /* group 1 */
+    wr(body + 19u, 444u); body[23u] = 0u; body[24u] = 0x02u;
+    memcpy(body + 25u, &seq, 4u);
+    /* groups 2..4 are empty; group 5 count is after their four-byte counts */
+    const uint32_t group5_count_offset = 41u;
+    memcpy(body + group5_count_offset, &one, 4u);
+    wr(body + 45u, 555u); body[49u] = 1u; body[50u] = 0x04u;
+    memcpy(body + 51u, &seq, 4u);
+    const uint64_t desc64 = UINT64_C(0x1122334455667788);
+    memcpy(body + 55u, &desc64, 8u); body[63u] = 1u;
+    /* three trailing boolean flags at body offsets 64..66 */
+    const uint32_t idle_len = put_frame(in, 11u, body, 67u);
+    assert(ocg_duel_view_batch(in, idle_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 10u) == 0u && rd(view + 16u) == 0u);
+    assert(rd(view + 24u) == 444u && rd(view + 30u) == 0u);
+    assert(rd(view + 50u) == 0u && rd(view + 56u) == 0u && rd(view + 60u) == 0u && view[68u] == 0u);
+
+    /* SELECT_CHAIN (16): own Deck, opponent-facedown, and own face-up
+     * candidates. Only the face-up own candidate keeps its code; exact
+     * sequence is zeroed for every entry. */
+    memset(body, 0, sizeof body);
+    body[0] = 0u;
+    const uint32_t three = 3u;
+    memcpy(body + 11u, &three, 4u);
+    uint8_t *entry = body + 15u;
+    wr(entry, 666u); entry[4] = 0u; entry[5] = 0x01u;
+    memcpy(entry + 6u, &seq, 4u); memcpy(entry + 14u, &desc, 4u);
+    entry += 23u;
+    wr(entry, 777u); entry[4] = 1u; entry[5] = 0x04u;
+    const uint32_t facedown = 0x02u;
+    memcpy(entry + 6u, &seq, 4u); memcpy(entry + 10u, &facedown, 4u);
+    memcpy(entry + 14u, &desc, 4u); entry[22u] = 1u;
+    entry += 23u;
+    wr(entry, 888u); entry[4] = 0u; entry[5] = 0x04u;
+    const uint32_t faceup = 0x01u;
+    memcpy(entry + 6u, &seq, 4u); memcpy(entry + 10u, &faceup, 4u);
+    memcpy(entry + 14u, &desc, 4u); entry[22u] = 1u;
+    const uint32_t chain_len = put_frame(in, 16u, body, 84u);
+    assert(ocg_duel_view_batch(in, chain_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 20u) == 0u && rd(view + 26u) == 0u && rd(view + 30u) == 0u);
+    assert(rd(view + 43u) == 0u && rd(view + 49u) == 0u && rd(view + 53u) == 0u);
+    assert(rd(view + 66u) == 888u && rd(view + 72u) == 0u);
+}
+
+static void test_effect_and_position_prompts_do_not_leak_hidden_codes(void) {
+    uint8_t view[256]; uint32_t vlen = 0; uint8_t refused = 0;
+    uint8_t effect_body[23] = {0};
+    effect_body[0] = 0u; /* prompt owner */
+    wr(effect_body + 1u, 777u);
+    effect_body[5u] = 1u;       /* opponent controller */
+    effect_body[6u] = 0x04u;    /* MZONE */
+    const uint32_t sequence = 0u, facedown = 0x08u;
+    memcpy(effect_body + 7u, &sequence, 4u);
+    memcpy(effect_body + 11u, &facedown, 4u);
+    const uint32_t effect_len = put_frame(in, 12u, effect_body, sizeof effect_body);
+    assert(ocg_duel_view_batch(in, effect_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(vlen == effect_len && rd(view + 6u) == 0u);
+
+    const uint32_t faceup = 0x01u;
+    memcpy(effect_body + 11u, &faceup, 4u);
+    const uint32_t faceup_effect_len = put_frame(in, 12u, effect_body, sizeof effect_body);
+    assert(ocg_duel_view_batch(in, faceup_effect_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 6u) == 777u);
+
+    /* SELECT_POSITION carries no loc_info, so even its addressed seat cannot
+     * establish ownership/visibility from the frame. Hide the code for both
+     * seats instead of guessing from a player byte. */
+    uint8_t position_body[6] = {0};
+    wr(position_body + 1u, 888u);
+    position_body[5u] = 0x05u;
+    const uint32_t position_len = put_frame(in, 19u, position_body, sizeof position_body);
+    assert(ocg_duel_view_batch(in, position_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(vlen == position_len && rd(view + 6u) == 0u);
+    /* Addressed prompts are not copied to the other seat at all. */
+    assert(ocg_duel_view_batch(in, position_len, 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(vlen == 0u);
+    /* The same identity is also hidden when the prompt is addressed to seat 1. */
+    position_body[0] = 1u;
+    const uint32_t position_seat1_len = put_frame(in, 19u, position_body, sizeof position_body);
+    assert(ocg_duel_view_batch(in, position_seat1_len, 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(vlen == position_seat1_len && rd(view + 6u) == 0u);
+}
+
+/* SELECT_EFFECTYN: player, u32 code, controller, location, u32 sequence,
+ * u32 position, u64 description. The payload is 24 bytes counting the type
+ * byte, so the record is 28 and the hidden description is the last 8 bytes at
+ * frame offset 20. Only a view buffer of exactly the record size can prove the
+ * redaction stays inside the frame: the roomier buffers used elsewhere in this
+ * file swallow a one-byte overrun, which is how it survived review. */
+static void test_effectyn_redaction_stays_inside_an_exact_sized_view(void) {
+    uint8_t in[28]; uint32_t vlen = 0; uint8_t refused = 0;
+    /* A canary directly behind the record catches the stray byte in an
+     * ordinary -O2 build; the sanitizer catches it too, but the canary means
+     * this guard does not depend on one. */
+    struct { uint8_t record[28]; uint8_t canary; } out;
+    memset(&out, 0, sizeof out);
+    out.canary = 0xA5u;
+    memset(in, 0, sizeof in);
+    wr(in, 24u);        /* payload length, includes the type byte */
+    in[4] = 12u;        /* MSG_SELECT_EFFECTYN */
+    in[5] = 0u;         /* prompt owner */
+    wr(in + 6u, 777u);  /* effect code */
+    in[10u] = 1u;       /* opponent controller: the identity is hidden */
+    in[11u] = 0x04u;    /* MZONE */
+    const uint32_t sequence = 0u, facedown = 0x08u;
+    const uint32_t description_lo = 0xDEADBEEFu, description_hi = 0xFEEDFACEu;
+    memcpy(in + 12u, &sequence, 4u);
+    memcpy(in + 16u, &facedown, 4u);
+    memcpy(in + 20u, &description_lo, 4u);
+    memcpy(in + 24u, &description_hi, 4u);
+
+    assert(ocg_duel_view_batch(in, sizeof in, 0, out.record, sizeof out.record, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(vlen == sizeof out.record);
+    assert(rd(out.record + 6u) == 0u);   /* hidden effect code */
+    assert(rd(out.record + 20u) == 0u);  /* description, first four bytes */
+    assert(rd(out.record + 24u) == 0u);  /* description, last four bytes of the record */
+    assert(out.canary == 0xA5u);         /* nothing written past the record */
+}
+
+static void test_sum_and_counter_prompts_redact_hidden_opponent_candidates(void) {
+    uint8_t view[512]; uint32_t vlen = 0; uint8_t refused = 0;
+    uint8_t body[128];
+
+    /* SELECT_COUNTER (22): this writer can include cards from both players.
+     * It has no position field, so opponent-controlled identities are hidden. */
+    memset(body, 0, sizeof body);
+    body[0] = 0; /* prompt owner */
+    const uint32_t counter_count = 2u;
+    const uint16_t required = 3u;
+    memcpy(body + 3, &required, 2u);
+    memcpy(body + 5, &counter_count, 4u);
+    wr(body + 9, 111u); body[13] = 1u; body[14] = 0x04u; body[16] = 2u;
+    wr(body + 18, 222u); body[22] = 0u; body[23] = 0x04u; body[25] = 1u;
+    const uint32_t counter_len = put_frame(in, 22u, body, 27u);
+    assert(ocg_duel_view_batch(in, counter_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 14u) == 0u);
+    assert(view[21u] == 0u && view[22u] == 0u); /* hidden counter amount */
+    assert(rd(view + 23u) == 222u);
+    assert(view[30u] == 1u);
+
+    /* SELECT_SUM (23): both mandatory and optional lists contain code,
+     * loc_info and sum_param. Hide both identity and sum parameter for hidden
+     * opponent cards, including in the mandatory prefix. */
+    memset(body, 0, sizeof body);
+    body[0] = 0u; /* prompt owner */
+    body[1] = 0u; /* mode */
+    const uint32_t minimum = 1u, maximum = 3u, mandatory_count = 1u, optional_count = 3u;
+    memcpy(body + 6, &minimum, 4u);
+    memcpy(body + 10, &maximum, 4u);
+    memcpy(body + 14, &mandatory_count, 4u);
+    /* Mandatory candidate: opponent-facedown. */
+    wr(body + 18, 333u); body[22] = 1u; body[23] = 0x04u;
+    const uint32_t facedown = 0x08u, sum_value = 0x1234u;
+    memcpy(body + 28, &facedown, 4u);
+    memcpy(body + 32, &sum_value, 4u);
+    memcpy(body + 36, &optional_count, 4u);
+    /* Optional candidate 1: opponent-facedown. */
+    wr(body + 40, 444u); body[44] = 1u; body[45] = 0x04u;
+    memcpy(body + 50, &facedown, 4u); memcpy(body + 54, &sum_value, 4u);
+    /* Optional candidate 2: opponent face-up, so it stays visible. */
+    wr(body + 58, 555u); body[62] = 1u; body[63] = 0x04u;
+    const uint32_t faceup = 0x01u;
+    memcpy(body + 68, &faceup, 4u); memcpy(body + 72, &sum_value, 4u);
+    /* Optional candidate 3: own Deck card. Deck identity stays hidden even
+     * from its owner, unlike the explicit SELECT_CARD search exception. */
+    wr(body + 76u, 666u); body[80u] = 0u; body[81u] = 0x01u;
+    memcpy(body + 86u, &faceup, 4u); memcpy(body + 90u, &sum_value, 4u);
+    const uint32_t sum_len = put_frame(in, 23u, body, 94u);
+    assert(ocg_duel_view_batch(in, sum_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    /* Mandatory first entry starts at full-frame offset 27. */
+    assert(rd(view + 23u) == 0u && rd(view + 37u) == 0u);
+    /* Optional first is at 45; second face-up entry is at 63. */
+    assert(rd(view + 45u) == 0u && rd(view + 59u) == 0u);
+    assert(rd(view + 63u) == 555u && rd(view + 77u) == sum_value);
+    /* Own Deck entry starts at frame offset 81; the addressed seat sees its own
+     * Deck card identity and its sum parameter (owner decision, 2026-12-30). */
+    assert(rd(view + 81u) == 666u && rd(view + 95u) == sum_value);
+}
+
+static void test_swap_redacts_each_hidden_identity_independently(void) {
+    uint8_t view[256]; uint32_t vlen = 0; uint8_t refused = 0;
+    uint8_t body[28] = {0};
+    uint32_t sequence0 = 0u, sequence1 = 1u, facedown = 0x02u, faceup = 0x01u;
+    wr(body, 13500473u);       /* card 1 code */
+    body[4] = 1u; body[5] = 0x04u; memcpy(body + 6, &sequence0, 4);
+    memcpy(body + 10, &facedown, 4);
+    wr(body + 14, 46986414u);  /* card 2 code */
+    body[18] = 0u; body[19] = 0x08u; memcpy(body + 20, &sequence1, 4);
+    memcpy(body + 24, &faceup, 4);
+    const uint32_t len = put_frame(in, 55u, body, sizeof body);
+
+    /* Seat 0 does not know the opponent's facedown code, but does see the
+     * other card because it is face-up. */
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(vlen == len && rd(view + 5u) == 0u);
+    assert(rd(view + 19u) == 46986414u);
+    /* Seat 1 is the original controller of card 1; its identity remains known. */
+    assert(ocg_duel_view_batch(in, len, 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(vlen == len && rd(view + 5u) == 13500473u);
+    assert(rd(view + 19u) == 46986414u);
+
+    /* A facedown card controlled by seat 0 is visible only to seat 0. */
+    body[18] = 0u; memcpy(body + 24, &facedown, 4);
+    const uint32_t hidden_own_len = put_frame(in, 55u, body, sizeof body);
+    assert(ocg_duel_view_batch(in, hidden_own_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 19u) == 46986414u);
+    assert(ocg_duel_view_batch(in, hidden_own_len, 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 19u) == 0u);
+
+    /* SORT_CARD (25) has no position field, so opponent-controlled
+     * candidates are conservatively redacted. Its frame is 32 payload bytes
+     * (6 + 2 x 13), so the body is 31: the swap body above is 28 and cannot
+     * hold it. Passing a 31-byte length for a 28-byte array read three bytes
+     * past the array, which only a sanitizer could see. */
+    uint8_t sort_body[31] = {0};
+    sort_body[0] = 0u;
+    const uint32_t sort_candidates = 2u;
+    memcpy(sort_body + 1u, &sort_candidates, 4u);
+    /* Own Main Deck card: its identity/order is hidden even from its owner. */
+    wr(sort_body + 5u, 666u); sort_body[9] = 0u;
+    const uint32_t deck_location = 0x01u;
+    memcpy(sort_body + 10u, &deck_location, 4u);
+    /* Opponent MZONE card: no position is present in SORT_CARD, so hide it. */
+    wr(sort_body + 18u, 777u); sort_body[22] = 1u;
+    const uint32_t mzone_location = 0x04u;
+    memcpy(sort_body + 23u, &mzone_location, 4u);
+    const uint32_t sort_len = put_frame(in, 25u, sort_body, sizeof sort_body);
+    assert(ocg_duel_view_batch(in, sort_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 10u) == 0u);
+    assert(rd(view + 23u) == 0u);
+
+    /* Invalid controller/location/position data fails closed. */
+    body[4] = 2u;
+    const uint32_t malformed = put_frame(in, 55u, body, sizeof body);
+    assert(ocg_duel_view_batch(in, malformed, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    assert(vlen == 0u && refused == 55u);
+}
+
+static void test_lp_and_flip_messages_are_exact_public_frames(void) {
+    uint8_t view[128]; uint32_t vlen = 0; uint8_t refused = 0;
+    uint8_t body[14] = {0};
+    const uint32_t sequence0 = 0u;
+    const uint32_t amount = 250u;
+    body[0] = 1u; memcpy(body + 1, &amount, 4);
+
+    const uint8_t lp_types[] = {92u, 94u, 100u};
+    for (unsigned i = 0; i < sizeof lp_types; ++i) {
+        const uint32_t len = put_frame(in, lp_types[i], body, 5u);
+        assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+        assert(vlen == len && memcmp(view, in, len) == 0);
+    }
+    /* LPUPDATE permits zero LP; this is a resulting public state, not a delta. */
+    body[0] = 1u; memset(body + 1, 0, 4);
+    uint32_t len = put_frame(in, 94u, body, 5u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    body[0] = 2u;
+    len = put_frame(in, 92u, body, 5u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    assert(vlen == 0u && refused == 92u);
+
+    const uint32_t faceup_attack = 0x01u;
+    memset(body, 0, sizeof body);
+    wr(body, 89631139u);
+    body[4] = 1u; body[5] = 0x04u;
+    memcpy(body + 6, &sequence0, 4);
+    memcpy(body + 10, &faceup_attack, 4);
+    len = put_frame(in, 64u, body, 14u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(vlen == len && rd(view + 5u) == 89631139u);
+    const uint32_t facedown_attack = 0x02u;
+    memcpy(body + 10, &facedown_attack, 4);
+    len = put_frame(in, 64u, body, 14u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    memcpy(body + 10, &faceup_attack, 4);
+    const uint32_t bad_sequence = 7u;
+    memcpy(body + 6, &bad_sequence, 4);
+    len = put_frame(in, 64u, body, 14u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    const uint32_t flip_done = put_frame(in, 65u, NULL, 0u);
+    assert(ocg_duel_view_batch(in, flip_done, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+
+    const uint32_t attack_disabled = put_frame(in, 112u, NULL, 0u);
+    assert(ocg_duel_view_batch(in, attack_disabled, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    len = put_frame(in, 112u, body, 1u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+}
+
+static void test_hidden_opponent_candidates_are_redacted_in_prompts(void) {
+    uint8_t view[512]; uint32_t vlen = 0; uint8_t refused = 0;
+    uint8_t body[128];
+
+    /* SELECT_CARD: the opponent's facedown candidate is hidden; its face-up
+     * candidate and the seat's own facedown candidate remain identifiable. */
+    memset(body, 0, sizeof body);
+    body[0] = 0; /* prompt owner */
+    body[1] = 0; /* not cancelable */
+    wr(body + 2, 1u); /* min */
+    wr(body + 6, 3u); /* max */
+    wr(body + 10, 3u); /* candidates */
+    const uint32_t card_frame_len = 14u + 3u * 14u;
+    uint8_t *entry = body + 14u;
+    wr(entry, 46986414u); entry[4] = 1; entry[5] = 0x04; wr(entry + 10, 0x0Au);
+    entry += 14u;
+    wr(entry, 89631139u); entry[4] = 1; entry[5] = 0x04; wr(entry + 10, 0x01u);
+    entry += 14u;
+    wr(entry, 55144522u); entry[4] = 0; entry[5] = 0x04; wr(entry + 10, 0x0Au);
+    uint32_t len = put_frame(in, 15, body, card_frame_len);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(vlen == len);
+    assert(rd(view + 19u) == 0u);
+    assert(rd(view + 33u) == 89631139u);
+    assert(rd(view + 47u) == 55144522u);
+
+    /* SELECT_TRIBUTE has no position field, so opponent-owned codes are
+     * conservatively hidden while own candidates remain visible. */
+    memset(body, 0, sizeof body);
+    body[0] = 0; wr(body + 2, 1u); wr(body + 6, 2u); wr(body + 10, 2u);
+    entry = body + 14u;
+    wr(entry, 111u); entry[4] = 1; entry[5] = 0x04; entry[10] = 1;
+    entry += 11u;
+    wr(entry, 222u); entry[4] = 0; entry[5] = 0x04; entry[10] = 1;
+    len = put_frame(in, 20, body, 36u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 19u) == 0u);
+    assert(view[29u] == 0u); /* opponent release value is private too */
+    assert(rd(view + 30u) == 222u);
+
+    /* SELECT_UNSELECT_CARD contains two candidate lists. Both lists must be
+     * redacted using each entry's controller and position, not just the first. */
+    memset(body, 0, sizeof body);
+    body[0] = 0; body[1] = 1; body[2] = 1;
+    wr(body + 3, 0u); wr(body + 7, 2u);
+    wr(body + 11, 1u); /* one selectable */
+    entry = body + 15u;
+    wr(entry, 333u); entry[4] = 1; entry[5] = 0x04; wr(entry + 10, 0x08u);
+    entry += 14u;
+    wr(entry, 1u); /* zero unselectable candidates */
+    entry += 4u;
+    wr(entry, 444u); entry[4] = 0; entry[5] = 0x01u; wr(entry + 10, 0x01u);
+    len = put_frame(in, 26, body, 15u + 14u + 4u + 14u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 20u) == 0u);
+    /* A card owned by the addressed seat 0 is shown to it even in its Deck. */
+    assert(rd(view + 38u) == 444u);
+}
+
+
+/* Owner decision, 2026-12-30: SELECT_SUM (23) and SELECT_UNSELECT_CARD (26) show
+ * the addressed seat the identities of cards in its own Deck. The same cards
+ * stay redacted in a prompt addressed to the other seat, so this is a decision
+ * about the owner's own cards and not a relaxation of the seat privacy contract.
+ * SORT_CARD (25) is deliberately unchanged and keeps Deck identity private. */
+static void test_own_deck_identity_is_shown_to_its_owner_only(void) {
+    uint8_t view[512]; uint32_t vlen = 0; uint8_t refused = 0;
+    uint8_t body[128];
+
+    /* SELECT_UNSELECT_CARD: one selectable candidate, controller 0, in Deck. */
+    memset(body, 0, sizeof body);
+    body[0] = 0u; /* prompt owner: seat 0 */
+    body[1] = 1u; body[2] = 1u;
+    wr(body + 3, 0u); wr(body + 7, 2u);
+    wr(body + 11, 1u);
+    uint8_t *entry = body + 15u;
+    wr(entry, 444u); entry[4] = 0u; entry[5] = 0x01u; wr(entry + 10, 0x01u);
+    entry += 14u;
+    wr(entry, 0u); /* no unselectable candidates */
+    uint32_t len = put_frame(in, 26u, body, 15u + 14u + 4u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 20u) == 444u);
+
+    /* The same frame addressed to seat 1 keeps the card hidden from it. */
+    body[0] = 1u;
+    len = put_frame(in, 26u, body, 15u + 14u + 4u);
+    assert(ocg_duel_view_batch(in, len, 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 20u) == 0u);
+
+    /* SELECT_SUM: one mandatory and one optional candidate, both controller 0
+     * and both in Deck. */
+    memset(body, 0, sizeof body);
+    body[0] = 0u; body[1] = 0u;
+    const uint32_t minimum = 1u, maximum = 1u;
+    const uint32_t mandatory_count = 1u, optional_count = 1u;
+    const uint32_t facedown = 0x08u, sum_value = 0x1234u;
+    memcpy(body + 6, &minimum, 4u); memcpy(body + 10, &maximum, 4u);
+    memcpy(body + 14, &mandatory_count, 4u);
+    wr(body + 18, 555u); body[22] = 0u; body[23] = 0x01u;
+    memcpy(body + 28, &facedown, 4u); memcpy(body + 32, &sum_value, 4u);
+    memcpy(body + 36, &optional_count, 4u);
+    wr(body + 40, 666u); body[44] = 0u; body[45] = 0x01u;
+    memcpy(body + 50, &facedown, 4u); memcpy(body + 54, &sum_value, 4u);
+    len = put_frame(in, 23u, body, 58u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 23u) == 555u && rd(view + 37u) == sum_value);
+    assert(rd(view + 45u) == 666u && rd(view + 59u) == sum_value);
+
+    /* Addressed to seat 1, both Deck candidates are redacted with their sums. */
+    body[0] = 1u;
+    len = put_frame(in, 23u, body, 58u);
+    assert(ocg_duel_view_batch(in, len, 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 23u) == 0u && rd(view + 37u) == 0u);
+    assert(rd(view + 45u) == 0u && rd(view + 59u) == 0u);
+}
+
 int main(void) {
     test_draw_redacted_for_the_other_seat();
     test_move_visibility();
@@ -739,6 +1173,14 @@ int main(void) {
     test_public_shapes_and_hand_shuffle_redaction();
     test_malformed_public_frames_are_refused();
     test_location_messages_reject_invalid_fields();
+    test_hidden_opponent_candidates_are_redacted_in_prompts();
+    test_battle_idle_and_chain_prompts_hide_deck_and_opponent_identity();
+    test_effect_and_position_prompts_do_not_leak_hidden_codes();
+    test_effectyn_redaction_stays_inside_an_exact_sized_view();
+    test_sum_and_counter_prompts_redact_hidden_opponent_candidates();
+    test_swap_redacts_each_hidden_identity_independently();
+    test_own_deck_identity_is_shown_to_its_owner_only();
+    test_lp_and_flip_messages_are_exact_public_frames();
     printf("AUDIENCE TESTS PASSED\n");
     return 0;
 }

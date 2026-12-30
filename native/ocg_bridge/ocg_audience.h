@@ -38,6 +38,7 @@ extern "C" {
                              messages are dropped entirely */
 #define OCG_AUD_HINT  5  /* MSG_HINT: HINT_EVENT and HINT_SELECTMSG are addressed; other subtypes refuse */
 #define OCG_AUD_HAND_SHUFFLE 7 /* MSG_SHUFFLE_HAND: codes belong to the hand owner */
+#define OCG_AUD_SWAP 8 /* MSG_SWAP: each hidden card identity is owner-only */
 #define OCG_AUD_REFUSE 6  /* not classified yet, or known to carry private
                              identities this slice does not redact: fail closed */
 
@@ -53,7 +54,7 @@ int ocg_audience_classify(uint8_t type);
 /* Strict per-seat view. Same framing and redaction rules as
  * ocg_duel_filter_batch, but every frame must classify:
  *   - OCG_AUD_PUBLIC  copied only after exact writer-derived frame validation
- *   - OCG_AUD_HAND_SHUFFLE hand codes kept for their owner and zeroed for the opponent
+ *   - OCG_AUD_SWAP each swapped card code is visible to its original controller or both seats if face-up\n *   - OCG_AUD_HAND_SHUFFLE hand codes kept for their owner and zeroed for the opponent
  *   - OCG_AUD_DRAW    codes kept for the drawing seat, zeroed for the other
  *   - OCG_AUD_MOVE    code kept when the card is face-up at either end or lands
  *                     in the graveyard, zeroed otherwise

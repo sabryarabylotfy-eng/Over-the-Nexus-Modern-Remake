@@ -32,8 +32,13 @@ typedef struct ocg_seat_host {
     uint8_t prompt_open[2];
     uint8_t prompt_answered[2];
     int last_asked_seat;
+    /* Sanitized per-seat frame used for every GDScript view/re-poll. */
     uint8_t prompt_copy[2][4096];
     uint32_t prompt_copy_len[2];
+    /* Raw native frame retained only inside the host for response-shape
+     * preflight. Never returned through the seat view or GDExtension API. */
+    uint8_t prompt_raw_copy[2][4096];
+    uint32_t prompt_raw_copy_len[2];
     uint32_t refused[6];
     uint32_t last_answered[2];
     uint8_t history[OCG_SEAT_HISTORY][2];

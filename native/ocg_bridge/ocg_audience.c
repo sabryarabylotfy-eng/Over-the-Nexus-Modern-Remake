@@ -149,7 +149,14 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
         /* +1 for the type byte: everything above is measured in payload bytes. */
         if (after_chains + 4u + 2u + 1u > (uint64_t)frame_len) return 0;
         const uint32_t attacks = rd_u32(payload + after_chains);
-        return (uint64_t)frame_len == after_chains + 4u + (uint64_t)attacks * 8u + 2u + 1u;
+        if ((uint64_t)frame_len != after_chains + 4u + (uint64_t)attacks * 8u + 2u + 1u) return 0;
+        uint64_t off = 5u;
+        for (uint32_t i = 0; i < chains; ++i, off += 19u)
+            if (payload[off + 4u] > 1u || !is_valid_card_location(payload[off + 5u])) return 0;
+        off = after_chains + 4u;
+        for (uint32_t i = 0; i < attacks; ++i, off += 8u)
+            if (payload[off + 4u] > 1u || !is_valid_card_location(payload[off + 5u])) return 0;
+        return payload[off] <= 1u && payload[off + 1u] <= 1u;
     }
     case 12: /* MSG_SELECT_EFFECTYN (playerop.cpp:169): player, u32 code,
                 loc_info, u64 desc */
@@ -165,14 +172,24 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
                   u32 min, u32 max, u32 count, count x (u32 code, loc_info) */
         if (frame_len < 15u) return 0;
         const uint32_t count = rd_u32(payload + 10);
-        return (uint64_t)frame_len == 15u + (uint64_t)count * 14u;
+        if ((uint64_t)frame_len != 15u + (uint64_t)count * 14u) return 0;
+        for (uint32_t i = 0; i < count; ++i)
+            if (payload[14u + i * 14u + 4u] > 1u) return 0;
+        return 1;
     }
     case 16: { /* MSG_SELECT_CHAIN (playerop.cpp:477): player, u8 spe_count,
                   u8 forced, u32 hint x2, u32 count,
                   count x (u32 code, loc_info, u64 desc, u8 client_mode) */
         if (frame_len < 16u) return 0;
         const uint32_t count = rd_u32(payload + 11);
-        return (uint64_t)frame_len == 16u + (uint64_t)count * 23u;
+        if ((uint64_t)frame_len != 16u + (uint64_t)count * 23u) return 0;
+        for (uint32_t i = 0; i < count; ++i) {
+            const uint8_t *entry = payload + 15u + i * 23u;
+            if (entry[4] > 1u || !is_valid_card_location(entry[5])) return 0;
+            const uint32_t position = rd_u32(entry + 10u);
+            if (position != 0u && !is_position_bits((uint8_t)position)) return 0;
+        }
+        return 1;
     }
     case 19: /* MSG_SELECT_POSITION (playerop.cpp:624): player, u32 code,
                 u8 positions */
@@ -182,7 +199,10 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
                   count x (u32 code, u8 ctrl, u8 loc, u32 seq, u8 release) */
         if (frame_len < 15u) return 0;
         const uint32_t count = rd_u32(payload + 10);
-        return (uint64_t)frame_len == 15u + (uint64_t)count * 11u;
+        if ((uint64_t)frame_len != 15u + (uint64_t)count * 11u) return 0;
+        for (uint32_t i = 0; i < count; ++i)
+            if (payload[14u + i * 11u + 4u] > 1u) return 0;
+        return 1;
     }
     case 11: { /* MSG_SELECT_IDLECMD (playerop.cpp:72): six u32-counted
                   groups, then to-BP, to-EP and shuffle flags. */
@@ -194,6 +214,10 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
             const uint32_t count = rd_u32(payload + off);
             off += 4u;
             if ((uint64_t)count > ((uint64_t)payload_len - off) / entry_sizes[group]) return 0;
+            for (uint32_t i = 0; i < count; ++i) {
+                const uint8_t *entry = payload + off + (uint64_t)i * entry_sizes[group];
+                if (entry[4] > 1u || !is_valid_card_location(entry[5])) return 0;
+            }
             off += count * entry_sizes[group];
         }
         if (payload_len - off != 3u) return 0;
@@ -206,13 +230,19 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
     case 25: { /* MSG_SORT_CARD (playerop.cpp: process SortCard): 13-byte entries */
         if (frame_len < 6u) return 0;
         const uint32_t count = rd_u32(payload + 1);
-        return (uint64_t)frame_len == 6u + (uint64_t)count * 13u;
+        if ((uint64_t)frame_len != 6u + (uint64_t)count * 13u) return 0;
+        for (uint32_t i = 0; i < count; ++i)
+            if (payload[9u + i * 13u] > 1u) return 0;
+        return 1;
     }
     case 22: { /* MSG_SELECT_COUNTER: player, u16 type, u16 required,
                   u32 count, count x (code4, ctrl1, loc1, seq1, counters2) */
         if (frame_len < 10u) return 0;
         const uint32_t count = rd_u32(payload + 5);
-        return (uint64_t)frame_len == 10u + (uint64_t)count * 9u;
+        if ((uint64_t)frame_len != 10u + (uint64_t)count * 9u) return 0;
+        for (uint32_t i = 0; i < count; ++i)
+            if (payload[9u + i * 9u + 4u] > 1u) return 0;
+        return 1;
     }
     case 23: { /* MSG_SELECT_SUM: player, mode, acc/min/max, mandatory count,
                   mandatory 18-byte entries, optional count, optional 18-byte entries */
@@ -222,7 +252,13 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
         const uint64_t optional_count_at = 18u + (uint64_t)mandatory * 18u;
         if (optional_count_at + 4u > payload_len) return 0;
         const uint32_t optional = rd_u32(payload + optional_count_at);
-        return optional_count_at + 4u + (uint64_t)optional * 18u == payload_len;
+        if (optional_count_at + 4u + (uint64_t)optional * 18u != payload_len) return 0;
+        for (uint32_t i = 0; i < mandatory; ++i)
+            if (payload[18u + i * 18u + 4u] > 1u) return 0;
+        const uint64_t optional_entries_at = optional_count_at + 4u;
+        for (uint32_t i = 0; i < optional; ++i)
+            if (payload[optional_entries_at + (uint64_t)i * 18u + 4u] > 1u) return 0;
+        return 1;
     }
     case 26: { /* MSG_SELECT_UNSELECT_CARD: two count-prefixed lists of
                   (u32 code, loc_info[10]) entries */
@@ -232,7 +268,13 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
         const uint64_t unselect_count_at = 15u + (uint64_t)selectable * 14u;
         if (unselect_count_at + 4u > payload_len) return 0;
         const uint32_t unselectable = rd_u32(payload + unselect_count_at);
-        return unselect_count_at + 4u + (uint64_t)unselectable * 14u == payload_len;
+        if (unselect_count_at + 4u + (uint64_t)unselectable * 14u != payload_len) return 0;
+        for (uint32_t i = 0; i < selectable; ++i)
+            if (payload[15u + i * 14u + 4u] > 1u) return 0;
+        const uint64_t unselect_entries_at = unselect_count_at + 4u;
+        for (uint32_t i = 0; i < unselectable; ++i)
+            if (payload[unselect_entries_at + (uint64_t)i * 14u + 4u] > 1u) return 0;
+        return 1;
     }
     case 31: { /* MSG_CONFIRM_CARDS (operations.cpp:490 and :2936):
                   player, u32 count, count x (u32 code, u8 ctrl, u8 loc,
@@ -254,6 +296,232 @@ static int addressed_payload_ok(uint8_t type, const uint8_t *payload, uint32_t f
         /* Every classified addressed type above has a complete writer-derived
            shape check. Unknown types never reach this function. */
         return 0;
+    }
+}
+
+/* Redact hidden candidate identities inside addressed card-selection prompts.
+ * The prompt itself is private to its addressed seat, but its candidate list can
+ * include cards controlled by the opponent. loc_info is serialized as:
+ * controller:u8, location:u8, sequence:u32, position:u32 (10 bytes).
+ *
+ * SELECT_CARD (15) and SELECT_UNSELECT_CARD (26) carry position, so preserve
+ * public face-up opponent identities and zero hidden/facedown opponent codes.
+ * SELECT_TRIBUTE (20) has no position field; conservatively zero every
+ * opponent-controlled candidate identity. Candidate order/indexes are not
+ * changed: DuelController owns presentation shuffling and the private index map.
+ */
+static int candidate_is_hidden_from_seat(uint8_t controller, uint32_t position,
+                                         int seat) {
+    return controller != (uint8_t)seat &&
+           (position & (OCG_POS_FACEUP_ATTACK | OCG_POS_FACEUP_DEFENSE)) == 0u;
+}
+
+static int candidate_identity_hidden(uint8_t controller, uint8_t location,
+                                     uint32_t position, int seat) {
+    /* Project rule: deck identity/order is private even from its owner.
+     * Other opponent cards are hidden unless their position is face-up. */
+    return location == 0x01u ||
+           candidate_is_hidden_from_seat(controller, position, seat);
+}
+
+/* Owner decision, 2026-12-30: the addressed player sees the identities of cards
+ * in its own Deck in SELECT_SUM (23) and SELECT_UNSELECT_CARD (26), the same way
+ * an effect-search SELECT_CARD shows its candidates. The test is on the seat that
+ * is reading, not on the card: a prompt addressed to the opponent that lists
+ * those same Deck cards still has them zeroed. SORT_CARD (25) keeps Deck
+ * identity private for its owner too, and nothing else inherits this. */
+static int prompt_shows_own_deck_identity(uint8_t type) {
+    return type == 23u || type == 26u;
+}
+
+static int candidate_identity_hidden_in_prompt(uint8_t controller,
+                                               uint8_t location,
+                                               uint32_t position, int seat,
+                                               uint8_t type) {
+    if (prompt_shows_own_deck_identity(type) && location == 0x01u &&
+        controller == (uint8_t)seat) {
+        return 0;
+    }
+    return candidate_identity_hidden(controller, location, position, seat);
+}
+
+static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
+                                        uint8_t type, int seat) {
+    if (!frame || framed_len < 5u) return;
+    const uint32_t frame_len = rd_u32(frame); /* includes the type byte */
+    if (frame_len + 4u != framed_len) return;
+
+    if (type == 10u) { /* SELECT_BATTLECMD: chains + attacks */
+        const uint32_t chains = rd_u32(frame + 6u);
+        uint64_t off = 10u;
+        for (uint32_t i = 0; i < chains; ++i, off += 19u) {
+            uint8_t *entry = frame + off;
+            memset(entry + 6u, 0, 4u); /* exact sequence */
+            if (candidate_identity_hidden(entry[4], entry[5], 0u, seat)) {
+                wr_u32(entry, 0u);
+                memset(entry + 10u, 0, 9u); /* description + client mode */
+            }
+        }
+        const uint32_t attacks = rd_u32(frame + off);
+        off += 4u;
+        for (uint32_t i = 0; i < attacks; ++i, off += 8u) {
+            uint8_t *entry = frame + off;
+            entry[6] = 0u; /* exact sequence */
+            if (candidate_identity_hidden(entry[4], entry[5], 0u, seat))
+                wr_u32(entry, 0u);
+        }
+    } else if (type == 11u) { /* SELECT_IDLECMD: six count-prefixed groups */
+        static const uint8_t entry_sizes[6] = {10u, 10u, 7u, 10u, 10u, 19u};
+        uint8_t *payload = frame + 5u;
+        uint32_t off = 1u;
+        for (uint32_t group = 0; group < 6u; ++group) {
+            const uint32_t count = rd_u32(payload + off);
+            off += 4u;
+            for (uint32_t i = 0; i < count; ++i) {
+                uint8_t *entry = payload + off + i * entry_sizes[group];
+                if (group == 2u) entry[6] = 0u;
+                else memset(entry + 6u, 0, 4u);
+                if (candidate_identity_hidden(entry[4], entry[5], 0u, seat)) {
+                    wr_u32(entry, 0u);
+                    if (group == 5u) memset(entry + 10u, 0, 9u);
+                }
+            }
+            off += count * entry_sizes[group];
+        }
+    } else if (type == 16u) { /* SELECT_CHAIN: candidate code + loc_info + desc */
+        const uint32_t count = rd_u32(frame + 16u);
+        for (uint32_t i = 0; i < count; ++i) {
+            uint8_t *entry = frame + 20u + i * 23u;
+            const uint32_t position = rd_u32(entry + 10u);
+            memset(entry + 6u, 0, 4u); /* exact sequence */
+            if (candidate_identity_hidden(entry[4], entry[5], position, seat)) {
+                wr_u32(entry, 0u);
+                memset(entry + 10u, 0, 4u); /* hidden position */
+                memset(entry + 14u, 0, 9u); /* description + client mode */
+            }
+        }
+    } else if (type == 12u) { /* SELECT_EFFECTYN: player, code, loc_info, description */
+        if (frame_len != 24u) return;
+        const uint8_t controller = frame[10u];
+        const uint8_t location = frame[11u];
+        const uint32_t position = rd_u32(frame + 16u);
+        const int hidden = candidate_identity_hidden(controller, location, position, seat);
+        memset(frame + 12u, 0, 4u); /* exact sequence */
+        if (hidden) {
+            wr_u32(frame + 6u, 0u);
+            memset(frame + 16u, 0, 4u);
+            /* SELECT_EFFECTYN ends at the u64 description: 8 bytes at offset
+             * 20 of a 28-byte record, and no client-mode byte follows it the
+             * way SELECT_CHAIN's does. Nine bytes wrote one past the frame. */
+            memset(frame + 20u, 0, 8u); /* hidden effect description */
+        }
+    } else if (type == 19u) { /* SELECT_POSITION has no loc_info: hide its code */
+        if (frame_len == 7u) wr_u32(frame + 6u, 0u);
+    } else if (type == 15u) { /* SELECT_CARD: fixed header then 14-byte candidates */
+        if (frame_len < 15u) return;
+        const uint32_t count = rd_u32(frame + 15u);
+        for (uint32_t i = 0; i < count; ++i) {
+            uint8_t *entry = frame + 19u + i * 14u;
+            const uint8_t controller = entry[4];
+            const uint32_t position = rd_u32(entry + 10u);
+            const int hidden = candidate_is_hidden_from_seat(controller, position, seat);
+            memset(entry + 6u, 0, 4u); /* exact sequence */
+            if (hidden) {
+                wr_u32(entry, 0u);
+                memset(entry + 10u, 0, 4u);
+            }
+        }
+    } else if (type == 20u) { /* SELECT_TRIBUTE: 11-byte entries, no position */
+        if (frame_len < 15u) return;
+        const uint32_t count = rd_u32(frame + 15u);
+        for (uint32_t i = 0; i < count; ++i) {
+            uint8_t *entry = frame + 19u + i * 11u;
+            memset(entry + 6u, 0, 4u); /* exact sequence */
+            if (entry[4] != (uint8_t)seat || entry[5] == 0x01u) {
+                wr_u32(entry, 0u);
+                entry[10] = 0u; /* hidden/deck candidate's release value */
+            }
+        }
+    } else if (type == 25u) { /* SORT_CARD: entries have no position field */
+        if (frame_len < 6u) return;
+        const uint32_t count = rd_u32(frame + 6u);
+        for (uint32_t i = 0; i < count; ++i) {
+            uint8_t *entry = frame + 10u + i * 13u;
+            const uint32_t location = rd_u32(entry + 5u);
+            memset(entry + 9u, 0, 4u); /* exact sequence */
+            /* The core also uses SORT_CARD for top-of-deck ordering. Deck
+             * identity/order is hidden even from its owner under the project
+             * contract, so never expose deck codes in a sort prompt. For
+             * other locations, hide opponent-controlled cards conservatively
+             * because this writer does not include position/visibility bits. */
+            if (location == 0x01u || entry[4] != (uint8_t)seat)
+                wr_u32(entry, 0u);
+        }
+    } else if (type == 22u) { /* SELECT_COUNTER: entries have no position field */
+        if (frame_len < 10u) return;
+        const uint32_t count = rd_u32(frame + 10u);
+        for (uint32_t i = 0; i < count; ++i) {
+            uint8_t *entry = frame + 14u + i * 9u;
+            entry[6] = 0u; /* exact sequence */
+            if (entry[4] != (uint8_t)seat || entry[5] == 0x01u) {
+                wr_u32(entry, 0u);
+                entry[7] = 0u; entry[8] = 0u; /* hidden/deck counter amount */
+            }
+        }
+    } else if (type == 23u) { /* SELECT_SUM: 18-byte mandatory and optional entries */
+        if (frame_len < 23u) return;
+        const uint32_t mandatory = rd_u32(frame + 19u);
+        const uint64_t optional_count_at = 23u + (uint64_t)mandatory * 18u;
+        if (optional_count_at + 4u > framed_len) return;
+        const uint32_t optional = rd_u32(frame + optional_count_at);
+        uint8_t *entry = frame + 23u;
+        for (uint32_t i = 0; i < mandatory; ++i, entry += 18u) {
+            const uint32_t position = rd_u32(entry + 10u);
+            const int hidden = candidate_identity_hidden_in_prompt(entry[4], entry[5], position, seat, type);
+            memset(entry + 6u, 0, 4u); /* exact sequence */
+            if (hidden) {
+                wr_u32(entry, 0u);
+                memset(entry + 10u, 0, 4u);
+                wr_u32(entry + 14u, 0u);
+            }
+        }
+        entry = frame + (uint32_t)optional_count_at + 4u;
+        for (uint32_t i = 0; i < optional; ++i, entry += 18u) {
+            const uint32_t position = rd_u32(entry + 10u);
+            const int hidden = candidate_identity_hidden_in_prompt(entry[4], entry[5], position, seat, type);
+            memset(entry + 6u, 0, 4u); /* exact sequence */
+            if (hidden) {
+                wr_u32(entry, 0u);
+                memset(entry + 10u, 0, 4u);
+                wr_u32(entry + 14u, 0u);
+            }
+        }
+    } else if (type == 26u) { /* SELECT_UNSELECT_CARD: two 14-byte loc_info lists */
+        if (frame_len < 20u) return;
+        const uint32_t selectable = rd_u32(frame + 16u);
+        uint64_t unselect_count_at = 20u + (uint64_t)selectable * 14u;
+        if (unselect_count_at + 4u > framed_len) return;
+        const uint32_t unselectable = rd_u32(frame + unselect_count_at);
+        uint8_t *entry = frame + 20u;
+        for (uint32_t i = 0; i < selectable; ++i, entry += 14u) {
+            const uint32_t position = rd_u32(entry + 10u);
+            const int hidden = candidate_identity_hidden_in_prompt(entry[4], entry[5], position, seat, type);
+            memset(entry + 6u, 0, 4u); /* exact sequence */
+            if (hidden) {
+                wr_u32(entry, 0u);
+                memset(entry + 10u, 0, 4u);
+            }
+        }
+        entry = frame + (uint32_t)unselect_count_at + 4u;
+        for (uint32_t i = 0; i < unselectable; ++i, entry += 14u) {
+            const uint32_t position = rd_u32(entry + 10u);
+            const int hidden = candidate_identity_hidden_in_prompt(entry[4], entry[5], position, seat, type);
+            memset(entry + 6u, 0, 4u); /* exact sequence */
+            if (hidden) {
+                wr_u32(entry, 0u);
+                memset(entry + 10u, 0, 4u);
+            }
+        }
     }
 }
 
@@ -299,6 +567,19 @@ static int public_payload_ok(uint8_t type, const uint8_t *p, uint32_t frame_len)
     }
     case 91:
         return frame_len == 6u && p[1] <= 1u;
+    case 92: /* player, u32 amount; Recover emits only non-zero amounts */
+        return frame_len == 6u && p[1] <= 1u && rd_u32(p + 2) != 0u;
+    case 94: /* player, u32 resulting LP; zero is a valid state */
+        return frame_len == 6u && p[1] <= 1u;
+    case 100: /* player, u32 cost; PayLPCost emits only positive costs */
+        return frame_len == 6u && p[1] <= 1u && rd_u32(p + 2) != 0u;
+    case 112:
+        return frame_len == 1u;
+    case 64: /* code, loc_info; core sets the card face-up attack before writing */
+        return frame_len == 15u && p[5] <= 1u && p[6] == 0x04u &&
+               rd_u32(p + 7u) <= 6u && rd_u32(p + 11u) == 0x01u;
+    case 65:
+        return frame_len == 1u;
     case 110:
         return frame_len == 21u && p[1] <= 1u && p[11] <= 1u;
     case 111:
@@ -317,6 +598,8 @@ int ocg_audience_classify(uint8_t type) {
         return OCG_AUD_DRAW;
     case 50: /* MSG_MOVE: field.cpp/processor.cpp write the moved code */
         return OCG_AUD_MOVE;
+    case 55: /* MSG_SWAP: two code + loc_info pairs; each identity is separately private */
+        return OCG_AUD_SWAP;
 
     /* --- public: no card identity in the payload ------------------------- */
     case 1:   /* MSG_RETRY */
@@ -326,6 +609,8 @@ int ocg_audience_classify(uint8_t type) {
     case 41:  /* MSG_NEW_PHASE */
     case 60:  /* MSG_SUMMONING: a normal summon is face-up */
     case 61:  /* MSG_SUMMONED */
+    case 64:  /* MSG_FLIPSUMMONING: core changes position to face-up before writing */
+    case 65:  /* MSG_FLIPSUMMONED */
     case 62:  /* MSG_SPSUMMONING: operations.cpp:3144 and :3361 already write a
                  zero code when the special summon is face-down */
     case 63:  /* MSG_SPSUMMONED */
@@ -336,8 +621,12 @@ int ocg_audience_classify(uint8_t type) {
     case 74:  /* MSG_CHAIN_END */
     case 83:  /* MSG_BECOME_TARGET: locations only */
     case 91:  /* MSG_DAMAGE */
+    case 92:  /* MSG_RECOVER: player + amount, operations.cpp Recover step 1 */
+    case 94:  /* MSG_LPUPDATE: player + resulting LP, field.cpp SetLP/tag-swap */
+    case 100: /* MSG_PAY_LPCOST: player + amount, operations.cpp PayLPCost */
     case 110: /* MSG_ATTACK: locations only */
     case 111: /* MSG_BATTLE: locations only */
+    case 112: /* MSG_ATTACK_DISABLED: no payload */
     case 113: /* MSG_DAMAGE_STEP_START */
     case 114: /* MSG_DAMAGE_STEP_END */
         return OCG_AUD_PUBLIC;
@@ -432,6 +721,46 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
             return OCG_AUDIENCE_REFUSED;
         }
 
+        if (cls == OCG_AUD_SWAP) {
+            /* MSG_SWAP (field.cpp swap_card): code1 + loc_info1 +
+             * code2 + loc_info2. Each loc_info is controller, location,
+             * u32 sequence, u32 position. The writer captures both locations
+             * before exchanging control; original controller retains knowledge
+             * of a facedown card, while face-up identities are public. */
+            if (frame_len != 29u) {
+                if (refused_type) *refused_type = type;
+                return OCG_AUDIENCE_MALFORMED;
+            }
+            const uint8_t controller1 = in[read + 9u];
+            const uint8_t location1 = in[read + 10u];
+            const uint32_t sequence1 = rd_u32(in + read + 11u);
+            const uint32_t position1 = rd_u32(in + read + 15u);
+            const uint8_t controller2 = in[read + 23u];
+            const uint8_t location2 = in[read + 24u];
+            const uint32_t sequence2 = rd_u32(in + read + 25u);
+            const uint32_t position2 = rd_u32(in + read + 29u);
+            if (controller1 > 1u || controller2 > 1u ||
+                !is_field_location(location1) || !is_field_location(location2) ||
+                sequence1 > (location1 == 0x04u ? 6u : 7u) ||
+                sequence2 > (location2 == 0x04u ? 6u : 7u) ||
+                position1 > 0x0Fu || !is_position_bits((uint8_t)position1) ||
+                position2 > 0x0Fu || !is_position_bits((uint8_t)position2)) {
+                if (refused_type) *refused_type = type;
+                return OCG_AUDIENCE_MALFORMED;
+            }
+            memcpy(out + write, in + read, 4u + frame_len);
+            uint8_t *swap_payload = out + write + 4u;
+            if (controller1 != (uint8_t)seat &&
+                (position1 & (OCG_POS_FACEUP_ATTACK | OCG_POS_FACEUP_DEFENSE)) == 0u)
+                wr_u32(swap_payload + 1u, 0u);
+            if (controller2 != (uint8_t)seat &&
+                (position2 & (OCG_POS_FACEUP_ATTACK | OCG_POS_FACEUP_DEFENSE)) == 0u)
+                wr_u32(swap_payload + 15u, 0u);
+            write += 4u + frame_len;
+            read += 4u + frame_len;
+            continue;
+        }
+
         if (cls == OCG_AUD_HAND_SHUFFLE) {
             /* MSG_SHUFFLE_HAND: player, u32 count, count x u32 code.
              * The owner may retain known hand identities; the opponent may not. */
@@ -503,6 +832,7 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
             read += 4u + frame_len;
             if (addressed != (uint8_t)seat) continue; /* not this seat's frame */
             memcpy(out + write, in + keep_from, 4u + frame_len);
+            redact_addressed_candidates(out + write, 4u + frame_len, type, seat);
             write += 4u + frame_len;
             continue;
         }
