@@ -82,7 +82,7 @@ func _run() -> void:
 	_check(not bool(decoder.decode_location(private_leak, 0, 1).ok), "hidden opponent identity leak is refused")
 
 	var unknown_field := _card_buffer([
-		[0x00000040, _u32(1)],
+		[0x10000000, _u32(1)],
 		[QUERY_POSITION, _u32(1)],
 		[QUERY_IS_PUBLIC, _u8(1)],
 	])
@@ -101,7 +101,10 @@ func _run() -> void:
 	])
 	_check(not bool(decoder.decode_location(missing_position, 0, 1).ok), "missing position field is refused")
 
-	var missing_terminator := _raw_buffer(_field(QUERY_POSITION, _u32(1)) + _field(QUERY_IS_PUBLIC, _u8(1)))
+	var missing_term_payload := PackedByteArray()
+	missing_term_payload.append_array(_field(QUERY_POSITION, _u32(1)))
+	missing_term_payload.append_array(_field(QUERY_IS_PUBLIC, _u8(1)))
+	var missing_terminator := _raw_buffer(missing_term_payload)
 	_check(not bool(decoder.decode_location(missing_terminator, 0, 1).ok), "missing QUERY_END is refused")
 
 	var bad_field_length := _pack([_raw_bytes([3, 0, 1, 0, 0, 0])])
