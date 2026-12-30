@@ -18,6 +18,7 @@ on:
       - "tests/duel_controller_extension_smoke.gd"
       - "tests/ocgduel_extension_load_smoke.gd"
       - "tests/ocgduel_real_duel_in_project.gd"
+      - "tests/ocg_field_projection_real.gd"
       - "tests/ocgduel_full_duel_in_project.gd"
       - "scripts/duel_controller.gd"
       - "addons/ocgduel/**"
@@ -42,6 +43,7 @@ on:
       - "tests/duel_controller_extension_smoke.gd"
       - "tests/ocgduel_extension_load_smoke.gd"
       - "tests/ocgduel_real_duel_in_project.gd"
+      - "tests/ocg_field_projection_real.gd"
       - "tests/ocgduel_full_duel_in_project.gd"
       - "addons/ocgduel/**"
       - "export_presets.cfg"
@@ -337,6 +339,32 @@ jobs:
             fi
             grep -E "seat surface:|seat0 view:|WIN player=" "full-duel-$seed.log"
           done
+
+      - name: Prove the field projection against a real duel
+        # The projection has its own smoke test, but that one drives a FakeDuel.
+        # This step asks a real seat_query_location() for both seats and feeds
+        # the bytes through the projection, so the board it would draw is proven
+        # against the native library rather than against a stub.
+        run: |
+          set -euo pipefail
+          GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
+          set +e
+          "$GODOT" --headless --path . --script res://tests/ocg_field_projection_real.gd -- --seed=11 2>&1 | tee field-projection-real.log
+          PROJECTION_EXIT=${PIPESTATUS[0]}
+          set -e
+          echo "FIELD_PROJECTION_REAL EXIT=$PROJECTION_EXIT"
+          if grep -q '^SKIPPED:' field-projection-real.log; then
+            echo "the real-path projection proof skipped: the extension is not loaded in the main project"
+            exit 1
+          fi
+          if ! grep -q "OCG FIELD PROJECTION REAL-PATH TESTS PASSED" field-projection-real.log; then
+            echo "the real-path projection proof did not reach its success line"
+            exit 1
+          fi
+          if [ "$PROJECTION_EXIT" -ne 0 ]; then
+            echo "the real-path projection proof failed"
+            exit 1
+          fi
 
       - name: Diagnose extension import crash
         if: failure()
