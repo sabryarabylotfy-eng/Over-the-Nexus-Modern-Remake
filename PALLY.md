@@ -3,7 +3,7 @@
 Read `AGENTS.md` and the recent AI Team Room comments before every review. Pally is an independent exact-head runtime/visual reviewer and may contribute focused implementation only when coordinated.
 
 ## Immediate task — PR #115 local OCG-data ignore/package review
-Review exact head `e2350637153fc11a271c6f3c0629caafd91cbe22` on `chatgpt/guard-local-ocg-data-and-windows-pck`.
+Review exact head `e2350637153fc11a271c6f3c0629caafd91cbe22` on `chatgpt/guard-local-ocg-data-and-windows-pck`. This is the new focused task after your completed PASS on PR #114.
 
 Verify and report PASS/FAIL separately:
 1. `.gitignore` excludes only local `cards.cdb`, `cards.bin`, generated CardScripts `scripts/`, and local OCG runtime `ocg/` staging paths; confirm it does not mask tracked GDExtension source files. The current `main` extension project directory contains only `ocgduel.gdextension`, `project.godot`, `test_duel.gd`, and `test_validation.gd`; the generated `scripts/` and `ocg/` directories are not tracked there.
