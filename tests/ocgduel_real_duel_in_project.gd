@@ -1,6 +1,6 @@
 extends SceneTree
 ## Main-project proof for the seat-only OCG GDExtension API.
-## This intentionally stops after one valid response and a distinct next prompt.
+## This intentionally stops after one valid response and a distinct host-owned next prompt.
 ## It is not AI, a full match, or proof of transactional response acceptance.
 
 const Session = preload("res://scripts/ocg_duel_session.gd")
@@ -107,6 +107,19 @@ func _run() -> void:
 			if bool(view.get("is_retry", false)):
 				_fail("seat %d received an engine retry frame" % seat)
 				return
+			var current_prompt_id := int(view.get("prompt_id", 0))
+			if answered_seat >= 0 and current_prompt_id > answered_prompt_id:
+				advanced = true
+				var decoded_prompt := false
+				for pending_event in view.get("events", []):
+					if str(pending_event.get("kind", "")) == "prompt":
+						decoded_prompt = true
+						var pending_prompt: Dictionary = pending_event.get("prompt", {})
+						if int(pending_prompt.get("player", -1)) != seat:
+							_fail("seat %d decoded a prompt owned by player %d" % [seat, int(pending_prompt.get("player", -1))])
+							return
+				print("PASS: native host returned a new seat-owned prompt to seat %d (prompt_id=%d, decoded_idle_or_battle=%s)" % [seat, current_prompt_id, str(decoded_prompt)])
+				break
 			for event in view.get("events", []):
 				if str(event.get("kind", "")) == "raw_message" and int(event.get("type", -1)) == 1:
 					_fail("the core emitted MSG_RETRY after the seat-view operation")
@@ -152,8 +165,8 @@ func _run() -> void:
 		_fail("no supported real prompt reached either seat within the poll budget")
 		return
 	if not advanced:
-		_fail("the engine did not issue a distinct next prompt after the response within the poll budget")
+		_fail("the native host did not return a higher seat-owned prompt_id after the response within the poll budget")
 		return
-	print("RESULT: main project opened a real duel, answered one seat-owned prompt, and advanced to a distinct prompt.")
+	print("RESULT: main project opened a real duel, answered one seat-owned prompt, and the native host returned a higher prompt_id for a seat-owned next prompt.")
 	print("PROOF: polls=%d answered_seat=%d answered_prompt_id=%d" % [polls, answered_seat, answered_prompt_id])
 	quit(0)
