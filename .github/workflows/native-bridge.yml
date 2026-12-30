@@ -97,6 +97,9 @@ jobs:
           grep -F 't=20   counted  (15, 11)' /tmp/bounds_audit.txt
           grep -F 't=22   counted  (10, 9)' /tmp/bounds_audit.txt
           grep -F 't=25   counted  (6, 13)' /tmp/bounds_audit.txt
+          grep -F 't=14   counted  (3, 8)' /tmp/bounds_audit.txt
+          grep -F 't=31   counted  (6, 10)' /tmp/bounds_audit.txt
+          grep -F 't=143  counted  (3, 8)' /tmp/bounds_audit.txt
           grep -F 'stores audited: 53   not clean: 0' /tmp/bounds_audit.txt
 
       - name: Verify per-seat audience filtering
