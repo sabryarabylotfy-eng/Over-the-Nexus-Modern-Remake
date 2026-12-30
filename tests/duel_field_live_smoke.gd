@@ -107,20 +107,23 @@ func _run() -> void:
 			_fail("the human prompt had no actionable Field button")
 			return
 		buttons[chosen_index].emit_signal("pressed")
-		await process_frame
+		# The button callback and controller response dispatch are synchronous.
+		# Check the accepted action before the next frame's live poll replaces
+		# the transient status text with the normal waiting-for-prompt state.
 		view = human_controller.call("ui_state")
 		var after_state := str(view.get("state", ""))
 		if after_state == "ready":
+			if str(field.get("_status_label").text).find("Action sent to the OCG engine") < 0:
+				_fail("the Field did not report the accepted player action")
+				return
 			prompt_submitted = true
 			break
 		if after_state != "awaiting_choice":
 			_fail("the Field button left the controller in an unexpected state: " + after_state)
 			return
+		await process_frame
 	if not prompt_submitted:
 		_fail("the player-facing Field button did not submit a complete legal response")
-		return
-	if str(field.get("_status_label").text).find("Action sent to the OCG engine") < 0:
-		_fail("the Field did not report the accepted player action")
 		return
 	print("PASS: a visible seat-0 Field button submitted a legal answer through the host-issued prompt ID.")
 	print("LIVE DUEL FIELD TESTS PASSED: real duel started; fixed seats attached; live field projected through viewer seat 0; opponent hand identities redacted; a host-owned legal prompt reached the field; a visible Field button submitted an accepted player action.")
