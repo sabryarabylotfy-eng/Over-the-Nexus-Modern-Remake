@@ -11,11 +11,9 @@ Formal phase remains **Phase 1 of 5 — Game Foundation** until the first full C
 - [x] Offline SaveManager foundation and first-run/valid-save/corrupt-save preservation tests.
 - [x] Data-driven content architecture, runtime registry, stable IDs, legacy quest-ID migration, quest prerequisite gate, and localization/validation foundations.
 - [x] Native OCG Linux x86_64 build/GDExtension proof foundation and safe per-seat cutover (#100, merged).
-- [x] Presentation prototype turn counter fix (#103, merged; no rules behavior).
-- [ ] Load the safe GDExtension from the main game project and prove its actual runtime path.
-- [ ] Port DuelController onto `poll_seat()/answer()` with prompt ownership, fixed seats, and UI-safe projections.
-- [ ] Complete Crash Town mission-to-duel-to-return-and-save loop with real engine actions and win/loss.
-- [ ] Graphical QA and polish the full exploration loop; maintain approved art direction.
+- [x] Deck Editor and 30-zone Duel Field presentation merged (#104); Field remains preview-only.
+- [ ] Complete the real Crash Town NPC/quest → OCG duel → actual win/loss/draw → return → save/reload/recovery loop.
+- [ ] Complete graphical QA and polish of the full exploration/missions loop; maintain approved art direction.
 
 ## Phase 2 — Native Duel Engine and Player-Facing Duel UI
 - [x] Pin Project Ignis ocgcore, CardScripts, BabelCDB, and godot-cpp revisions.
@@ -23,11 +21,13 @@ Formal phase remains **Phase 1 of 5 — Game Foundation** until the first full C
 - [x] Load GDExtension in the nested Godot 4.8 proof harness.
 - [x] Run deterministic real duels and verify winners through host-bound seat API, seeds 11/22/33.
 - [x] Strict per-seat audience filtering, fail-closed frame validation, prompt ownership/replay controls, and removal of raw production GDScript API (#100).
-- [ ] Merge Deck Editor and complete its field presentation QA (#104).
-- [ ] Load/validate the safe native extension in the main game project.
-- [ ] Connect the Duel Field to sanitized live engine state and legal prompts through the safe seat controller.
+- [x] Main project loads the GDExtension and opens the two-seat host; seat 0 first answer and seat 1 distinct prompt progression proven by #112. This is not a full duel or Field UI.
+- [ ] Accept native privacy/response hardening (#109) after Claude's independent B1/B2/B3 review.
+- [ ] Rebase DuelController (#106) onto accepted #109; finish D1 full SELECT_CARD min/max/cancel response proof against the native host.
+- [ ] Reconcile the safe controller and main-project extension path (#112) after reviews.
+- [ ] Connect the Duel Field to sanitized live engine state and legal seat-0 prompts/actions. Never infer LP/phase/turn/result from location queries.
 - [ ] Complete real player-facing win/loss/return/save behavior.
-- [ ] **Only after Deck Editor is merged and the field is engine-connected:** implement deterministic offline opponent AI and NPC duel personalities for seat 1.
+- [ ] **Only after Deck Editor is merged and the live Field connection is proven:** implement deterministic offline opponent AI and NPC duel personalities for fixed seat 1.
 - [ ] Build/test Windows x86_64 GDExtension and prove it loads/duels inside the exported Windows game.
 
 ## Phase 3 — Legacy Cards, Decks, and Collection (deferred until AI)
