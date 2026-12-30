@@ -235,7 +235,7 @@ func battle_retry_choice() -> int:
 		return 2
 	return battle_first if battle_first != 0xff else 3
 
-func answer_bytes(prompt: PackedByteArray, is_retry: bool) -> PackedByteArray:
+func answer_bytes(prompt: PackedByteArray, is_retry: bool, seat: int) -> PackedByteArray:
 	var t := prompt[0]
 	var ml := prompt.size()
 	if t == 10:
@@ -272,20 +272,46 @@ func answer_bytes(prompt: PackedByteArray, is_retry: bool) -> PackedByteArray:
 		var to_ep2 := prompt[o2 + 1] if o2 + 1 < ml else 0
 		idle_to_bp = to_bp
 		idle_to_ep = to_ep2
+		var prefer_hidden_mset := seat == 1 and cnt[3] > 0 and not opponent_mzone_hidden_card_seen
 		if idle_first == 0xff:
-			idle_first = 5 if act2 > 0 else (0 if cnt[0] > 0 else (4 if cnt[4] > 0 else (3 if cnt[2] > 0 else (6 if to_bp else 7))))
+			if prefer_hidden_mset:
+				idle_first = 3
+			elif act2 > 0:
+				idle_first = 5
+			elif cnt[0] > 0:
+				idle_first = 0
+			elif cnt[1] > 0:
+				idle_first = 1
+			elif cnt[2] > 0:
+				idle_first = 2
+			elif cnt[3] > 0:
+				idle_first = 3
+			elif cnt[4] > 0:
+				idle_first = 4
+			else:
+				idle_first = 6 if to_bp else 7
 		var v2 := 7
 		if is_retry:
 			v2 = idle_retry_choice()
+		elif prefer_hidden_mset:
+			# MSG_SELECT_IDLECMD response packs command type in the low 16
+			# bits and card index in the high 16 bits. Select MSET (type 3),
+			# index 0, to create a real hidden opponent MZONE test case.
+			v2 = 3
+			idle_first = 3
 		elif act2 > 0:
 			v2 = 5
 		elif cnt[0] > 0:
 			idle_streak += 1
 			v2 = 6 if idle_streak > IDLE_STREAK_LIMIT else 0
+		elif cnt[1] > 0:
+			v2 = 1
+		elif cnt[2] > 0:
+			v2 = 2
+		elif cnt[3] > 0:
+			v2 = 3
 		elif cnt[4] > 0:
 			v2 = 4
-		elif cnt[2] > 0:
-			v2 = 3
 		elif to_bp:
 			v2 = 6
 		else:
@@ -561,7 +587,7 @@ func _init() -> void:
 					print("the host handed out a prompt id with no prompt frame")
 					quit(6)
 					return
-				var response := answer_bytes(prompt, is_retry)
+				var response := answer_bytes(prompt, is_retry, s)
 				if response.is_empty():
 					print("no policy for prompt type %d" % prompt[0])
 					quit(4)
@@ -605,6 +631,10 @@ func _init() -> void:
 	if not opponent_mzone_card_seen:
 		print("the duel never exercised a populated opponent MZONE; monster-zone privacy coverage is unproven")
 		quit(10)
+		return
+	if not opponent_mzone_hidden_card_seen:
+		print("the duel never exercised a hidden opponent MZONE card; facedown identity redaction is unproven")
+		quit(11)
 		return
 	if not deck_query_tested or not hand_redaction_tested:
 		print("the duel never exercised the seat-relative card queries")
