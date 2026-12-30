@@ -35,6 +35,10 @@ for i in range(v_first, v_last + 1):
     if m:
         shapes.setdefault(cur, ("fixed", int(m.group(1)), i + 1))
         continue
+    m = re.search(r"\(\s*\(uint64_t\)\s*frame_len\s*!=\s*(\d+)u\s*\+\s*\(uint64_t\)\s*(\w+)\s*\*\s*(\d+)u\s*\)", src[i])
+    if m:
+        shapes.setdefault(cur, ("counted", (int(m.group(1)), int(m.group(3))), i + 1))
+        continue
     m = re.search(r"(\d+)u\s*\+\s*\(uint64_t\)count\s*\*\s*(\d+)u\s*!=\s*frame_len", src[i])
     if m:
         shapes.setdefault(cur, ("counted", (int(m.group(1)), int(m.group(2))), i + 1))
