@@ -123,6 +123,16 @@ func _run() -> void:
 			var state: Dictionary = controller.poll()
 			polls += 1
 			var state_name := str(state.get("state", ""))
+			# Keep a short, non-payload diagnostic trace after the first answer.
+			# It records only controller state, seat-scoped prompt ID/retry, and
+			# native host waiting/refusal counters; never prints prompt bytes.
+			if answered_seat >= 0 and polls <= 18:
+				print("TRACE: seat=%d state=%s prompt_id=%d retry=%s waiting=[%d,%d] refusals=[%d,%d,%d,%d]" % [
+					seat, state_name, int(state.get("prompt_id", 0)), str(bool(state.get("is_retry", false))),
+					int(duel.call("seat_waiting", 0)), int(duel.call("seat_waiting", 1)),
+					int(duel.call("seat_refusals", 2)), int(duel.call("seat_refusals", 3)),
+					int(duel.call("seat_refusals", 4)), int(duel.call("seat_refusals", 5)),
+				])
 			if state_name == Controller.STATE_ERROR or state_name == Controller.STATE_UNAVAILABLE:
 				_fail("seat %d controller failed closed: %s" % [seat, str(state.get("message", ""))])
 				return
