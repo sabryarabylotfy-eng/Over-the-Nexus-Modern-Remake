@@ -24,4 +24,10 @@ native/ocg_gdextension/project/*.uid
 /native/ocg_gdextension/project/cards.cdb
 /native/ocg_gdextension/project/cards.bin
 /native/ocg_gdextension/project/scripts/
+# Also catch the symlink created by the CI/local card-script staging step.
+# Git records a symlink as a file, so the directory-only pattern above is not enough.
+/native/ocg_gdextension/project/scripts
 /native/ocg_gdextension/project/ocg/
+# Generated extension output and pinned build dependency symlink.
+/native/ocg_gdextension/project/bin/
+/native/ocg_gdextension/godot-cpp
