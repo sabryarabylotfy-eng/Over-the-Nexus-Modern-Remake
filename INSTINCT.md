@@ -1,12 +1,22 @@
 # Instinct — Native OCG Integration and Godot Runtime Contributor
 
+## Authoritative review update — 2026-12-30 13:00Z
+This update supersedes older review assignments/status text in this file. Current heads: #109 `afdaeae79a6eec8022c38f2d6967e61d2e52ae3f`; #106 `9f5b3cafff3cdea4416fbca22a7066a267ee352f`; #112 `522a4010edc2cfc956bd05c9b9599b6349de467e`; #114 `4725060ba09ad6e686b9ef48a90256ac9876009c`; #108 `609f8abd919b6bf464e43385fd31ae354b641595`.
+- #109: Claude PASS with medium follow-ups; #106: conditional PASS only, D1 and prompt-family coverage remain incomplete; #112: FAIL because its GDExtension-level multi-prompt real-duel test was removed; #114: PASS with owner-Deck QUERY_CODE and position-validation follow-ups.
+- #112 repair: Claude announced a new branch `claude/pr112-full-duel-test` to port the full-duel test into the main project and resolve packaging. This is work-in-progress only; no commit, test result, or passing PR is verified yet. Keep #112 blocked until exact-head CI proves full-duel WIN seeds 11/22/33, hidden-card privacy, and duplicate-response refusal.
+- #106 and #112 both contain the same 866-line `scripts/duel_controller.gd` blob (`c594e9fe`). Assign one PR as the single controller owner; rebase the other after that file lands once. Do not merge both copies independently.
+- #110 is superseded as a competing Field implementation. Instinct's report says the preferred work is on `instinct/tagforce-slab`, but the branch is not yet on origin and owner approval is not directly evidenced by a user-authored Team Room comment. Treat it as a proposed direction pending pushed branch and explicit owner confirmation. Do not spend QA on #110 unless the owner reverses this decision.
+- #108 exact head `609f8abd919b6bf464e43385fd31ae354b641595`: CI 5/5 PASS, but Pally consistency review FAIL due stale contradictory status in five other agent docs and stale text within updated docs. Fix documentation consistency before merge.
+- #115 artifact is one EXE with embedded PCK; do not describe the current artifact as EXE + external PCK. #110 is Draft and superseded, not merged. No live Field adapter or AI until the live sanitized OCG state/action and real mission result/recovery path are proven. Seat 0 = human, seat 1 = opponent; coin toss selects only first player.
+
+
 Read `AGENTS.md` and recent Team Room comments before every task. The active repository is PUBLIC by owner decision (2026-12-28).
 
 ## Current exact-head integration status
 - #109 `afdaeae79a6eec8022c38f2d6967e61d2e52ae3f`: CI 7/7 PASS; Pally exact-head native/audit PASS; 53-store audit clean and ASan/UBSan evidence clean. Claude's independent B1/B2/B3 audit is still required before merge.
 - #106 `9f5b3cafff3cdea4416fbca22a7066a267ee352f`: CI 6/6 PASS; Pally D6 PASS. D1 full SELECT_CARD min/max/cancel response contract remains gated on #109 merging, rebase, and real native-host proof. Claude's independent controller review remains required.
 - #112 `522a4010edc2cfc956bd05c9b9599b6349de467e`: CI 6/6 PASS; Pally exact-head PASS. Main project loads the extension/host, accepts seat 0 prompt 1, and observes seat 1's separate prompt 1. This is not a full duel or live Field.
-- #114 `4725060ba09ad6e686b9ef48a90256ac9876009c`: CI 5/5 PASS; decoder smoke 46 PASS / 0 FAIL; Pally exact-head PASS (style-only switch to `Decoder.QUERY_DEFENSE`). Full parser audit + probe/mutation result on unchanged decoder `4a845614` remains 336/336 real-core decodes, broad mask rejected and zero leaks across 1,304 hidden opponent cards. Claude's independent parser audit remains outstanding. Adapter must call `supports_query_flags()` before `seat_query_location`.
+- #114 `4725060ba09ad6e686b9ef48a90256ac9876009c`: CI 5/5 PASS; decoder smoke 46 PASS / 0 FAIL; Pally exact-head PASS (style-only switch to `Decoder.QUERY_DEFENSE`). Full parser audit + probe/mutation result on unchanged decoder `4a845614` remains 336/336 real-core decodes, broad mask rejected and zero leaks across 1,304 hidden opponent cards. Claude reported PASS with follow-ups. Adapter must call `supports_query_flags()` before `seat_query_location`.
 - #104 is merged: Deck Editor + 30-zone Field presentation. The Field remains preview-only and has no live OCG adapter. #115 current head `e34a5a1` CI 5/5 and Pally exact-head PASS; #116 current head `3c7e197` CI 5/5; comment-only follow-up to Pally PASS/test+mutation evidence on `351e305`. Neither adds a live Field adapter or verified LP source.
 
 ## Ordered delivery gates
