@@ -379,17 +379,19 @@ func start_live_duel() -> bool:
 	_live_active = true
 	_poll_clock = 0.0
 	_query_clock = 0.0
+	_mode_label.text = "LIVE OCG DUEL"
+	if not attach_live_duel(_live_duel, 0):
+		_status_label.text = "The live field projection failed: " + _info.text
+		_live_active = false
+		detach_live_duel()
+		_start_button.disabled = false
+		return false
 	_preview.visible = false
 	_info.visible = false
 	_prompt_panel.visible = true
 	_start_button.disabled = true
 	for preview_control in _preview_controls:
 		preview_control.disabled = true
-	_mode_label.text = "LIVE OCG DUEL"
-	if not attach_live_duel(_live_duel, 0):
-		_status_label.text = "The live field projection failed: " + _info.text
-		_live_active = false
-		return false
 	_poll_live_controllers()
 	return true
 
