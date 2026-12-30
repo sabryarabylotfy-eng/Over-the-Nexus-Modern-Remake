@@ -32,6 +32,7 @@ var _status_label: Label
 var _prompt_panel: PanelContainer
 var _prompt_actions: VBoxContainer
 var _start_button: Button
+var _preview_controls: Array[Button] = []
 var _duel: Object = null
 var _controllers: Array = []
 var _location_decoder = LocationDecoder.new()
@@ -134,8 +135,8 @@ func _build_ui() -> void:
 	_player_lp = _label(Vector2(20, 660), 200, "")
 	_player_lp.add_theme_color_override("font_color", PLAYER_COLOR)
 	_label(Vector2(20, 16), 200, "FIELD PREVIEW\nNo duel rules run here.")
-	_button(Vector2(1160, 560), "New hand", deal_preview)
-	_button(Vector2(1160, 610), "Edit deck", func() -> void: get_tree().change_scene_to_file("res://scenes/deck/deck_editor.tscn"))
+	_preview_controls.append(_button(Vector2(1160, 560), "New hand", deal_preview))
+	_preview_controls.append(_button(Vector2(1160, 610), "Edit deck", func() -> void: get_tree().change_scene_to_file("res://scenes/deck/deck_editor.tscn")))
 	_button(Vector2(1160, 660), "Back to town", func() -> void: get_tree().change_scene_to_file("res://scenes/main.tscn"))
 
 func _label(at: Vector2, width: float, text: String) -> Label:
@@ -147,16 +148,19 @@ func _label(at: Vector2, width: float, text: String) -> Label:
 	add_child(label)
 	return label
 
-func _button(at: Vector2, text: String, action: Callable) -> void:
+func _button(at: Vector2, text: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.position = at
 	button.size = Vector2(110, 40)
 	button.pressed.connect(action)
 	add_child(button)
+	return button
 
 ## Deals five cards from the saved deck, or from the first legacy deck.
 func deal_preview() -> void:
+	if _live_active:
+		return
 	var model := DeckModel.new()
 	var source := "your saved deck"
 	var saved_error := model.load_from(deck_path)
@@ -297,6 +301,8 @@ func start_live_duel() -> bool:
 	_info.visible = false
 	_prompt_panel.visible = true
 	_start_button.disabled = true
+	for preview_control in _preview_controls:
+		preview_control.disabled = true
 	_mode_label.text = "LIVE OCG DUEL"
 	_status_label.text = "Real engine connected. You are seat 0; opponent is seat 1. Waiting for engine prompt."
 	_refresh_live_field()
