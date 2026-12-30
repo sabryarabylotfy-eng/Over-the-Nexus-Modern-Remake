@@ -23,6 +23,11 @@ const QUERY_RSCALE := 0x00400000
 const QUERY_LINK := 0x00800000
 const QUERY_END := 0x80000000
 
+## Only request fields represented by FIELD_LENGTHS. In particular, do not use
+## the broader AI_QUERY_FLAGS mask: it includes variable-length fields and
+## fixed fields this decoder intentionally does not accept.
+const SUPPORTED_QUERY_FLAGS := QUERY_CODE | QUERY_POSITION | QUERY_TYPE | QUERY_LEVEL | QUERY_RANK | QUERY_ATTRIBUTE | QUERY_RACE | QUERY_ATTACK | QUERY_DEFENSE | QUERY_IS_PUBLIC | QUERY_LSCALE | QUERY_RSCALE | QUERY_LINK
+
 const POS_FACEUP := 0x05
 
 const FIELD_LENGTHS := {
@@ -41,6 +46,10 @@ const FIELD_LENGTHS := {
 	QUERY_LINK: 8,
 	QUERY_END: 0,
 }
+
+## Reject query masks that could make the core emit fields outside FIELD_LENGTHS.
+static func supports_query_flags(flags: int) -> bool:
+	return flags > 0 and (flags & ~SUPPORTED_QUERY_FLAGS) == 0
 
 ## Result records preserve zone order. Empty slots are {"empty": true}.
 ## Hidden opponent cards contain placement/public metadata only and never gain
@@ -108,6 +117,8 @@ func decode_location(data: PackedByteArray, viewer: int, target: int) -> Diction
 					if public_byte > 1:
 						return _failure("Card public-state flag must be zero or one.")
 					fields[field_id] = public_byte == 1
+				QUERY_ATTACK, QUERY_DEFENSE:
+					fields[field_id] = data.decode_s32(value_offset)
 				QUERY_RACE:
 					fields[field_id] = data.decode_u64(value_offset)
 				QUERY_LINK:
