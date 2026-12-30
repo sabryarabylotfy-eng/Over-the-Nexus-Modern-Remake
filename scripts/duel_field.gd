@@ -327,7 +327,7 @@ func _lp_text(label: String, value: int) -> String:
 
 ## Start a real offline duel. Seat 0 is always the human and seat 1 the rival.
 ## The Field renders seat-0-safe projection data and never invents an AI move.
-func start_live_duel() -> bool:
+func start_live_duel(seed_override: int = 0) -> bool:
 	if _live_active:
 		return true
 	if not library.is_loaded() and not library.load_from_files():
@@ -349,7 +349,7 @@ func start_live_duel() -> bool:
 	if _live_duel == null:
 		_status_label.text = "Godot could not create the native OCG duel."
 		return false
-	var seed := int(Time.get_ticks_usec() & 0x7fffffff)
+	var seed := seed_override if seed_override > 0 else int(Time.get_ticks_usec() & 0x7fffffff)
 	if not bool(_live_duel.call("open", seed, scripts_path, cards_path)):
 		_status_label.text = "OCG open failed: " + str(_live_duel.call("last_error"))
 		_live_duel = null
