@@ -383,7 +383,11 @@ func start_live_duel() -> bool:
 	if not attach_live_duel(_live_duel, 0):
 		_status_label.text = "The live field projection failed: " + _info.text
 		_live_active = false
+		for controller in _controllers:
+			controller.detach()
+		_controllers.clear()
 		detach_live_duel()
+		_live_duel = null
 		_start_button.disabled = false
 		return false
 	_preview.visible = false
