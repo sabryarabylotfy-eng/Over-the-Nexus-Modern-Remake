@@ -49,6 +49,29 @@ func _run() -> void:
 	field.call("set_state", next)
 	if layer.get_child_count() != before + 1:
 		return _fail("A zone card was not placed exactly once.")
+
+	# Missing or malformed LP is unknown, never a fabricated zero value.
+	var unknown_lp_state := {
+		"player": {"hand": [], "zones": {}, "deck": 0, "extra": 0},
+		"rival": {"hand_count": 0, "zones": {}, "deck": 0, "extra": 0},
+	}
+	field.call("set_state", unknown_lp_state)
+	var player_lp: Label = field.get("_player_lp")
+	var rival_lp: Label = field.get("_rival_lp")
+	if player_lp.text != "YOU  — LP" or rival_lp.text != "RIVAL  — LP":
+		return _fail("Missing LP was displayed as a number instead of unknown.")
+	var malformed_lp_state: Dictionary = unknown_lp_state.duplicate(true)
+	malformed_lp_state["player"]["lp"] = "4000"
+	malformed_lp_state["rival"]["lp"] = -1
+	field.call("set_state", malformed_lp_state)
+	if player_lp.text != "YOU  — LP" or rival_lp.text != "RIVAL  — LP":
+		return _fail("Malformed or negative LP was not kept unknown.")
+	var zero_lp_state: Dictionary = unknown_lp_state.duplicate(true)
+	zero_lp_state["player"]["lp"] = 0
+	zero_lp_state["rival"]["lp"] = 0
+	field.call("set_state", zero_lp_state)
+	if player_lp.text != "YOU  0 LP" or rival_lp.text != "RIVAL  0 LP":
+		return _fail("An explicit zero LP value was not displayed as zero.")
 	print("DUEL FIELD TESTS PASSED")
 	quit(0)
 
