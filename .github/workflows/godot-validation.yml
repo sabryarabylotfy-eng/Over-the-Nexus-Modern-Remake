@@ -291,6 +291,10 @@ jobs:
           mkdir -p build/windows
           godot --headless --path . --export-release "Windows Desktop" build/windows/OverTheNexusDemo.exe
           test -s build/windows/OverTheNexusDemo.exe
+          # binary_format/embed_pck=true puts the project resources inside the
+          # executable, so this export has no sibling .pck to assert on. The
+          # earlier external-PCK check failed the job as soon as the preset went
+          # back to embedded; the executable alone is the artifact.
 
       - name: Upload Windows demo artifact
         uses: actions/upload-artifact@v4
