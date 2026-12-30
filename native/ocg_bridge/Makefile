@@ -14,7 +14,7 @@ CFLAGS ?= -O2 -fPIC -Wall
 WIN_CC ?= x86_64-w64-mingw32-gcc
 WIN_CFLAGS ?= -O2 -Wall
 
-all: libocgbridge.so test_bridge test_shuffle test_audience test_seat test_host
+all: libocgbridge.so libocgbridge_test.so test_bridge test_shuffle test_audience test_seat test_host
 
 libocgbridge.so: ocg_bridge.c ocg_audience.c ocg_audience.h ocg_seat.c ocg_seat.h ocg_host.c ocg_bridge.h ocg_shuffle.h
 	$(CC) $(CFLAGS) -I$(OCG_DIR) -I. -shared -o $@ ocg_bridge.c ocg_audience.c ocg_seat.c ocg_host.c -L$(OCG_LIB) -locgcore -Wl,-rpath,$(OCG_LIB)
@@ -31,8 +31,11 @@ test_host: test_host.c ocg_host.c ocg_seat.c ocg_audience.c ocg_seat.h ocg_audie
 test_shuffle: test_shuffle.c ocg_shuffle.h
 	$(CC) $(CFLAGS) -I. -o $@ test_shuffle.c
 
-test_bridge: test_bridge.c libocgbridge.so
-	$(CC) $(CFLAGS) -I$(OCG_DIR) -I. -o $@ test_bridge.c -L. -locgbridge -Wl,-rpath,'$$ORIGIN'
+libocgbridge_test.so: ocg_bridge.c ocg_bridge.h ocg_audience.c ocg_audience.h ocg_seat.c ocg_seat.h ocg_host.c
+	$(CC) $(CFLAGS) -DOCG_BRIDGE_TESTING -I$(OCG_DIR) -I. -shared -o $@ ocg_bridge.c ocg_audience.c ocg_seat.c ocg_host.c -L$(OCG_LIB) -locgcore -Wl,-rpath,$(OCG_LIB)
+
+test_bridge: test_bridge.c libocgbridge_test.so
+	$(CC) $(CFLAGS) -DOCG_BRIDGE_TESTING -I$(OCG_DIR) -I. -o $@ test_bridge.c -L. -locgbridge_test -Wl,-rpath,'$$ORIGIN'
 
 windows: libocgbridge.dll
 
@@ -40,5 +43,5 @@ libocgbridge.dll: ocg_bridge.c ocg_bridge.h ocg_audience.c ocg_audience.h ocg_se
 	$(WIN_CC) $(WIN_CFLAGS) -I$(OCG_DIR) -I. -shared -Wl,--export-all-symbols -o $@ ocg_bridge.c ocg_audience.c ocg_seat.c ocg_host.c -L$(OCG_LIB) -locgcore
 
 clean:
-	rm -f libocgbridge.so test_bridge test_shuffle test_audience test_seat test_host libocgbridge.dll libocgbridge.dll.a *.o
+	rm -f libocgbridge.so libocgbridge_test.so test_bridge test_shuffle test_audience test_seat test_host libocgbridge.dll libocgbridge.dll.a *.o
 .PHONY: all windows clean
