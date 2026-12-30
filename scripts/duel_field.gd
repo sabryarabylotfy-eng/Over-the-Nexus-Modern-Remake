@@ -310,12 +310,13 @@ func _runtime_deck() -> Array:
 	if model.load_from(deck_path) == OK:
 		main = model.sections.get("main", []).duplicate()
 		extra = model.sections.get("extra", []).duplicate()
-	else:
-		var names := library.deck_names()
-		for deck_name in names:
+	if main.size() < DeckModel.MAIN_MINIMUM or main.size() > DeckModel.LIMITS["main"]:
+		main.clear()
+		extra.clear()
+		for deck_name in library.deck_names():
 			var candidate: Dictionary = library.get_deck(deck_name)
 			var candidate_main: Array = candidate.get("main", [])
-			if candidate_main.size() >= DeckModel.MAIN_MINIMUM:
+			if candidate_main.size() >= DeckModel.MAIN_MINIMUM and candidate_main.size() <= DeckModel.LIMITS["main"]:
 				main = candidate_main.duplicate()
 				extra = candidate.get("extra", []).duplicate()
 				break
