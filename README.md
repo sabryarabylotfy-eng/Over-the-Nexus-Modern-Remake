@@ -48,6 +48,8 @@ The GitHub Actions workflow validates the project and then exports a Windows x86
 
 The Windows artifact is a test build, not a final release. It is produced only after the validation job succeeds.
 
+**Important:** the export uses an external resource pack. Keep `OverTheNexusDemo.pck` in the same directory as `OverTheNexusDemo.exe`; moving or renaming the executable/pack independently will prevent the game from finding its project resources. The OCG native GDExtension DLL is not yet included in this demo artifact, so this export is not proof of a Windows OCG duel runtime.
+
 See the [Crash Town Playtest Guide](docs/PLAYTEST_GUIDE.md) for a step-by-step test checklist.
 
 ## Duel presentation prototype
