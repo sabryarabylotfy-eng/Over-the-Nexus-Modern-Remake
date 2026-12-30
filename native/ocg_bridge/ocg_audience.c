@@ -389,7 +389,10 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         if (hidden) {
             wr_u32(frame + 6u, 0u);
             memset(frame + 16u, 0, 4u);
-            memset(frame + 20u, 0, 9u); /* hidden effect description */
+            /* SELECT_EFFECTYN ends at the u64 description: 8 bytes at offset
+             * 20 of a 28-byte record, and no client-mode byte follows it the
+             * way SELECT_CHAIN's does. Nine bytes wrote one past the frame. */
+            memset(frame + 20u, 0, 8u); /* hidden effect description */
         }
     } else if (type == 19u) { /* SELECT_POSITION has no loc_info: hide its code */
         if (frame_len == 7u) wr_u32(frame + 6u, 0u);

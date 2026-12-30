@@ -1,0 +1,72 @@
+validator shapes (type: kind, bytes, source line):
+  t=12   fixed    24           line 163
+  t=13   fixed    10           line 165
+  t=14   fixed    3            line 169
+  t=15   fixed    15           line 175
+  t=16   fixed    16           line 185
+  t=19   fixed    7            line 196
+  t=20   fixed    15           line 202
+  t=22   fixed    10           line 242
+  t=24   fixed    7            line 228
+  t=25   fixed    6            line 233
+  t=31   fixed    6            line 284
+  t=140  fixed    11           line 287
+  t=141  fixed    7            line 289
+  t=143  fixed    3            line 293
+
+line  function      store         base          off  size end      limit      length from                              verdict
+103   filter        wr_u32 loop   payload       6    4    8000002  8000006    count equation line 101 count=1000000    ok (4 spare)
+107   filter        wr_u32        payload       1    4    5        29         guard line 106                           ok (24 spare)
+338   redact t=10   memset        entry         6    4    10       19         loop increment line 336                  ok (9 spare)
+340   redact t=10   wr_u32        entry         0    4    4        19         loop increment line 336                  ok (15 spare)
+341   redact t=10   memset        entry         10   9    19       19         loop increment line 336                  exact
+348   redact t=10   byte          entry         6    1    7        8          loop increment line 346                  ok (1 spare)
+350   redact t=10   wr_u32        entry         0    4    4        8          loop increment line 346                  ok (4 spare)
+361   redact t=11   byte          entry         6    1    7        7          entry_sizes[2] under guard line 361      exact
+362   redact t=11   memset        entry         6    4    10       10         entry_sizes, else of group 2 guard line 361 exact
+364   redact t=11   wr_u32        entry         0    4    4        7          entry_sizes[2] under guard line 361      ok (3 spare)
+365   redact t=11   memset        entry         10   9    19       19         entry_sizes[5] under guard line 365      exact
+375   redact t=16   memset        entry         6    4    10       23         index expression line 373                ok (13 spare)
+377   redact t=16   wr_u32        entry         0    4    4        23         index expression line 373                ok (19 spare)
+378   redact t=16   memset        entry         10   4    14       23         index expression line 373                ok (9 spare)
+379   redact t=16   memset        entry         14   9    23       23         index expression line 373                exact
+388   redact t=12   memset        frame         12   4    16       28         validator t=12 line 163 (+4 prefix)      ok (12 spare)
+390   redact t=12   wr_u32        frame         6    4    10       28         validator t=12 line 163 (+4 prefix)      ok (18 spare)
+391   redact t=12   memset        frame         16   4    20       28         validator t=12 line 163 (+4 prefix)      ok (8 spare)
+395   redact t=12   memset        frame         20   8    28       28         validator t=12 line 163 (+4 prefix)      exact
+398   redact t=19   wr_u32        frame         6    4    10       11         validator t=19 line 196 (+4 prefix)      ok (1 spare)
+407   redact t=15   memset        entry         6    4    10       14         index expression line 403                ok (4 spare)
+409   redact t=15   wr_u32        entry         0    4    4        14         index expression line 403                ok (10 spare)
+410   redact t=15   memset        entry         10   4    14       14         index expression line 403                exact
+418   redact t=20   memset        entry         6    4    10       11         index expression line 417                ok (1 spare)
+420   redact t=20   wr_u32        entry         0    4    4        11         index expression line 417                ok (7 spare)
+421   redact t=20   byte          entry         10   1    11       11         index expression line 417                exact
+430   redact t=25   memset        entry         9    4    13       13         index expression line 428                exact
+437   redact t=25   wr_u32        entry         0    4    4        13         index expression line 428                ok (9 spare)
+444   redact t=22   byte          entry         6    1    7        9          index expression line 443                ok (2 spare)
+446   redact t=22   wr_u32        entry         0    4    4        9          index expression line 443                ok (5 spare)
+447   redact t=22   byte          entry         7    1    8        9          index expression line 443                ok (1 spare)
+447   redact t=22   byte          entry         8    1    9        9          index expression line 443                exact
+460   redact t=23   memset        entry         6    4    10       18         loop increment line 457                  ok (8 spare)
+462   redact t=23   wr_u32        entry         0    4    4        18         loop increment line 457                  ok (14 spare)
+463   redact t=23   memset        entry         10   4    14       18         loop increment line 457                  ok (4 spare)
+464   redact t=23   wr_u32        entry         14   4    18       18         loop increment line 457                  exact
+471   redact t=23   memset        entry         6    4    10       18         loop increment line 468                  ok (8 spare)
+473   redact t=23   wr_u32        entry         0    4    4        18         loop increment line 468                  ok (14 spare)
+474   redact t=23   memset        entry         10   4    14       18         loop increment line 468                  ok (4 spare)
+475   redact t=23   wr_u32        entry         14   4    18       18         loop increment line 468                  exact
+488   redact t=26   memset        entry         6    4    10       14         loop increment line 485                  ok (4 spare)
+490   redact t=26   wr_u32        entry         0    4    4        14         loop increment line 485                  ok (10 spare)
+491   redact t=26   memset        entry         10   4    14       14         loop increment line 485                  exact
+498   redact t=26   memset        entry         6    4    10       14         loop increment line 495                  ok (4 spare)
+500   redact t=26   wr_u32        entry         0    4    4        14         loop increment line 495                  ok (10 spare)
+501   redact t=26   memset        entry         10   4    14       14         loop increment line 495                  exact
+734   strict view   wr_u32        swap_payload  1    4    5        29         guard line 709                           ok (24 spare)
+737   strict view   wr_u32        swap_payload  15   4    19       29         guard line 709                           ok (10 spare)
+752   strict view   wr_u32 loop   out+write     10   4    4000010  4000010    count equation line 748 count=1000000 (+4 prefix) exact
+828   strict view   wr_u32 loop   payload       6    4    8000002  8000006    count equation line 826 count=1000000    ok (4 spare)
+856   strict view   wr_u32        payload       1    4    5        10         guard line 836                           ok (5 spare)
+877   strict view   wr_u32        payload       1    4    5        15         guard line 859                           ok (10 spare)
+893   strict view   wr_u32        payload       1    4    5        29         guard line 892                           ok (24 spare)
+
+stores audited: 53   not clean: 0

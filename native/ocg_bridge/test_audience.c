@@ -833,6 +833,42 @@ static void test_effect_and_position_prompts_do_not_leak_hidden_codes(void) {
     assert(vlen == position_seat1_len && rd(view + 6u) == 0u);
 }
 
+/* SELECT_EFFECTYN: player, u32 code, controller, location, u32 sequence,
+ * u32 position, u64 description. The payload is 24 bytes counting the type
+ * byte, so the record is 28 and the hidden description is the last 8 bytes at
+ * frame offset 20. Only a view buffer of exactly the record size can prove the
+ * redaction stays inside the frame: the roomier buffers used elsewhere in this
+ * file swallow a one-byte overrun, which is how it survived review. */
+static void test_effectyn_redaction_stays_inside_an_exact_sized_view(void) {
+    uint8_t in[28]; uint32_t vlen = 0; uint8_t refused = 0;
+    /* A canary directly behind the record catches the stray byte in an
+     * ordinary -O2 build; the sanitizer catches it too, but the canary means
+     * this guard does not depend on one. */
+    struct { uint8_t record[28]; uint8_t canary; } out;
+    memset(&out, 0, sizeof out);
+    out.canary = 0xA5u;
+    memset(in, 0, sizeof in);
+    wr(in, 24u);        /* payload length, includes the type byte */
+    in[4] = 12u;        /* MSG_SELECT_EFFECTYN */
+    in[5] = 0u;         /* prompt owner */
+    wr(in + 6u, 777u);  /* effect code */
+    in[10u] = 1u;       /* opponent controller: the identity is hidden */
+    in[11u] = 0x04u;    /* MZONE */
+    const uint32_t sequence = 0u, facedown = 0x08u;
+    const uint32_t description_lo = 0xDEADBEEFu, description_hi = 0xFEEDFACEu;
+    memcpy(in + 12u, &sequence, 4u);
+    memcpy(in + 16u, &facedown, 4u);
+    memcpy(in + 20u, &description_lo, 4u);
+    memcpy(in + 24u, &description_hi, 4u);
+
+    assert(ocg_duel_view_batch(in, sizeof in, 0, out.record, sizeof out.record, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(vlen == sizeof out.record);
+    assert(rd(out.record + 6u) == 0u);   /* hidden effect code */
+    assert(rd(out.record + 20u) == 0u);  /* description, first four bytes */
+    assert(rd(out.record + 24u) == 0u);  /* description, last four bytes of the record */
+    assert(out.canary == 0xA5u);         /* nothing written past the record */
+}
+
 static void test_sum_and_counter_prompts_redact_hidden_opponent_candidates(void) {
     uint8_t view[512]; uint32_t vlen = 0; uint8_t refused = 0;
     uint8_t body[128];
@@ -923,20 +959,23 @@ static void test_swap_redacts_each_hidden_identity_independently(void) {
     assert(rd(view + 19u) == 0u);
 
     /* SORT_CARD (25) has no position field, so opponent-controlled
-     * candidates are conservatively redacted. */
-    memset(body, 0, sizeof body);
-    body[0] = 0u;
+     * candidates are conservatively redacted. Its frame is 32 payload bytes
+     * (6 + 2 x 13), so the body is 31: the swap body above is 28 and cannot
+     * hold it. Passing a 31-byte length for a 28-byte array read three bytes
+     * past the array, which only a sanitizer could see. */
+    uint8_t sort_body[31] = {0};
+    sort_body[0] = 0u;
     const uint32_t sort_candidates = 2u;
-    memcpy(body + 1u, &sort_candidates, 4u);
+    memcpy(sort_body + 1u, &sort_candidates, 4u);
     /* Own Main Deck card: its identity/order is hidden even from its owner. */
-    wr(body + 5u, 666u); body[9] = 0u;
+    wr(sort_body + 5u, 666u); sort_body[9] = 0u;
     const uint32_t deck_location = 0x01u;
-    memcpy(body + 10u, &deck_location, 4u);
+    memcpy(sort_body + 10u, &deck_location, 4u);
     /* Opponent MZONE card: no position is present in SORT_CARD, so hide it. */
-    wr(body + 18u, 777u); body[22] = 1u;
+    wr(sort_body + 18u, 777u); sort_body[22] = 1u;
     const uint32_t mzone_location = 0x04u;
-    memcpy(body + 23u, &mzone_location, 4u);
-    const uint32_t sort_len = put_frame(in, 25u, body, 31u);
+    memcpy(sort_body + 23u, &mzone_location, 4u);
+    const uint32_t sort_len = put_frame(in, 25u, sort_body, sizeof sort_body);
     assert(ocg_duel_view_batch(in, sort_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(rd(view + 10u) == 0u);
     assert(rd(view + 23u) == 0u);
@@ -1079,6 +1118,7 @@ int main(void) {
     test_hidden_opponent_candidates_are_redacted_in_prompts();
     test_battle_idle_and_chain_prompts_hide_deck_and_opponent_identity();
     test_effect_and_position_prompts_do_not_leak_hidden_codes();
+    test_effectyn_redaction_stays_inside_an_exact_sized_view();
     test_sum_and_counter_prompts_redact_hidden_opponent_candidates();
     test_swap_redacts_each_hidden_identity_independently();
     test_lp_and_flip_messages_are_exact_public_frames();
