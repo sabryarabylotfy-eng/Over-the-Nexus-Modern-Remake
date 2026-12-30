@@ -67,6 +67,10 @@ func _run() -> void:
 	if player_lp.text != "YOU  — LP" or rival_lp.text != "RIVAL  — LP":
 		return _fail("Malformed or negative LP was not kept unknown.")
 
+	# Fault-injection evidence on the prior exact test tree: forcing positive LP
+	# to unknown fails the positive assertion; coercing float LP to int fails the
+	# float assertion. Both mutations were observed to exit 1 in Pally's report.
+	# Keep this contract visible beside the regressions so future edits preserve it.
 	# A valid positive integer remains visible; a float is not silently coerced.
 	var positive_lp_state: Dictionary = unknown_lp_state.duplicate(true)
 	positive_lp_state["player"]["lp"] = 4000
