@@ -2,10 +2,10 @@ validator shapes (type: kind, bytes, source line):
   t=12   fixed    24           line 163
   t=13   fixed    10           line 165
   t=14   fixed    3            line 169
-  t=15   fixed    15           line 175
+  t=15   counted  (15, 14)     line 175
   t=16   fixed    16           line 185
   t=19   fixed    7            line 196
-  t=20   fixed    15           line 202
+  t=20   counted  (15, 11)     line 202
   t=22   fixed    10           line 242
   t=24   fixed    7            line 228
   t=25   fixed    6            line 233
