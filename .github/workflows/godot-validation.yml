@@ -166,6 +166,80 @@ jobs:
             exit 1
           fi
 
+      - name: Duel challenge tests
+        shell: bash
+        run: |
+          set -o pipefail
+          # A challenge is data: opponent, both decks, seed, quest and outcome
+          # hooks. These tests fail if a challenge can start with a card the
+          # card source does not know, or if the refusal does not name the
+          # challenge, the deck and the card.
+          godot --headless --path . --script res://tests/duel_challenge_smoke.gd 2>&1 | tee godot-duel-challenge-test.log
+          if grep -E '(ERROR|WARNING):' godot-duel-challenge-test.log; then
+            echo "Godot reported errors or warnings during duel challenge tests."
+            exit 1
+          fi
+          if ! grep -F "DUEL CHALLENGE TESTS PASSED" godot-duel-challenge-test.log; then
+            echo "Duel challenge tests did not reach their success marker."
+            exit 1
+          fi
+
+      - name: Mission loop save tests
+        shell: bash
+        run: |
+          set -o pipefail
+          # The loop across a save and a reload: a duel that was accepted is
+          # still pending afterwards, a finished one is not, the quest state
+          # survives both, and an old save without the marker still loads.
+          godot --headless --path . --script res://tests/mission_loop_save_smoke.gd 2>&1 | tee godot-mission-loop-save-test.log
+          # Two warnings are expected here and only here: the corruption cases make
+          # SaveManager refuse a damaged marker on purpose, and a refusal is a
+          # warning by design. Anything else is still a failure.
+          if grep -E '(ERROR|WARNING):' godot-mission-loop-save-test.log \
+             | grep -vE 'The pending duel marker is not a dictionary\.|A pending duel field is not text\.'; then
+            echo "Godot reported errors or warnings during mission loop save tests."
+            exit 1
+          fi
+          if ! grep -F "MISSION LOOP SAVE TESTS PASSED" godot-mission-loop-save-test.log; then
+            echo "Mission loop save tests did not reach their success marker."
+            exit 1
+          fi
+
+      - name: Mission duel flow tests
+        shell: bash
+        run: |
+          set -o pipefail
+          # Offer, accept, choose, finish, leave. These tests fail if the flow
+          # lets a duel be left half-written, counts an unfinished duel as a
+          # win, or lets the mission layer see raw engine state.
+          godot --headless --path . --script res://tests/mission_duel_flow_smoke.gd 2>&1 | tee godot-mission-duel-flow-test.log
+          if grep -E '(ERROR|WARNING):' godot-mission-duel-flow-test.log; then
+            echo "Godot reported errors or warnings during mission duel flow tests."
+            exit 1
+          fi
+          if ! grep -F "MISSION DUEL FLOW TESTS PASSED" godot-mission-duel-flow-test.log; then
+            echo "Mission duel flow tests did not reach their success marker."
+            exit 1
+          fi
+
+      - name: Duel seam tests
+        shell: bash
+        run: |
+          set -o pipefail
+          # The seam is the only path between the mission layer and a duel
+          # driver. These tests fail if a driver can hand the mission layer a
+          # raw engine batch, a card identity, or a state name the seam does not
+          # define.
+          godot --headless --path . --script res://tests/duel_seam_smoke.gd 2>&1 | tee godot-duel-seam-test.log
+          if grep -E '(ERROR|WARNING):' godot-duel-seam-test.log; then
+            echo "Godot reported errors or warnings during duel seam tests."
+            exit 1
+          fi
+          if ! grep -F "DUEL SEAM TESTS PASSED" godot-duel-seam-test.log; then
+            echo "Duel seam tests did not reach their success marker."
+            exit 1
+          fi
+
       - name: Card catalog smoke tests
         shell: bash
         run: |
