@@ -29,5 +29,5 @@ test_bridge: test_bridge.c libocgbridge_test.so
 	$(CC) $(CFLAGS) -DOCG_BRIDGE_TESTING -I$(OCG_DIR) -I. -o $@ test_bridge.c -L. -locgbridge_test -Wl,-rpath,'$$ORIGIN'
 
 clean:
-all: libocgbridge.so libocgbridge_test.so test_bridge test_shuffle test_audience test_seat test_host
+	rm -f libocgbridge.so libocgbridge_test.so test_bridge test_shuffle test_audience test_seat test_host *.o
 .PHONY: all clean
