@@ -175,8 +175,16 @@ func set_state(next: Dictionary) -> void:
 	var rival_count := int(state.get("rival", {}).get("hand_count", 0))
 	for i in rival_count:
 		_hand_card({}, true, i, rival_count, 12.0, Vector2(48, 70))
-	_player_lp.text = "YOU  %d LP" % int(state.get("player", {}).get("lp", 0))
-	_rival_lp.text = "RIVAL  %d LP" % int(state.get("rival", {}).get("lp", 0))
+	_set_lp_label(_player_lp, "YOU", state.get("player", {}))
+	_set_lp_label(_rival_lp, "RIVAL", state.get("rival", {}))
+
+## Unknown/malformed LP is not zero. Only an explicit non-negative integer is shown.
+func _set_lp_label(label: Label, side: String, data: Dictionary) -> void:
+	var value: Variant = data.get("lp", null)
+	if typeof(value) != TYPE_INT or int(value) < 0:
+		label.text = "%s  — LP" % side
+		return
+	label.text = "%s  %d LP" % [side, int(value)]
 
 func _place(cell: Vector2i, id: int, face_down: bool, defense: bool) -> CardFace:
 	var quad := zone_quad(cell)
