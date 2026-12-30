@@ -561,6 +561,10 @@ func _init() -> void:
 		print("the duel never exercised replay refusal")
 		quit(4)
 		return
+	if not opponent_mzone_card_seen:
+		print("the duel never exercised a populated opponent MZONE; monster-zone privacy coverage is unproven")
+		quit(10)
+		return
 	if not deck_query_tested or not hand_redaction_tested:
 		print("the duel never exercised the seat-relative card queries")
 		quit(5)
