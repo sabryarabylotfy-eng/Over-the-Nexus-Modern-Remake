@@ -21,7 +21,7 @@ This initial controller does not yet implement a separate offline AI policy for 
 ## Response semantics
 - The controller encodes only actions actually offered by the current prompt.
 - Multi-card selections remain local until a valid submit option is available.
-- Host refusal moves the controller to an explicit error state.
+- Host refusal moves the controller to an explicit error state and polling stops. It does not silently retry or guess a replacement answer. The owning duel flow must abort/recreate the duel after an unrecoverable error; `reset()` only clears local controller bookkeeping and is not a native-host reset.
 - A successful host dispatch means only that the seat host accepted the shape-checked call and issued the void core response API. It is not proof of transactional engine acceptance. The next engine view determines whether the duel advanced or requested a retry.
 
 ## Validation
