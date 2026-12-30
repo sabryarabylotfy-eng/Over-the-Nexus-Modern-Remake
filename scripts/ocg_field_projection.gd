@@ -71,7 +71,8 @@ func snapshot(duel: Object, viewer: int = 0) -> Dictionary:
 			var query := _query(duel, viewer, target, location, COUNT_QUERY_FLAGS)
 			if not bool(query.get("ok", false)):
 				return _failure("%s pile query failed: %s" % [side, str(query.get("error", ""))])
-			var count := (query.get("cards", []) as Array).size()
+			var pile_cards: Array = query.get("cards", [])
+			var count := pile_cards.size()
 			if location == LOCATION_DECK:
 				data["deck"] = count
 			else:
