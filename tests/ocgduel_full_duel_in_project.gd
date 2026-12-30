@@ -174,6 +174,43 @@ func query_visibility_is_consistent(data: PackedByteArray) -> bool:
 			return false
 	return true
 
+func query_has_hidden_card(data: PackedByteArray) -> bool:
+	if data.size() < 4 or data.decode_u32(0) != data.size() - 4:
+		return false
+	var offset := 4
+	while offset < data.size():
+		if offset + 2 > data.size():
+			return false
+		var field_length := data.decode_u16(offset)
+		if field_length == 0:
+			offset += 2
+			continue
+		var has_code := false
+		var has_public_flag := false
+		var is_public := true
+		var found_end := false
+		while offset + 6 <= data.size():
+			field_length = data.decode_u16(offset)
+			if field_length < 4 or offset + 2 + field_length > data.size():
+				return false
+			var field := data.decode_u32(offset + 2)
+			if field == 1:
+				has_code = true
+			elif field == 0x100000:
+				if field_length < 5:
+					return false
+				has_public_flag = true
+				is_public = data.decode_u8(offset + 6) != 0
+			offset += 2 + field_length
+			if field == 0x80000000:
+				found_end = true
+				break
+		if not found_end or not has_public_flag:
+			return false
+		if not is_public and not has_code:
+			return true
+	return false
+
 # ---- answer policy, ported from the C host driver --------------------------
 
 var idle_to_bp := 0
@@ -428,6 +465,7 @@ func _init() -> void:
 	var seat0_opp := 0
 	var hand_redaction_tested := false
 	var opponent_mzone_card_seen := false
+	var opponent_mzone_hidden_card_seen := false
 	var deck_query_tested := false
 	var seen_prompt_id := 0
 
@@ -506,14 +544,17 @@ func _init() -> void:
 					return
 				deck_query_tested = true
 
-			if not opponent_mzone_card_seen and pid != 0 and (prompt.size() > 0 and (prompt[0] == 10 or prompt[0] == 11)):
+			if (not opponent_mzone_card_seen or not opponent_mzone_hidden_card_seen) and pid != 0 and (prompt.size() > 0 and (prompt[0] == 10 or prompt[0] == 11)):
 				var mzone: PackedByteArray = duel.seat_query_location(0, 1, 4, AI_QUERY_FLAGS)
-				if query_card_count(mzone) < 0 or not query_visibility_is_consistent(mzone):
+				var mzone_count := query_card_count(mzone)
+				if mzone_count < 0 or not query_visibility_is_consistent(mzone):
 					print("the opponent monster-zone query exposed a hidden identity or broke framing")
 					quit(6)
 					return
-				if query_card_count(mzone) > 0:
+				if mzone_count > 0:
 					opponent_mzone_card_seen = true
+					if query_has_hidden_card(mzone):
+						opponent_mzone_hidden_card_seen = true
 
 			if pid != 0:
 				if prompt.is_empty():
@@ -551,7 +592,7 @@ func _init() -> void:
 	var already: int = duel.seat_refusals(SEAT_ALREADY_ANSWERED)
 	var forged: int = duel.seat_refusals(SEAT_BAD_TOKEN)
 	print("seat surface: seed=%d turns=%d answered=%d retries=%d refused_stale=%d refused_replay=%d forged=%d" % [seed_value, turns, answered, retries, stale, already, forged])
-	print("  seat0 view: own_draws_with_codes=%d opponent_draws_with_codes=%d own_draws_visible=%s opponent_draws_redacted=%s opponent_mzone_populated=%s" % [seat0_own, seat0_opp, str(seat0_own > 0), str(seat0_opp == 0), str(opponent_mzone_card_seen)])
+	print("  seat0 view: own_draws_with_codes=%d opponent_draws_with_codes=%d own_draws_visible=%s opponent_draws_redacted=%s opponent_mzone_populated=%s opponent_mzone_hidden_card_seen=%s" % [seat0_own, seat0_opp, str(seat0_own > 0), str(seat0_opp == 0), str(opponent_mzone_card_seen), str(opponent_mzone_hidden_card_seen)])
 	if ended:
 		print("WIN player=%d through the seat surface" % winner)
 	else:
