@@ -380,6 +380,12 @@ func start_live_duel(seed_override: int = 0) -> bool:
 	_poll_clock = 0.0
 	_query_clock = 0.0
 	_mode_label.text = "LIVE OCG DUEL"
+	# The OCG core emits the opening draws on its first host pump. Poll both
+	# fixed seats before taking the initial field snapshot, otherwise the UI
+	# would project an empty hand even though the duel has already started.
+	_poll_live_controllers()
+	if not _live_active:
+		return false
 	if not attach_live_duel(_live_duel, 0):
 		_status_label.text = "The live field projection failed: " + _info.text
 		_live_active = false
@@ -397,7 +403,6 @@ func start_live_duel(seed_override: int = 0) -> bool:
 	_start_button.disabled = true
 	for preview_control in _preview_controls:
 		preview_control.disabled = true
-	_poll_live_controllers()
 	return true
 
 func _runtime_deck() -> Array:
