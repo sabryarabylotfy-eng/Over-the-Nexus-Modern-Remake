@@ -83,7 +83,7 @@ var _option_index: Dictionary = {}
 var _events: Array = []
 var _selection: Array[int] = []
 
-func attach(duel: Object, seat: int = 0) -> bool:
+func attach(duel: Object, seat: int) -> bool:
 	_duel = null
 	_seat = seat
 	_reset_prompt()
@@ -180,12 +180,16 @@ func poll() -> Dictionary:
 				return ui_state()
 			if not _accept_prompt(decoded, batch_prompt_id, batch_is_retry):
 				return ui_state()
-			if str(decoded.get("kind", "")) == "select_card" and (int(decoded.get("max", 0)) < 1 or int(decoded.get("min", 0)) > int(decoded.get("max", 0))):
-				_options.clear()
-				_option_index.clear()
-				state = STATE_UNSUPPORTED
-				message = "The engine sent an unsatisfiable card-selection range (%d to %d)." % [int(decoded.get("min", 0)), int(decoded.get("max", 0))]
-				return ui_state()
+			if str(decoded.get("kind", "")) == "select_card":
+				var select_minimum := int(decoded.get("min", 0))
+				var select_maximum := int(decoded.get("max", 0))
+				var select_candidates: Array = decoded.get("cards", [])
+				if select_maximum < 1 or select_minimum > select_maximum or select_minimum > select_candidates.size():
+					_options.clear()
+					_option_index.clear()
+					state = STATE_UNSUPPORTED
+					message = "The engine sent an unsatisfiable card-selection range (%d to %d) for %d candidates." % [select_minimum, select_maximum, select_candidates.size()]
+					return ui_state()
 			if str(decoded.get("kind", "")) == "place" and int(decoded.get("count", 0)) != 1:
 				_options.clear()
 				_option_index.clear()
@@ -221,6 +225,11 @@ func poll() -> Dictionary:
 			message = "Seat %d received unrecognised message type %d; no action was inferred." % [_seat, message_type]
 			return ui_state()
 
+	if prompt_seen and _options.is_empty():
+		_reset_prompt()
+		state = STATE_UNSUPPORTED
+		message = "The engine requested a choice, but this controller found no legal UI action for the prompt."
+		return ui_state()
 	if prompt_seen:
 		state = STATE_AWAITING_CHOICE
 		message = "A verified %s prompt for seat %d is awaiting a choice%s." % [
@@ -474,6 +483,8 @@ func _toggle_selection(card_index: int) -> Dictionary:
 		"ok": true,
 		"toggled": true,
 		"submitted": false,
+		"seat": _seat,
+		"prompt_id": _prompt_id,
 		"selected": _selection.duplicate(),
 		"option": {},
 		"error": "",
