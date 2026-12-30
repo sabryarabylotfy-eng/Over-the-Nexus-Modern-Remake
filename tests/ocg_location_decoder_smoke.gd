@@ -21,6 +21,12 @@ func _run() -> void:
 	_check(Decoder.supports_query_flags(0x3db), "verified fixed-width field query mask is accepted")
 	_check(not Decoder.supports_query_flags(0x1a43d3), "broad AI query mask with unsupported fields is refused")
 	_check(not Decoder.supports_query_flags(0), "empty query mask is refused")
+	_check(Decoder.supports_query_request(0, 0, Decoder.LOCATION_DECK, Decoder.QUERY_POSITION | Decoder.QUERY_IS_PUBLIC), "owner Deck query may request non-identity placement metadata")
+	_check(not Decoder.supports_query_request(0, 0, Decoder.LOCATION_DECK, Decoder.QUERY_CODE | Decoder.QUERY_POSITION | Decoder.QUERY_IS_PUBLIC), "owner Deck query may not request card identities")
+	_check(not Decoder.supports_query_request(0, 1, Decoder.LOCATION_DECK, Decoder.QUERY_CODE | Decoder.QUERY_POSITION | Decoder.QUERY_IS_PUBLIC), "opponent Deck query may not request card identities")
+	_check(Decoder.supports_query_request(0, 1, 0x04, Decoder.QUERY_CODE | Decoder.QUERY_POSITION | Decoder.QUERY_IS_PUBLIC), "public-capable opponent MZONE query may request sanitized identities")
+	_check(not Decoder.supports_query_request(2, 0, 0x04, Decoder.QUERY_POSITION | Decoder.QUERY_IS_PUBLIC), "out-of-range viewer is rejected before native query")
+	_check(not Decoder.supports_query_request(0, 1, 0x100, Decoder.QUERY_POSITION | Decoder.QUERY_IS_PUBLIC), "unknown location bits are rejected before native query")
 
 	var public_card := _card_buffer([
 		[QUERY_CODE, _u32(46986414)],
@@ -107,15 +113,30 @@ func _run() -> void:
 	if bool(empty_zone_result.ok):
 		_check(empty_zone_result.cards.is_empty(), "zero-slot zone returns no cards")
 
-	for position in [0x2, 0x4]:
+	for position in [0x2, 0x4, 0x8]:
 		var position_card := _card_buffer([
 			[QUERY_POSITION, _u32(position)],
-			[QUERY_IS_PUBLIC, _u8(1)],
+			[QUERY_IS_PUBLIC, _u8(0 if position == 0x2 or position == 0x8 else 1)],
 		])
 		var position_result: Dictionary = decoder.decode_location(position_card, 0, 1)
-		_check(bool(position_result.ok), "alternate battle position decodes")
+		_check(bool(position_result.ok), "alternate OCG battle position decodes")
 		if bool(position_result.ok):
-			_check(bool(position_result.cards[0].get("face_down", false)) == (position == 0x2), "face-down and face-up defense positions are distinguished")
+			_check(bool(position_result.cards[0].get("face_down", false)) == (position == 0x2 or position == 0x8), "both facedown positions are recognized")
+
+	var unset_position_card := _card_buffer([
+		[QUERY_POSITION, _u32(0)],
+		[QUERY_IS_PUBLIC, _u8(0)],
+	])
+	var unset_position_result: Dictionary = decoder.decode_location(unset_position_card, 0, 1)
+	_check(bool(unset_position_result.ok), "unset non-field position is accepted")
+	if bool(unset_position_result.ok):
+		_check(not bool(unset_position_result.cards[0].get("face_down", true)), "unset position is not mislabeled as a facedown battle position")
+
+	var invalid_position_card := _card_buffer([
+		[QUERY_POSITION, _u32(0x10)],
+		[QUERY_IS_PUBLIC, _u8(0)],
+	])
+	_check(not bool(decoder.decode_location(invalid_position_card, 0, 1).ok), "position bits outside the pinned OCG flags are refused")
 
 	var wrong_header := public_card.duplicate()
 	wrong_header.encode_u32(0, int(wrong_header.decode_u32(0)) + 1)
