@@ -54,7 +54,11 @@ func _build_hud() -> void:
 	controls_hint.offset_right = 440
 	controls_hint.offset_bottom = -14
 	controls_hint.add_theme_font_size_override("font_size", 14)
-	controls_hint.modulate = Color(0.78, 0.84, 0.92, 0.95)
+	# Direction A is bright daylight, so the hint needs an ink outline to stay
+	# readable over the sand and the road.
+	controls_hint.add_theme_color_override("font_outline_color", Color(0.06, 0.06, 0.08, 0.9))
+	controls_hint.add_theme_constant_override("outline_size", 4)
+	controls_hint.modulate = Color(0.97, 0.97, 1.0, 1.0)
 	root.add_child(controls_hint)
 
 func can_start_quest(quest_id: String) -> bool:

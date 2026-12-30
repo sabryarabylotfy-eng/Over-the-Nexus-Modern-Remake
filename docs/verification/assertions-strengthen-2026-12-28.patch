@@ -1,0 +1,122 @@
+diff --git a/tests/duel_controller_extension_smoke.gd b/tests/duel_controller_extension_smoke.gd
+index f631a24..984c3b7 100644
+--- a/tests/duel_controller_extension_smoke.gd
++++ b/tests/duel_controller_extension_smoke.gd
+@@ -93,8 +93,8 @@ func _init() -> void:
+ 				var repeated_view: Dictionary = controller.ui_state(active_seat)
+ 				_expect(repeated_view.state == Controller.STATE_AWAITING_CHOICE, "a repeated poll leaves the real engine prompt awaiting input")
+ 				_expect(str(repeated_view.get("prompt_kind", "")) == prompt_kind_before and int(repeated_view.get("player", -1)) == player_before, "a repeated poll preserves the real prompt identity")
+-				_expect(repeated_view.get("prompt", {}) == view.get("prompt", {}), "a repeated poll preserves the complete real-engine prompt payload")
+-				_expect(repeated_view.get("flags", {}) == view.get("flags", {}), "a repeated poll preserves the prompt flags")
++				_expect(not (view.get("prompt", {}) as Dictionary).is_empty() and repeated_view.get("prompt", null) == view.get("prompt"), "a repeated poll preserves the complete non-empty real-engine prompt payload")
++				_expect(view.has("flags") and repeated_view.get("flags", null) == view.get("flags"), "a repeated poll preserves the prompt flags object")
+ 				_expect(controller.option_ids(active_seat) == ids, "a repeated poll preserves the exact real-engine option list")
+ 				var result: Dictionary
+ 				if str(view.get("prompt_kind", "")) == "select_card" and int(view.get("flags", {}).get("max", 1)) > 1:
+diff --git a/tests/duel_controller_hidden_identity_smoke.gd b/tests/duel_controller_hidden_identity_smoke.gd
+index ab6f7db..cbd5152 100644
+--- a/tests/duel_controller_hidden_identity_smoke.gd
++++ b/tests/duel_controller_hidden_identity_smoke.gd
+@@ -20,6 +20,7 @@ class FakeDuel:
+ 		responses.append(data)
+ 
+ var failures := 0
++var _searched_nodes := 0
+ 
+ func _initialize() -> void:
+ 	call_deferred("_run")
+@@ -59,23 +60,43 @@ func _holds_code_in_bytes(bytes: PackedByteArray, code: int) -> bool:
+ 	return false
+ 
+ func _contains_code(value: Variant, code: int) -> bool:
++	_searched_nodes += 1
+ 	match typeof(value):
+ 		TYPE_INT:
+ 			return int(value) == code
++		TYPE_FLOAT:
++			return int(value) == code and float(int(value)) == float(value)
+ 		TYPE_STRING, TYPE_STRING_NAME:
++			# A decimal rendering of the code is a leak too.
+ 			return str(value).contains(str(code))
+ 		TYPE_PACKED_BYTE_ARRAY:
+ 			return _holds_code_in_bytes(value, code)
++		TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY:
++			for item in value:
++				if _contains_code(item, code):
++					return true
+ 		TYPE_ARRAY:
+ 			for item in value:
+ 				if _contains_code(item, code):
+ 					return true
+ 		TYPE_DICTIONARY:
+ 			for key in value:
++				# A code used as a key is still the code.
++				if _contains_code(key, code):
++					return true
+ 				if _contains_code(value[key], code):
+ 					return true
+ 	return false
+ 
++func _expect_code_absent(value: Variant, code: int, description: String) -> void:
++	# A negative assertion only means something when the same detector was
++	# proven sensitive and the payload it walked was not empty.
++	var before := _searched_nodes
++	var found := _contains_code(value, code)
++	var searched := _searched_nodes - before
++	_expect(searched > 1, description + " (the search walked a non-trivial payload: %d nodes)" % searched)
++	_expect(not found, description)
++
+ func _expect(condition: bool, description: String) -> void:
+ 	if condition:
+ 		print("PASS: " + description)
+@@ -91,6 +112,7 @@ func _attached(batches: Array) -> Array:
+ 	return [controller, controller.attach(duel)]
+ 
+ func _run() -> void:
++	_test_detector_sensitivity()
+ 	_test_opponent_draw()
+ 	_test_own_draw()
+ 	_test_unknown_type_is_reported()
+@@ -102,22 +124,38 @@ func _run() -> void:
+ 	print("EXIT=" + str(1 if failures > 0 else 0))
+ 	quit(1 if failures > 0 else 0)
+ 
++func _test_detector_sensitivity() -> void:
++	# Guards the negative assertions below: if the detector stops covering a
++	# representation, these fail instead of the leak checks passing quietly.
++	var packed := PackedByteArray()
++	packed.resize(4)
++	packed.encode_u32(0, OPPONENT_CODE)
++	_expect(_contains_code(packed, OPPONENT_CODE), "the detector finds a code in a packed byte array")
++	_expect(_contains_code({"nested": [packed]}, OPPONENT_CODE), "the detector finds a code nested in a dictionary value")
++	_expect(_contains_code({OPPONENT_CODE: 1}, OPPONENT_CODE), "the detector finds a code used as a dictionary key")
++	_expect(_contains_code({"code": str(OPPONENT_CODE)}, OPPONENT_CODE), "the detector finds a code rendered as a string")
++	_expect(_contains_code({"code": float(OPPONENT_CODE)}, OPPONENT_CODE), "the detector finds a code stored as a float")
++	_expect(not _contains_code({"code": OWN_CODE}, OPPONENT_CODE), "the detector does not report a different code")
++
+ func _test_opponent_draw() -> void:
+ 	var parts := _attached([_frame(90, _draw_body(1, [OPPONENT_CODE]))])
+ 	var controller = parts[0]
+ 	_expect(bool(parts[1]), "the controller attaches to a duel source")
+ 	var ui: Dictionary = controller.poll()
+-	_expect(str(ui.get("state", "")) != Controller.STATE_ERROR, "an opponent draw does not put the controller in an error state")
++	_expect(str(ui.get("state", "")) == Controller.STATE_READY, "an opponent draw leaves the controller ready for the next engine state")
+ 	_expect(_contains_code(controller.get("_events"), OPPONENT_CODE), "the controller really did receive the opponent's drawn card code")
+-	_expect(not _contains_code(ui, OPPONENT_CODE), "the opponent's drawn card code is absent from every nested UI field and byte array")
++	_expect(ui.size() >= 11, "the UI projection carries its full key set for this state")
++	_expect_code_absent(ui, OPPONENT_CODE, "the opponent's drawn card code is absent from every nested UI field, key and byte array")
+ 	_expect(ui.get("events", ["unset"]) == [], "no raw engine events reach the UI")
+ 
+ func _test_own_draw() -> void:
+ 	var parts := _attached([_frame(90, _draw_body(0, [OWN_CODE]))])
+ 	var controller = parts[0]
+ 	var ui: Dictionary = controller.poll()
+-	_expect(str(ui.get("state", "")) != Controller.STATE_ERROR, "the controller's own draw does not put it in an error state")
+-	_expect(not _contains_code(ui, OWN_CODE), "a drawn card code does not reach the UI through any nested field or byte array")
++	_expect(str(ui.get("state", "")) == Controller.STATE_READY, "the controller's own draw leaves it ready for the next engine state")
++	_expect(_contains_code(controller.get("_events"), OWN_CODE), "the controller really did receive the drawn card code for its own draw")
++	_expect(ui.size() >= 11, "the UI projection carries its full key set for this state")
++	_expect_code_absent(ui, OWN_CODE, "a drawn card code does not reach the UI through any nested field, key or byte array")
+ 
+ func _test_unknown_type_is_reported() -> void:
+ 	var parts := _attached([_frame(250, PackedByteArray([0, 0, 0, 0]))])
