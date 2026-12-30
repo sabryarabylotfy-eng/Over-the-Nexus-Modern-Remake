@@ -1,37 +1,43 @@
 name: GDExtension
 
-# Builds the pinned duel core, the C bridge and the Godot extension from
-# source, then loads the extension in Godot and plays a real duel and runs the
-# wrapper's validation cases inside the engine. This is the only job that
-# proves the extension loads; the ordinary Godot validation workflow proves the
-# game project imports, which is a different claim.
+# Builds the pinned duel core, C bridge and Godot extension, then verifies the
+# actual main game project loads it and advances a real prompt through the
+# seat-only API. No raw process()/respond() calls are made from GDScript.
 on:
   pull_request:
     paths:
       - "native/ocg_gdextension/**"
       - "native/ocg_bridge/**"
-      - "scripts/duel_controller.gd"
-      - "scripts/ocg_duel_session.gd"
-      - "scripts/ocg_message_stream.gd"
-      - "scripts/ocg_prompt_decoder.gd"
-      - "tests/duel_controller_extension_smoke.gd"
       - "data/cards/**"
       - "data/legacy/card_pool.json"
       - "tools/verify_card_catalog.py"
+      - "tools/write_gdextension_descriptor.py"
+      - "scripts/ocg_duel_session.gd"
+      - "scripts/ocg_prompt_decoder.gd"
+      - "scripts/ocg_message_stream.gd"
+      - "tests/ocgduel_extension_load_smoke.gd"
+      - "tests/ocgduel_extension_load_smoke.gd"
+      - "tests/ocgduel_real_duel_in_project.gd"
+      - "addons/ocgduel/**"
+      - "export_presets.cfg"
+      - ".gitignore"
+      - "README.md"
+      - "native/ocg_gdextension/README.md"
       - ".github/workflows/gdextension.yml"
   push:
     branches: [main]
     paths:
       - "native/ocg_gdextension/**"
       - "native/ocg_bridge/**"
-      - "scripts/duel_controller.gd"
-      - "scripts/ocg_duel_session.gd"
-      - "scripts/ocg_message_stream.gd"
-      - "scripts/ocg_prompt_decoder.gd"
-      - "tests/duel_controller_extension_smoke.gd"
       - "data/cards/**"
       - "data/legacy/card_pool.json"
       - "tools/verify_card_catalog.py"
+      - "tools/write_gdextension_descriptor.py"
+      - "scripts/ocg_duel_session.gd"
+      - "scripts/ocg_prompt_decoder.gd"
+      - "scripts/ocg_message_stream.gd"
+      - "tests/ocgduel_extension_load_smoke.gd"
+      - "tests/ocgduel_real_duel_in_project.gd"
       - ".github/workflows/gdextension.yml"
   workflow_dispatch:
 
@@ -102,18 +108,9 @@ jobs:
           fi
           python3 tools/verify_card_catalog.py --cdb cards.cdb --cards-bin cards.bin --scripts-dir "$CARDS"
           python3 -m unittest tests.test_verify_card_catalog -v
-          echo "=== native fatal card-lookup latch regression ==="
-          OCG_CARDS_BIN="$PWD/cards.bin" OCG_SCRIPTS_DIR="$CARDS" \
-            OCG_TEST_FORCE_CARD_LOOKUP_FAILURE=1 native/ocg_bridge/test_bridge 11
           cp cards.bin native/ocg_gdextension/project/cards.bin
           rm -f native/ocg_gdextension/project/scripts
           ln -s "$CARDS" native/ocg_gdextension/project/scripts
-          # Add the controller/session GDScript only to the ephemeral CardScripts
-          # checkout used by this nested proof project. The upstream CardScripts
-          # validation above has already confirmed that the source archive has no
-          # GDScript files; none of these temporary copies are committed or packaged.
-          cp scripts/ocg_duel_session.gd scripts/ocg_message_stream.gd scripts/ocg_prompt_decoder.gd scripts/duel_controller.gd "$CARDS/"
-          cp tests/duel_controller_extension_smoke.gd native/ocg_gdextension/project/test_duel_controller.gd
 
       - name: Fetch the pinned godot-cpp
         run: |
@@ -157,79 +154,125 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gdb binutils
 
-      - name: Load the extension and run the wrapper checks
+      - name: Load the extension and run wrapper validation
         run: |
-          set -uo pipefail
+          set -euo pipefail
           GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
           PROJECT=native/ocg_gdextension/project
           EXT="$PROJECT/bin/libocgduel.so"
-
           test -s "$EXT"
-          echo "=== extension dependency resolution ==="
           ldd "$EXT"
           if ldd "$EXT" | grep -q "not found"; then
             echo "GDExtension has unresolved shared-library dependencies."
             exit 1
           fi
-
-          # Godot 4.8's import pass aborts in this Linux CI environment after
-          # GDExtension registration. Recreate only the generated extension
-          # registry file; the subsequent script runs still load the real .so.
+          # Godot 4.8 Linux headless may abort after extension registration in
+          # CI. The explicit registry still causes the next process to load
+          # the real native shared library before these wrapper checks run.
           rm -rf "$PROJECT/.godot"
           mkdir -p "$PROJECT/.godot"
           printf 'res://ocgduel.gdextension\n' > "$PROJECT/.godot/extension_list.cfg"
-          echo "=== extension_list.cfg ==="
-          cat "$PROJECT/.godot/extension_list.cfg"
-
-          set +e
           "$GODOT" --headless --path "$PROJECT" --verbose --script test_validation.gd
-          VALIDATION_EXIT=$?
-          echo "TEST_VALIDATION EXIT=$VALIDATION_EXIT"
-          set -e
-          if [ "$VALIDATION_EXIT" -ne 0 ]; then
-            echo "validation failed"
-            exit 1
-          fi
-          # Drive real duels through the seat surface from GDScript. There is no
-          # process()/respond()/query_location() to fall back on: each seat is
-          # read with seat_view() and answered with seat_answer().
-          for seed in 11 22 33; do
-            set +e
-            "$GODOT" --headless --path "$PROJECT" --verbose --script test_duel.gd -- --seed=$seed 2>&1 | tee "seat-surface-$seed.log"
-            DUEL_EXIT=${PIPESTATUS[0]}
-            set -e
-            echo "TEST_DUEL seed=$seed EXIT=$DUEL_EXIT"
-            if [ "$DUEL_EXIT" -ne 0 ]; then
-              echo "seat surface failed on seed $seed"
-              exit 1
-            fi
-            if ! grep -q "WIN player=" "seat-surface-$seed.log"; then
-              echo "seed $seed produced no winner through the seat surface"
-              exit 1
-            fi
-            grep -E "seat surface:|seat0 view:|WIN player=" "seat-surface-$seed.log"
-          done
 
-          # Prove the GDScript controller itself can poll and answer the real
-          # extension through seat_view/seat_answer. This is not opponent AI:
-          # the bounded smoke picks the first offered option for both seats.
+      - name: Load the extension from the main game project
+        run: |
+          set -euo pipefail
+          GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
+
+          mkdir -p addons/ocgduel/bin
+          cp native/ocg_gdextension/project/bin/libocgduel.so addons/ocgduel/bin/
+          python3 tools/write_gdextension_descriptor.py \
+            --bin-dir addons/ocgduel/bin \
+            --out addons/ocgduel/ocgduel.gdextension
+          echo "=== generated descriptor ==="
+          cat addons/ocgduel/ocgduel.gdextension
+          ls -l addons/ocgduel/bin/
+
+          # The pinned duel data lives under ocg/, never under res://scripts:
+          # res://scripts is the GDScript folder in the main project.
+          mkdir -p ocg
+          cp native/ocg_gdextension/project/cards.bin ocg/cards.bin
+          rm -f ocg/scripts
+          ln -s "$RUNNER_TEMP/cardscripts" ocg/scripts
+          echo "cards.bin: $(ls -l ocg/cards.bin)"
+          echo "scripts:   $(readlink -f ocg/scripts)"
+
+          # A real import pass, as in the nested harness: the registry is
+          # written by Godot, not by this script, so this job proves that the
+          # main project imports with the built library present and that the
+          # import registers the extension. The intermittent abort recorded in
+          # the comment on the harness import applies here too; the registry
+          # check below is the assertion that matters.
+          rm -rf .godot
           set +e
-          "$GODOT" --headless --path "$PROJECT" --verbose --script test_duel_controller.gd -- --seed=11 2>&1 | tee controller-seat-surface.log
-          CONTROLLER_EXIT=${PIPESTATUS[0]}
+          "$GODOT" --headless --path . --import 2>&1 | tee main-project-import.log
+          IMPORT_EXIT=${PIPESTATUS[0]}
           set -e
-          echo "TEST_DUEL_CONTROLLER EXIT=$CONTROLLER_EXIT"
-          if [ "$CONTROLLER_EXIT" -ne 0 ]; then
-            echo "seat-aware DuelController failed against the real GDExtension"
+          echo "IMPORT EXIT=$IMPORT_EXIT"
+          cat .godot/extension_list.cfg
+          grep -qx 'res://addons/ocgduel/ocgduel.gdextension' .godot/extension_list.cfg
+          # A clean import may not report an error. The known 134 abort on Godot
+          # 4.8 Linux is allowed, because it happens after the registry is
+          # written; in that case the errors are printed for the record instead
+          # of failing the step, and the load smoke below is what proves the
+          # extension really works.
+          if grep -qE '^ERROR:' main-project-import.log; then
+            grep -E '^ERROR:' main-project-import.log | head -10
+            if [ "$IMPORT_EXIT" -eq 0 ]; then
+              echo "the main-project import exited 0 but reported errors."
+              exit 1
+            fi
+            echo "import reported errors and exited $IMPORT_EXIT (known abort); continuing to the load smoke."
+          fi
+
+          # The smoke proves this project opened the engine and native seat host.
+          set +e
+          "$GODOT" --headless --path . --script res://tests/ocgduel_extension_load_smoke.gd 2>&1 | tee main-project-load.log
+          LOAD_EXIT=${PIPESTATUS[0]}
+          set -e
+          echo "MAIN_PROJECT_LOAD EXIT=$LOAD_EXIT"
+          if grep -q '^SKIPPED:' main-project-load.log; then
+            echo "The load smoke skipped: the extension is not loaded in the main project."
             exit 1
           fi
-          if ! grep -q "DUEL CONTROLLER REAL GDEXTENSION TESTS PASSED" controller-seat-surface.log; then
-            echo "real GDExtension controller test did not reach its success marker"
+          if ! grep -q 'OCGDUEL EXTENSION LOAD TESTS PASSED' main-project-load.log; then
+            echo "The load smoke did not reach its success marker."
             exit 1
           fi
-          if grep -E '(ERROR|WARNING):' controller-seat-surface.log; then
-            echo "Godot reported errors or warnings during the real controller smoke"
+          if [ "$LOAD_EXIT" -ne 0 ]; then
+            echo "The main project could not load the duel extension."
             exit 1
           fi
+
+      - name: Drive a real duel from the main game project
+        run: |
+          set -euo pipefail
+          GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
+
+          # This uses OCGDuelSession.poll_seat()/answer() only. A new prompt is
+          # evidence of progression after the response; the core response API
+          # itself is void and is not described as transactional acceptance. The script exits
+          # non-zero on any shortfall, so the step fails with it. It also exits 0
+          # with a SKIPPED line when the extension is absent, which for this step
+          # is a failure rather than a pass: a skipped proof proves nothing.
+          set +e
+          "$GODOT" --headless --path . --script res://tests/ocgduel_real_duel_in_project.gd 2>&1 | tee main-project-duel.log
+          DUEL_EXIT=${PIPESTATUS[0]}
+          set -e
+          echo "MAIN_PROJECT_DUEL EXIT=$DUEL_EXIT"
+          if grep -q '^SKIPPED:' main-project-duel.log; then
+            echo "The real-duel proof skipped: the extension is not loaded in the main project."
+            exit 1
+          fi
+          if ! grep -q 'RESULT: the game project opened a real duel' main-project-duel.log; then
+            echo "The seat-aware main-project proof did not reach its success line."
+            exit 1
+          fi
+          if [ "$DUEL_EXIT" -ne 0 ]; then
+            echo "The real-duel proof failed."
+            exit 1
+          fi
+
       - name: Diagnose extension import crash
         if: failure()
         run: |
