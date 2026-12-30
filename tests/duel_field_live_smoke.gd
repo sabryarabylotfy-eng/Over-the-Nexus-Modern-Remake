@@ -71,5 +71,57 @@ func _run() -> void:
 	if not saw_prompt:
 		_fail("no real seat-owned prompt reached the field within the bounded poll window")
 		return
-	print("LIVE DUEL FIELD TESTS PASSED: real duel started; fixed seats attached; live field projected through viewer seat 0; opponent hand identities redacted; a host-owned legal prompt reached the field.")
+	var controllers: Array = field.get("_controllers")
+	var human_controller: RefCounted = controllers[0]
+	var prompt_submitted := false
+	for _choice_cycle in range(64):
+		var view: Dictionary = human_controller.call("ui_state")
+		if str(view.get("state", "")) != "awaiting_choice":
+			break
+		var options: Array = view.get("options", [])
+		var actions: VBoxContainer = field.get("_prompt_actions") as VBoxContainer
+		var buttons: Array[Button] = []
+		for child in actions.get_children():
+			if child is Button:
+				buttons.append(child as Button)
+		if buttons.size() != options.size():
+			_fail("the visible Field buttons do not match the controller's legal options")
+			return
+		var chosen_index := -1
+		# Multi-card prompts expose Submit only after the required minimum is
+		# selected. Prefer it whenever it becomes available.
+		for option_index in range(options.size()):
+			var option: Dictionary = options[option_index]
+			if str(option.get("kind", "")) == "submit":
+				chosen_index = option_index
+				break
+		if chosen_index < 0:
+			for option_index in range(options.size()):
+				var option: Dictionary = options[option_index]
+				var kind := str(option.get("kind", ""))
+				if kind == "cancel" or (kind == "card" and bool(option.get("selected", false))):
+					continue
+				chosen_index = option_index
+				break
+		if chosen_index < 0:
+			_fail("the human prompt had no actionable Field button")
+			return
+		buttons[chosen_index].emit_signal("pressed")
+		await process_frame
+		view = human_controller.call("ui_state")
+		var after_state := str(view.get("state", ""))
+		if after_state == "ready":
+			prompt_submitted = true
+			break
+		if after_state != "awaiting_choice":
+			_fail("the Field button left the controller in an unexpected state: " + after_state)
+			return
+	if not prompt_submitted:
+		_fail("the player-facing Field button did not submit a complete legal response")
+		return
+	if str(field.get("_status_label").text).find("Action sent to the OCG engine") < 0:
+		_fail("the Field did not report the accepted player action")
+		return
+	print("PASS: a visible seat-0 Field button submitted a legal answer through the host-issued prompt ID.")
+	print("LIVE DUEL FIELD TESTS PASSED: real duel started; fixed seats attached; live field projected through viewer seat 0; opponent hand identities redacted; a host-owned legal prompt reached the field; a visible Field button submitted an accepted player action.")
 	quit(0)
