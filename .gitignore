@@ -30,4 +30,6 @@ native/ocg_gdextension/project/*.uid
 /native/ocg_gdextension/project/ocg/
 # Generated extension output and pinned build dependency symlink.
 /native/ocg_gdextension/project/bin/
+# Also match an unusual symlink at the generated binary output path.
+/native/ocg_gdextension/project/bin
 /native/ocg_gdextension/godot-cpp
