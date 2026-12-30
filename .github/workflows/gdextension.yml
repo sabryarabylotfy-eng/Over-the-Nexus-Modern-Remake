@@ -10,6 +10,11 @@ on:
     paths:
       - "native/ocg_gdextension/**"
       - "native/ocg_bridge/**"
+      - "scripts/duel_controller.gd"
+      - "scripts/ocg_duel_session.gd"
+      - "scripts/ocg_message_stream.gd"
+      - "scripts/ocg_prompt_decoder.gd"
+      - "tests/duel_controller_extension_smoke.gd"
       - "data/cards/**"
       - "data/legacy/card_pool.json"
       - "tools/verify_card_catalog.py"
@@ -19,6 +24,11 @@ on:
     paths:
       - "native/ocg_gdextension/**"
       - "native/ocg_bridge/**"
+      - "scripts/duel_controller.gd"
+      - "scripts/ocg_duel_session.gd"
+      - "scripts/ocg_message_stream.gd"
+      - "scripts/ocg_prompt_decoder.gd"
+      - "tests/duel_controller_extension_smoke.gd"
       - "data/cards/**"
       - "data/legacy/card_pool.json"
       - "tools/verify_card_catalog.py"
@@ -98,6 +108,12 @@ jobs:
           cp cards.bin native/ocg_gdextension/project/cards.bin
           rm -f native/ocg_gdextension/project/scripts
           ln -s "$CARDS" native/ocg_gdextension/project/scripts
+          # Add the controller/session GDScript only to the ephemeral CardScripts
+          # checkout used by this nested proof project. The upstream CardScripts
+          # validation above has already confirmed that the source archive has no
+          # GDScript files; none of these temporary copies are committed or packaged.
+          cp scripts/ocg_duel_session.gd scripts/ocg_message_stream.gd scripts/ocg_prompt_decoder.gd scripts/duel_controller.gd "$CARDS/"
+          cp tests/duel_controller_extension_smoke.gd native/ocg_gdextension/project/test_duel_controller.gd
 
       - name: Fetch the pinned godot-cpp
         run: |
@@ -193,6 +209,27 @@ jobs:
             fi
             grep -E "seat surface:|seat0 view:|WIN player=" "seat-surface-$seed.log"
           done
+
+          # Prove the GDScript controller itself can poll and answer the real
+          # extension through seat_view/seat_answer. This is not opponent AI:
+          # the bounded smoke picks the first offered option for both seats.
+          set +e
+          "$GODOT" --headless --path "$PROJECT" --verbose --script test_duel_controller.gd -- --seed=11 2>&1 | tee controller-seat-surface.log
+          CONTROLLER_EXIT=${PIPESTATUS[0]}
+          set -e
+          echo "TEST_DUEL_CONTROLLER EXIT=$CONTROLLER_EXIT"
+          if [ "$CONTROLLER_EXIT" -ne 0 ]; then
+            echo "seat-aware DuelController failed against the real GDExtension"
+            exit 1
+          fi
+          if ! grep -q "DUEL CONTROLLER REAL GDEXTENSION TESTS PASSED" controller-seat-surface.log; then
+            echo "real GDExtension controller test did not reach its success marker"
+            exit 1
+          fi
+          if grep -E '(ERROR|WARNING):' controller-seat-surface.log; then
+            echo "Godot reported errors or warnings during the real controller smoke"
+            exit 1
+          fi
       - name: Diagnose extension import crash
         if: failure()
         run: |
