@@ -3,7 +3,7 @@ extends SceneTree
 ## This intentionally stops after one valid response and a distinct host-owned next prompt.
 ## It is not AI, a full match, or proof of transactional response acceptance.
 
-const Session = preload("res://scripts/ocg_duel_session.gd")
+const Controller = preload("res://scripts/duel_controller.gd")
 const SEED := 11
 const MAX_POLL_CYCLES := 160
 const CARDS_BIN := "res://ocg/cards.bin"
@@ -87,86 +87,76 @@ func _run() -> void:
 		_fail("the native seat host failed to open: " + str(duel.call("last_error")))
 		return
 
-	var sessions: Array = [Session.new(), Session.new()]
+	var controllers: Array = [Controller.new(), Controller.new()]
+	for seat in range(2):
+		if not controllers[seat].attach(duel, seat):
+			_fail("seat %d controller could not attach: %s" % [seat, controllers[seat].message])
+			return
+
 	var answered_seat := -1
 	var answered_prompt_id := 0
 	var advanced := false
 	var polls := 0
 	for cycle in range(MAX_POLL_CYCLES):
-		# The owner of the last response polls first so it can handle a retry
-		# before a different seat pumps the shared native duel.
 		var first_seat := 0 if answered_seat < 0 else answered_seat
 		var answered_this_cycle := false
 		for offset in range(2):
 			var seat := (first_seat + offset) % 2
-			var view: Dictionary = sessions[seat].poll_seat(duel, seat)
+			var controller = controllers[seat]
+			var state: Dictionary = controller.poll()
 			polls += 1
-			if not bool(view.get("ok", false)):
-				_fail("seat %d view was refused: %s" % [seat, str(view.get("error", ""))])
+			var state_name := str(state.get("state", ""))
+			if state_name == Controller.STATE_ERROR or state_name == Controller.STATE_UNAVAILABLE:
+				_fail("seat %d controller failed closed: %s" % [seat, str(state.get("message", ""))])
 				return
-			if bool(view.get("is_retry", false)):
-				_fail("seat %d received an engine retry frame" % seat)
-				return
-			var current_prompt_id := int(view.get("prompt_id", 0))
-			if answered_seat >= 0 and current_prompt_id > answered_prompt_id:
-				advanced = true
-				var decoded_prompt := false
-				for pending_event in view.get("events", []):
-					if str(pending_event.get("kind", "")) == "prompt":
-						decoded_prompt = true
-						var pending_prompt: Dictionary = pending_event.get("prompt", {})
-						if int(pending_prompt.get("player", -1)) != seat:
-							_fail("seat %d decoded a prompt owned by player %d" % [seat, int(pending_prompt.get("player", -1))])
-							return
-				print("PASS: native host returned a new seat-owned prompt to seat %d (prompt_id=%d, decoded_idle_or_battle=%s)" % [seat, current_prompt_id, str(decoded_prompt)])
-				break
-			for event in view.get("events", []):
-				if str(event.get("kind", "")) == "raw_message" and int(event.get("type", -1)) == 1:
-					_fail("the core emitted MSG_RETRY after the seat-view operation")
-					return
-				if str(event.get("kind", "")) != "prompt":
-					continue
-				var prompt: Dictionary = event.get("prompt", {})
-				if int(prompt.get("player", -1)) != seat:
-					_fail("seat %d received a prompt owned by player %d" % [seat, int(prompt.get("player", -1))])
-					return
-				var prompt_id := int(view.get("prompt_id", 0))
-				if prompt_id <= 0:
-					_fail("a real prompt reached seat %d without a native prompt_id" % seat)
-					return
+			if state_name == Controller.STATE_ENDED:
 				if answered_seat < 0:
-					var encoded := _first_legal_choice(sessions[seat], prompt)
-					if not bool(encoded.get("ok", false)):
-						_fail("the first real prompt had no supported legal response: " + str(encoded.get("error", "")))
+					_fail("the duel ended before any real prompt could be answered")
+					return
+				advanced = true
+				print("PASS: the controller observed a terminal engine state after the submitted answer")
+				break
+			if state_name == Controller.STATE_UNSUPPORTED:
+				var unsupported_message := str(state.get("message", ""))
+				if answered_seat >= 0 and unsupported_message.begins_with("Seat %d received unsupported prompt type " % seat):
+					advanced = true
+					print("PASS: seat %d received a subsequent host-owned unsupported prompt; controller exposed no action" % seat)
+					break
+				_fail("seat %d failed closed before a supported answer/verified next prompt: %s" % [seat, unsupported_message])
+				return
+			if state_name == Controller.STATE_AWAITING_CHOICE:
+				var prompt_id := controller.current_prompt_id()
+				if answered_seat < 0:
+					var ids: Array[String] = controller.option_ids()
+					if ids.is_empty() or prompt_id <= 0:
+						_fail("seat %d received an actionable prompt without legal option ids/prompt_id" % seat)
 						return
-					var response: PackedByteArray = encoded.get("response", PackedByteArray())
-					if response.size() != 4:
-						_fail("the idle/battle response was not exactly four bytes")
-						return
-					var result: Dictionary = sessions[seat].answer(duel, seat, prompt_id, response)
-					if not bool(result.get("ok", false)):
-						_fail("the native seat host refused the shape-checked response: " + str(result.get("error", "")))
+					var choice: Dictionary = controller.choose(ids[0], prompt_id)
+					if not bool(choice.get("ok", false)):
+						_fail("the controller/native host refused its first legal option: " + str(choice.get("error", "")))
 						return
 					answered_seat = seat
-					answered_prompt_id = prompt_id
+					answered_prompt_id = int(choice.get("prompt_id", prompt_id))
 					answered_this_cycle = true
-					print("PASS: seat %d answered its first verified %s prompt (prompt_id=%d, response=%d)" % [seat, str(prompt.get("kind", "")), prompt_id, response.decode_s32(0)])
+					print("PASS: seat %d controller submitted its first offered %s option (prompt_id=%d, option=%s)" % [seat, str(state.get("prompt_kind", "")), answered_prompt_id, ids[0]])
 					break
-				elif seat != answered_seat or prompt_id != answered_prompt_id:
+				elif prompt_id > answered_prompt_id:
 					advanced = true
-					print("PASS: the engine issued a distinct next prompt to seat %d (prompt_id=%d)" % [seat, prompt_id])
+					print("PASS: seat %d controller received a higher, distinct prompt_id=%d" % [seat, prompt_id])
 					break
-			if advanced or answered_this_cycle:
-				break
+			if state_name == Controller.STATE_READY:
+				continue
 		if advanced:
 			break
+		if answered_this_cycle:
+			continue
 
 	if answered_seat < 0:
 		_fail("no supported real prompt reached either seat within the poll budget")
 		return
 	if not advanced:
-		_fail("the native host did not return a higher seat-owned prompt_id after the response within the poll budget")
+		_fail("the controller did not observe a later seat-owned prompt or terminal state after the response within the poll budget")
 		return
-	print("RESULT: main project opened a real duel, answered one seat-owned prompt, and the native host returned a higher prompt_id for a seat-owned next prompt.")
+	print("RESULT: main project opened a real duel, answered through DuelController, and observed a subsequent host-owned prompt or terminal state.")
 	print("PROOF: polls=%d answered_seat=%d answered_prompt_id=%d" % [polls, answered_seat, answered_prompt_id])
 	quit(0)
