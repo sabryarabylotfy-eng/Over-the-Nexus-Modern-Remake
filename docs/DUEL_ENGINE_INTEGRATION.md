@@ -37,6 +37,17 @@ The agreed model trusts all in-process GDScript. This seat boundary reduces acci
 - Keep last-seen IDs separately for seat 0 and seat 1. Reject zero, stale, replayed, and wrong-seat pairs. Do not pump the engine while either seat is still waiting for its answer.
 - The UI must receive only controller projections. Raw/sanitized frame buffers used internally for decoding or native preflight must not be copied into presentation state.
 
+## Live location-query contract (PR #114 parser draft)
+
+Pinned core: `edo9300/ygopro-core@e09e644dc833a73aec384355e7d2bc9187c4d329`.
+
+- The only approved card-location read is `OCGDuel.seat_query_location(seat, target, location, flags)`; the seat token is resolved natively before the query. The viewer argument is the bound seat, not a caller-supplied identity.
+- The bridge forces `QUERY_POSITION | QUERY_IS_PUBLIC` and applies `sanitize_location_view`. For `viewer != target` and `is_public == false`, only position, public-state and QUERY_END survive. The decoder must refuse any code/stat fields in that case.
+- `OCG_DuelQueryLocation` format: uint32 payload-byte count; then ordered location slots. Empty slot = uint16 zero. Card field = uint16 byte length (following uint32 field ID + payload), then that field payload; `QUERY_END` terminates each card.
+- PR #114 adds `OCGLocationDecoder` with an explicit field allowlist/exact widths, strict header/bounds/duplicate/terminator checks, and the hidden-opponent invariant. Current head `b0a424e3`; exact Godot CI is being rerun after its initial missing test-fixture helper was corrected. No runtime Field wiring is claimed.
+- Never use unfiltered `OCG_DuelQueryField` in GDScript/UI: the pinned core's raw field snapshot includes active-chain handler codes/descriptions and has no viewer parameter. Never copy query bytes to UI state; decode them into whitelisted dictionaries only.
+- Location queries do not provide LP/turn/phase/result. Those require a separately source-verified per-seat event reducer or a dedicated native public-state API; do not infer them from card locations.
+
 ## Active next step: live Duel Field integration after reviewed controller/host cutover
 PR #73 has useful controller/prompt-family code but still relies on old raw `process()/respond()`; do not merge or wire it unchanged.
 
