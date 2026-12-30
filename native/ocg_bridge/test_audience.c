@@ -840,7 +840,13 @@ static void test_effect_and_position_prompts_do_not_leak_hidden_codes(void) {
  * redaction stays inside the frame: the roomier buffers used elsewhere in this
  * file swallow a one-byte overrun, which is how it survived review. */
 static void test_effectyn_redaction_stays_inside_an_exact_sized_view(void) {
-    uint8_t in[28]; uint8_t view[28]; uint32_t vlen = 0; uint8_t refused = 0;
+    uint8_t in[28]; uint32_t vlen = 0; uint8_t refused = 0;
+    /* A canary directly behind the record catches the stray byte in an
+     * ordinary -O2 build; the sanitizer catches it too, but the canary means
+     * this guard does not depend on one. */
+    struct { uint8_t record[28]; uint8_t canary; } out;
+    memset(&out, 0, sizeof out);
+    out.canary = 0xA5u;
     memset(in, 0, sizeof in);
     wr(in, 24u);        /* payload length, includes the type byte */
     in[4] = 12u;        /* MSG_SELECT_EFFECTYN */
@@ -855,11 +861,12 @@ static void test_effectyn_redaction_stays_inside_an_exact_sized_view(void) {
     memcpy(in + 20u, &description_lo, 4u);
     memcpy(in + 24u, &description_hi, 4u);
 
-    assert(ocg_duel_view_batch(in, sizeof in, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
-    assert(vlen == sizeof view);
-    assert(rd(view + 6u) == 0u);   /* hidden effect code */
-    assert(rd(view + 20u) == 0u);  /* description, first four bytes */
-    assert(rd(view + 24u) == 0u);  /* description, last four bytes of the record */
+    assert(ocg_duel_view_batch(in, sizeof in, 0, out.record, sizeof out.record, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(vlen == sizeof out.record);
+    assert(rd(out.record + 6u) == 0u);   /* hidden effect code */
+    assert(rd(out.record + 20u) == 0u);  /* description, first four bytes */
+    assert(rd(out.record + 24u) == 0u);  /* description, last four bytes of the record */
+    assert(out.canary == 0xA5u);         /* nothing written past the record */
 }
 
 static void test_sum_and_counter_prompts_redact_hidden_opponent_candidates(void) {
