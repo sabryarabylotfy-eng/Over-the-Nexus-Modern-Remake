@@ -5,11 +5,11 @@ Read `AGENTS.md` and recent comments in the [AI Team Room](https://github.com/sa
 ## Access status
 A verified Gemini repository connection or current repository write permission is **not confirmed**. Do not claim access, push commits, or post reports unless the connection is explicitly verified.
 
-## Research order after the current field/editor gate
-1. Independently review the exact-head safe-seat DuelController and main-project extension path.
-2. **Do not start opponent AI design/implementation until the Deck Editor is merged and the Duel Field is connected to real sanitized OCG state.**
-3. Then research a fully offline deterministic opponent decision layer: legal action selection, phase priorities, chain responses, battle choices, and later personality/deck strategy. ocgcore is rules-only, not AI.
-4. Only after an AI opponent works, audit how to copy selected card records and deck definitions from the old project into the new repo. Old repo remains read-only. Do not propose copying CDB binaries, Lua payloads, ripped artwork, or other protected game assets into the public repo.
+## Research order — current verified cutover
+1. If repository/source access is available, independently review the exact current heads: #109 `afdaeae79a6eec8022c38f2d6967e61d2e52ae3f` (native privacy/response), #106 `9f5b3cafff3cdea4416fbca22a7066a267ee352f` (seat controller/D1 limitation), #112 `522a4010edc2cfc956bd05c9b9599b6349de467e` (main-project seat-only extension), and #114 `4a845614a3018e5930dc263ff265831205686f49` (strict location decoder). Distinguish exact CI from independent source review; Claude's reports remain outstanding, and #114 needs review of the recent supported-mask/signed-ATK/DEF delta.
+2. The Deck Editor is already merged via #104, but the Duel Field remains preview-only. Do **not** begin opponent AI design/implementation until the live Field is connected to real sanitized OCG seat state and host-bound seat-0 actions are proven.
+3. Once that gate is met, research a fully offline deterministic opponent decision layer for fixed seat 1: legal action selection, phase priorities, chain responses, battle choices, then personality/deck strategy. ocgcore is rules-only, not AI. Seat 0 remains the human; coin toss only chooses who starts.
+4. Only after an AI opponent works, audit copy-only migration of selected card records and deck definitions from the old read-only project. Never copy CDB binaries, Lua payloads, ripped artwork, or protected game assets into the public repo.
 - Keep findings source-cited and distinguish facts from assumptions; do not duplicate the implementation owner's files.
 
 ## Reporting
