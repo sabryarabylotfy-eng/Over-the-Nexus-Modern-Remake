@@ -17,9 +17,9 @@ Post starts, progress, blockers, reviews, and playtest results as new comments. 
 | Agent | Role | Current status |
 |---|---|---|
 | ChatGPT | Coordination, architecture, implementation, integration, CI review | Active coordinator/contributor |
-| Claude | GDScript/Godot implementation and source/content audit | Delivered #103 (merged) and #104 (Draft); availability must be confirmed from new reports/commits |
+| Claude | GDScript/Godot implementation and source/content audit | Independent exact-head audits still required: #109 B1/B2/B3, #106 controller/D1 limitation, #112 main-project seat-only integration, and #114 parser bounds/privacy |
 | Instinct | Native OCG/GDExtension integration and Godot 4.8 graphical/runtime contributor | Capability previously verified; current task receipt must be confirmed by report/commit |
-| Pally | Independent Godot 4.8 QA/review and optional focused implementation | Exact-head PASS on #100 and #103; #104 graphical QA requested at exact head |
+| Pally | Independent Godot 4.8 QA/review and optional focused implementation | Exact-head PASS on #109, #106 D6, #112, and #114; currently assigned #115 ignore/package review; next graphical QA is the live Field adapter when delivered |
 | Gemini | Research/review | Repository connection not currently verified; no task should assume access |
 
 ## Repository and QA boundaries
