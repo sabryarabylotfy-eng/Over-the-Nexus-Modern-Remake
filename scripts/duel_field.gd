@@ -83,6 +83,8 @@ var _player_lp: Label
 var _rival_lp: Label
 var _title: Label
 var _status: Label
+var _effects: DuelEffects
+var _dealing := false
 
 ## Zone names: monster0..4, spell0..4, field, grave, banished, deck, extra.
 static func zone_cells() -> Dictionary:
@@ -266,6 +268,10 @@ func _build_ui() -> void:
 	_button(Vector2(1164, 196), "New hand", deal_preview)
 	_button(Vector2(1164, 248), "Edit deck", func() -> void: get_tree().change_scene_to_file("res://scenes/deck/deck_editor.tscn"))
 	_button(Vector2(1164, 300), "Back to town", func() -> void: get_tree().change_scene_to_file("res://scenes/main.tscn"))
+	# The effects layer draws over the cards and takes no input, so it goes last.
+	_effects = DuelEffects.new()
+	_effects.field = self
+	add_child(_effects)
 
 ## What the seat layer is asking or refusing, drawn where a player will see it.
 ## The board itself never invents a message: the text comes from the seat source.
@@ -328,14 +334,21 @@ func deal_preview() -> void:
 	var main: Array = model.sections["main"].duplicate()
 	main.shuffle()
 	var hand: Array = main.slice(0, 5)
+	# Dealing a new hand clears the board without being a duel event: no card on
+	# it was destroyed, so the effects layer stays quiet for this one state.
+	_dealing = true
 	set_state({
 		"player": {"lp": 4000, "hand": hand, "zones": {}, "deck": main.size() - hand.size(), "extra": model.sections["extra"].size()},
 		"rival": {"lp": 4000, "hand_count": 5, "zones": {}, "deck": 35, "extra": 15},
 	})
+	_dealing = false
 	_info.text = "Hand dealt from %s." % source
 
 ## zones: {"monster0": {"id": 1, "face_down": false, "defense": false}}
 func set_state(next: Dictionary) -> void:
+	# The state that was on screen until now: the effects layer reads what
+	# changed between the two and plays it.
+	var previous := state
 	state = next.duplicate(true)
 	for child in _cards_layer.get_children():
 		_cards_layer.remove_child(child)
@@ -381,6 +394,15 @@ func set_state(next: Dictionary) -> void:
 		_hand_card({}, true, i, rival_count, 10.0, Vector2(46, 66), RIVAL_HAND_X, true)
 	_player_lp.text = "YOU  %d LP" % int(state.get("player", {}).get("lp", 0))
 	_rival_lp.text = "RIVAL  %d LP" % int(state.get("rival", {}).get("lp", 0))
+	if _effects != null:
+		_effects.observe(previous, state, _dealing)
+
+## A state dictionary cannot say that a monster swung, so the layer that answers
+## the attack option says it here: the bolt flies from that zone to the other
+## seat's side of the board.
+func announce_attack(zone: String, attacker_seat := 0) -> void:
+	if _effects != null:
+		_effects.attack(zone, attacker_seat)
 
 static func _shear_material(corners: Array, origin: Vector2, card: Vector2) -> ShaderMaterial:
 	if _shear_shader == null:

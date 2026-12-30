@@ -258,6 +258,38 @@ jobs:
           if grep -E '(ERROR|WARNING):' godot-duel_field.log; then exit 1; fi
           grep -F "DUEL FIELD TESTS PASSED" godot-duel_field.log
 
+      - name: Duel field effects tests
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 90s godot --headless --path . --script res://tests/duel_field_effects_smoke.gd 2>&1 | tee godot-duel_field_effects.log
+          if grep -E '(ERROR|WARNING):' godot-duel_field_effects.log; then exit 1; fi
+          grep -F "DUEL FIELD EFFECTS TESTS PASSED" godot-duel_field_effects.log
+
+      - name: Duel effects layer tests
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 90s godot --headless --path . --script res://tests/duel_fx_smoke.gd 2>&1 | tee godot-duel_fx.log
+          if grep -E '(ERROR|WARNING):' godot-duel_fx.log; then exit 1; fi
+          grep -F "DUEL FX TESTS PASSED" godot-duel_fx.log
+
+      - name: Duel show tests
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 90s godot --headless --path . --script res://tests/duel_show_smoke.gd 2>&1 | tee godot-duel_show.log
+          if grep -E '(ERROR|WARNING):' godot-duel_show.log; then exit 1; fi
+          grep -F "DUEL SHOW TESTS PASSED" godot-duel_show.log
+
+      - name: Duel attack wiring tests
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 90s godot --headless --path . --script res://tests/duel_attack_wiring_smoke.gd 2>&1 | tee godot-duel_attack_wiring.log
+          if grep -E '(ERROR|WARNING):' godot-duel_attack_wiring.log; then exit 1; fi
+          grep -F "DUEL ATTACK WIRING TESTS PASSED" godot-duel_attack_wiring.log
+
   build-windows-demo:
     name: Export Windows demo
     runs-on: ubuntu-latest

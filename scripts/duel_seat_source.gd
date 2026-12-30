@@ -30,6 +30,10 @@ var life_points := 8000
 var rival_life_points := 8000
 
 var controller = null
+## The board this seat draws on, when one is attached. A declared attack is the
+## one duel event a state dictionary cannot carry, so the layer that answers the
+## attack option tells the board directly.
+var field: Node = null
 var _duel: Object = null
 
 func open(seed_value: int, deck: Array, scripts_dir: String, cards_bin: String, play_seat := 0) -> bool:
@@ -133,6 +137,11 @@ func answer(option_id: String) -> Dictionary:
 	var placement: Dictionary = result.get("placement", {})
 	if not placement.is_empty():
 		_apply_placement(placement)
+	# A declared attack is not in the state this seat hands the board, so the
+	# board is told here, where the choice was actually made.
+	var attack: Dictionary = result.get("attack", {})
+	if not attack.is_empty() and field != null and is_instance_valid(field):
+		field.announce_attack(str(attack.get("zone", "")), seat)
 	prompt = {}
 	options = []
 	prompt_id = 0

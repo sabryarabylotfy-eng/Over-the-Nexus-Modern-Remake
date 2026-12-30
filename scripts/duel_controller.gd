@@ -528,6 +528,7 @@ func _submit_response(response: PackedByteArray, option: Dictionary, option_id: 
 		"seat": _seat,
 		"prompt_id": used_prompt_id,
 		"placement": placement,
+		"attack": _own_attack_of(option),
 		"error": "",
 	}
 
@@ -538,6 +539,20 @@ func _submit_response(response: PackedByteArray, option: Dictionary, option_id: 
 var _recoverable_refusal: bool = false
 var _pending_place_code: int = 0
 var _pending_place_face_down: bool = false
+
+## The zone this seat's own attack swings from, when the player chose an attack.
+## It is its own monster in its own zone, so it is this seat's information and no
+## other seat's board is read to produce it.
+func _own_attack_of(option: Dictionary) -> Dictionary:
+	if str(option.get("kind", "")) != "attack":
+		return {}
+	var entry_value: Variant = option.get("entry", {})
+	if not entry_value is Dictionary:
+		return {}
+	var entry: Dictionary = entry_value
+	if int(entry.get("location", 0)) != 0x04 or not entry.has("sequence"):
+		return {}
+	return {"zone": "monster%d" % int(entry["sequence"])}
 
 ## Where this seat put the card it just chose, as the player chose it: the option
 ## the player chose it, so it is this seat's information and not a guess about
