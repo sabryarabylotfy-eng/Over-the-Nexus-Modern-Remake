@@ -33,6 +33,21 @@ func _run() -> void:
 		_check(int(public_view.get("attack", 0)) == 2500, "public card attack is retained")
 		_check(not bool(public_view.get("face_down", true)), "face-up public card is rendered face-up")
 
+	var extended_card := _card_buffer([
+		[QUERY_CODE, _u32(111)],
+		[QUERY_POSITION, _u32(1)],
+		[QUERY_IS_PUBLIC, _u8(1)],
+		[0x00000080, _u64(4294967297)],
+		[0x00800000, _u64(0x1234567800000007)],
+	])
+	var extended_result: Dictionary = decoder.decode_location(extended_card, 0, 1)
+	_check(bool(extended_result.ok), "64-bit race and link query fields decode")
+	if bool(extended_result.ok):
+		_check(int(extended_result.cards[0].get("race", 0)) == 4294967297, "64-bit race value is preserved")
+		var link: Dictionary = extended_result.cards[0].get("link", {})
+		_check(int(link.get("rating", 0)) == 7, "link rating is decoded")
+		_check(int(link.get("marker", 0)) == 0x12345678, "link marker is decoded")
+
 	var hidden_card := _card_buffer([
 		[QUERY_POSITION, _u32(8)],
 		[QUERY_IS_PUBLIC, _u8(0)],
