@@ -49,10 +49,24 @@ For the same pinned core revision, `field::process(SelectIdleCmd)` and `field::p
 
 ## Process-buffer lifetime
 
-The pinned core revision `e09e644dc833a73aec384355e7d2bc9187c4d329` clears its
-message buffer at the start of each `OCG_DuelProcess()`, then serializes the
-messages queued during that processing step. `OCG_DuelGetMessage()` returns
-that current buffer. Therefore each non-empty `OCGDuel.process()` result is a
-fresh batch, not a cumulative history; feed each returned batch once into
-`OCGMessageStream`. The native wrapper copies the bytes before the next core
-call invalidates the buffer.
+`OCG_DuelGetMessage()` does not consume anything. On the pinned revision
+`e09e644dc833a73aec384355e7d2bc9187c4d329` it appends any newly queued messages
+to the same buffer and returns that whole buffer with its total size; only the
+next `OCG_DuelProcess()` clears it, at the top of that call. So each non-empty
+`OCGDuel.process()` result is a fresh batch, not a cumulative history, and a
+batch may hold more than one message: feed each returned batch once into
+`OCGMessageStream`.
+
+Measured on that revision with repeated real calls (a C harness linked against
+the core built from it, four seeds, 240 process cycles): three consecutive
+`OCG_DuelGetMessage()` calls with no `OCG_DuelProcess()` between them returned
+identical length, identical bytes and the identical pointer in 240 of 240
+cycles; before the first process call the length was 0 and the pointer null;
+and a second process call replaced the buffer entirely, leaving the earlier
+batch unreadable.
+
+Consequences: poll exactly once per process call; never loop until the length
+is zero, because that loop never terminates; treat an unread batch as lost at
+the next process call; do not assume a batch holds exactly one message. The
+native wrapper copies the bytes before the next core call invalidates the
+buffer.
