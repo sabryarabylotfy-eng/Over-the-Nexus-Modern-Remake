@@ -24,8 +24,8 @@ Formal phase remains **Phase 1 of 5 — Game Foundation** until the first full C
 - [x] Main project loads the GDExtension and opens the two-seat host; seat 0 first answer and seat 1 distinct prompt progression proven by #112. This is not a full duel or Field UI.
 - [ ] Accept native privacy/response hardening (#109) after Claude's independent B1/B2/B3 review.
 - [ ] Rebase DuelController (#106) onto accepted #109; finish D1 full SELECT_CARD min/max/cancel response proof against the native host.
-- [ ] Reconcile the safe controller and main-project extension path (#112) after reviews.
-- [ ] Connect the Duel Field to sanitized live engine state and legal seat-0 prompts/actions. Never infer LP/phase/turn/result from location queries.
+- [ ] Reconcile the safe controller and main-project extension path (#112) after Claude's independent reviews and #106 D1/native rebase.
+- [ ] Merge/reconcile strict seat-location decoder (#114) after Claude's independent parser audit, then connect the Duel Field to sanitized live engine state and legal seat-0 prompts/actions. Never infer LP/phase/turn/result from location queries.
 - [ ] Complete real player-facing win/loss/return/save behavior.
 - [ ] **Only after Deck Editor is merged and the live Field connection is proven:** implement deterministic offline opponent AI and NPC duel personalities for fixed seat 1.
 - [ ] Build/test Windows x86_64 GDExtension and prove it loads/duels inside the exported Windows game.
