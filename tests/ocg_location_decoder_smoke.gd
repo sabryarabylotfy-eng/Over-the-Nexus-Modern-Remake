@@ -18,6 +18,10 @@ func _initialize() -> void:
 func _run() -> void:
 	var decoder = Decoder.new()
 
+	_check(Decoder.supports_query_flags(0x3db), "verified fixed-width field query mask is accepted")
+	_check(not Decoder.supports_query_flags(0x1a43d3), "broad AI query mask with unsupported fields is refused")
+	_check(not Decoder.supports_query_flags(0), "empty query mask is refused")
+
 	var public_card := _card_buffer([
 		[QUERY_CODE, _u32(46986414)],
 		[QUERY_POSITION, _u32(1)],
@@ -32,6 +36,18 @@ func _run() -> void:
 		_check(int(public_view.get("code", 0)) == 46986414, "public card code is retained")
 		_check(int(public_view.get("attack", 0)) == 2500, "public card attack is retained")
 		_check(not bool(public_view.get("face_down", true)), "face-up public card is rendered face-up")
+
+	var signed_card := _card_buffer([
+		[QUERY_POSITION, _u32(1)],
+		[QUERY_ATTACK, _i32(-100)],
+		[0x00000200, _i32(-200)],
+		[QUERY_IS_PUBLIC, _u8(1)],
+	])
+	var signed_result: Dictionary = decoder.decode_location(signed_card, 0, 1)
+	_check(bool(signed_result.ok), "signed attack and defense values decode")
+	if bool(signed_result.ok):
+		_check(int(signed_result.cards[0].get("attack", 0)) == -100, "negative attack remains signed")
+		_check(int(signed_result.cards[0].get("defense", 0)) == -200, "negative defense remains signed")
 
 	var extended_card := _card_buffer([
 		[QUERY_CODE, _u32(111)],
@@ -85,6 +101,22 @@ func _run() -> void:
 	_check(not bool(decoder.decode_location(public_card, -1, 1).ok), "invalid viewer seat is rejected")
 	_check(not bool(decoder.decode_location(public_card, 0, 2).ok), "invalid target seat is rejected")
 
+	var empty_zone := _raw_buffer(PackedByteArray())
+	var empty_zone_result: Dictionary = decoder.decode_location(empty_zone, 0, 1)
+	_check(bool(empty_zone_result.ok), "zero-slot zone with header only is accepted")
+	if bool(empty_zone_result.ok):
+		_check(empty_zone_result.cards.is_empty(), "zero-slot zone returns no cards")
+
+	for position in [0x2, 0x4]:
+		var position_card := _card_buffer([
+			[QUERY_POSITION, _u32(position)],
+			[QUERY_IS_PUBLIC, _u8(1)],
+		])
+		var position_result: Dictionary = decoder.decode_location(position_card, 0, 1)
+		_check(bool(position_result.ok), "alternate battle position decodes")
+		if bool(position_result.ok):
+			_check(bool(position_result.cards[0].get("face_down", false)) == (position == 0x2), "face-down and face-up defense positions are distinguished")
+
 	var wrong_header := public_card.duplicate()
 	wrong_header.encode_u32(0, int(wrong_header.decode_u32(0)) + 1)
 	_check(not bool(decoder.decode_location(wrong_header, 0, 1).ok), "mismatched payload header is rejected")
@@ -116,6 +148,17 @@ func _run() -> void:
 	])
 	_check(not bool(decoder.decode_location(missing_position, 0, 1).ok), "missing position field is refused")
 
+	var missing_public := _card_buffer([
+		[QUERY_POSITION, _u32(1)],
+	])
+	_check(not bool(decoder.decode_location(missing_public, 0, 1).ok), "missing public-state field is refused")
+
+	var invalid_public := _card_buffer([
+		[QUERY_POSITION, _u32(1)],
+		[QUERY_IS_PUBLIC, _u8(2)],
+	])
+	_check(not bool(decoder.decode_location(invalid_public, 0, 1).ok), "non-boolean public-state field is refused")
+
 	var missing_term_payload := PackedByteArray()
 	missing_term_payload.append_array(_field(QUERY_POSITION, _u32(1)))
 	missing_term_payload.append_array(_field(QUERY_IS_PUBLIC, _u8(1)))
@@ -129,6 +172,23 @@ func _run() -> void:
 	trailing_byte.append(0)
 	trailing_byte.encode_u32(0, trailing_byte.size() - 4)
 	_check(not bool(decoder.decode_location(trailing_byte, 0, 1).ok), "truncated next slot is refused")
+
+	var bad_known_payload := PackedByteArray()
+	bad_known_payload.append_array(_field(QUERY_POSITION, _u32(1)))
+	bad_known_payload.append_array(_field(QUERY_ATTACK, PackedByteArray([1, 2])))
+	bad_known_payload.append_array(_field(QUERY_IS_PUBLIC, _u8(1)))
+	bad_known_payload.append_array(_field(QUERY_END, PackedByteArray()))
+	_check(not bool(decoder.decode_location(_raw_buffer(bad_known_payload), 0, 1).ok), "known field with wrong payload width is refused")
+
+	var too_many_slots := PackedByteArray()
+	for _i in Decoder.MAX_CARDS + 1:
+		too_many_slots.append_array(_empty_slot())
+	_check(not bool(decoder.decode_location(_raw_buffer(too_many_slots), 0, 1).ok), "slot count above the safety limit is refused")
+
+	var oversized := PackedByteArray()
+	oversized.resize(Decoder.MAX_QUERY_BYTES + 1)
+	oversized.encode_u32(0, oversized.size() - 4)
+	_check(not bool(decoder.decode_location(oversized, 0, 1).ok), "query above the byte safety limit is refused")
 
 	if _failed == 0:
 		print("OCG LOCATION DECODER TESTS PASSED: %d PASS / 0 FAIL" % _passed)
@@ -154,6 +214,12 @@ func _u32(value: int) -> PackedByteArray:
 	var result := PackedByteArray()
 	result.resize(4)
 	result.encode_u32(0, value)
+	return result
+
+func _i32(value: int) -> PackedByteArray:
+	var result := PackedByteArray()
+	result.resize(4)
+	result.encode_s32(0, value)
 	return result
 
 func _u64(value: int) -> PackedByteArray:
