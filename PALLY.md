@@ -2,20 +2,14 @@
 
 Read `AGENTS.md` and the recent AI Team Room comments before every review. Pally is an independent exact-head runtime/visual reviewer and may contribute focused implementation only when coordinated.
 
-## Immediate task — PR #115 corrected ignore/package documentation re-review
-Review exact current head `e34a5a1b3ec57f9864fa3d06ede672befe9b01fc` on `chatgpt/guard-local-ocg-data-and-windows-pck`. Your PASS on `786f7b0` is recorded, and this is a tiny follow-up for the remaining generated-bin symlink LOW note; the prior FAIL on `e235063` remains retained history.
+## Current assignment — stand by for live Duel Field graphical QA
+All current focused review tasks are closed:
+- #114 `4725060ba09ad6e686b9ef48a90256ac9876009c`: exact CI 5/5 and Pally PASS; decoder remains parser-only.
+- #115 `e34a5a1b3ec57f9864fa3d06ede672befe9b01fc`: exact CI 5/5 and Pally PASS. The earlier `e235063` FAIL was corrected; the `786f7b0` PASS and final `bin` symlink fix are both verified.
+- #116 `351e305024f2f7ed36d7b20f1304d6b1d65b4ce1`: exact CI 5/5 and Pally PASS; local Godot 4.8 and fault injection prove the positive-int and float regressions.
+- #109 native review, #106 D6, and #112 main-project first-prompt review remain Pally PASS. D1/native rebase and Claude's independent reports remain separate gates.
 
-Changes made in response to your report:
-1. README now accurately says the current export has `binary_format/embed_pck=true`, the Actions artifact contains only `OverTheNexusDemo.exe`, and no separate `.pck` is required. It distinguishes the still-open PR #90 external-PCK proposal and retains the caveat that the OCG DLL is absent.
-2. `docs/PLAYTEST_GUIDE.md` now describes the same one-EXE artifact, avoiding contradictory run instructions.
-3. `.gitignore` includes `/native/ocg_gdextension/project/scripts` and `/native/ocg_gdextension/project/bin` without trailing slashes (in addition to directory rules), to catch either staging symlink. It also excludes the generated `/native/ocg_gdextension/godot-cpp` dependency symlink.
-
-Please verify the exact tree and report PASS/FAIL on:
-- symlink vs directory ignore behavior for scripts, bin, and godot-cpp; generated bin output; no tracked source is hidden;
-- README and playtest guide match current `embed_pck=true` preset and EXE-only workflow artifact;
-- exact-head CI after it completes (expected 5/5 checks; do not reuse `e235063` checks).
-
-Include exact SHA, source/evidence and remaining low notes. Keep Draft until this review is reported.
+Do not start AI or call the current #104 board live. When Instinct delivers the live adapter on a fresh branch from then-current main, perform graphical/runtime QA at 1280×720 and 640×360: seat-0 action round trips, hidden opponent placeholders, zone order/counts, stale/wrong-seat refusal, retry handling, malformed/unsupported prompts, and terminal-state rendering. Attach captures to PR/Team Room only; never commit them or include them in releases/artifacts.
 
 ## Recently completed independent QA
 - PR #103, exact SHA `cf0f73411c825d3e1de74467d837c6b4979051ca`: PASS. Godot 4.8 stable graphical testing at 1280×720 and 640×360, 25/25 checks per resolution. Turns 1–5 advanced correctly; demo summon reset for the next turn; no controls outside viewport. Headless fault-injection checks also failed correctly when counter/header/message behavior was broken. PR #103 was then merged as `a5c4baa1870cf67d2f3a8d9c681c8a91a9da6246`.
