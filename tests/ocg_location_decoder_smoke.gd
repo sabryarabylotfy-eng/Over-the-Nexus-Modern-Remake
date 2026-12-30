@@ -172,6 +172,9 @@ func _field(field_id: int, payload: PackedByteArray) -> PackedByteArray:
 	result.append_array(payload)
 	return result
 
+func _card_buffer(fields: Array) -> PackedByteArray:
+	return _pack([_card_record(fields)])
+
 func _card_record(fields: Array) -> PackedByteArray:
 	var result := PackedByteArray()
 	for entry in fields:
