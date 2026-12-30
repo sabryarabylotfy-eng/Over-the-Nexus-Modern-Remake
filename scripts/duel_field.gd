@@ -389,7 +389,6 @@ func _show_human_prompt(view: Dictionary) -> void:
 		var button := Button.new()
 		button.text = _option_label(option)
 		button.custom_minimum_size = Vector2(190, 38)
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.pressed.connect(_on_live_option_pressed.bind(option_id, prompt_id))
 		_prompt_actions.add_child(button)
 	if options.is_empty():
@@ -442,13 +441,13 @@ func _refresh_live_field() -> void:
 	set_state({"player": player.data, "rival": rival.data})
 
 func _read_seat_snapshot(viewer: int) -> Dictionary:
-	var hand := _read_location(viewer, viewer, 0x02, QUERY_FLAGS)
-	var monsters := _read_location(viewer, viewer, 0x04, QUERY_FLAGS)
-	var spells := _read_location(viewer, viewer, 0x08, QUERY_FLAGS)
-	var deck := _read_location(viewer, viewer, 0x01, COUNT_QUERY_FLAGS)
-	var extra := _read_location(viewer, viewer, 0x40, COUNT_QUERY_FLAGS)
-	var grave := _read_location(viewer, viewer, 0x10, QUERY_FLAGS)
-	var banished := _read_location(viewer, viewer, 0x20, QUERY_FLAGS)
+	var hand := _read_location(0, viewer, 0x02, QUERY_FLAGS)
+	var monsters := _read_location(0, viewer, 0x04, QUERY_FLAGS)
+	var spells := _read_location(0, viewer, 0x08, QUERY_FLAGS)
+	var deck := _read_location(0, viewer, 0x01, COUNT_QUERY_FLAGS)
+	var extra := _read_location(0, viewer, 0x40, COUNT_QUERY_FLAGS)
+	var grave := _read_location(0, viewer, 0x10, QUERY_FLAGS)
+	var banished := _read_location(0, viewer, 0x20, QUERY_FLAGS)
 	if not bool(hand.get("ok", false)) or not bool(monsters.get("ok", false)) or not bool(spells.get("ok", false)) or not bool(deck.get("ok", false)) or not bool(extra.get("ok", false)) or not bool(grave.get("ok", false)) or not bool(banished.get("ok", false)):
 		var failure := hand if not bool(hand.get("ok", false)) else (monsters if not bool(monsters.get("ok", false)) else (spells if not bool(spells.get("ok", false)) else (deck if not bool(deck.get("ok", false)) else (extra if not bool(extra.get("ok", false)) else (grave if not bool(grave.get("ok", false)) else banished)))))
 		return {"ok": false, "error": str(failure.get("error", "location query failed"))}
@@ -490,6 +489,6 @@ func _zone_entry(card: Dictionary) -> Dictionary:
 	var position := int(card.get("position", 0))
 	return {
 		"id": int(card.get("code", 0)),
-		"face_down": bool(card.get("face_down", false)),
+		"face_down": (not bool(card.get("identified", false))) or bool(card.get("face_down", false)),
 		"defense": (position & 0x0C) != 0
 	}
