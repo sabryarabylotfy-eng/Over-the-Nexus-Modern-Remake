@@ -3,15 +3,15 @@
 Read `AGENTS.md` and the recent AI Team Room comments before every review. Pally is an independent exact-head runtime/visual reviewer and may contribute focused implementation only when coordinated.
 
 ## Immediate task — PR #115 corrected ignore/package documentation re-review
-Review exact new head `786f7b00bfe44e24d239daec0030c03d01294596` on `chatgpt/guard-local-ocg-data-and-windows-pck`. The prior FAIL on `e235063` is retained; this is a correction and a new exact-head review, not a waiver.
+Review exact current head `e34a5a1b3ec57f9864fa3d06ede672befe9b01fc` on `chatgpt/guard-local-ocg-data-and-windows-pck`. Your PASS on `786f7b0` is recorded, and this is a tiny follow-up for the remaining generated-bin symlink LOW note; the prior FAIL on `e235063` remains retained history.
 
 Changes made in response to your report:
 1. README now accurately says the current export has `binary_format/embed_pck=true`, the Actions artifact contains only `OverTheNexusDemo.exe`, and no separate `.pck` is required. It distinguishes the still-open PR #90 external-PCK proposal and retains the caveat that the OCG DLL is absent.
 2. `docs/PLAYTEST_GUIDE.md` now describes the same one-EXE artifact, avoiding contradictory run instructions.
-3. `.gitignore` now includes `/native/ocg_gdextension/project/scripts` without a trailing slash (in addition to the directory rule), to catch the CI/local staging symlink. It also excludes generated `/native/ocg_gdextension/project/bin/` and `/native/ocg_gdextension/godot-cpp`.
+3. `.gitignore` includes `/native/ocg_gdextension/project/scripts` and `/native/ocg_gdextension/project/bin` without trailing slashes (in addition to directory rules), to catch either staging symlink. It also excludes the generated `/native/ocg_gdextension/godot-cpp` dependency symlink.
 
 Please verify the exact tree and report PASS/FAIL on:
-- symlink vs directory ignore behavior for scripts and godot-cpp; generated bin output; no tracked source is hidden;
+- symlink vs directory ignore behavior for scripts, bin, and godot-cpp; generated bin output; no tracked source is hidden;
 - README and playtest guide match current `embed_pck=true` preset and EXE-only workflow artifact;
 - exact-head CI after it completes (expected 5/5 checks; do not reuse `e235063` checks).
 
