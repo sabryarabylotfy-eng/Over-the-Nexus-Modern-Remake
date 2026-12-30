@@ -347,7 +347,9 @@ int ocg_seat_check_answer_shape(const ocg_seat_host *host, int seat,
          * indexes are therefore 0..127. Larger candidate lists cannot be
          * represented by this response reader without wrapping into negatives. */
         if (count > 128u || len != count) return OCG_SEAT_BAD_ARGUMENT;
-        uint8_t seen[128] = {0};
+        /* Keep the first out-of-range slot addressable so the 129-card regression
+         * fails on the explicit core-int8 limit, not on incidental stack OOB. */
+        uint8_t seen[129] = {0};
         const uint8_t *bytes = (const uint8_t *)data;
         for (uint32_t i = 0; i < count; ++i) {
             const uint8_t index = bytes[i];
