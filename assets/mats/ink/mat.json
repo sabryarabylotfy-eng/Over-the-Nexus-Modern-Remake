@@ -1,0 +1,11 @@
+{
+  "id": "ink",
+  "label": "Ink",
+  "surface": "1b1626",
+  "surface_edge": "e8dcc0",
+  "surface_inner": "4a3f5e",
+  "zone_fill": "241d33",
+  "zone_inner": "ffffff0d",
+  "zone_outline_alpha": 0.35,
+  "glyph_alpha": 0.95
+}

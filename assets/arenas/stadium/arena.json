@@ -1,0 +1,9 @@
+{
+  "id": "stadium",
+  "label": "Stadium",
+  "plate": "plate.png",
+  "sky": "050a14",
+  "tint": "0a162280",
+  "horizon": 0.42,
+  "ray_alpha": 0.07
+}

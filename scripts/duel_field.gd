@@ -9,6 +9,16 @@ extends Control
 ## now would have to assume one. It waits on the engine putting the current phase
 ## into the state; until then a strip would be a lie about the turn.
 
+## Where the places to duel live. Each arena is a folder with an arena.json and
+## an optional plate image; the folder is the registration, so adding a third
+## arena is dropping a folder in, not editing this file.
+const ARENA_FOLDER := "res://assets/arenas"
+const DEFAULT_ARENA := "stadium"
+## Where the mats live, same rule as the arenas: a folder with a mat.json is a
+## mat, and a mat changes the board's looks but never its geometry.
+const MAT_FOLDER := "res://assets/mats"
+const DEFAULT_MAT := "tagforce"
+
 const COLUMNS := 7
 ## Board trapezoid in the 1280x720 base viewport.
 const TOP_Y := 92.0
@@ -22,13 +32,8 @@ const ROWS := [0.0, 0.215, 0.43, 0.54, 0.765, 1.0]
 ## zone's edges, so the board's perspective carries through to the card. It keeps
 ## one size and its natural aspect; only the edge directions come from the quad.
 const CARD_ASPECT := 0.693
-## Tag Force read: a near-black teal slab with cyan-white frame lines, and zone
-## frames cut into the mat rather than floating above it.
-const SLAB_FILL := Color("0b2530")
-const SLAB_EDGE := Color("9fe8f5")
-const SLAB_INNER := Color("275763")
-const ZONE_FILL := Color("0d2f3a")
-const ZONE_INNER := Color(1, 1, 1, 0.06)
+## The board's colours come from the mat (scripts/duel_mat.gd); what stays here is
+## the geometry, because the effects and the cards are anchored to it.
 const ZONE_CARD_HEIGHT := 84.0
 const ZONE_CARD_FIT := 0.9
 ## How far a zone card leans onto the slab. 1 = drawn inside its zone's
@@ -70,6 +75,10 @@ var state: Dictionary = {}
 var _cards_layer: Control
 var _preview: CardFace
 var _info: Label
+var _arenas: Dictionary = {}
+var arena: Arena = null
+var _mats: Dictionary = {}
+var mat: DuelMat = DuelMat.fallback()
 var _player_lp: Label
 var _rival_lp: Label
 var _title: Label
@@ -106,6 +115,10 @@ static func zone_quad(cell: Vector2i) -> PackedVector2Array:
 
 func _ready() -> void:
 	QuestManager.visible = false
+	_arenas = Arena.load_all(ARENA_FOLDER)
+	set_arena(DEFAULT_ARENA)
+	_mats = DuelMat.load_all(MAT_FOLDER)
+	set_mat(DEFAULT_MAT)
 	_build_ui()
 	if not library.load_from_files():
 		_info.text = "Card data failed to load: " + library.last_error
@@ -115,20 +128,46 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	QuestManager.visible = true
 
+## The arenas this build found, in no particular order, so a menu can offer them.
+func arena_ids() -> Array:
+	return _arenas.keys()
+
+## The mats this build found, so a menu can offer them.
+func mat_ids() -> Array:
+	return _mats.keys()
+
+## Play on another mat. Unknown names are ignored rather than leaving a blank board.
+func set_mat(id: String) -> void:
+	if not _mats.has(id):
+		return
+	mat = _mats[id]
+	queue_redraw()
+
+## Stand the board in another place. Unknown names are ignored rather than
+## clearing the board's floor.
+func set_arena(id: String) -> void:
+	if not _arenas.has(id):
+		return
+	arena = _arenas[id]
+	queue_redraw()
+
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("070b1a"))
+	_draw_arena()
 	for i in 14:
 		var x := i * 100.0
-		draw_line(Vector2(x, 0), Vector2(CENTER_X + (x - CENTER_X) * 2.2, size.y), Color(0.2, 0.45, 0.8, 0.10), 1.0)
-	var mat := PackedVector2Array([_point(-0.025, -0.02), _point(1.025, -0.02), _point(1.025, 1.02), _point(-0.025, 1.02)])
-	draw_colored_polygon(mat, SLAB_FILL)
+		var ray := 0.10 if arena == null else arena.ray_alpha
+		if ray <= 0.0:
+			break
+		draw_line(Vector2(x, 0), Vector2(CENTER_X + (x - CENTER_X) * 2.2, size.y), Color(0.2, 0.45, 0.8, ray), 1.0)
+	var slab := PackedVector2Array([_point(-0.025, -0.02), _point(1.025, -0.02), _point(1.025, 1.02), _point(-0.025, 1.02)])
+	draw_colored_polygon(slab, mat.surface)
 	# One slab, one frame: a bright edge, then a hairline just inside it. Tag Force
 	# reads as an object because the board has an edge, not because it has a glow.
-	mat.append(mat[0])
-	draw_polyline(mat, SLAB_EDGE, 3.0, true)
+	slab.append(slab[0])
+	draw_polyline(slab, mat.surface_edge, 3.0, true)
 	var inner_edge := PackedVector2Array([_point(0.0, 0.012), _point(1.0, 0.012), _point(1.0, 0.988), _point(0.0, 0.988)])
 	inner_edge.append(inner_edge[0])
-	draw_polyline(inner_edge, SLAB_INNER, 1.0, true)
+	draw_polyline(inner_edge, mat.surface_inner, 1.0, true)
 	draw_line(_point(0.03, 0.485), _point(0.97, 0.485), Color(0.62, 0.91, 0.96, 0.22), 1.0, true)
 	var cells := zone_cells()
 	for key in cells:
@@ -136,13 +175,13 @@ func _draw() -> void:
 		var color := PLAYER_COLOR if key.begins_with("player") else RIVAL_COLOR
 		# Inset, not floating: the fill is the mat's own colour lifted a shade, and
 		# the frame is drawn on the quad itself.
-		draw_colored_polygon(quad, ZONE_FILL)
+		draw_colored_polygon(quad, mat.zone_fill)
 		var outline := quad.duplicate()
 		outline.append(quad[0])
-		draw_polyline(outline, Color(color, 0.55), 2.0, true)
+		draw_polyline(outline, Color(color, mat.zone_outline_alpha), 2.0, true)
 		var lip := _inset(quad, 0.10)
 		lip.append(lip[0])
-		draw_polyline(lip, ZONE_INNER, 1.0, true)
+		draw_polyline(lip, mat.zone_inner, 1.0, true)
 		# Monster and spell/trap rows carry no mark at all: a player reads those
 		# from the card in them, and the owner asked for the letters gone. Only the
 		# five slots that are not card positions keep a glyph, and that is a
@@ -150,7 +189,7 @@ func _draw() -> void:
 		# the corner marks with them.
 		var zone: String = key.get_slice("/", 1)
 		if not (zone.begins_with("monster") or zone.begins_with("spell")):
-			_draw_zone_glyph(zone, quad, Color(color, 0.85))
+			_draw_zone_glyph(zone, quad, Color(color, mat.glyph_alpha))
 
 ## A quad pulled in toward its own centre, so a second line can be drawn inside
 ## the first without moving the frame the effects anchor to.
@@ -165,6 +204,24 @@ static func _quad_centre(quad: PackedVector2Array) -> Vector2:
 
 ## Field, extra, grave, deck and banished get a mark instead of a word: a thick
 ## single-colour glyph, the way the games mark those four slots.
+## The place the board stands in: the arena's own plate, its horizon kept where
+## the arena says it is, then its tint pushed over the top so the board stays the
+## brightest thing on screen. With no plate, the arena's sky colour alone.
+func _draw_arena() -> void:
+	var sky := Color("070b1a")
+	if arena != null:
+		sky = arena.sky
+	draw_rect(Rect2(Vector2.ZERO, size), sky)
+	if arena == null or arena.plate == null:
+		return
+	var plate_size := Vector2(arena.plate.get_width(), arena.plate.get_height())
+	var cover: float = maxf(size.x / plate_size.x, size.y / plate_size.y)
+	var drawn := plate_size * cover
+	var at := Vector2((size.x - drawn.x) * 0.5, size.y * arena.horizon - drawn.y * arena.horizon)
+	draw_texture_rect(arena.plate, Rect2(at, drawn), false)
+	if arena.tint.a > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), arena.tint)
+
 func _draw_zone_glyph(zone: String, quad: PackedVector2Array, color: Color) -> void:
 	var centre := _quad_centre(quad)
 	var r: float = minf(quad[1].x - quad[0].x, quad[3].y - quad[0].y) * 0.24

@@ -1,0 +1,11 @@
+{
+  "id": "tagforce",
+  "label": "Tag Force slab",
+  "surface": "0b2530",
+  "surface_edge": "9fe8f5",
+  "surface_inner": "275763",
+  "zone_fill": "0d2f3a",
+  "zone_inner": "ffffff10",
+  "zone_outline_alpha": 0.55,
+  "glyph_alpha": 0.85
+}

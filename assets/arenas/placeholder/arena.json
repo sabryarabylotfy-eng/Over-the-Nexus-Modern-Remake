@@ -1,0 +1,9 @@
+{
+  "id": "placeholder",
+  "label": "Placeholder",
+  "plate": "plate.png",
+  "sky": "0a101c",
+  "tint": "060c1499",
+  "horizon": 0.5,
+  "ray_alpha": 0.0
+}
