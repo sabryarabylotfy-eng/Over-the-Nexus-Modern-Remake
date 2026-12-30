@@ -49,10 +49,10 @@ static func zone_cells() -> Dictionary:
 		"player/extra_monster1": Vector2i(4, 2),
 		"rival/extra_monster0": Vector2i(4, 2),
 		"rival/extra_monster1": Vector2i(2, 2),
-		"player/pendulum0": Vector2i(1, 2),
-		"player/pendulum1": Vector2i(5, 2),
-		"rival/pendulum0": Vector2i(5, 2),
-		"rival/pendulum1": Vector2i(1, 2),
+		"player/pendulum0": Vector2i(1, 4),
+		"player/pendulum1": Vector2i(5, 4),
+		"rival/pendulum0": Vector2i(5, 0),
+		"rival/pendulum1": Vector2i(1, 0),
 	})
 	return cells
 
@@ -91,7 +91,7 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	var cells := zone_cells()
 	for key in cells:
-		if key.begins_with("rival/extra_monster") or key.begins_with("rival/pendulum"):
+		if key.begins_with("rival/extra_monster") or key.begins_with("rival/pendulum") or key.begins_with("player/pendulum"):
 			continue
 		var quad := zone_quad(cells[key])
 		var color := PLAYER_COLOR if key.begins_with("player") else RIVAL_COLOR
@@ -100,7 +100,7 @@ func _draw() -> void:
 		outline.append(quad[0])
 		draw_polyline(outline, Color(color, 0.65), 1.5, true)
 		var zone: String = key.get_slice("/", 1)
-		var caption := "M" if zone.begins_with("monster") else ("EMZ" if zone.begins_with("extra_monster") else ("P" if zone.begins_with("pendulum") else ("S/T" if zone.begins_with("spell") else zone.to_upper())))
+		var caption := "M" if zone.begins_with("monster") else ("EMZ" if zone.begins_with("extra_monster") else ("P/S/T" if zone == "spell0" or zone == "spell4" else ("S/T" if zone.begins_with("spell") else zone.to_upper())))
 		draw_string(font, Vector2(quad[3].x, quad[3].y - 4), caption, HORIZONTAL_ALIGNMENT_CENTER, quad[2].x - quad[3].x, 11, Color(color, 0.8))
 
 func _build_ui() -> void:
