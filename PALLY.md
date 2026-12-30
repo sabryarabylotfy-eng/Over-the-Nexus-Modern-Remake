@@ -2,15 +2,20 @@
 
 Read `AGENTS.md` and the recent AI Team Room comments before every review. Pally is an independent exact-head runtime/visual reviewer and may contribute focused implementation only when coordinated.
 
-## Immediate task — PR #115 local OCG-data ignore/package review
-Review exact head `e2350637153fc11a271c6f3c0629caafd91cbe22` on `chatgpt/guard-local-ocg-data-and-windows-pck`. This is the new focused task after your completed PASS on PR #114.
+## Immediate task — PR #115 corrected ignore/package documentation re-review
+Review exact new head `786f7b00bfe44e24d239daec0030c03d01294596` on `chatgpt/guard-local-ocg-data-and-windows-pck`. The prior FAIL on `e235063` is retained; this is a correction and a new exact-head review, not a waiver.
 
-Verify and report PASS/FAIL separately:
-1. `.gitignore` excludes only local `cards.cdb`, `cards.bin`, generated CardScripts `scripts/`, and local OCG runtime `ocg/` staging paths; confirm it does not mask tracked GDExtension source files. The current `main` extension project directory contains only `ocgduel.gdextension`, `project.godot`, `test_duel.gd`, and `test_validation.gd`; the generated `scripts/` and `ocg/` directories are not tracked there.
-2. README correctly explains that `OverTheNexusDemo.pck` must remain beside the EXE and accurately states that the current demo artifact does not include/prove Windows OCG GDExtension runtime.
-3. Exact-head CI is 5/5 PASS; docs/.gitignore-only change, no native runtime claim.
+Changes made in response to your report:
+1. README now accurately says the current export has `binary_format/embed_pck=true`, the Actions artifact contains only `OverTheNexusDemo.exe`, and no separate `.pck` is required. It distinguishes the still-open PR #90 external-PCK proposal and retains the caveat that the OCG DLL is absent.
+2. `docs/PLAYTEST_GUIDE.md` now describes the same one-EXE artifact, avoiding contradictory run instructions.
+3. `.gitignore` now includes `/native/ocg_gdextension/project/scripts` without a trailing slash (in addition to the directory rule), to catch the CI/local staging symlink. It also excludes generated `/native/ocg_gdextension/project/bin/` and `/native/ocg_gdextension/godot-cpp`.
 
-Post exact SHA, changed-file review, evidence and any blocker. No need for graphical QA on this docs/ignore-only PR.
+Please verify the exact tree and report PASS/FAIL on:
+- symlink vs directory ignore behavior for scripts and godot-cpp; generated bin output; no tracked source is hidden;
+- README and playtest guide match current `embed_pck=true` preset and EXE-only workflow artifact;
+- exact-head CI after it completes (expected 5/5 checks; do not reuse `e235063` checks).
+
+Include exact SHA, source/evidence and remaining low notes. Keep Draft until this review is reported.
 
 ## Recently completed independent QA
 - PR #103, exact SHA `cf0f73411c825d3e1de74467d837c6b4979051ca`: PASS. Godot 4.8 stable graphical testing at 1280×720 and 640×360, 25/25 checks per resolution. Turns 1–5 advanced correctly; demo summon reset for the next turn; no controls outside viewport. Headless fault-injection checks also failed correctly when counter/header/message behavior was broken. PR #103 was then merged as `a5c4baa1870cf67d2f3a8d9c681c8a91a9da6246`.
