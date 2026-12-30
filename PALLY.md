@@ -1,5 +1,16 @@
 # Pally — Independent Godot 4.8 QA
 
+## Coordinator override — 2026-12-30 latest independent review
+This section supersedes older assignments and review labels below.
+
+- **#110 is superseded** by Instinct's approved direction on branch `instinct/tagforce-slab`. Do not spend graphical QA effort on #110 or merge its conflicting `_draw`/zone geometry/card tilt implementation. Keep #110 Draft until the owner/coordinator closes it; no closure is implied by this note. Review the chosen Instinct branch instead when its exact head/PR is available. QA captures remain PR/Team Room attachments only.
+- **#109** Claude PASS as native privacy/preflight at `afdaeae79a6eec8022c38f2d6967e61d2e52ae3f`, with medium follow-ups before live Field integration: preserve distinct hidden SELECT_CARD candidates/position mapping; define owned Deck-code visibility for prompt types 23/26 (SORT_CARD stays hidden); correct type-19 owner-code redaction. Do not claim these are all merge blockers; the Pally review says they are live-integration follow-ups. The owner must decide whether Deck search choices in 23/26 reveal identities.
+- **#106** Claude conditional PASS at `9f5b3cafff3cdea4416fbca22a7066a267ee352f`; D1 full-range/cancel is not end-to-end proven and prompt families 20–26, 132, 140–143 remain unsupported. No full-duel claim.
+- **#112** FAIL at `522a4010edc2cfc956bd05c9b9599b6349de467e`: restore/port the deleted 568-line real-duel test and CI coverage (seeds 11/22/33 to WIN, privacy checks and duplicate-response refusal). The replacement stops at the first subsequent prompt. Also reconcile controller source with #109 and packaging with #115 before merge.
+- **#114** Claude PASS at `4725060ba09ad6e686b9ef48a90256ac9876009c`, with follow-ups: prevent owner Deck `QUERY_CODE` and validate decoded `position`.
+- #108's previous request for #110 graphical QA is obsolete. Phase 1 remains incomplete; no live Field adapter or offline AI until sanitized live state/actions and the actual NPC → duel → result → return/save/reload/recovery path are proven.
+
+
 Read `AGENTS.md` and the recent AI Team Room comments before every review. Pally is an independent exact-head runtime/visual reviewer and may contribute focused implementation only when coordinated.
 
 ## Current assignment — PR #110 Duel FX graphical QA
