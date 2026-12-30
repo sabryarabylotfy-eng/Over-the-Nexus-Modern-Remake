@@ -4,6 +4,17 @@ Verified main includes PR #105 merge `3e2aee1ca660f0718da9cc92dfefefa696a66bbf`
 
 > Read this current snapshot first. Older notes below are historical and must not override the verified status here.
 
+> **Current verified checkpoint — 2026-12-30 (Cairo). This block supersedes stale PR/head statuses in older notes below.**
+>
+> - Current `main`: `c7691cb34a4d2fe68bd7c8401936d57bb0e60543`. PR #104 (Deck Editor + Duel Field presentation) and PR #105 docs/workflow are merged. The Duel Field is still presentation-only; it does not yet consume live OCG state.
+> - **PR #109** native seat privacy/response hardening: head `9fdd12b915d67556845a1dc33fa00505e1c1744c`, Draft. Pally's full source review on `fd3b53b` reported PASS/no blocker; the subsequent #113 golden correction was merged into this feature branch only. The audit parser/golden now also cover counted frame shapes t=14, t=31 and t=143. CI on the new exact head is pending; Claude's full independent B1/B2/B3 review is still required.
+> - **PR #106** seat-aware DuelController: head `9f5b3cafff3cdea4416fbca22a7066a267ee352f`, Draft. D6 was fixed for optional SELECT_CARD `min=0,max=1` (empty submit 8 bytes; one card 12 bytes) with regressions. Godot validation, Windows demo export, workflow lint, Progress and Team Room checks pass; the Linux GDExtension build/load check is still running. D1 remains gated on #109 being accepted, then rebase and native integration proof are required. Pally re-review of D6 is pending.
+> - **PR #112** main-project GDExtension path: head `7e00a1faac482d6e4d48b4fd0164aa5c688e9dd4`, Draft, based directly on current main. It uses the seat-only API and a main-project controller smoke; D6 is synchronized. Import/headless smoke, actionlint, link safety and Progress pass; Windows EXE+external PCK and Linux GDExtension/main-project duel proof are still running. The required main-project runtime success marker has not yet been confirmed. Linux only; no Windows OCG DLL runtime proof.
+> - **PR #79 is superseded/unsafe**: its stale branch reintroduces raw `process/respond/query_location(viewer,...)` and must not be merged. Use #112 as the current safe-seat integration path.
+> - No AI, legacy data copy, or live Duel Field wiring yet. Do not start the AI until reviewed native/controller code is accepted and the Field demonstrably consumes sanitized live OCG state. The old repository remains read-only.
+
+
+
 ## 1. Mandatory boundaries
 - Work only in https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake (PUBLIC by owner decision 2026-12-28).
 - Never modify the old `over-the-nexus-remake` repository.
