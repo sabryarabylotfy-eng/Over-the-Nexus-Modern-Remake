@@ -40,7 +40,7 @@ func _run() -> void:
 	var signed_card := _card_buffer([
 		[QUERY_POSITION, _u32(1)],
 		[QUERY_ATTACK, _i32(-100)],
-		[0x00000200, _i32(-200)],
+		[Decoder.QUERY_DEFENSE, _i32(-200)],
 		[QUERY_IS_PUBLIC, _u8(1)],
 	])
 	var signed_result: Dictionary = decoder.decode_location(signed_card, 0, 1)
