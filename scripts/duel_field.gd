@@ -291,14 +291,19 @@ func set_state(next: Dictionary) -> void:
 			var key := "%s/%s" % [seat, zone]
 			if cells.has(key):
 				var entry: Dictionary = zones[zone]
-				_place(cells[key], int(entry.get("id", 0)), entry.get("face_down", false), entry.get("defense", false))
+				_place(cells[key], int(entry.get("id", 0)), entry.get("face_down", false), entry.get("defense", false), seat == "rival")
 		for pile in ["deck", "extra"]:
 			var count := int(data.get(pile, 0))
 			if count > 0:
-				var face := _place(cells["%s/%s" % [seat, pile]], 0, true, false)
+				var face := _place(cells["%s/%s" % [seat, pile]], 0, true, false, seat == "rival")
 				var tag := Label.new()
 				tag.text = str(count)
 				tag.position = Vector2(2, 0)
+				if seat == "rival":
+					# The count belongs to the rival's pile, so it turns with that
+					# card rather than floating upright on an upside-down card.
+					tag.pivot_offset = tag.get_minimum_size() / 2.0
+					tag.rotation = PI
 				face.add_child(tag)
 	var hand: Array = state.get("player", {}).get("hand", [])
 	# A hand can legally hold a dozen cards, so the row shrinks to fit rather than
@@ -316,7 +321,7 @@ func set_state(next: Dictionary) -> void:
 		_hand_card(library.get_card(int(hand[i])), false, i, hand.size(), hand_y, hand_size)
 	var rival_count := int(state.get("rival", {}).get("hand_count", 0))
 	for i in rival_count:
-		_hand_card({}, true, i, rival_count, 10.0, Vector2(46, 66), RIVAL_HAND_X)
+		_hand_card({}, true, i, rival_count, 10.0, Vector2(46, 66), RIVAL_HAND_X, true)
 	_player_lp.text = "YOU  %d LP" % int(state.get("player", {}).get("lp", 0))
 	_rival_lp.text = "RIVAL  %d LP" % int(state.get("rival", {}).get("lp", 0))
 
@@ -339,7 +344,7 @@ static func _shear_material(corners: Array, origin: Vector2, card: Vector2) -> S
 static func _quad_point(quad: PackedVector2Array, u: float, v: float) -> Vector2:
 	return quad[0].lerp(quad[1], u).lerp(quad[3].lerp(quad[2], u), v)
 
-func _place(cell: Vector2i, id: int, face_down: bool, defense: bool) -> CardFace:
+func _place(cell: Vector2i, id: int, face_down: bool, defense: bool, rival := false) -> CardFace:
 	var quad := zone_quad(cell)
 	var zone_width := ((quad[1] - quad[0]).length() + (quad[2] - quad[3]).length()) * 0.5
 	var zone_height := ((quad[3] - quad[0]).length() + (quad[2] - quad[1]).length()) * 0.5
@@ -378,6 +383,11 @@ func _place(cell: Vector2i, id: int, face_down: bool, defense: bool) -> CardFace
 	else:
 		corners = [_quad_point(quad, u0, v0), _quad_point(quad, u1, v0),
 			_quad_point(quad, u1, v1), _quad_point(quad, u0, v1)]
+	# The rival's cards face the rival, the way they do on a table: the same patch
+	# of the same zone, with the card's own corners swapped end for end, so the
+	# whole card turns - art, name, numbers - and the player reads it upside down.
+	if rival:
+		corners = [corners[2], corners[3], corners[0], corners[1]]
 	# CARD_TILT = 0 pulls those four corners back to a rectangle at the same
 	# centre, which lays the card square on the screen again.
 	var centre := _quad_centre(quad)
@@ -404,10 +414,14 @@ func _place(cell: Vector2i, id: int, face_down: bool, defense: bool) -> CardFace
 	_cards_layer.add_child(face)
 	return face
 
-func _hand_card(card: Dictionary, is_hidden: bool, index: int, count: int, y: float, card_size: Vector2, centre_x := CENTER_X) -> void:
+func _hand_card(card: Dictionary, is_hidden: bool, index: int, count: int, y: float, card_size: Vector2, centre_x := CENTER_X, turned := false) -> void:
 	var step := minf(card_size.x + 6.0, 620.0 / maxi(count, 1))
 	var face := CardFace.new(card, is_hidden, card_size)
 	face.position = Vector2(centre_x - (step * (count - 1) + card_size.x) / 2.0 + step * index, y).round()
+	if turned:
+		# A rival's hand faces the rival, so the player reads it upside down.
+		face.pivot_offset = card_size / 2.0
+		face.rotation = PI
 	face.hovered.connect(_inspect)
 	_cards_layer.add_child(face)
 
