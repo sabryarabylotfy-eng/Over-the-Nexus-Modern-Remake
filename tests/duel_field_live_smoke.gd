@@ -15,7 +15,7 @@ func _run() -> void:
 	if not ClassDB.class_exists("OCGDuel"):
 		_fail("main-project OCGDuel extension is not registered")
 		return
-	var field := load("res://scenes/duel/duel_field.tscn").instantiate()
+	var field: Node = load("res://scenes/duel/duel_field.tscn").instantiate()
 	root.add_child(field)
 	await process_frame
 	if not bool(field.call("start_live_duel", 11)):
