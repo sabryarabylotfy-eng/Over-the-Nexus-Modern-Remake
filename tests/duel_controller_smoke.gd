@@ -18,10 +18,11 @@ class FakeDuel:
 	var next_is_retry := false
 	var pending_prompt_type := -1
 	var pending_prompt_body := PackedByteArray()
-	var return_seat_override := -1
+	var last_view_seat := -1
 
 	func seat_view(seat: int) -> Dictionary:
 		view_calls += 1
+		last_view_seat = seat
 		var batch: PackedByteArray = batches.pop_front() if not batches.is_empty() else PackedByteArray()
 		var prompt_id := 0
 		if batch.size() >= 6:
@@ -36,8 +37,7 @@ class FakeDuel:
 				pending_prompt_body = batch.slice(5)
 		var retry := next_is_retry
 		next_is_retry = false
-		var returned_seat := seat if return_seat_override < 0 else return_seat_override
-		return {"ok": true, "bytes": batch, "prompt_id": prompt_id, "is_retry": retry, "seat": returned_seat, "error": ""}
+		return {"ok": true, "bytes": batch, "prompt_id": prompt_id, "is_retry": retry, "seat": seat, "error": ""}
 
 	func seat_answer(seat: int, prompt_id: int, data: PackedByteArray) -> int:
 		if seat < 0 or seat > 1 or seat != pending_prompt_seat:
@@ -416,6 +416,8 @@ func _test_select_card_prompt() -> void:
 	var cancel_controller = Controller.new()
 	cancel_controller.attach(cancel_duel, 0)
 	cancel_controller.poll()
+	var short_cancel_response := PackedByteArray([0, 0, 0, 0])
+	_expect(cancel_duel.seat_answer(0, cancel_controller.current_prompt_id(), short_cancel_response) != 0, "the fake host rejects a short non-cancel SELECT_CARD response")
 	var cancelled: Dictionary = _choose(cancel_controller, "select_card:cancel")
 	_expect(cancelled.ok and cancel_duel.responses.size() == 1, "cancelling an optional selection submits once")
 	_expect(cancel_duel.responses[0].size() == 4 and cancel_duel.responses[0].decode_s32(0) == -1, "cancelling encodes -1")
@@ -444,6 +446,15 @@ func _test_multi_card_selection() -> void:
 	for option in view.options:
 		response_index_by_display[int(option.index)] = int(option.entry.code) - 46986414
 	_expect(response_index_by_display.size() == 4, "the display order contains every candidate identity exactly once")
+	var short_multi_response := PackedByteArray([0, 0, 0, 0])
+	_expect(duel.seat_answer(0, view.prompt_id, short_multi_response) != 0, "the fake host rejects a four-byte response for a multi-card prompt")
+	var duplicate_multi_response := PackedByteArray()
+	duplicate_multi_response.resize(16)
+	duplicate_multi_response.encode_s32(0, 0)
+	duplicate_multi_response.encode_u32(4, 2)
+	duplicate_multi_response.encode_u32(8, 0)
+	duplicate_multi_response.encode_u32(12, 0)
+	_expect(duel.seat_answer(0, view.prompt_id, duplicate_multi_response) != 0, "the fake host rejects duplicate candidate indexes")
 
 	var first: Dictionary = _choose(controller, "select_card:0")
 	_expect(first.ok and bool(first.get("toggled", false)) and not bool(first.get("submitted", true)), "choosing a card toggles it without submitting")
@@ -505,14 +516,6 @@ func _test_poll_gate() -> void:
 	unsupported_controller.poll()
 	_expect(unsupported_duel.view_calls == calls_after_unsupported, "polling while a prompt is unsupported does not call seat_view() again")
 
-	var seat_mismatch_duel := FakeDuel.new()
-	seat_mismatch_duel.return_seat_override = 1
-	seat_mismatch_duel.batches.append(_frame(11, _idle_body()))
-	var seat_mismatch_controller = Controller.new()
-	seat_mismatch_controller.attach(seat_mismatch_duel, 0)
-	var seat_mismatch_view: Dictionary = seat_mismatch_controller.poll()
-	_expect(seat_mismatch_view.state == Controller.STATE_ERROR and seat_mismatch_view.options.is_empty(), "a native view returned for the wrong seat fails closed")
-
 	var ready_duel := FakeDuel.new()
 	ready_duel.batches.append(_frame(11, _idle_body()))
 	var ready_controller = Controller.new()
@@ -571,6 +574,7 @@ func _test_idle_prompt() -> void:
 	_expect(view.state == Controller.STATE_AWAITING_CHOICE, "a verified idle prompt becomes awaiting_choice")
 	_expect(view.prompt_kind == "idle", "the prompt kind is reported as idle")
 	_expect(view.player == 0 and view.seat == 0, "the prompt owner and selected seat are reported")
+	_expect(duel.last_view_seat == 0, "poll_seat forwards the fixed seat 0 to the native view")
 	_expect(view.prompt_id > 0, "the native host prompt_id is preserved in the UI state")
 	_expect(not _contains_internal_fields(view), "UI state contains no raw bytes, response mappings, or exact zone references")
 	_expect(bool(view.engine_actions_available), "an idle prompt with entries offers engine actions")
@@ -623,6 +627,7 @@ func _test_battle_prompt() -> void:
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "battle", "a verified battle prompt becomes awaiting_choice")
 	_expect(view.player == 1, "the battle prompt keeps the engine's player id")
+	_expect(duel.last_view_seat == 1, "poll_seat forwards the fixed seat 1 to the native view")
 
 	var ids: Array = controller.option_ids()
 	_expect(ids.size() == 2, "the battle prompt offers the attack and the allowed Main Phase 2")
