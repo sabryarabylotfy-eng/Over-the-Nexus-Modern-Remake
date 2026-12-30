@@ -924,8 +924,9 @@ static void test_sum_and_counter_prompts_redact_hidden_opponent_candidates(void)
     /* Optional first is at 45; second face-up entry is at 63. */
     assert(rd(view + 45u) == 0u && rd(view + 59u) == 0u);
     assert(rd(view + 63u) == 555u && rd(view + 77u) == sum_value);
-    /* Own Deck entry starts at frame offset 81; both code and sum_param hide. */
-    assert(rd(view + 81u) == 0u && rd(view + 95u) == 0u);
+    /* Own Deck entry starts at frame offset 81; the addressed seat sees its own
+     * Deck card identity and its sum parameter (owner decision, 2026-12-30). */
+    assert(rd(view + 81u) == 666u && rd(view + 95u) == sum_value);
 }
 
 static void test_swap_redacts_each_hidden_identity_independently(void) {
@@ -1091,8 +1092,65 @@ static void test_hidden_opponent_candidates_are_redacted_in_prompts(void) {
     len = put_frame(in, 26, body, 15u + 14u + 4u + 14u);
     assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(rd(view + 20u) == 0u);
-    /* Even a card owned by seat 0 stays hidden when it is in that seat's Deck. */
-    assert(rd(view + 38u) == 0u);
+    /* A card owned by the addressed seat 0 is shown to it even in its Deck. */
+    assert(rd(view + 38u) == 444u);
+}
+
+
+/* Owner decision, 2026-12-30: SELECT_SUM (23) and SELECT_UNSELECT_CARD (26) show
+ * the addressed seat the identities of cards in its own Deck. The same cards
+ * stay redacted in a prompt addressed to the other seat, so this is a decision
+ * about the owner's own cards and not a relaxation of the seat privacy contract.
+ * SORT_CARD (25) is deliberately unchanged and keeps Deck identity private. */
+static void test_own_deck_identity_is_shown_to_its_owner_only(void) {
+    uint8_t view[512]; uint32_t vlen = 0; uint8_t refused = 0;
+    uint8_t body[128];
+
+    /* SELECT_UNSELECT_CARD: one selectable candidate, controller 0, in Deck. */
+    memset(body, 0, sizeof body);
+    body[0] = 0u; /* prompt owner: seat 0 */
+    body[1] = 1u; body[2] = 1u;
+    wr(body + 3, 0u); wr(body + 7, 2u);
+    wr(body + 11, 1u);
+    uint8_t *entry = body + 15u;
+    wr(entry, 444u); entry[4] = 0u; entry[5] = 0x01u; wr(entry + 10, 0x01u);
+    entry += 14u;
+    wr(entry, 0u); /* no unselectable candidates */
+    uint32_t len = put_frame(in, 26u, body, 15u + 14u + 4u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 20u) == 444u);
+
+    /* The same frame addressed to seat 1 keeps the card hidden from it. */
+    body[0] = 1u;
+    len = put_frame(in, 26u, body, 15u + 14u + 4u);
+    assert(ocg_duel_view_batch(in, len, 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 20u) == 0u);
+
+    /* SELECT_SUM: one mandatory and one optional candidate, both controller 0
+     * and both in Deck. */
+    memset(body, 0, sizeof body);
+    body[0] = 0u; body[1] = 0u;
+    const uint32_t minimum = 1u, maximum = 1u;
+    const uint32_t mandatory_count = 1u, optional_count = 1u;
+    const uint32_t facedown = 0x08u, sum_value = 0x1234u;
+    memcpy(body + 6, &minimum, 4u); memcpy(body + 10, &maximum, 4u);
+    memcpy(body + 14, &mandatory_count, 4u);
+    wr(body + 18, 555u); body[22] = 0u; body[23] = 0x01u;
+    memcpy(body + 28, &facedown, 4u); memcpy(body + 32, &sum_value, 4u);
+    memcpy(body + 36, &optional_count, 4u);
+    wr(body + 40, 666u); body[44] = 0u; body[45] = 0x01u;
+    memcpy(body + 50, &facedown, 4u); memcpy(body + 54, &sum_value, 4u);
+    len = put_frame(in, 23u, body, 58u);
+    assert(ocg_duel_view_batch(in, len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 23u) == 555u && rd(view + 37u) == sum_value);
+    assert(rd(view + 45u) == 666u && rd(view + 59u) == sum_value);
+
+    /* Addressed to seat 1, both Deck candidates are redacted with their sums. */
+    body[0] = 1u;
+    len = put_frame(in, 23u, body, 58u);
+    assert(ocg_duel_view_batch(in, len, 1, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(rd(view + 23u) == 0u && rd(view + 37u) == 0u);
+    assert(rd(view + 45u) == 0u && rd(view + 59u) == 0u);
 }
 
 int main(void) {
@@ -1121,6 +1179,7 @@ int main(void) {
     test_effectyn_redaction_stays_inside_an_exact_sized_view();
     test_sum_and_counter_prompts_redact_hidden_opponent_candidates();
     test_swap_redacts_each_hidden_identity_independently();
+    test_own_deck_identity_is_shown_to_its_owner_only();
     test_lp_and_flip_messages_are_exact_public_frames();
     printf("AUDIENCE TESTS PASSED\n");
     return 0;

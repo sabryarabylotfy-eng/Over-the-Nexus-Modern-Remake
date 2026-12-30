@@ -324,6 +324,27 @@ static int candidate_identity_hidden(uint8_t controller, uint8_t location,
            candidate_is_hidden_from_seat(controller, position, seat);
 }
 
+/* Owner decision, 2026-12-30: the addressed player sees the identities of cards
+ * in its own Deck in SELECT_SUM (23) and SELECT_UNSELECT_CARD (26), the same way
+ * an effect-search SELECT_CARD shows its candidates. The test is on the seat that
+ * is reading, not on the card: a prompt addressed to the opponent that lists
+ * those same Deck cards still has them zeroed. SORT_CARD (25) keeps Deck
+ * identity private for its owner too, and nothing else inherits this. */
+static int prompt_shows_own_deck_identity(uint8_t type) {
+    return type == 23u || type == 26u;
+}
+
+static int candidate_identity_hidden_in_prompt(uint8_t controller,
+                                               uint8_t location,
+                                               uint32_t position, int seat,
+                                               uint8_t type) {
+    if (prompt_shows_own_deck_identity(type) && location == 0x01u &&
+        controller == (uint8_t)seat) {
+        return 0;
+    }
+    return candidate_identity_hidden(controller, location, position, seat);
+}
+
 static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
                                         uint8_t type, int seat) {
     if (!frame || framed_len < 5u) return;
@@ -456,7 +477,7 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         uint8_t *entry = frame + 23u;
         for (uint32_t i = 0; i < mandatory; ++i, entry += 18u) {
             const uint32_t position = rd_u32(entry + 10u);
-            const int hidden = candidate_identity_hidden(entry[4], entry[5], position, seat);
+            const int hidden = candidate_identity_hidden_in_prompt(entry[4], entry[5], position, seat, type);
             memset(entry + 6u, 0, 4u); /* exact sequence */
             if (hidden) {
                 wr_u32(entry, 0u);
@@ -467,7 +488,7 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         entry = frame + (uint32_t)optional_count_at + 4u;
         for (uint32_t i = 0; i < optional; ++i, entry += 18u) {
             const uint32_t position = rd_u32(entry + 10u);
-            const int hidden = candidate_identity_hidden(entry[4], entry[5], position, seat);
+            const int hidden = candidate_identity_hidden_in_prompt(entry[4], entry[5], position, seat, type);
             memset(entry + 6u, 0, 4u); /* exact sequence */
             if (hidden) {
                 wr_u32(entry, 0u);
@@ -484,7 +505,7 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         uint8_t *entry = frame + 20u;
         for (uint32_t i = 0; i < selectable; ++i, entry += 14u) {
             const uint32_t position = rd_u32(entry + 10u);
-            const int hidden = candidate_identity_hidden(entry[4], entry[5], position, seat);
+            const int hidden = candidate_identity_hidden_in_prompt(entry[4], entry[5], position, seat, type);
             memset(entry + 6u, 0, 4u); /* exact sequence */
             if (hidden) {
                 wr_u32(entry, 0u);
@@ -494,7 +515,7 @@ static void redact_addressed_candidates(uint8_t *frame, uint32_t framed_len,
         entry = frame + (uint32_t)unselect_count_at + 4u;
         for (uint32_t i = 0; i < unselectable; ++i, entry += 14u) {
             const uint32_t position = rd_u32(entry + 10u);
-            const int hidden = candidate_identity_hidden(entry[4], entry[5], position, seat);
+            const int hidden = candidate_identity_hidden_in_prompt(entry[4], entry[5], position, seat, type);
             memset(entry + 6u, 0, 4u); /* exact sequence */
             if (hidden) {
                 wr_u32(entry, 0u);

@@ -204,29 +204,41 @@ The host still cannot claim transactional engine acceptance: the pinned
 `OCG_DuelSetResponse` returns void. This preflight only proves the buffer
 matches the prompt's response contract before dispatch.
 
-### Deck identity/order remains hidden even from its owner
+### Deck identity/order: hidden, except the addressed player's own Deck in two prompts
 
-The owner-approved rule is that a player's Deck identity/order is hidden even
-from that player. The explicit exception is an effect-search `SELECT_CARD`
-(15) prompt: its eligible candidate identities are shown to the addressed
-player, while the opponent still receives no hidden candidate identities.
-Other prompt families do not inherit that exception:
-- `SELECT_SUM` (23) hides code and sum parameter for a candidate whose
-  `loc_info.location` is DECK, including the addressed seat's own Deck.
-- `SELECT_UNSELECT_CARD` (26) hides Deck candidates in both lists, including
-  the owner's Deck entries.
+A player's Deck identity/order is hidden from the other seat, and hidden from
+its owner in most prompt families. Two owner decisions define the exceptions:
+
+- An effect-search `SELECT_CARD` (15) prompt shows its eligible candidate
+  identities to the addressed player.
+- `SELECT_SUM` (23) and `SELECT_UNSELECT_CARD` (26) show the addressed player
+  the identities of cards in **its own** Deck, in both of their candidate
+  lists (owner decision, 2026-12-30: when an effect makes you pick from your
+  own Deck, you see the cards). The sum parameter stays with the identity: it
+  is shown when the identity is shown and hidden when it is hidden.
+
+That second exception is scoped to the seat that is reading, not to the card.
+A prompt addressed to the opponent that lists those same Deck cards still gets
+them zeroed, so nothing here relaxes the seat privacy contract; it decides what
+a player may see of their own cards.
+
+Every other family keeps Deck identity hidden:
 - `SELECT_EFFECTYN` (12) hides the code when loc_info identifies DECK even
   if the addressed player is the card's controller.
 - `SELECT_TRIBUTE` (20) hides opponent-controlled candidates and any candidate
   whose location is DECK, plus its release value.
 - `SELECT_COUNTER` (22) hides opponent-controlled candidates and Deck
   candidates, including their counter amount.
-- `SORT_CARD` (25) hides all Deck candidate codes regardless of controller;
-  other opponent-controlled codes are hidden because this writer carries no
-  position field.
-Native tests cover own-Deck redaction for SELECT_SUM and the second
-SELECT_UNSELECT_CARD list, while retaining the explicit SELECT_CARD effect-
-search exception. This preserves response indices and engine candidate order.
+- `SORT_CARD` (25) hides all Deck candidate codes regardless of controller,
+  including the addressed player's own Deck; the 2026-12-30 decision does not
+  touch it. Other opponent-controlled codes are hidden because this writer
+  carries no position field.
+
+Native tests cover the owner-visible Deck identity in both lists of SELECT_SUM
+and SELECT_UNSELECT_CARD, the same cards redacted when the prompt is addressed
+to the other seat, the unchanged SORT_CARD redaction, and the explicit
+SELECT_CARD effect-search exception. This preserves response indices and engine
+candidate order.
 
 ### Effect and position prompts without safe visible identity
 
