@@ -400,6 +400,8 @@ func _show_human_prompt(view: Dictionary) -> void:
 
 func _option_label(option: Dictionary) -> String:
 	var kind := str(option.get("kind", "action")).replace("_", " ").capitalize()
+	if bool(option.get("selected", false)):
+		kind = "✓ " + kind
 	var entry: Dictionary = option.get("entry", {})
 	var code := int(entry.get("code", 0))
 	if code > 0:
@@ -418,6 +420,9 @@ func _on_live_option_pressed(option_id: String, prompt_id: int) -> void:
 	var result: Dictionary = _controllers[0].choose(option_id, prompt_id)
 	if not bool(result.get("ok", false)):
 		_status_label.text = str(result.get("error", "The engine refused this action."))
+		return
+	if bool(result.get("toggled", false)):
+		_show_human_prompt(_controllers[0].ui_state())
 		return
 	_status_label.text = "Action sent to the OCG engine. Waiting for its next state."
 	_clear_prompt_actions()
