@@ -63,3 +63,30 @@ See [Project Direction](docs/PROJECT_DIRECTION.md), [Development Plan](docs/DEVE
 ## Asset policy
 
 This repository is independent from the existing `over-the-nexus-remake` repository. It does not modify or depend on that repository. The current prototype uses placeholder geometry and original code. Do not add copyrighted game assets unless you have the right to use and redistribute them; document asset provenance.
+
+## Native duel engine integration
+
+The repository contains a seat-aware OCG GDExtension wrapper. The native binary,
+its generated `.gdextension` descriptor, and the pinned card database/Lua scripts
+are build-time inputs; they are not committed. The CI workflow builds the Linux
+x86_64 extension from pinned sources, stages card data only inside the runner,
+loads the extension in the main project, and verifies one seat-owned response
+followed by a distinct engine prompt.
+
+This is an integration smoke, not a finished player-facing duel: it does not
+prove a full human match, the NPC-to-duel campaign loop, or a complete win/loss
+return-and-save cycle. The runtime boundary is seat-only: GDScript reads via
+`OCGDuelSession.poll_seat()` and answers via `OCGDuelSession.answer()`;
+raw `process()`, `respond()`, and viewer-number query methods are not part of
+the GDScript-facing wrapper API.
+
+The Windows export preset keeps the PCK external (`binary_format/embed_pck=false`)
+so a native library can be shipped beside the executable. However, the current
+Windows demo export job does not yet build, stage, and smoke-test the Windows
+OCG DLL and its runtime dependencies. Do not treat the ordinary Windows demo
+artifact as containing a working duel engine until that separate packaging
+proof passes.
+
+The pinned `ocg/cards.bin` and `ocg/scripts/` are ignored staging paths.
+Never upload the card database, Lua scripts, or extracted copyrighted artwork
+to the public repository or CI artifacts.
