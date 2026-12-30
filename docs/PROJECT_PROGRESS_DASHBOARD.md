@@ -1,5 +1,15 @@
 # Project Progress Dashboard
 
+## Latest independent review override — 2026-12-30
+This block supersedes earlier assignments and review statuses in this document.
+- #109 Claude PASS at `afdaeae79a6eec8022c38f2d6967e61d2e52ae3f`, with medium live-integration follow-ups: preserve distinct hidden SELECT_CARD candidate-to-position mapping; owner Deck identity policy for prompt 23/26 (SORT_CARD remains hidden); fix type-19 owner-code redaction. Pally confirms these are not all native-layer merge blockers, but must close before live Field wiring. Owner decision on 23/26 remains pending.
+- #106 Claude conditional PASS at `9f5b3cafff3cdea4416fbca22a7066a267ee352f`; D1 full-range/cancel not proven end-to-end; prompt families 20–26, 132, 140–143 unsupported. Do not call this full-duel ready.
+- #112 Claude and Pally re-review FAIL at `522a4010edc2cfc956bd05c9b9599b6349de467e`: deleted 568-line `test_duel.gd` and its CI path; replacement stops at first subsequent prompt. Restore/port full-duel WIN seeds 11/22/33, privacy and duplicate-response tests into CI. Reconcile controller conflict with #109 and embedded-PCK packaging conflict with #115.
+- #114 Claude PASS at `4725060ba09ad6e686b9ef48a90256ac9876009c`, with follow-ups to block owner Deck `QUERY_CODE` and validate decoded `position`.
+- #110 is superseded by Instinct's owner-approved direction on `instinct/tagforce-slab`; do not merge or spend further QA on #110's conflicting Field geometry. Previous #110 graphical-QA assignment is obsolete. No PR closure was performed here.
+- AI remains gated. The live Field adapter and NPC → actual OCG result → return/save/reload/recovery loop are still incomplete. Seat 0 = human; seat 1 = opponent; coin toss only chooses first player.
+
+
 > Tracking-only document. Latest verified update: **2026-12-30**, after Pally's exact-head PASS reports on #114, #115 and #116 and final CI checks. This dashboard is not a weighted completion percentage. It must distinguish merged work, open PRs, automated CI, graphical QA, and unverified integration.
 
 > **Current verified checkpoint — 2026-12-30.** This block supersedes older PR/head and review statuses below.
