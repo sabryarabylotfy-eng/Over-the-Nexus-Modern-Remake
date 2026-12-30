@@ -29,6 +29,11 @@ const QUERY_END := 0x80000000
 const SUPPORTED_QUERY_FLAGS := QUERY_CODE | QUERY_POSITION | QUERY_TYPE | QUERY_LEVEL | QUERY_RANK | QUERY_ATTRIBUTE | QUERY_RACE | QUERY_ATTACK | QUERY_DEFENSE | QUERY_IS_PUBLIC | QUERY_LSCALE | QUERY_RSCALE | QUERY_LINK
 
 const POS_FACEUP := 0x05
+const POS_FACEDOWN := 0x0A
+const POSITION_MASK := POS_FACEUP | POS_FACEDOWN
+
+const LOCATION_DECK := 0x01
+const SUPPORTED_LOCATION_FLAGS := 0xFF
 
 const FIELD_LENGTHS := {
 	QUERY_CODE: 4,
@@ -50,6 +55,20 @@ const FIELD_LENGTHS := {
 ## Reject query masks that could make the core emit fields outside FIELD_LENGTHS.
 static func supports_query_flags(flags: int) -> bool:
 	return flags > 0 and (flags & ~SUPPORTED_QUERY_FLAGS) == 0
+
+## Validate the complete seat-scoped query before calling the native API.
+## Never request card codes from either player's Deck; identities there remain
+## hidden even when the caller owns the Deck.
+static func supports_query_request(viewer: int, target: int, location: int, flags: int) -> bool:
+	if viewer < 0 or viewer > 1 or target < 0 or target > 1:
+		return false
+	if location <= 0 or (location & ~SUPPORTED_LOCATION_FLAGS) != 0:
+		return false
+	if not supports_query_flags(flags):
+		return false
+	if (location & LOCATION_DECK) != 0 and (flags & QUERY_CODE) != 0:
+		return false
+	return true
 
 ## Result records preserve zone order. Empty slots are {"empty": true}.
 ## Hidden opponent cards contain placement/public metadata only and never gain
@@ -142,11 +161,13 @@ func decode_location(data: PackedByteArray, viewer: int, target: int) -> Diction
 				return _failure("Hidden opponent card contains private fields after seat redaction.")
 
 		var position := int(fields[QUERY_POSITION])
+		if (position & ~POSITION_MASK) != 0:
+			return _failure("Card position contains bits outside the pinned OCG position flags.")
 		var card_view: Dictionary = {
 			"empty": false,
 			"position": position,
 			"is_public": is_public,
-			"face_down": (position & POS_FACEUP) == 0,
+			"face_down": (position & POS_FACEDOWN) != 0,
 			"identified": fields.has(QUERY_CODE),
 		}
 		if fields.has(QUERY_CODE):
