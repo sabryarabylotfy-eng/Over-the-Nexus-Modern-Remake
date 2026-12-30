@@ -30,7 +30,8 @@ duel.add_deck(1, PackedInt32Array(...))
 duel.start()
 duel.seat_open(entropy)
 
-var session := OCGDuelSession.new()
+const Session = preload("res://scripts/ocg_duel_session.gd")
+var session = Session.new()
 var view: Dictionary = session.poll_seat(duel, 0)
 # Decode a verified idle/battle prompt, build a legal response, then:
 var result: Dictionary = session.answer(
