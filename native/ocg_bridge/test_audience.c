@@ -754,11 +754,13 @@ static void test_battle_idle_and_chain_prompts_hide_deck_and_opponent_identity(v
     wr(body + 19u, 444u); body[23u] = 0u; body[24u] = 0x02u;
     memcpy(body + 25u, &seq, 4u);
     /* groups 2..4 are empty; group 5 count is after their four-byte counts */
-    const uint32_t group5_count_offset = 37u;
+    const uint32_t group5_count_offset = 41u;
     memcpy(body + group5_count_offset, &one, 4u);
-    wr(body + 41u, 555u); body[45u] = 1u; body[46u] = 0x04u;
-    memcpy(body + 47u, &seq, 4u); memcpy(body + 51u, &desc, 8u); body[59u] = 1u;
-    /* three trailing boolean flags at body offsets 60..62 */
+    wr(body + 45u, 555u); body[49u] = 1u; body[50u] = 0x04u;
+    memcpy(body + 51u, &seq, 4u);
+    const uint64_t desc64 = UINT64_C(0x1122334455667788);
+    memcpy(body + 55u, &desc64, 8u); body[63u] = 1u;
+    /* three trailing boolean flags at body offsets 64..66 */
     const uint32_t idle_len = put_frame(in, 11u, body, 67u);
     assert(ocg_duel_view_batch(in, idle_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(rd(view + 10u) == 0u && rd(view + 16u) == 0u);
