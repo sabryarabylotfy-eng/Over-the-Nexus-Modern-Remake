@@ -40,22 +40,38 @@ func _library_present() -> bool:
 			return true
 	return false
 
-func _first_legal_choice(session, prompt: Dictionary) -> Dictionary:
-	var encoded: Dictionary = {"ok": false, "error": "unsupported first prompt"}
-	var kind := str(prompt.get("kind", ""))
-	if kind == "idle":
-		for action in [7, 6, 3, 2, 1, 0, 8]:
-			encoded = session.encode_idle_choice(prompt, action, 0)
-			if bool(encoded.get("ok", false)):
-				return encoded
-	elif kind == "battle":
-		for action in [2, 3, 1, 0]:
-			encoded = session.encode_battle_choice(prompt, action, 0)
-			if bool(encoded.get("ok", false)):
-				return encoded
-	return encoded
+func _is_new_prompt_for_seat(seat: int, prompt_id: int, last_seen_by_seat: Array, answered_seat: int, answered_prompt_id: int) -> bool:
+	if seat < 0 or seat > 1 or prompt_id <= 0:
+		return false
+	if prompt_id <= int(last_seen_by_seat[seat]):
+		return false
+	if seat == answered_seat and prompt_id == answered_prompt_id:
+		return false
+	return true
+
+func _test_prompt_identity() -> bool:
+	var last_seen: Array[int] = [1, 0]
+	# prompt_id=1 is new for seat 1 even though seat 0 also answered prompt 1.
+	if not _is_new_prompt_for_seat(1, 1, last_seen, 0, 1):
+		push_error("FAIL: prompt IDs must be compared per seat, not globally.")
+		return false
+	# The same seat/id pair is stale, while the next ID for that same seat is new.
+	if _is_new_prompt_for_seat(0, 1, last_seen, 0, 1):
+		push_error("FAIL: the just-answered seat/prompt pair must not count as new.")
+		return false
+	if not _is_new_prompt_for_seat(0, 2, last_seen, 0, 1):
+		push_error("FAIL: a higher prompt ID for the same seat must count as new.")
+		return false
+	if _is_new_prompt_for_seat(1, 0, last_seen, 0, 1):
+		push_error("FAIL: zero is not a valid host prompt ID.")
+		return false
+	print("PASS: prompt identity is scoped by (seat, prompt_id), not a global counter.")
+	return true
 
 func _run() -> void:
+	if not _test_prompt_identity():
+		_fail("the per-seat prompt identity regression failed")
+		return
 	if not ClassDB.class_exists("OCGDuel"):
 		_fail("the OCGDuel extension class is not registered in the main project")
 		return
@@ -95,6 +111,7 @@ func _run() -> void:
 
 	var answered_seat := -1
 	var answered_prompt_id := 0
+	var last_prompt_id_by_seat: Array[int] = [0, 0]
 	var advanced := false
 	var polls := 0
 	for cycle in range(MAX_POLL_CYCLES):
@@ -118,15 +135,20 @@ func _run() -> void:
 				break
 			if state_name == Controller.STATE_UNSUPPORTED:
 				var unsupported_message := str(state.get("message", ""))
-				if answered_seat >= 0 and unsupported_message.begins_with("Seat %d received unsupported prompt type " % seat):
+				var unsupported_prompt_id: int = controller.current_prompt_id()
+				if answered_seat >= 0 and unsupported_message.begins_with("Seat %d received unsupported prompt type " % seat) and _is_new_prompt_for_seat(seat, unsupported_prompt_id, last_prompt_id_by_seat, answered_seat, answered_prompt_id):
+					last_prompt_id_by_seat[seat] = unsupported_prompt_id
 					advanced = true
-					print("PASS: seat %d received a subsequent host-owned unsupported prompt; controller exposed no action" % seat)
+					print("PASS: seat %d received a subsequent host-owned unsupported prompt (prompt_id=%d); controller exposed no action" % [seat, unsupported_prompt_id])
 					break
 				_fail("seat %d failed closed before a supported answer/verified next prompt: %s" % [seat, unsupported_message])
 				return
 			if state_name == Controller.STATE_AWAITING_CHOICE:
 				var prompt_id: int = controller.current_prompt_id()
 				if answered_seat < 0:
+					if not _is_new_prompt_for_seat(seat, prompt_id, last_prompt_id_by_seat, -1, 0):
+						_fail("seat %d first prompt has an invalid or stale host prompt_id" % seat)
+						return
 					var ids: Array[String] = controller.option_ids()
 					if ids.is_empty() or prompt_id <= 0:
 						_fail("seat %d received an actionable prompt without legal option ids/prompt_id" % seat)
@@ -137,12 +159,14 @@ func _run() -> void:
 						return
 					answered_seat = seat
 					answered_prompt_id = int(choice.get("prompt_id", prompt_id))
+					last_prompt_id_by_seat[seat] = answered_prompt_id
 					answered_this_cycle = true
 					print("PASS: seat %d controller submitted its first offered %s option (prompt_id=%d, option=%s)" % [seat, str(state.get("prompt_kind", "")), answered_prompt_id, ids[0]])
 					break
-				elif prompt_id > answered_prompt_id:
+				elif _is_new_prompt_for_seat(seat, prompt_id, last_prompt_id_by_seat, answered_seat, answered_prompt_id):
+					last_prompt_id_by_seat[seat] = prompt_id
 					advanced = true
-					print("PASS: seat %d controller received a higher, distinct prompt_id=%d" % [seat, prompt_id])
+					print("PASS: seat %d controller received a new seat-scoped prompt_id=%d after (seat=%d,prompt_id=%d)" % [seat, prompt_id, answered_seat, answered_prompt_id])
 					break
 			if state_name == Controller.STATE_READY:
 				continue
