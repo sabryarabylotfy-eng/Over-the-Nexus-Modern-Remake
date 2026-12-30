@@ -6,10 +6,10 @@ extends Control
 const COLUMNS := 7
 ## Board trapezoid in the 1280x720 base viewport.
 const TOP_Y := 92.0
-const BOTTOM_Y := 572.0
-const TOP_HALF := 300.0
-const BOTTOM_HALF := 428.0
-const CENTER_X := 700.0
+const BOTTOM_Y := 578.0
+const TOP_HALF := 375.0
+const BOTTOM_HALF := 460.0
+const CENTER_X := 678.0
 ## Row depth boundaries: rival back row, rival monsters, middle, monsters, back row.
 const ROWS := [0.0, 0.215, 0.43, 0.54, 0.765, 1.0]
 const RIVAL_COLOR := Color("ff5d6c")
@@ -69,23 +69,16 @@ func _draw() -> void:
 	for i in 14:
 		var x := i * 100.0
 		draw_line(Vector2(x, 0), Vector2(CENTER_X + (x - CENTER_X) * 2.2, size.y), Color(0.2, 0.45, 0.8, 0.10), 1.0)
-	var mat := PackedVector2Array([_point(-0.025, -0.02), _point(1.025, -0.02), _point(1.025, 1.02), _point(-0.025, 1.02)])
-	draw_colored_polygon(mat, Color("0f1a36"))
-	mat.append(mat[0])
-	draw_polyline(mat, Color("ffb347"), 2.0, true)
-	draw_line(_point(0.15, 0.485), _point(0.85, 0.485), Color(1, 0.7, 0.28, 0.5), 2.0, true)
+	FieldStyle.board(self, PackedVector2Array([_point(-0.015, -0.015), _point(1.015, -0.015), _point(1.015, 1.015), _point(-0.015, 1.015)]))
 	var font := get_theme_default_font()
 	var cells := zone_cells()
-	for key in cells:
-		var quad := zone_quad(cells[key])
-		var color := PLAYER_COLOR if key.begins_with("player") else RIVAL_COLOR
-		draw_colored_polygon(quad, Color(color, 0.07))
-		var outline := quad.duplicate()
-		outline.append(quad[0])
-		draw_polyline(outline, Color(color, 0.65), 1.5, true)
-		var zone: String = key.get_slice("/", 1)
-		var caption := "M" if zone.begins_with("monster") else ("S/T" if zone.begins_with("spell") else zone.to_upper())
-		draw_string(font, Vector2(quad[3].x, quad[3].y - 4), caption, HORIZONTAL_ALIGNMENT_CENTER, quad[2].x - quad[3].x, 11, Color(color, 0.8))
+	for key: String in cells:
+		var zone: String = key.get_slice("/", 1).rstrip("01234")
+		FieldStyle.zone(self, zone_quad(cells[key]), zone, PLAYER_COLOR if key.begins_with("player") else RIVAL_COLOR)
+	FieldStyle.phases(self, _point(0.5, 0.485), font, 2)
+	for panel: Rect2 in [Rect2(222, 10, 190, 34), Rect2(12, 652, 200, 38)]:
+		draw_rect(panel, Color("14213f"))
+		draw_rect(Rect2(panel.position, Vector2(5, panel.size.y)), FieldStyle.GOLD)
 
 func _build_ui() -> void:
 	_cards_layer = Control.new()
@@ -120,6 +113,7 @@ func _button(at: Vector2, text: String, action: Callable) -> void:
 	button.position = at
 	button.size = Vector2(110, 40)
 	button.pressed.connect(action)
+	FieldStyle.button(button, text)
 	add_child(button)
 
 ## Deals five cards from the saved deck, or from the first legacy deck.
@@ -189,6 +183,7 @@ func _place(cell: Vector2i, id: int, face_down: bool, defense: bool) -> CardFace
 		face.rotation = PI / 2.0
 	face.hovered.connect(_inspect)
 	_cards_layer.add_child(face)
+	CardTilt.apply(face, quad, defense)
 	return face
 
 func _hand_card(card: Dictionary, is_hidden: bool, index: int, count: int, y: float, card_size: Vector2) -> void:
