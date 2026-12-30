@@ -16,3 +16,20 @@ native/ocg_bridge/test_bridge
 
 # Godot-generated extension project metadata
 native/ocg_gdextension/project/*.uid
+
+# Local OCG card databases and generated GDExtension runtime data.
+# These are supplied/staged locally or by CI and must never enter git history.
+/cards.cdb
+/cards.bin
+/native/ocg_gdextension/project/cards.cdb
+/native/ocg_gdextension/project/cards.bin
+/native/ocg_gdextension/project/scripts/
+# Also catch the symlink created by the CI/local card-script staging step.
+# Git records a symlink as a file, so the directory-only pattern above is not enough.
+/native/ocg_gdextension/project/scripts
+/native/ocg_gdextension/project/ocg/
+# Generated extension output and pinned build dependency symlink.
+/native/ocg_gdextension/project/bin/
+# Also match an unusual symlink at the generated binary output path.
+/native/ocg_gdextension/project/bin
+/native/ocg_gdextension/godot-cpp

@@ -8,7 +8,7 @@
 4. Extract the downloaded artifact.
 5. Run `OverTheNexusDemo.exe`.
 
-The current build is an unsigned prototype. It is not a final release.
+The current build is an unsigned prototype. It is not a final release. The current artifact contains one `OverTheNexusDemo.exe`; project resources are embedded in that executable, so no separate `.pck` is required. The OCG native GDExtension DLL is not included, and the Windows artifact does not prove Windows OCG duel runtime support.
 
 ## Try the first mission
 
