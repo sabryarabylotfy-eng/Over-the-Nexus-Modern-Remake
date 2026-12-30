@@ -29,7 +29,6 @@ const SLAB_EDGE := Color("9fe8f5")
 const SLAB_INNER := Color("275763")
 const ZONE_FILL := Color("0d2f3a")
 const ZONE_INNER := Color(1, 1, 1, 0.06)
-const ZONE_CAPTION_SIZE := 10
 const ZONE_CARD_HEIGHT := 84.0
 const ZONE_CARD_FIT := 0.9
 ## How far a zone card leans onto the slab. 1 = drawn inside its zone's
@@ -127,7 +126,6 @@ func _draw() -> void:
 	inner_edge.append(inner_edge[0])
 	draw_polyline(inner_edge, SLAB_INNER, 1.0, true)
 	draw_line(_point(0.03, 0.485), _point(0.97, 0.485), Color(0.62, 0.91, 0.96, 0.22), 1.0, true)
-	var font := get_theme_default_font()
 	var cells := zone_cells()
 	for key in cells:
 		var quad := zone_quad(cells[key])
@@ -141,11 +139,13 @@ func _draw() -> void:
 		var lip := _inset(quad, 0.10)
 		lip.append(lip[0])
 		draw_polyline(lip, ZONE_INNER, 1.0, true)
+		# Monster and spell/trap rows carry no mark at all: a player reads those
+		# from the card in them, and the owner asked for the letters gone. Only the
+		# five slots that are not card positions keep a glyph, and that is a
+		# separate drawing path on purpose, so removing the letters could not take
+		# the corner marks with them.
 		var zone: String = key.get_slice("/", 1)
-		if zone.begins_with("monster") or zone.begins_with("spell"):
-			var caption := "M" if zone.begins_with("monster") else "S/T"
-			draw_string(font, Vector2(quad[3].x, quad[3].y - 4.0), caption, HORIZONTAL_ALIGNMENT_CENTER, quad[2].x - quad[3].x, ZONE_CAPTION_SIZE, Color(color, 0.40))
-		else:
+		if not (zone.begins_with("monster") or zone.begins_with("spell")):
 			_draw_zone_glyph(zone, quad, Color(color, 0.85))
 
 ## A quad pulled in toward its own centre, so a second line can be drawn inside
