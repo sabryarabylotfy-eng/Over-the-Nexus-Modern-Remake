@@ -96,6 +96,7 @@ func _run() -> void:
 		# The owner of the last response polls first so it can handle a retry
 		# before a different seat pumps the shared native duel.
 		var first_seat := 0 if answered_seat < 0 else answered_seat
+		var answered_this_cycle := false
 		for offset in range(2):
 			var seat := (first_seat + offset) % 2
 			var view: Dictionary = sessions[seat].poll_seat(duel, seat)
@@ -135,13 +136,14 @@ func _run() -> void:
 						return
 					answered_seat = seat
 					answered_prompt_id = prompt_id
+					answered_this_cycle = true
 					print("PASS: seat %d answered its first verified %s prompt (prompt_id=%d, response=%d)" % [seat, str(prompt.get("kind", "")), prompt_id, response.decode_s32(0)])
 					break
 				elif seat != answered_seat or prompt_id != answered_prompt_id:
 					advanced = true
 					print("PASS: the engine issued a distinct next prompt to seat %d (prompt_id=%d)" % [seat, prompt_id])
 					break
-			if advanced or answered_seat >= 0:
+			if advanced or answered_this_cycle:
 				break
 		if advanced:
 			break
