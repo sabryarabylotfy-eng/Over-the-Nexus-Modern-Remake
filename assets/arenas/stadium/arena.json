@@ -1,9 +1,9 @@
 {
   "id": "stadium",
-  "label": "Stadium",
+  "label": "Stadium (Tag Force)",
   "plate": "plate.png",
-  "sky": "050a14",
-  "tint": "0a162280",
+  "sky": "8ec9e8",
+  "tint": "0a162255",
   "horizon": 0.42,
-  "ray_alpha": 0.07
+  "ray_alpha": 0.05
 }
