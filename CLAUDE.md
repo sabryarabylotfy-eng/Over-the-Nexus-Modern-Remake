@@ -31,13 +31,13 @@ Do not assume task receipt, current quota, or availability without a new report/
 - Next implementation after reviews/rebases: connect the live Field to sanitized seat projections and host-bound seat0 actions. Do not expose raw stream/query bytes or create an AI/autoresponder in this step. Then build offline AI for fixed seat1, then do copy-only selected legacy data transfer, then complete NPC→duel result→town return/save/reload.
 - Do not modify the old repository. Keep all PRs Draft until exact-head CI and independent review gates are closed.
 ## Next suitable implementation areas
-Follow the requested order and wait for each gate:
-1. Help Pally complete exact-head graphical QA for #104; do not merge it until that gate passes.
-2. After #104 is merged and #106 has final independent review, take the next explicit integration task to connect Duel Field to sanitized live OCG state through the main-project seat-aware GDExtension. Do not start opponent AI or bypass the seat API.
-3. Only after the editor is merged and the field is engine-connected, implement/review offline opponent AI for seat 1. Seat 0 remains the human; coin toss only chooses who starts.
-4. Only after AI works, copy selected legacy card records/deck definitions from the old repository into this new repository. Copy-only; never edit the old repository. Keep CDB binaries, Lua payloads, ripped art and protected game assets out of public history.
-5. Later, build a full legacy card browser and legality/banlist design from validated metadata and an agreed source/version.
-6. Continue original environment/UI polish with approved project art direction and source-derived prompt support.
+Follow the current Phase 1 gates; do not skip ahead:
+1. Close exact-head independent reviews for #109 native seat/privacy hardening, #106 controller/D6/D1, and #112 main-project seat-only extension. Rebase/merge #109 first, then rebase #106, then reconcile #112 with the accepted controller/native base.
+2. Implement the live Duel Field adapter on a dedicated branch: sanitized seat-scoped state/query projections, public zones/LP/phase/card movement, seat-0 options bound to `(seat,prompt_id)`, retry handling, and a fail-closed unsupported state. Never expose raw stream/query buffers or hidden identities in UI. Add tests for per-seat privacy, stale/wrong-seat choices, zones, LP, phase, retry, and terminal result; obtain graphical QA.
+3. Wire the accepted live duel to the existing NPC/quest path and verify actual OCG result → town return → save/reload/recovery. Do not use a fake driver as production proof and never invent wins/losses.
+4. Only after the editor is merged and the live Field + native/controller path is accepted, implement/review offline opponent AI for fixed seat 1. Seat 0 remains the human; coin toss only chooses who starts.
+5. Only after AI works, copy selected legacy card records/deck definitions from the old repository into this new repository. Copy-only; never edit the old repository. Keep CDB binaries, Lua payloads, ripped art and protected game assets out of public history.
+6. Later, build a full legacy card browser and legality/banlist design from validated metadata and an agreed source/version, then continue approved environment/UI polish.
 
 ## Work method
 1. Inspect current branch, exact files and overlapping PRs.
