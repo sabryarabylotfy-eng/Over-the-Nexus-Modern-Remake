@@ -1,7 +1,7 @@
 validator shapes (type: kind, bytes, source line):
   t=12   fixed    24           line 163
   t=13   fixed    10           line 165
-  t=14   fixed    3            line 169
+  t=14   counted  (3, 8)      line 169
   t=15   counted  (15, 14)     line 175
   t=16   counted  (16, 23)     line 185
   t=19   fixed    7            line 196
@@ -9,10 +9,10 @@ validator shapes (type: kind, bytes, source line):
   t=22   counted  (10, 9)      line 242
   t=24   fixed    7            line 228
   t=25   counted  (6, 13)      line 233
-  t=31   fixed    6            line 284
+  t=31   counted  (6, 10)     line 284
   t=140  fixed    11           line 287
   t=141  fixed    7            line 289
-  t=143  fixed    3            line 293
+  t=143  counted  (3, 8)      line 293
 
 line  function      store         base          off  size end      limit      length from                              verdict
 103   filter        wr_u32 loop   payload       6    4    8000002  8000006    count equation line 101 count=1000000    ok (4 spare)
