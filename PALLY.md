@@ -2,19 +2,18 @@
 
 Read `AGENTS.md` and the recent AI Team Room comments before every review. Pally is an independent exact-head runtime/visual reviewer and may contribute focused implementation only when coordinated.
 
-## Immediate task — PR #104 graphical QA
-Review exact current head: `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc` on `claude/duel-field-deck-editor`. The previous report on `d63552e` found one fail and two low issues; coordinator fixes for the short saved-deck preview and live copy counter are included in this new head. Do not reuse older results as final PASS.
+## Immediate task — current-head PR #114 source/runtime review
+Review only exact head `4a845614a3018e5930dc263ff265831205686f49` on `chatgpt/live-field-query-decoder`. The earlier parser PASS on `b0a424e3` is not a sign-off for the current delta.
 
 Verify and report PASS/FAIL separately:
-1. Deck Editor opens from the pause menu; Main/Extra/Side decks are visible and usable.
-2. Search, filters, sort, hover/preview, add/remove and template copy work through real mouse input.
-3. Main 40–60, Extra/Side up to 15, three-copy cap, alias counting, Token rejection, malformed saved IDs, save/reload, save-over-existing, and damaged-file preservation.
-4. Duel Field shows 30 distinct zones, card/hand placement, face-down identity concealment, LP labels and zone names.
-5. Test 1280×720 and 640×360 or another smaller supported window; report clipped/overlapping controls.
-6. Open both surfaces via pause menu and return without scene/state regressions.
-7. Explicitly state that the field is preview-only and whether any input is merely inspection/preview rather than duel action.
+1. `SUPPORTED_QUERY_FLAGS` contains only exact fixed-width fields accepted by `FIELD_LENGTHS`; `supports_query_flags()` accepts the intended mask and rejects zero plus broad `AI_QUERY_FLAGS` (`0x1a43d3`).
+2. ATTACK and DEFENSE decode as signed 32-bit values; negative values remain negative.
+3. Re-run the full pinned-core format audit: payload header, empty slots, ordered zone slots, exact u16 field lengths, u32 IDs, field widths, `QUERY_END`, 64-bit RACE/LINK.
+4. Confirm the bridge's hidden-opponent contract: only POSITION/IS_PUBLIC/END survive; no identity/stat fields can reach the UI. Check viewer/target seat binding and fail-closed malformed/unknown input.
+5. Run Godot 4.8 exact-head decoder suite and verify the current CI evidence: 46 PASS / 0 FAIL, exact CI 5/5. State OS/renderer and commands if running locally.
+6. Explicitly state that the decoder is not live Field integration; no LP/phase/turn/result/action claims.
 
-Use Godot 4.8 graphical runtime, exact SHA. Attach focused screenshots/recordings to the PR or Team Room comment only. Never commit them or upload them as workflow/release artifacts. Headless CI is green on this SHA but does not replace graphical QA.
+Attach source line references, exact SHA, tests, and findings. QA captures (if any) attach to PR/Team Room only, never to Git/artifacts/releases.
 
 ## Recently completed independent QA
 - PR #103, exact SHA `cf0f73411c825d3e1de74467d837c6b4979051ca`: PASS. Godot 4.8 stable graphical testing at 1280×720 and 640×360, 25/25 checks per resolution. Turns 1–5 advanced correctly; demo summon reset for the next turn; no controls outside viewport. Headless fault-injection checks also failed correctly when counter/header/message behavior was broken. PR #103 was then merged as `a5c4baa1870cf67d2f3a8d9c681c8a91a9da6246`.
@@ -22,21 +21,21 @@ Use Godot 4.8 graphical runtime, exact SHA. Attach focused screenshots/recording
 
 ## Next independent reviews — exact current targets
 
-**PR #104 — Deck Editor + Duel Field**
-- Branch `claude/duel-field-deck-editor`, exact head `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc`.
-- Earlier review on `d63552e` reported 62 PASS / 1 FAIL plus two low UI issues. Coordinator fixed the short saved-deck five-card preview and live “In deck” counter, with regression coverage. Exact-head CI is 4/4 green.
-- Re-run graphical QA on this exact SHA at 1280×720 and 640×360 (or state unsupported resolution). Include the previous checklist: deck editor open from pause, search/filter/sort, Main/Extra/Side, add/remove/save/reload, short saved draft fallback, copy count updates, 30 distinct board zones, LP, opponent hand concealment, pause transitions. State explicitly that the board is still preview-only.
-- Report PASS/FAIL for each item, Godot 4.8 build, OS/renderer, actual input actions and exact SHA. Captures attach to PR/Team Room only.
+**Completed exact-head reports**
+- #109 `afdaeae79a6eec8022c38f2d6967e61d2e52ae3f`: Pally native B1/B2/B3 + audit/golden PASS and ASan/UBSan checks clean; CI 7/7. Claude still owes independent source audit.
+- #106 `9f5b3cafff3cdea4416fbca22a7066a267ee352f`: Pally D6 PASS, 191 PASS / 0 FAIL + fault injection; CI 6/6. D1 full-range/cancel is still gated on #109 merge/rebase/native proof. Claude still owes independent controller review.
+- #112 `522a4010edc2cfc956bd05c9b9599b6349de467e`: Pally exact-head PASS; CI 6/6. This proves main-project extension load + first prompt progression only, not a full duel/Field. Claude still owes independent integration review.
 
-**PR #106 — seat-aware DuelController**
-- Branch `chatgpt/seat-aware-duel-controller`, exact current head `9dcb6f07d2f1db5104646c312f7cc1ab6f1e7223`.
-- Previous head `3306c7a` passed full Godot validation, including controller/UI suites and Windows demo export. Current head `9dcb6f0` updates the GDExtension workflow's path filters to include session/stream/decoder dependencies. Exact-head CI has just restarted; the real extension test remains unverified until its workflow finishes.
-- Once those checks finish, review owner/seat binding (seat 0 human, seat 1 opponent), host prompt_id, stale/delayed UI action and replay refusal, poll gate, fail-closed unsupported/malformed prompts, UI projection leakage, and SELECT_CARD display shuffle with its private original-index response mapping.
-- The new extension smoke is a bounded first-legal-option test driver, not opponent AI and not a full-duel win claim. Do not approve or call this production field integration unless the real GDExtension run passes on this exact SHA.
+**PR #114 — re-review current decoder head**
+- Exact current head `4a845614a3018e5930dc263ff265831205686f49`; CI 5/5 and decoder smoke 46 PASS / 0 FAIL.
+- New delta since your `b0a424e` parser PASS: explicit supported query-flag mask/validator and signed ATTACK/DEFENSE decoding, with additional regressions. Re-review these changes plus parser bounds/privacy invariants and return an explicit PASS/FAIL for this exact SHA.
 
-**After these gates**
-- Only after PR #104 is merged and the field is connected to live sanitized OCG state should offline opponent AI begin.
-- Only after AI works should the project copy selected legacy card records/deck definitions from the old repository. Old repo must remain unchanged; no CDB binaries, Lua payloads, ripped art or protected game assets in the public repository.
+**Future visual QA — live Field adapter**
+- Do not call the current #104 board live. Once Instinct lands the adapter on a fresh branch, review 1280×720 and 640×360, seat-0 legal action round-trips, hidden opponent placeholders, zone order/counts, stale/wrong-seat refusal, retries, and terminal-state handling. Captures stay attached to PR/Team Room only.
+
+## After these gates
+- AI begins only after the Deck Editor is merged and the Duel Field consumes proven sanitized live OCG state. Seat 0 remains the human; seat 1 remains the opponent; coin toss only selects who starts.
+- Legacy data migration follows the offline AI proof and is copy-only from the read-only old repo. No CDB binaries, Lua payloads, ripped art, or protected assets in public Git.
 
 ## Evidence standard
 For every report include exact branch+SHA, Godot version, OS/renderer, resolution, tested actions, expected vs actual, PASS/FAIL, logs, and remaining risks. Requests do not count as a completed review; a posted report/evidence does.
