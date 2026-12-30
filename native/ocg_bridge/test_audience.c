@@ -765,7 +765,7 @@ static void test_battle_idle_and_chain_prompts_hide_deck_and_opponent_identity(v
     assert(ocg_duel_view_batch(in, idle_len, 0, view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
     assert(rd(view + 10u) == 0u && rd(view + 16u) == 0u);
     assert(rd(view + 24u) == 444u && rd(view + 30u) == 0u);
-    assert(rd(view + 50u) == 0u && rd(view + 52u) == 0u && rd(view + 56u) == 0u);
+    assert(rd(view + 50u) == 0u && rd(view + 56u) == 0u && rd(view + 60u) == 0u && view[68u] == 0u);
 
     /* SELECT_CHAIN (16): own Deck, opponent-facedown, and own face-up
      * candidates. Only the face-up own candidate keeps its code; exact
