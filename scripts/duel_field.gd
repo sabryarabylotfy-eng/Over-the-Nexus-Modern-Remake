@@ -28,6 +28,7 @@ const ZONE_CAPTION_SIZE := 10
 ## flat on the slab; 0 would stand it square-on to the camera.
 const CARD_TILT := 1.0
 const ZONE_CARD_HEIGHT := 84.0
+const ZONE_CARD_FIT := 0.9
 const HAND_CARD_SIZE := Vector2(78, 113)
 ## The hand never touches the board: this much clear space sits above it.
 const HAND_GAP_ABOVE := 14.0
@@ -296,32 +297,37 @@ func set_state(next: Dictionary) -> void:
 
 func _place(cell: Vector2i, id: int, face_down: bool, defense: bool) -> CardFace:
 	var quad := zone_quad(cell)
-	# One size for every zone, at the card's own aspect. A card scaled by the
-	# depth of its row reads as a polygon lying on the board rather than a card.
-	var card_size := Vector2(ZONE_CARD_HEIGHT * CARD_ASPECT, ZONE_CARD_HEIGHT)
+	# The card is sized by its zone, not by a constant. The slab narrows toward
+	# the back, so one size for every row overhangs the far zones and crowds the
+	# near ones. Fit the card's own aspect inside the zone with a margin.
+	var zone_width := ((quad[1] - quad[0]).length() + (quad[2] - quad[3]).length()) * 0.5
+	var zone_height := ((quad[3] - quad[0]).length() + (quad[2] - quad[1]).length()) * 0.5
+	var card_size: Vector2
 	if defense:
 		# A defence card is the whole card turned, which is a rule and not a
-		# style. What it must not do is crowd its zone: turned, its long side is
-		# horizontal, so the fit is against the zone's width and its height.
-		var zone_width := minf(quad[1].x - quad[0].x, quad[2].x - quad[3].x)
-		var zone_height := quad[3].y - quad[0].y
-		var turned_height := minf(zone_width * 0.86, zone_height / CARD_ASPECT * 0.86)
+		# style. Turned, its long side runs across the zone, so the fit is the
+		# other way round: the card's height is spent across the zone's width.
+		var turned_height := minf(zone_width * ZONE_CARD_FIT, zone_height * ZONE_CARD_FIT * CARD_ASPECT)
 		card_size = Vector2(turned_height * CARD_ASPECT, turned_height)
+	else:
+		var card_height := minf(zone_height * ZONE_CARD_FIT, zone_width * ZONE_CARD_FIT / CARD_ASPECT)
+		card_size = Vector2(card_height * CARD_ASPECT, card_height)
 	var centre := _quad_centre(quad)
 	var face := CardFace.new(library.get_card(id), face_down, card_size)
-	# The card lies on the slab: its own axes follow the zone's edges, so the
-	# board's perspective carries into the card instead of stopping at the frame.
+	# The card lies on the slab: it turns with its row so the board's perspective
+	# carries into the card instead of stopping at the frame. A Control turns
+	# about its pivot and cannot be sheared, so the row's tilt is spent as a
+	# rotation; the small convergence of a zone's side edges is left to the frame.
 	# CARD_TILT = 0 stands the card square-on again without touching anything else.
-	var ux := (quad[1] - quad[0]).normalized() * CARD_TILT + Vector2(1.0 - CARD_TILT, 0.0)
-	var vy := (quad[3] - quad[0]).normalized() * CARD_TILT + Vector2(0.0, 1.0 - CARD_TILT)
-	var x_axis := ux * card_size.x
-	var y_axis := vy * card_size.y
+	var ux := (quad[1] - quad[0]).normalized()
+	var turn := ux.angle() * CARD_TILT
 	if defense:
-		# A defence card is the whole card turned, which is a rule and not a
-		# style. Turned, its long side runs across the zone, so the axes swap.
-		x_axis = vy * card_size.x
-		y_axis = -ux * card_size.y
-	face.transform = Transform2D(x_axis, y_axis, (centre - (x_axis + y_axis) / 2.0).round())
+		# A defence card is the whole card turned, which is a rule and not a style.
+		turn += PI / 2.0
+	face.pivot_offset = card_size / 2.0
+	face.size = card_size
+	face.position = (centre - card_size / 2.0).round()
+	face.rotation = turn
 	face.hovered.connect(_inspect)
 	_cards_layer.add_child(face)
 	return face
