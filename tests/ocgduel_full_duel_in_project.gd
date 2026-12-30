@@ -304,7 +304,7 @@ func answer_bytes(prompt: PackedByteArray, is_retry: bool, seat: int) -> PackedB
 		var to_ep2 := prompt[o2 + 1] if o2 + 1 < ml else 0
 		idle_to_bp = to_bp
 		idle_to_ep = to_ep2
-		var prefer_hidden_mset := seat == 1 and cnt[3] > 0 and not opponent_mzone_facedown_card_seen
+		var prefer_hidden_mset: bool = (seat == 1) and (int(cnt[3]) > 0) and (not opponent_mzone_facedown_card_seen)
 		if idle_first == 0xff:
 			if prefer_hidden_mset:
 				idle_first = 3
