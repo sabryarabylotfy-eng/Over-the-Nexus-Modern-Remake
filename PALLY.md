@@ -13,7 +13,7 @@ This section supersedes older assignments and review labels below.
 
 Read `AGENTS.md` and the recent AI Team Room comments before every review. Pally is an independent exact-head runtime/visual reviewer and may contribute focused implementation only when coordinated.
 
-## Current assignment — PR #110 Duel FX graphical QA
+## Superseded assignment — PR #110 Duel FX graphical QA (do not execute)
 Review exact head `83de37ceac841a89200d0aa45f894ddb5f60df49` on `claude/duel-fx` in Godot 4.8 at **1280×720 and 640×360**:
 1. Launch `scenes/duel/duel_show.tscn` and `scenes/duel/duel_fx_demo.tscn`.
 2. Exercise summon (monster accepted, spell refused), attack, damage/recovery, effect queue ordering, speed toggle/Skip, new hand/reset.
@@ -38,8 +38,8 @@ All focused parser/package/LP reviews are closed: #114 `4725060` PASS; #115 `e34
 **Pally reviews completed on exact heads**
 - #109 `afdaeae79a6eec8022c38f2d6967e61d2e52ae3f`: native B1/B2/B3 + audit/golden PASS; ASan/UBSan clean; 53 stores / 0 unresolved; CI 7/7. Claude still owes an independent source audit.
 - #106 `9f5b3cafff3cdea4416fbca22a7066a267ee352f`: D6 PASS, 191 PASS / 0 FAIL + fault injection; CI 6/6. D1 full-range/cancel remains gated on #109 acceptance, rebase and native-host proof. Claude still owes an independent controller review.
-- #112 `522a4010edc2cfc956bd05c9b9599b6349de467e`: Pally exact-head PASS; CI 6/6. This proves main-project extension load + first prompt progression only, not a full duel/Field. Claude still owes an independent integration review.
-- #114 current head `4725060ba09ad6e686b9ef48a90256ac9876009c`: Pally PASS, exact CI 5/5, decoder smoke 46 PASS / 0 FAIL. The implementation is unchanged from fully audited parser `4a845614`; supported-mask real-core probe 336/336, broad mask rejected, 1,304 hidden opponent cards with zero identity leaks, and five mutation attempts detected their targeted regressions. The `4725060` delta is test-style only (`Decoder.QUERY_DEFENSE` instead of a numeric literal). Claude's independent parser audit remains outstanding.
+- #112 `522a4010edc2cfc956bd05c9b9599b6349de467e`: Earlier Pally PASS reclassified FAIL after the removed full-duel GDExtension test was identified; first-prompt smoke only. Claude repair branch announced, not yet verified.
+- #114 current head `4725060ba09ad6e686b9ef48a90256ac9876009c`: Pally PASS, exact CI 5/5, decoder smoke 46 PASS / 0 FAIL. The implementation is unchanged from fully audited parser `4a845614`; supported-mask real-core probe 336/336, broad mask rejected, 1,304 hidden opponent cards with zero identity leaks, and five mutation attempts detected their targeted regressions. The `4725060` delta is test-style only (`Decoder.QUERY_DEFENSE` instead of a numeric literal). Claude reported PASS with follow-ups.
 - #115 current head `e34a5a1b3ec57f9864fa3d06ede672befe9b01fc`: Pally PASS, exact CI 5/5. The initial `e235063` FAIL was corrected, then `786f7b0` PASSed and final `bin` symlink ignore pattern was verified on `e34a5a1`. 136 tracked files checked, none hidden. README/Playtest match the actual EXE-only embedded-resource artifact; Windows OCG DLL runtime is not included.
 - #116 implementation/test head `351e305024f2f7ed36d7b20f1304d6b1d65b4ce1`: Pally PASS, exact CI 5/5, local Godot 4.8 and 10 extra suites pass, exact-head fault injection proves positive-int and float assertions non-vacuous. Current PR head `3c7e197d6cebe896ec50d73dfcc4da2eb7e25d72` adds comments only beside those unchanged assertions and records the fault-injection proof in the commit message; exact CI is 5/5. The logic is still covered by the `351e305` PASS; the comment-only delta was checked as non-executable.
 
@@ -55,7 +55,7 @@ All focused parser/package/LP reviews are closed: #114 `4725060` PASS; #115 `e34
 **Future visual QA — live Field adapter**
 - Do not call the current #104 board live. Once Instinct lands the adapter on a fresh branch, review 1280×720 and 640×360, seat-0 legal action round-trips, hidden opponent placeholders, zone order/counts, stale/wrong-seat refusal, retries, malformed/unsupported prompts, and terminal-state handling. Captures stay attached to PR/Team Room only.
 
-All PRs stay Draft/unmerged until their independent review and integration gates close.
+Keep active PRs Draft until their independent review and integration gates close.
 
 ## After these gates
 - AI begins only after the Deck Editor is merged and the Duel Field consumes proven sanitized live OCG state. Seat 0 remains the human; seat 1 remains the opponent; coin toss only selects who starts.
