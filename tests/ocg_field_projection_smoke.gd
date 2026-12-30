@@ -3,6 +3,9 @@ extends SceneTree
 const FieldProjectionScript = preload("res://scripts/ocg_field_projection.gd")
 const Decoder = preload("res://scripts/ocg_location_decoder.gd")
 
+func _initialize() -> void:
+	call_deferred("_run")
+
 class FakeDuel:
 	extends RefCounted
 	var replies: Dictionary = {}
