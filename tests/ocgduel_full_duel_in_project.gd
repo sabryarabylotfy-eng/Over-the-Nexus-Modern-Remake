@@ -192,7 +192,7 @@ func query_visibility_is_consistent(data: PackedByteArray) -> bool:
 			return false
 	return true
 
-func query_has_hidden_card(data: PackedByteArray) -> bool:
+func query_has_facedown_hidden_card(data: PackedByteArray) -> bool:
 	if data.size() < 4 or data.decode_u32(0) != data.size() - 4:
 		return false
 	var offset := 4
@@ -204,6 +204,8 @@ func query_has_hidden_card(data: PackedByteArray) -> bool:
 			offset += 2
 			continue
 		var has_code := false
+		var has_position := false
+		var position := 0
 		var has_public_flag := false
 		var is_public := true
 		var found_end := false
@@ -213,19 +215,28 @@ func query_has_hidden_card(data: PackedByteArray) -> bool:
 				return false
 			var field := data.decode_u32(offset + 2)
 			if field == 1:
+				if field_length != 8:
+					return false
 				has_code = true
+			elif field == 2:
+				if field_length != 8:
+					return false
+				has_position = true
+				position = u32(data, offset + 6)
 			elif field == 0x100000:
-				if field_length < 5:
+				if field_length != 5:
 					return false
 				has_public_flag = true
 				is_public = data.decode_u8(offset + 6) != 0
 			offset += 2 + field_length
 			if field == 0x80000000:
+				if field_length != 4:
+					return false
 				found_end = true
 				break
-		if not found_end or not has_public_flag:
+		if not found_end or not has_position or not has_public_flag:
 			return false
-		if not is_public and not has_code:
+		if not is_public and not has_code and (position & 0x0a) != 0:
 			return true
 	return false
 
@@ -238,7 +249,7 @@ var battle_to_m2 := 0
 var battle_to_ep := 0
 var battle_first := 0xff
 var idle_streak := 0
-var opponent_mzone_hidden_card_seen := false
+var opponent_mzone_facedown_card_seen := false
 
 func idle_retry_choice() -> int:
 	if idle_first != 0xff:
@@ -293,7 +304,7 @@ func answer_bytes(prompt: PackedByteArray, is_retry: bool, seat: int) -> PackedB
 		var to_ep2 := prompt[o2 + 1] if o2 + 1 < ml else 0
 		idle_to_bp = to_bp
 		idle_to_ep = to_ep2
-		var prefer_hidden_mset := seat == 1 and cnt[3] > 0 and not opponent_mzone_hidden_card_seen
+		var prefer_hidden_mset := seat == 1 and cnt[3] > 0 and not opponent_mzone_facedown_card_seen
 		if idle_first == 0xff:
 			if prefer_hidden_mset:
 				idle_first = 3
@@ -590,7 +601,7 @@ func _init() -> void:
 					return
 				deck_query_tested = true
 
-			if (not opponent_mzone_card_seen or not opponent_mzone_hidden_card_seen) and pid != 0 and (prompt.size() > 0 and (prompt[0] == 10 or prompt[0] == 11)):
+			if (not opponent_mzone_card_seen or not opponent_mzone_facedown_card_seen) and pid != 0 and (prompt.size() > 0 and (prompt[0] == 10 or prompt[0] == 11)):
 				var mzone: PackedByteArray = duel.seat_query_location(0, 1, 4, AI_QUERY_FLAGS)
 				var mzone_count := query_card_count(mzone)
 				if mzone_count < 0 or not query_visibility_is_consistent(mzone):
@@ -599,8 +610,8 @@ func _init() -> void:
 					return
 				if mzone_count > 0:
 					opponent_mzone_card_seen = true
-					if query_has_hidden_card(mzone):
-						opponent_mzone_hidden_card_seen = true
+					if query_has_facedown_hidden_card(mzone):
+						opponent_mzone_facedown_card_seen = true
 
 			if pid != 0:
 				if prompt.is_empty():
@@ -638,7 +649,7 @@ func _init() -> void:
 	var already: int = duel.seat_refusals(SEAT_ALREADY_ANSWERED)
 	var forged: int = duel.seat_refusals(SEAT_BAD_TOKEN)
 	print("seat surface: seed=%d turns=%d answered=%d retries=%d refused_stale=%d refused_replay=%d forged=%d" % [seed_value, turns, answered, retries, stale, already, forged])
-	print("  seat0 view: own_draws_with_codes=%d opponent_draws_with_codes=%d own_draws_visible=%s opponent_draws_redacted=%s opponent_mzone_populated=%s opponent_mzone_hidden_card_seen=%s" % [seat0_own, seat0_opp, str(seat0_own > 0), str(seat0_opp == 0), str(opponent_mzone_card_seen), str(opponent_mzone_hidden_card_seen)])
+	print("  seat0 view: own_draws_with_codes=%d opponent_draws_with_codes=%d own_draws_visible=%s opponent_draws_redacted=%s opponent_mzone_populated=%s opponent_mzone_facedown_card_seen=%s" % [seat0_own, seat0_opp, str(seat0_own > 0), str(seat0_opp == 0), str(opponent_mzone_card_seen), str(opponent_mzone_facedown_card_seen)])
 	if ended:
 		print("WIN player=%d through the seat surface" % winner)
 	else:
@@ -652,7 +663,7 @@ func _init() -> void:
 		print("the duel never exercised a populated opponent MZONE; monster-zone privacy coverage is unproven")
 		quit(10)
 		return
-	if not opponent_mzone_hidden_card_seen:
+	if not opponent_mzone_facedown_card_seen:
 		print("the duel never exercised a hidden opponent MZONE card; facedown identity redaction is unproven")
 		quit(11)
 		return
