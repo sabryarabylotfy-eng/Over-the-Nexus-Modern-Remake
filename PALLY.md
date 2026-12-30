@@ -2,14 +2,21 @@
 
 Read `AGENTS.md` and the recent AI Team Room comments before every review. Pally is an independent exact-head runtime/visual reviewer and may contribute focused implementation only when coordinated.
 
-## Current assignment — stand by for live Duel Field graphical QA
-All current focused review tasks are closed:
-- #114 `4725060ba09ad6e686b9ef48a90256ac9876009c`: exact CI 5/5 and Pally PASS; decoder remains parser-only.
-- #115 `e34a5a1b3ec57f9864fa3d06ede672befe9b01fc`: exact CI 5/5 and Pally PASS. The earlier `e235063` FAIL was corrected; the `786f7b0` PASS and final `bin` symlink fix are both verified.
-- #116 `351e305024f2f7ed36d7b20f1304d6b1d65b4ce1`: exact CI 5/5 and Pally PASS; local Godot 4.8 and fault injection prove the positive-int and float regressions.
-- #109 native review, #106 D6, and #112 main-project first-prompt review remain Pally PASS. D1/native rebase and Claude's independent reports remain separate gates.
+## Current assignment — PR #110 Duel FX graphical QA
+Review exact head `83de37ceac841a89200d0aa45f894ddb5f60df49` on `claude/duel-fx` in Godot 4.8 at **1280×720 and 640×360**:
+1. Launch `scenes/duel/duel_show.tscn` and `scenes/duel/duel_fx_demo.tscn`.
+2. Exercise summon (monster accepted, spell refused), attack, damage/recovery, effect queue ordering, speed toggle/Skip, new hand/reset.
+3. Check card tilt/defense orientation, zone labels/icons, phase strip, buttons, readable text, card overlap, viewport clipping and effect-node cleanup.
+4. Attach focused captures/short recording to PR #110 or Team Room only; never commit QA media or include it in artifacts/releases.
 
-Do not start AI or call the current #104 board live. When Instinct delivers the live adapter on a fresh branch from then-current main, perform graphical/runtime QA at 1280×720 and 640×360: seat-0 action round trips, hidden opponent placeholders, zone order/counts, stale/wrong-seat refusal, retry handling, malformed/unsupported prompts, and terminal-state rendering. Attach captures to PR/Team Room only; never commit them or include them in releases/artifacts.
+**Integration caveat:** PR #110 modifies `scripts/duel_field.gd` from pre-#116 main and still has old missing-LP-to-zero rendering. Claude has been asked to port the reviewed PR #116 `_set_lp_label()` behavior before merge. Your visual QA may proceed on the current preview head, but any updated head from Claude needs a targeted follow-up for the LP guard and any visual changes.
+
+Do not describe the showcase as an OCG duel: it has no live rules engine, authoritative LP or battle result.
+
+## Next visual QA — live Field adapter
+When Instinct delivers the live adapter on a fresh branch after native/controller gates close, review 1280×720 and 640×360, seat-0 legal action round-trips, hidden opponent placeholders, zone order/counts, stale/wrong-seat refusal, retries, malformed/unsupported prompts and terminal-state handling. Captures stay attached to PR/Team Room only.
+
+All focused parser/package/LP reviews are closed: #114 `4725060` PASS; #115 `e34a5a1` PASS; #116 `351e305` PASS, with a comment-only follow-up `3c7e197` at 5/5 CI.
 
 ## Recently completed independent QA
 - PR #103, exact SHA `cf0f73411c825d3e1de74467d837c6b4979051ca`: PASS. Godot 4.8 stable graphical testing at 1280×720 and 640×360, 25/25 checks per resolution. Turns 1–5 advanced correctly; demo summon reset for the next turn; no controls outside viewport. Headless fault-injection checks also failed correctly when counter/header/message behavior was broken. PR #103 was then merged as `a5c4baa1870cf67d2f3a8d9c681c8a91a9da6246`.
