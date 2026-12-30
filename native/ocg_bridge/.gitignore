@@ -1,0 +1,11 @@
+# build artefacts: make targets and link products
+*.def
+*.dll
+*.dll.a
+*.o
+*.so
+test_audience
+test_bridge
+test_host
+test_seat
+test_shuffle

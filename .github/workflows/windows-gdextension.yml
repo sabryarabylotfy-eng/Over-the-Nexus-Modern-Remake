@@ -84,6 +84,27 @@ jobs:
           ls -l libocgbridge.dll
           file libocgbridge.dll
 
+      - name: Assert the Windows bridge exports the seat surface
+        # A link that succeeds proves nothing about what the DLL carries: the
+        # import library is generated from the DLL's exports, and an empty one
+        # surfaces two steps later as an undefined reference in the extension.
+        # This fails here, naming the missing symbol, instead.
+        run: |
+          set -euo pipefail
+          cd native/ocg_bridge
+          defined=$(x86_64-w64-mingw32-nm -g --defined-only libocgbridge.dll | awk '{print $3}')
+          missing=0
+          for sym in ocg_seat_open ocg_seat_host_bind ocg_seat_resolve ocg_seat_refusals \
+                     ocg_duel_view ocg_duel_answer ocg_duel_filter_batch; do
+            if ! grep -qx "$sym" <<<"$defined"; then
+              echo "missing from libocgbridge.dll: $sym"
+              missing=1
+            fi
+          done
+          echo "ocg_seat exports: $(grep -c '^ocg_seat' <<<"$defined")"
+          echo "ocg_duel exports: $(grep -c '^ocg_duel' <<<"$defined")"
+          exit $missing
+
       - name: Build Windows import libraries
         run: |
           set -euo pipefail
@@ -120,6 +141,23 @@ jobs:
           ROOT="$PWD"
           make_implib "$ROOT/core/bin/x64/release" ocgcore.dll
           make_implib "$ROOT/native/ocg_bridge" libocgbridge.dll
+
+      - name: Assert the import libraries are not empty
+        # The 2026-12-30 failure produced a 1,612-byte .dll.a with no symbols in
+        # it and the link failed a step later. Size alone is a crude test, but it
+        # is the one that would have caught that exact afternoon.
+        run: |
+          set -euo pipefail
+          cd native/ocg_bridge
+          for lib in libocgbridge.dll.a ../../core/bin/x64/release/libocgcore.dll.a; do
+            [ -f "$lib" ] || { echo "missing import library: $lib"; exit 1; }
+            size=$(stat -c%s "$lib")
+            echo "$lib $size bytes"
+            if [ "$size" -lt 4096 ]; then
+              echo "import library looks empty: $lib is $size bytes"
+              exit 1
+            fi
+          done
 
       - name: Fetch and cross-compile godot-cpp for Windows
         run: |

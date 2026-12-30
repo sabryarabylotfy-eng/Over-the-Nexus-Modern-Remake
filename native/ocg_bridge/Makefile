@@ -36,8 +36,8 @@ test_bridge: test_bridge.c libocgbridge.so
 
 windows: libocgbridge.dll
 
-libocgbridge.dll: ocg_bridge.c ocg_bridge.h
-	$(WIN_CC) $(WIN_CFLAGS) -I$(OCG_DIR) -shared -o $@ ocg_bridge.c -L$(OCG_LIB) -locgcore
+libocgbridge.dll: ocg_bridge.c ocg_bridge.h ocg_audience.c ocg_audience.h ocg_seat.c ocg_seat.h ocg_host.c
+	$(WIN_CC) $(WIN_CFLAGS) -I$(OCG_DIR) -I. -shared -Wl,--export-all-symbols -o $@ ocg_bridge.c ocg_audience.c ocg_seat.c ocg_host.c -L$(OCG_LIB) -locgcore
 
 clean:
 	rm -f libocgbridge.so test_bridge test_shuffle test_audience test_seat test_host libocgbridge.dll libocgbridge.dll.a *.o
