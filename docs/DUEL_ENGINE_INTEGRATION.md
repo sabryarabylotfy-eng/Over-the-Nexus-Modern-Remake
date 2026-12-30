@@ -31,10 +31,16 @@ The GDExtension exposes seat-scoped operations including `seat_open`, `seat_view
 
 The agreed model trusts all in-process GDScript. This seat boundary reduces accidental cross-seat leaks/API misuse; it is not a hostile-script sandbox. The native core's `OCG_DuelSetResponse` is void. Host-side shape validation/dispatch is not transactional engine acceptance; observe the next engine process result and fail on retry/error.
 
-## Active next step: safe DuelController port
+### Prompt identity and retry rules
+- The host keeps an independent `prompt_id` counter for each seat. A valid comparison key is `(seat, prompt_id)`, never a global prompt-id counter across both seats.
+- `MSG_RETRY` reopens the same seat's existing prompt; it does not allocate a new prompt ID. The next seat view carries the same ID with the retry indicator set. Treat this as a retry of the outstanding choice, not a new prompt.
+- Keep last-seen IDs separately for seat 0 and seat 1. Reject zero, stale, replayed, and wrong-seat pairs. Do not pump the engine while either seat is still waiting for its answer.
+- The UI must receive only controller projections. Raw/sanitized frame buffers used internally for decoding or native preflight must not be copied into presentation state.
+
+## Active next step: live Duel Field integration after reviewed controller/host cutover
 PR #73 has useful controller/prompt-family code but still relies on old raw `process()/respond()`; do not merge or wire it unchanged.
 
-PR #106 is the coordinator's Draft safe-seat controller port, current head `9dcb6f07d2f1db5104646c312f7cc1ab6f1e7223`. It uses `OCGDuelSession.poll_seat()/answer()`, host prompt IDs, owner checks, stale/replay refusal, UI-safe projections and SELECT_CARD display shuffle mapping. Previous head `3306c7a` passed controller/UI suites and Godot validation; current head expands GDExtension path filters to cover session/stream/decoder dependencies. Exact-head CI has restarted; real GDExtension test is pending. Pally review pending. Not opponent AI or field integration.
+PR #106 is the coordinator's Draft safe-seat controller port, current head `9f5b3cafff3cdea4416fbca22a7066a267ee352f`. Exact-head CI is 6/6 PASS, including real Linux GDExtension load/controller smoke (196 prompts; 90 seat-0 answers; 106 seat-1 answers; stopped safely before the first unsupported prompt). Optional SELECT_CARD `min=0,max=1` now encodes zero choices as 8 bytes and one choice as 12 bytes, with regression tests. Pally's D6 exact-head re-review and Claude's independent controller review remain pending. D1 full-range/cancel is gated on #109 native acceptance and rebase.
 
 Port onto `OCGDuelSession.poll_seat()/answer()`. Mandatory behavior:
 1. Seat 0 is the human; seat 1 is AI/opponent. Coin toss never swaps identity.
@@ -47,10 +53,11 @@ Port onto `OCGDuelSession.poll_seat()/answer()`. Mandatory behavior:
 8. Verify through GDExtension/Godot exact-head runtime; C-only tests or fake drivers do not prove production integration.
 
 ## Remaining integration and platform gates
-- PR #79 remains Draft for loading the native extension in the main game project. The nested proof harness is not main-project runtime proof.
-- PR #91 mission flow currently uses a fake driver and is not wired from the production NPC/scene. Replace the fake only after the real controller is validated.
-- Linux x86_64 native/GDExtension proof exists. Windows demo export does not prove Windows x86_64 GDExtension build/load or real-duel runtime inside the exported game.
-- A player-facing field must be fed by real sanitized engine state; the #104 field prototype is preview-only.
+- PR #112 is the current Draft main-project GDExtension path based directly on current main. Head `522a4010edc2cfc956bd05c9b9599b6349de467e` has Windows EXE+external PCK, import/headless, actionlint, Link safety and Progress checks PASS; its Linux GDExtension build and main-project duel smoke are still in progress. It uses the seat-only API and a smoke with independent per-seat prompt-id tracking. Do not call it integrated until the exact-head log prints the required main-project duel success marker and Pally/Claude finish review.
+- PR #79 is superseded and unsafe to merge: its diverged branch reintroduced raw GDScript `process/respond/query_location(viewer,...)` bindings.
+- PR #91 mission flow still uses a fake driver and is not wired from the production NPC/scene. Replace the fake only after the real controller and Field are accepted.
+- Linux x86_64 native/GDExtension proof exists. Windows EXE/PCK export does not prove a Windows x86_64 OCG DLL build/load or real-duel runtime inside the exported game.
+- A player-facing Field must be fed by real sanitized engine state; the #104 Field remains preview-only and currently exposes a generic `set_state(Dictionary)` rather than a live adapter.
 
 ## Offline opponent
 ocgcore is the rules engine, not a complete AI opponent. Start a deterministic local decision layer only after legal seat prompts/responses are integrated. Progress from valid-response baseline to phase-aware, chain/battle, then deck/NPC personalities.
