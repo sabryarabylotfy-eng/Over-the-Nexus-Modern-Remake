@@ -269,7 +269,7 @@ jobs:
             echo "The real-duel proof skipped: the extension is not loaded in the main project."
             exit 1
           fi
-          if ! grep -q 'RESULT: main project opened a real duel, answered one seat-owned prompt, and advanced to a distinct prompt.' main-project-duel.log; then
+          if ! grep -q 'RESULT: main project opened a real duel, answered one seat-owned prompt, and the native host returned a higher prompt_id for a seat-owned next prompt.' main-project-duel.log; then
             echo "The seat-aware main-project proof did not reach its success line."
             exit 1
           fi
