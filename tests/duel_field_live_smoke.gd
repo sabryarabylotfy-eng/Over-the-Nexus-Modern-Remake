@@ -18,7 +18,7 @@ func _run() -> void:
 	var field := load("res://scenes/duel/duel_field.tscn").instantiate()
 	root.add_child(field)
 	await process_frame
-	if not bool(field.call("start_live_duel")):
+	if not bool(field.call("start_live_duel", 11)):
 		_fail("DuelField could not start a real duel: " + str(field.get("_status_label").text))
 		return
 	if not bool(field.get("_live_active")):
@@ -54,7 +54,10 @@ func _run() -> void:
 				if view.get("options", []).is_empty():
 					_fail("real prompt did not expose verified legal choices")
 					return
-				if seat == 0 and str(field.get("_status_label").text).find("Seat 0") < 0:
+				if seat != 0:
+					_fail("fixed test seed 11 did not route the opening prompt to human seat 0")
+					return
+				if str(field.get("_status_label").text).find("Seat 0") < 0:
 					_fail("seat-0 prompt was not routed to the human field")
 					return
 				saw_prompt = true
