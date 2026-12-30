@@ -366,8 +366,11 @@ func choose(option_id: String, expected_prompt_id: int) -> Dictionary:
 		return _choice_failure("That option is not offered by the current prompt.")
 	var option: Dictionary = _option_index[option_id]
 	var prompt_kind := str(_prompt.get("kind", ""))
-	if prompt_kind == "select_card" and bool(_prompt.get("multi", false)):
-		if str(option.get("kind", "")) == "card":
+	if prompt_kind == "select_card":
+		# Submit uses the count-prefixed SELECT_CARD format even for an empty
+		# optional single-card choice (min=0, max=1). Only multi-card card
+		# entries are toggles; a single-card entry keeps its 12-byte response.
+		if bool(_prompt.get("multi", false)) and str(option.get("kind", "")) == "card":
 			return _toggle_selection(int(option["index"]))
 		if str(option.get("kind", "")) == "submit":
 			return _submit_selection()
