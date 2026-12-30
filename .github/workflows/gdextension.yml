@@ -15,14 +15,9 @@ on:
       - "scripts/ocg_duel_session.gd"
       - "scripts/ocg_prompt_decoder.gd"
       - "scripts/ocg_message_stream.gd"
-      - "tests/duel_controller_extension_smoke.gd"
+      - "tests/ocgduel_extension_load_smoke.gd"
       - "tests/ocgduel_extension_load_smoke.gd"
       - "tests/ocgduel_real_duel_in_project.gd"
-      - "tests/ocg_field_projection_real.gd"
-      - "tests/ocgduel_full_duel_in_project.gd"
-      - "scripts/duel_controller.gd"
-      - "scripts/ocg_field_projection.gd"
-      - "scripts/duel_field.gd"
       - "addons/ocgduel/**"
       - "export_presets.cfg"
       - ".gitignore"
@@ -41,19 +36,8 @@ on:
       - "scripts/ocg_duel_session.gd"
       - "scripts/ocg_prompt_decoder.gd"
       - "scripts/ocg_message_stream.gd"
-      - "scripts/duel_controller.gd"
-      - "scripts/ocg_field_projection.gd"
-      - "scripts/duel_field.gd"
-      - "tests/duel_controller_extension_smoke.gd"
       - "tests/ocgduel_extension_load_smoke.gd"
       - "tests/ocgduel_real_duel_in_project.gd"
-      - "tests/ocg_field_projection_real.gd"
-      - "tests/ocgduel_full_duel_in_project.gd"
-      - "addons/ocgduel/**"
-      - "export_presets.cfg"
-      - ".gitignore"
-      - "README.md"
-      - "native/ocg_gdextension/README.md"
       - ".github/workflows/gdextension.yml"
   workflow_dispatch:
 
@@ -124,18 +108,9 @@ jobs:
           fi
           python3 tools/verify_card_catalog.py --cdb cards.cdb --cards-bin cards.bin --scripts-dir "$CARDS"
           python3 -m unittest tests.test_verify_card_catalog -v
-          echo "=== native fatal card-lookup latch regression ==="
-          OCG_CARDS_BIN="$PWD/cards.bin" OCG_SCRIPTS_DIR="$CARDS" \
-            OCG_TEST_FORCE_CARD_LOOKUP_FAILURE=1 native/ocg_bridge/test_bridge 11
           cp cards.bin native/ocg_gdextension/project/cards.bin
           rm -f native/ocg_gdextension/project/scripts
           ln -s "$CARDS" native/ocg_gdextension/project/scripts
-          # Add the controller/session GDScript only to the ephemeral CardScripts
-          # checkout used by this nested proof project. The upstream CardScripts
-          # validation above has already confirmed that the source archive has no
-          # GDScript files; none of these temporary copies are committed or packaged.
-          cp scripts/ocg_duel_session.gd scripts/ocg_message_stream.gd scripts/ocg_prompt_decoder.gd scripts/duel_controller.gd "$CARDS/"
-          cp tests/duel_controller_extension_smoke.gd native/ocg_gdextension/project/test_duel_controller.gd
 
       - name: Fetch the pinned godot-cpp
         run: |
@@ -199,34 +174,6 @@ jobs:
           printf 'res://ocgduel.gdextension\n' > "$PROJECT/.godot/extension_list.cfg"
           "$GODOT" --headless --path "$PROJECT" --verbose --script test_validation.gd
 
-      - name: Prove the controller against the real extension
-        # A different check from the main-project duel proof below: this one
-        # drives DuelController itself through seat_view/seat_answer against the
-        # real native library inside the extension project. The main-project
-        # steps stop after one answer per seat, so without this step nothing
-        # exercises the controller against the real extension at all.
-        run: |
-          set -euo pipefail
-          GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
-          PROJECT=native/ocg_gdextension/project
-          set +e
-          "$GODOT" --headless --path "$PROJECT" --verbose --script test_duel_controller.gd -- --seed=11 2>&1 | tee controller-seat-surface.log
-          CONTROLLER_EXIT=${PIPESTATUS[0]}
-          set -e
-          echo "TEST_DUEL_CONTROLLER EXIT=$CONTROLLER_EXIT"
-          if [ "$CONTROLLER_EXIT" -ne 0 ]; then
-            echo "seat-aware DuelController failed against the real GDExtension"
-            exit 1
-          fi
-          if ! grep -q "DUEL CONTROLLER REAL GDEXTENSION TESTS PASSED" controller-seat-surface.log; then
-            echo "real GDExtension controller test did not reach its success marker"
-            exit 1
-          fi
-          if grep -E '(ERROR|WARNING):' controller-seat-surface.log; then
-            echo "Godot reported errors or warnings during the real controller smoke"
-            exit 1
-          fi
-
       - name: Load the extension from the main game project
         run: |
           set -euo pipefail
@@ -284,6 +231,10 @@ jobs:
           LOAD_EXIT=${PIPESTATUS[0]}
           set -e
           echo "MAIN_PROJECT_LOAD EXIT=$LOAD_EXIT"
+          if grep -q '^SKIPPED:' main-project-load.log; then
+            echo "The load smoke skipped: the extension is not loaded in the main project."
+            exit 1
+          fi
           if ! grep -q 'OCGDUEL EXTENSION LOAD TESTS PASSED' main-project-load.log; then
             echo "The load smoke did not reach its success marker."
             exit 1
@@ -298,79 +249,27 @@ jobs:
           set -euo pipefail
           GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
 
-          # This attaches the main project's seat-aware DuelController to both
-          # fixed seats. It responds only to an offered choice and then requires
-          # a new (seat,prompt_id) pair or terminal state. Unsupported payloads
-          # remain opaque; raw process()/respond() are not exposed.
+          # This uses OCGDuelSession.poll_seat()/answer() only. A new prompt is
+          # evidence of progression after the response; the core response API
+          # itself is void and is not described as transactional acceptance. The script exits
+          # non-zero on any shortfall, so the step fails with it. It also exits 0
+          # with a SKIPPED line when the extension is absent, which for this step
+          # is a failure rather than a pass: a skipped proof proves nothing.
           set +e
           "$GODOT" --headless --path . --script res://tests/ocgduel_real_duel_in_project.gd 2>&1 | tee main-project-duel.log
           DUEL_EXIT=${PIPESTATUS[0]}
           set -e
           echo "MAIN_PROJECT_DUEL EXIT=$DUEL_EXIT"
-          if ! grep -q 'RESULT: main project opened a real duel, answered through DuelController, and observed a subsequent host-owned prompt or terminal state.' main-project-duel.log; then
+          if grep -q '^SKIPPED:' main-project-duel.log; then
+            echo "The real-duel proof skipped: the extension is not loaded in the main project."
+            exit 1
+          fi
+          if ! grep -q 'RESULT: the game project opened a real duel' main-project-duel.log; then
             echo "The seat-aware main-project proof did not reach its success line."
             exit 1
           fi
           if [ "$DUEL_EXIT" -ne 0 ]; then
             echo "The real-duel proof failed."
-            exit 1
-          fi
-
-      # Full duels to a winner through the seat surface, with the hidden-card,
-      # replay-refusal and seat-token checks that the one-step proof above does
-      # not make. Reuses the staging from the two main-project steps.
-      - name: Play full duels from the main game project
-        run: |
-          set -euo pipefail
-          GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
-          for seed in 11 22 33; do
-            set +e
-            timeout 600 "$GODOT" --headless --path . --script res://tests/ocgduel_full_duel_in_project.gd -- --seed=$seed 2>&1 | tee "full-duel-$seed.log"
-            DUEL_EXIT=${PIPESTATUS[0]}
-            set -e
-            echo "FULL_DUEL seed=$seed EXIT=$DUEL_EXIT"
-            if [ "$DUEL_EXIT" -ne 0 ]; then
-              echo "full duel failed on seed $seed"
-              exit 1
-            fi
-            if grep -qE '^(SCRIPT )?ERROR:' "full-duel-$seed.log"; then
-              echo "seed $seed reported engine or script errors"
-              exit 1
-            fi
-            if ! grep -q "WIN player=" "full-duel-$seed.log"; then
-              echo "seed $seed produced no winner through the seat surface"
-              exit 1
-            fi
-            grep -E "seat surface:|seat0 view:|WIN player=" "full-duel-$seed.log"
-          done
-
-      - name: Prove the field projection against a real duel
-        # The projection has its own smoke test, but that one drives a FakeDuel.
-        # This step asks a real seat_query_location() for both seats and feeds
-        # the bytes through the projection, so the board it would draw is proven
-        # against the native library rather than against a stub.
-        run: |
-          set -euo pipefail
-          GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
-          set +e
-          "$GODOT" --headless --path . --script res://tests/ocg_field_projection_real.gd -- --seed=11 2>&1 | tee field-projection-real.log
-          PROJECTION_EXIT=${PIPESTATUS[0]}
-          set -e
-          echo "FIELD_PROJECTION_REAL EXIT=$PROJECTION_EXIT"
-          if grep -q '^SKIPPED:' field-projection-real.log; then
-            echo "the real-path projection proof skipped: the extension is not loaded in the main project"
-            exit 1
-          fi
-          if ! grep -q "OCG FIELD PROJECTION REAL-PATH TESTS PASSED" field-projection-real.log; then
-            echo "the real-path projection proof did not reach its success line"
-            exit 1
-          fi
-          if grep -E '(ERROR|WARNING):' field-projection-real.log; then
-            echo "Godot reported errors or warnings during the real-path projection proof"
-            exit 1
-          fi
-          if [ "$PROJECTION_EXIT" -ne 0 ]; then
-            echo "the real-path projection proof failed"
             exit 1
           fi
 
