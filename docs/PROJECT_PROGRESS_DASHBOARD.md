@@ -33,21 +33,23 @@ Native harness wins, presentation-only UI, and Windows demo export do not satisf
 | OCG per-seat boundary | Merged | PR #100 `adefc943...`; Issue #83 closed. Exact-head CI 6/6, Pally PASS, seeds 11/22/33 through native and GDExtension seat surface, zero opponent draw identities in seat 0, raw production process/respond/query_location(viewer,...) absent. |
 | Post-merge main | Passed | Native bridge, GDExtension, Godot validation, Workflow lint all passed after #100 merge. |
 | Turn counter prototype | Merged | PR #103 `a5c4baa...`; Pally graphical PASS at 1280×720 and 640×360, 25/25 checks per resolution; Turns 1–5 and demo summon reset. Presentation-only. |
-| Deck Editor + Duel Field | Draft / CI green | PR #104 head `5d10865...`; 4/4 workflows green including short-deck fallback and copy-counter regressions, Deck Editor, 30-zone field smoke, Windows demo export. Pally verified code/headless fixes but did not repeat graphical QA on this SHA; exact-head graphical gate remains open. No banlist/effect text; board is preview-only. |
-| Production duel controller | Draft safe-seat port; exact CI green | PR #106 head `348cdd4...`; all five workflows green, including GDExtension. Real controller smoke: 196 prompts, 90 seat-0 answers, 106 seat-1 answers, stopped at unsupported prompt (`ended=false`). Native seat-surface duels passed seeds 11/22/33; seat 0 saw zero opponent draw identities. Pally's earlier review was preliminary on `3306c7a`; final exact-head review pending. Field remains unconnected; no AI. |
-| Main-project GDExtension | Unverified | PR #79 remains Draft and behind/diverged. It must be ported to current main and tested through the main game's production seat API. Nested harness success is not proof. |
-| Mission duel seam | Scaffold only | PR #91 uses a fake driver; real controller and NPC/scene wiring are not done. |
+| Deck Editor + Duel Field presentation | Merged / presentation-only | PR #104 merged on current main `c7691cb`. Pally graphical QA: 69 PASS / 0 FAIL at 1280×720 and 640×360; 11 headless/UI checks. Deck Editor saves/loads and validates; the 30-zone Field is still a preview and does not consume live OCG state/actions. |
+| Native privacy / response validation | Draft / exact CI 7/7 PASS | PR #109 head `afdaeae`. Native Bridge: 53 audited stores / 0 unresolved; audience, seat, host and shuffle suites pass; real seat-host duels seeds 11/22/33 WIN with no opponent draw identities exposed to seat 0. Pally's full source review on `fd3b53b` applies to byte-identical C/H code; parser/golden addendum confirmed, while exact-head Claude review remains outstanding. |
+| Main-project GDExtension | Draft / exact CI 6/6 PASS; first prompt progression proven | PR #112 head `522a401` based on current main. Main project loads the GDExtension, opens the OCG engine + two-seat host, seat 0 answers prompt_id 1, then seat 1 receives its own prompt_id 1 correctly recognized as a new `(seat,prompt_id)` pair; refusals zero. This is not a full duel or live Field UI. Pally/Claude exact-head review pending. #79 is superseded/unsafe. |
+| Mission duel seam | Scaffold only | PR #91 still uses a fake driver; NPC challenge → real duel → actual result → town return → save/reload/recovery is not wired. |
 | Windows native extension | Not proven | Windows demo EXE/PCK export is not a Windows x86_64 GDExtension real-duel runtime. |
 | Legacy data | Verified availability | 4,058 passcodes resolved; 3,827 script-marked entries have file matches. Not exhaustive effect-execution proof. |
-| Offline opponent AI | Not implemented / gated | Do not begin until Deck Editor is merged and Duel Field is connected to sanitized live OCG state. ocgcore is a rules engine, not an opponent decision maker. |
+| Offline opponent AI | Not implemented / gated | Begin only after reviewed native/controller code is accepted and the live Duel Field consumes sanitized OCG state/actions. Seat 1 stays the opponent; do not swap seat identity on coin toss. |
 
 ## Immediate execution order — requested sequence
-1. Finish Pally exact-head QA and merge PR #104 (Deck Editor + field presentation).
-2. Connect the Duel Field to live sanitized OCG state/actions through the safe seat controller and main-project GDExtension. Until then, the board is preview-only.
-3. **Only after steps 1 and 2: build the offline opponent AI** for seat 1. Seat 0 remains the human.
-4. **Only after AI works: copy selected legacy card records/deck definitions** from the old project into the new project, copy-only; keep the old repository read-only and prohibited binaries/assets out of public history.
-5. Finish the Crash Town NPC/quest → duel → win/loss → return → save/reload loop.
-6. Validate Windows x86_64 GDExtension runtime separately.
+1. Close Pally/Claude exact-head reviews and rebase/merge #109 native hardening onto current main.
+2. Rebase #106 onto the accepted native base, prove D1 full-range/cancel against the real host, then merge only after exact CI + independent review.
+3. Complete Pally/Claude review and reconcile #112's main-project GDExtension path with the accepted #109/#106 heads. Its current first-prompt smoke is green, but it does not prove a full duel.
+4. Connect the preview-only Duel Field to sanitized live OCG state/query projections and seat-0 host-bound prompts/actions; test privacy, retry, stale IDs, zones, LP, phase, result and graphical behavior.
+5. **Only after steps 1–4: build the offline opponent AI** for fixed seat 1. Seat 0 remains the human; coin toss changes only who starts.
+6. **Only after AI works: copy selected legacy card records/deck definitions** from the old project into the new project, copy-only; keep the old repository read-only and prohibited binaries/assets out of public history.
+7. Finish the Crash Town NPC/quest → actual duel result → town return → save/reload/recovery loop.
+8. Validate Windows x86_64 GDExtension DLL build/load + real duel runtime separately.
 
 ## Evidence discipline
 - Do not infer project completion from number of closed PRs.
