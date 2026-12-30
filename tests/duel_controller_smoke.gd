@@ -16,6 +16,9 @@ class FakeDuel:
 	var last_answer_seat := -1
 	var last_answer_prompt_id := 0
 	var next_is_retry := false
+	var pending_prompt_type := -1
+	var pending_prompt_body := PackedByteArray()
+	var return_seat_override := -1
 
 	func seat_view(seat: int) -> Dictionary:
 		view_calls += 1
@@ -29,9 +32,12 @@ class FakeDuel:
 				next_prompt_id += 1
 				pending_prompt_id = prompt_id
 				pending_prompt_seat = int(batch[5])
+				pending_prompt_type = message_type
+				pending_prompt_body = batch.slice(5)
 		var retry := next_is_retry
 		next_is_retry = false
-		return {"ok": true, "bytes": batch, "prompt_id": prompt_id, "is_retry": retry, "seat": seat, "error": ""}
+		var returned_seat := seat if return_seat_override < 0 else return_seat_override
+		return {"ok": true, "bytes": batch, "prompt_id": prompt_id, "is_retry": retry, "seat": returned_seat, "error": ""}
 
 	func seat_answer(seat: int, prompt_id: int, data: PackedByteArray) -> int:
 		if seat < 0 or seat > 1 or seat != pending_prompt_seat:
@@ -40,12 +46,38 @@ class FakeDuel:
 			return 3
 		if data.is_empty():
 			return 4
+		if pending_prompt_type == 15 and not _valid_select_card_response(data):
+			return 4
 		last_answer_seat = seat
 		last_answer_prompt_id = prompt_id
 		responses.append(data)
 		pending_prompt_id = 0
 		pending_prompt_seat = -1
+		pending_prompt_type = -1
+		pending_prompt_body = PackedByteArray()
 		return 0
+
+	func _valid_select_card_response(data: PackedByteArray) -> bool:
+		if pending_prompt_body.size() < 14:
+			return false
+		var cancelable := int(pending_prompt_body[1]) != 0
+		var minimum := pending_prompt_body.decode_u32(2)
+		var maximum := pending_prompt_body.decode_u32(6)
+		var candidates := pending_prompt_body.decode_u32(10)
+		if data.size() == 4 and data.decode_s32(0) == -1:
+			return cancelable or minimum == 0
+		if data.size() < 8 or data.decode_s32(0) != 0:
+			return false
+		var chosen := data.decode_u32(4)
+		if data.size() != 8 + chosen * 4 or chosen < minimum or chosen > maximum or chosen > candidates:
+			return false
+		var seen := {}
+		for index in range(chosen):
+			var candidate_index := data.decode_u32(8 + index * 4)
+			if candidate_index >= candidates or seen.has(candidate_index):
+				return false
+			seen[candidate_index] = true
+		return true
 
 func _choose(controller: Variant, option_id: String) -> Dictionary:
 	return controller.choose(option_id, controller.current_prompt_id())
@@ -96,6 +128,14 @@ func _idle_body() -> PackedByteArray:
 		body.append_array(PackedByteArray([0, 0, 0, 0]))
 	body.append_array(PackedByteArray([0, 0, 0, 0]))
 	body.append_array(PackedByteArray([1, 0, 1]))
+	return body
+
+func _empty_idle_body() -> PackedByteArray:
+	# Six empty counted lists (five idle action groups and chains), then flags.
+	var body := PackedByteArray([0])
+	for _i in range(6):
+		body.append_array(PackedByteArray([0, 0, 0, 0]))
+	body.append_array(PackedByteArray([0, 0, 0]))
 	return body
 
 func _battle_body() -> PackedByteArray:
@@ -166,7 +206,7 @@ func _test_chain_prompt() -> void:
 	var duel := FakeDuel.new()
 	duel.batches.append(_frame(16, _chain_body(2, false)))
 	var controller = Controller.new()
-	controller.attach(duel)
+	controller.attach(duel, 0)
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "chain", "a verified chain prompt becomes awaiting_choice")
 	var ids: Array = controller.option_ids()
@@ -181,7 +221,7 @@ func _test_chain_prompt() -> void:
 	var forced_duel := FakeDuel.new()
 	forced_duel.batches.append(_frame(16, _chain_body(1, true)))
 	var forced_controller = Controller.new()
-	forced_controller.attach(forced_duel)
+	forced_controller.attach(forced_duel, 0)
 	forced_controller.poll()
 	var forced_ids: Array = forced_controller.option_ids()
 	_expect(forced_ids.size() == 1 and forced_ids.has("chain:activate:0"), "a forced chain offers no pass option")
@@ -191,7 +231,7 @@ func _test_chain_prompt() -> void:
 	var malformed := FakeDuel.new()
 	malformed.batches.append(_frame(16, _chain_body(2, false).slice(0, 20)))
 	var malformed_controller = Controller.new()
-	malformed_controller.attach(malformed)
+	malformed_controller.attach(malformed, 0)
 	var malformed_view: Dictionary = malformed_controller.poll()
 	_expect(malformed_view.state == Controller.STATE_ERROR, "a truncated chain prompt is an explicit error")
 	_expect(malformed_view.options.is_empty(), "a truncated chain prompt offers no options")
@@ -200,7 +240,7 @@ func _test_yesno_prompt() -> void:
 	var duel := FakeDuel.new()
 	duel.batches.append(_frame(13, _yesno_body()))
 	var controller = Controller.new()
-	controller.attach(duel)
+	controller.attach(duel, 0)
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "yesno", "a verified yes/no prompt becomes awaiting_choice")
 	_expect(controller.option_ids().size() == 2, "a yes/no prompt offers exactly yes and no")
@@ -211,7 +251,7 @@ func _test_yesno_prompt() -> void:
 	var no_duel := FakeDuel.new()
 	no_duel.batches.append(_frame(13, _yesno_body()))
 	var no_controller = Controller.new()
-	no_controller.attach(no_duel)
+	no_controller.attach(no_duel, 0)
 	no_controller.poll()
 	var no: Dictionary = _choose(no_controller, "yesno:no")
 	_expect(no.ok and no_duel.responses.size() == 1, "answering no submits once")
@@ -221,7 +261,7 @@ func _test_option_prompt() -> void:
 	var duel := FakeDuel.new()
 	duel.batches.append(_frame(14, _option_body(3)))
 	var controller = Controller.new()
-	controller.attach(duel)
+	controller.attach(duel, 0)
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "option", "a verified option prompt becomes awaiting_choice")
 	_expect(controller.option_ids().size() == 3, "one option per offered entry")
@@ -232,7 +272,7 @@ func _test_option_prompt() -> void:
 	var missing_duel := FakeDuel.new()
 	missing_duel.batches.append(_frame(14, _option_body(2)))
 	var missing_controller = Controller.new()
-	missing_controller.attach(missing_duel)
+	missing_controller.attach(missing_duel, 0)
 	missing_controller.poll()
 	_expect(not _choose(missing_controller, "option:select:2").ok, "an option index the prompt did not offer is refused")
 	_expect(missing_duel.responses.is_empty(), "a refused option submits nothing")
@@ -241,7 +281,7 @@ func _test_position_prompt() -> void:
 	var duel := FakeDuel.new()
 	duel.batches.append(_frame(19, _position_body(0x5)))
 	var controller = Controller.new()
-	controller.attach(duel)
+	controller.attach(duel, 0)
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "position", "a verified position prompt becomes awaiting_choice")
 	var ids: Array = controller.option_ids()
@@ -266,7 +306,7 @@ func _test_place_prompt() -> void:
 	var duel := FakeDuel.new()
 	duel.batches.append(_frame(18, _place_body(1, 0x1)))
 	var controller = Controller.new()
-	controller.attach(duel)
+	controller.attach(duel, 0)
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "place", "a verified place prompt becomes awaiting_choice")
 	var ids: Array = controller.option_ids()
@@ -284,7 +324,7 @@ func _test_place_prompt() -> void:
 	var multi_duel := FakeDuel.new()
 	multi_duel.batches.append(_frame(18, _place_body(2, 0)))
 	var multi_controller = Controller.new()
-	multi_controller.attach(multi_duel)
+	multi_controller.attach(multi_duel, 0)
 	var multi_view: Dictionary = multi_controller.poll()
 	_expect(multi_view.state == Controller.STATE_UNSUPPORTED, "a prompt asking for several placements is unsupported rather than half-answered")
 	_expect(multi_view.options.is_empty(), "a multi-placement prompt offers no options")
@@ -315,7 +355,7 @@ func _test_effectyn_prompt() -> void:
 	var duel := FakeDuel.new()
 	duel.batches.append(_frame(12, _effectyn_body()))
 	var controller = Controller.new()
-	controller.attach(duel)
+	controller.attach(duel, 0)
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "effectyn", "a verified effect yes/no prompt becomes awaiting_choice")
 	_expect(controller.option_ids().size() == 2 and controller.option_ids().has("effectyn:yes"), "an effect yes/no prompt offers yes and no")
@@ -347,7 +387,7 @@ func _test_select_card_prompt() -> void:
 	var duel := FakeDuel.new()
 	duel.batches.append(_frame(15, _select_card_body(8, true, 1, 1)))
 	var controller = Controller.new()
-	controller.attach(duel)
+	controller.attach(duel, 0)
 	controller._select_card_rng.seed = 8675309
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "select_card", "a verified card selection becomes awaiting_choice")
@@ -374,7 +414,7 @@ func _test_select_card_prompt() -> void:
 	var cancel_duel := FakeDuel.new()
 	cancel_duel.batches.append(_frame(15, _select_card_body(2, true, 1, 1)))
 	var cancel_controller = Controller.new()
-	cancel_controller.attach(cancel_duel)
+	cancel_controller.attach(cancel_duel, 0)
 	cancel_controller.poll()
 	var cancelled: Dictionary = _choose(cancel_controller, "select_card:cancel")
 	_expect(cancelled.ok and cancel_duel.responses.size() == 1, "cancelling an optional selection submits once")
@@ -383,7 +423,7 @@ func _test_select_card_prompt() -> void:
 	var strict_duel := FakeDuel.new()
 	strict_duel.batches.append(_frame(15, _select_card_body(2, false, 1, 1)))
 	var strict_controller = Controller.new()
-	strict_controller.attach(strict_duel)
+	strict_controller.attach(strict_duel, 0)
 	strict_controller.poll()
 	_expect(not strict_controller.option_ids().has("select_card:cancel"), "a non-cancelable selection offers no cancel")
 
@@ -393,7 +433,7 @@ func _test_multi_card_selection() -> void:
 	var duel := FakeDuel.new()
 	duel.batches.append(_frame(15, _select_card_body(4, false, 2, 3)))
 	var controller = Controller.new()
-	controller.attach(duel)
+	controller.attach(duel, 0)
 	controller._select_card_rng.seed = 424242
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_AWAITING_CHOICE, "a multi-card selection is answered instead of refused")
@@ -407,6 +447,7 @@ func _test_multi_card_selection() -> void:
 
 	var first: Dictionary = _choose(controller, "select_card:0")
 	_expect(first.ok and bool(first.get("toggled", false)) and not bool(first.get("submitted", true)), "choosing a card toggles it without submitting")
+	_expect(int(first.get("seat", -1)) == 0 and int(first.get("prompt_id", 0)) == int(view.prompt_id), "a toggle result includes its fixed seat and exact prompt_id")
 	_expect(duel.responses.is_empty(), "a toggle submits nothing to the engine")
 	_expect(not controller.option_ids().has("select_card:submit"), "one card is still below a minimum of two")
 
@@ -423,21 +464,30 @@ func _test_multi_card_selection() -> void:
 	_expect(not over.ok, "a fourth card is refused once the maximum of three is reached")
 	_expect(duel.responses.is_empty(), "a refused toggle still submits nothing")
 
-	_choose(controller, "select_card:1")
 	var submitted: Dictionary = _choose(controller, "select_card:submit")
-	_expect(submitted.ok and duel.responses.size() == 1, "submitting the selection sends exactly one response")
+	_expect(submitted.ok and duel.responses.size() == 1, "submitting the maximum legal selection sends exactly one response")
 	var response: PackedByteArray = duel.responses[0]
-	_expect(response.size() == 16, "a two-card response is type, count and two indices")
-	_expect(response.decode_s32(0) == 0 and response.decode_u32(4) == 2, "the response declares type 0 and a count of two")
-	_expect(response.decode_u32(8) == response_index_by_display[0] and response.decode_u32(12) == response_index_by_display[2], "the shuffled UI choices map back to the corresponding original engine indices")
+	_expect(response.size() == 20, "a three-card response is type, count and three indices")
+	_expect(response.decode_s32(0) == 0 and response.decode_u32(4) == 3, "the response declares type 0 and a count of three")
+	_expect(response.decode_u32(8) == response_index_by_display[0] and response.decode_u32(12) == response_index_by_display[2] and response.decode_u32(16) == response_index_by_display[1], "the shuffled UI choices map back to the correct original engine indices")
 	_expect(controller.state == Controller.STATE_READY, "a submitted selection returns the controller to ready")
+
+	var zero_min_duel := FakeDuel.new()
+	zero_min_duel.batches.append(_frame(15, _select_card_body(2, false, 0, 2)))
+	var zero_min_controller = Controller.new()
+	zero_min_controller.attach(zero_min_duel, 0)
+	zero_min_controller.poll()
+	_expect(zero_min_controller.option_ids().has("select_card:submit"), "a zero-minimum selection can submit an empty legal choice")
+	var zero_min_result: Dictionary = _choose(zero_min_controller, "select_card:submit")
+	_expect(zero_min_result.ok and zero_min_duel.responses.size() == 1, "the fake host validates the empty zero-minimum response")
+	_expect(zero_min_duel.responses[0].size() == 8 and zero_min_duel.responses[0].decode_u32(4) == 0, "an empty selection uses the eight-byte type/count encoding")
 
 
 func _test_poll_gate() -> void:
 	var duel := FakeDuel.new()
 	duel.batches.append(_frame(11, _idle_body()))
 	var controller = Controller.new()
-	controller.attach(duel)
+	controller.attach(duel, 0)
 	controller.poll()
 	var calls_after_prompt: int = duel.view_calls
 	var ids_before: Array = controller.option_ids()
@@ -449,16 +499,24 @@ func _test_poll_gate() -> void:
 	var unsupported_duel := FakeDuel.new()
 	unsupported_duel.batches.append(_frame(20, PackedByteArray([0])))
 	var unsupported_controller = Controller.new()
-	unsupported_controller.attach(unsupported_duel)
+	unsupported_controller.attach(unsupported_duel, 0)
 	unsupported_controller.poll()
 	var calls_after_unsupported: int = unsupported_duel.view_calls
 	unsupported_controller.poll()
 	_expect(unsupported_duel.view_calls == calls_after_unsupported, "polling while a prompt is unsupported does not call seat_view() again")
 
+	var seat_mismatch_duel := FakeDuel.new()
+	seat_mismatch_duel.return_seat_override = 1
+	seat_mismatch_duel.batches.append(_frame(11, _idle_body()))
+	var seat_mismatch_controller = Controller.new()
+	seat_mismatch_controller.attach(seat_mismatch_duel, 0)
+	var seat_mismatch_view: Dictionary = seat_mismatch_controller.poll()
+	_expect(seat_mismatch_view.state == Controller.STATE_ERROR and seat_mismatch_view.options.is_empty(), "a native view returned for the wrong seat fails closed")
+
 	var ready_duel := FakeDuel.new()
 	ready_duel.batches.append(_frame(11, _idle_body()))
 	var ready_controller = Controller.new()
-	ready_controller.attach(ready_duel)
+	ready_controller.attach(ready_duel, 0)
 	ready_controller.poll()
 	_choose(ready_controller, "idle:summon:0")
 	var calls_before_next: int = ready_duel.view_calls
@@ -491,9 +549,12 @@ func _run() -> void:
 
 func _test_unavailable() -> void:
 	var controller = Controller.new()
-	_expect(not controller.attach(null), "attach(null) reports the extension as unavailable")
+	_expect(not controller.attach(null, 0), "attach(null) reports the extension as unavailable")
 	_expect(controller.state == Controller.STATE_UNAVAILABLE, "a missing duel leaves the controller in the unavailable state")
-	_expect(not controller.attach(RefCounted.new()), "an object without seat_view()/seat_answer() is refused")
+	_expect(not controller.attach(RefCounted.new(), 0), "an object without seat_view()/seat_answer() is refused")
+	var invalid_seat_controller = Controller.new()
+	_expect(not invalid_seat_controller.attach(FakeDuel.new(), -1), "a negative seat is refused")
+	_expect(not invalid_seat_controller.attach(FakeDuel.new(), 2), "a seat above one is refused")
 	_expect(controller.ui_state().state == Controller.STATE_UNAVAILABLE, "unavailable state is visible to a UI")
 	_expect(not bool(controller.ui_state().engine_actions_available), "unavailable state offers no engine actions")
 	_expect(not _choose(controller, "idle:summon:0").ok, "choosing with no duel attached fails explicitly")
@@ -503,7 +564,7 @@ func _test_idle_prompt() -> void:
 	var duel := FakeDuel.new()
 	duel.batches.append(_frame(11, _idle_body()))
 	var controller = Controller.new()
-	_expect(controller.attach(duel), "a duel-like object with seat_view() and seat_answer() is accepted")
+	_expect(controller.attach(duel, 0), "a duel-like object with seat_view() and seat_answer() is accepted")
 	_expect(controller.state == Controller.STATE_READY, "attach leaves the controller ready")
 
 	var view: Dictionary = controller.poll()
@@ -608,7 +669,7 @@ func _test_unsupported_and_unknown() -> void:
 	var chain_duel := FakeDuel.new()
 	chain_duel.batches.append(_frame(20, PackedByteArray([0, 1, 0, 0, 0, 0])))
 	var controller = Controller.new()
-	controller.attach(chain_duel)
+	controller.attach(chain_duel, 0)
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_UNSUPPORTED, "an unverified prompt type is reported as unsupported")
 	_expect(view.options.is_empty(), "an unsupported prompt offers no options")
@@ -648,16 +709,32 @@ func _test_unsupported_and_unknown() -> void:
 	var unknown_duel := FakeDuel.new()
 	unknown_duel.batches.append(_frame(199, PackedByteArray([1])))
 	var unknown_controller = Controller.new()
-	unknown_controller.attach(unknown_duel)
+	unknown_controller.attach(unknown_duel, 0)
 	var unknown_view: Dictionary = unknown_controller.poll()
 	_expect(unknown_view.state == Controller.STATE_UNSUPPORTED, "an unrecognised message type is not silently ignored")
 	_expect(unknown_view.options.is_empty(), "an unrecognised message type offers no options")
 
 func _test_malformed_and_end() -> void:
+	var empty_idle_duel := FakeDuel.new()
+	empty_idle_duel.batches.append(_frame(11, _empty_idle_body()))
+	var empty_idle_controller = Controller.new()
+	empty_idle_controller.attach(empty_idle_duel, 0)
+	var empty_idle_view: Dictionary = empty_idle_controller.poll()
+	_expect(empty_idle_view.state == Controller.STATE_UNSUPPORTED, "an idle prompt with no legal actions is reported as unsupported")
+	_expect(empty_idle_view.options.is_empty() and not bool(empty_idle_view.engine_actions_available), "an empty idle prompt exposes no fake action")
+
+	var impossible_select_duel := FakeDuel.new()
+	impossible_select_duel.batches.append(_frame(15, _select_card_body(1, false, 2, 3)))
+	var impossible_select_controller = Controller.new()
+	impossible_select_controller.attach(impossible_select_duel, 0)
+	var impossible_select_view: Dictionary = impossible_select_controller.poll()
+	_expect(impossible_select_view.state == Controller.STATE_UNSUPPORTED, "a SELECT_CARD minimum above candidate count fails closed")
+	_expect(impossible_select_view.options.is_empty() and impossible_select_duel.responses.is_empty(), "an impossible SELECT_CARD prompt offers and submits nothing")
+
 	var malformed_duel := FakeDuel.new()
 	malformed_duel.batches.append(_frame(11, PackedByteArray([2])))
 	var controller = Controller.new()
-	controller.attach(malformed_duel)
+	controller.attach(malformed_duel, 0)
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_ERROR, "a malformed verified prompt surfaces an explicit error")
 	_expect(view.options.is_empty(), "a malformed prompt offers no options")
@@ -666,7 +743,7 @@ func _test_malformed_and_end() -> void:
 	var end_duel := FakeDuel.new()
 	end_duel.batches.append(_frame(5, PackedByteArray([0, 1, 1])))
 	var end_controller = Controller.new()
-	end_controller.attach(end_duel)
+	end_controller.attach(end_duel, 0)
 	var end_view: Dictionary = end_controller.poll()
 	_expect(end_view.state == Controller.STATE_ENDED, "a win message ends the controller")
 	var calls_after_end: int = end_duel.view_calls
