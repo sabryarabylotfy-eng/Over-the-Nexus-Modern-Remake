@@ -24,11 +24,26 @@ const SLAB_INNER := Color("275763")
 const ZONE_FILL := Color("0d2f3a")
 const ZONE_INNER := Color(1, 1, 1, 0.06)
 const ZONE_CAPTION_SIZE := 10
-## How far the card's own axes lean away from the zone's edges. 1.0 is fully
-## flat on the slab; 0 would stand it square-on to the camera.
-const CARD_TILT := 1.0
 const ZONE_CARD_HEIGHT := 84.0
 const ZONE_CARD_FIT := 0.9
+## How far a zone card leans onto the slab. 1 = drawn inside its zone's
+## parallelogram, 0 = square on the screen.
+const CARD_TILT := 1.0
+## Maps a Control's rectangle onto a parallelogram, so a card can lie on the
+## tilted slab. Control has no shear of its own; this is the only place it can
+## happen without replacing how a card is drawn.
+const CARD_SHEAR_SHADER := """
+shader_type canvas_item;
+uniform vec2 edge_x = vec2(1.0, 0.0);
+uniform vec2 edge_y = vec2(0.0, 1.0);
+uniform vec2 card = vec2(1.0, 1.0);
+void vertex() {
+	VERTEX = vec2(
+		VERTEX.x / card.x * edge_x.x + VERTEX.y / card.y * edge_y.x,
+		VERTEX.x / card.x * edge_x.y + VERTEX.y / card.y * edge_y.y);
+}
+"""
+static var _shear_shader: Shader
 const HAND_CARD_SIZE := Vector2(78, 113)
 ## The hand never touches the board: this much clear space sits above it.
 const HAND_GAP_ABOVE := 14.0
@@ -295,6 +310,17 @@ func set_state(next: Dictionary) -> void:
 	_player_lp.text = "YOU  %d LP" % int(state.get("player", {}).get("lp", 0))
 	_rival_lp.text = "RIVAL  %d LP" % int(state.get("rival", {}).get("lp", 0))
 
+static func _shear_material(edge_x: Vector2, edge_y: Vector2, card: Vector2) -> ShaderMaterial:
+	if _shear_shader == null:
+		_shear_shader = Shader.new()
+		_shear_shader.code = CARD_SHEAR_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = _shear_shader
+	mat.set_shader_parameter("edge_x", edge_x)
+	mat.set_shader_parameter("edge_y", edge_y)
+	mat.set_shader_parameter("card", card)
+	return mat
+
 func _place(cell: Vector2i, id: int, face_down: bool, defense: bool) -> CardFace:
 	var quad := zone_quad(cell)
 	# The card is sized by its zone, not by a constant. The slab narrows toward
@@ -314,20 +340,26 @@ func _place(cell: Vector2i, id: int, face_down: bool, defense: bool) -> CardFace
 		card_size = Vector2(card_height * CARD_ASPECT, card_height)
 	var centre := _quad_centre(quad)
 	var face := CardFace.new(library.get_card(id), face_down, card_size)
-	# The card lies on the slab: it turns with its row so the board's perspective
-	# carries into the card instead of stopping at the frame. A Control turns
-	# about its pivot and cannot be sheared, so the row's tilt is spent as a
-	# rotation; the small convergence of a zone's side edges is left to the frame.
-	# CARD_TILT = 0 stands the card square-on again without touching anything else.
+	# The card lies on the slab: its four corners are the zone's own corners, so
+	# the board's perspective carries into the card instead of stopping at the
+	# frame. A Control can turn and scale but cannot be sheared, so the mapping
+	# from the card's rectangle to the zone's parallelogram is done in the vertex
+	# shader; the drawing itself is untouched. CARD_TILT = 0 lays the card square
+	# on the screen again without touching anything else.
 	var ux := (quad[1] - quad[0]).normalized()
-	var turn := ux.angle() * CARD_TILT
+	var vy := (quad[3] - quad[0]).normalized()
+	var edge_x := Vector2(card_size.x, 0.0).lerp(ux * card_size.x, CARD_TILT)
+	var edge_y := Vector2(0.0, card_size.y).lerp(vy * card_size.y, CARD_TILT)
 	if defense:
-		# A defence card is the whole card turned, which is a rule and not a style.
-		turn += PI / 2.0
-	face.pivot_offset = card_size / 2.0
+		# A defence card is the whole card turned, which is a rule and not a
+		# style: its long side runs across the zone and its short side into it.
+		edge_x = Vector2(card_size.x, 0.0).lerp(vy * card_size.x, CARD_TILT)
+		edge_y = Vector2(0.0, card_size.y).lerp(ux * card_size.y, CARD_TILT)
 	face.size = card_size
-	face.position = (centre - card_size / 2.0).round()
-	face.rotation = turn
+	face.pivot_offset = Vector2.ZERO
+	face.rotation = 0.0
+	face.position = (centre - (edge_x + edge_y) / 2.0).round()
+	face.material = _shear_material(edge_x, edge_y, card_size)
 	face.hovered.connect(_inspect)
 	_cards_layer.add_child(face)
 	return face
