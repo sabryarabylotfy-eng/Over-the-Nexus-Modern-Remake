@@ -2,35 +2,23 @@
 
 Read `AGENTS.md` and recent Team Room comments before every task. The active repository is PUBLIC by owner decision (2026-12-28).
 
-## Current controller integration work
-PR #106 is open as a Draft safe-seat controller port on `chatgpt/seat-aware-duel-controller`, current head `9dcb6f07d2f1db5104646c312f7cc1ab6f1e7223`. Previous head `3306c7a` passed full Godot validation and controller/UI suites. Current head expands GDExtension workflow path filters to include session/stream/decoder dependencies; exact-head CI is queued, while the real extension smoke remains unverified. Do not duplicate/overwrite the controller branch; independently review after exact-head CI. This is not AI or field hookup.
+## Current exact-head integration status
+- #109 `afdaeae79a6eec8022c38f2d6967e61d2e52ae3f`: CI 7/7 PASS; Pally exact-head native/audit PASS; 53-store audit clean and ASan/UBSan evidence clean. Claude's independent B1/B2/B3 audit is still required before merge.
+- #106 `9f5b3cafff3cdea4416fbca22a7066a267ee352f`: CI 6/6 PASS; Pally D6 PASS. D1 full SELECT_CARD min/max/cancel response contract remains gated on #109 merging, rebase, and real native-host proof. Claude's independent controller review remains required.
+- #112 `522a4010edc2cfc956bd05c9b9599b6349de467e`: CI 6/6 PASS; Pally exact-head PASS. Main project loads the extension/host, accepts seat 0 prompt 1, and observes seat 1's separate prompt 1. This is not a full duel or live Field.
+- #114 `4a845614a3018e5930dc263ff265831205686f49`: CI 5/5 PASS; location decoder smoke 46 PASS / 0 FAIL. Re-review current-head supported-query-mask and signed ATK/DEF changes; Pally's prior PASS was on `b0a424e`, and Claude's parser audit remains outstanding.
+- #104 is merged: Deck Editor + 30-zone Field presentation. The Field remains preview-only and has no live OCG adapter. #115 guard/documentation CI is 5/5 PASS.
 
 ## Ordered delivery gates
-1. First finish PR #104 (Deck Editor) and wire the Duel Field to sanitized real OCG seat state through `OCGDuelSession.poll_seat()/answer()`; the field must stop being preview-only.
-2. **Only after both Deck Editor merge and real field-engine connection:** implement the offline opponent AI for seat 1. Seat 0 remains the human; coin toss never swaps ownership.
-3. **Only after AI is working:** copy selected legacy card records/deck definitions into the new project from the old repo, read-only. Never edit the old repo, and keep CDB binaries/Lua payloads/ripped assets out of the public repository.
+1. Close the exact-head independent reviews and merge/reconcile #109; do not bypass Pally/Claude findings.
+2. Rebase #106 onto accepted #109, finish D1 against the native host, then reconcile #112 with the accepted seat-only stack.
+3. On a fresh branch from current main, implement the live Field adapter. Use only `OCGDuel.seat_query_location(seat,target,location,flags)` and the strict decoder's `SUPPORTED_QUERY_FLAGS`/`supports_query_flags()` contract. Do not use raw query/process/respond APIs.
+4. Bind every rendered choice to fixed seat 0 and its current host-issued `prompt_id`; reject stale/replayed/wrong-seat actions. Seat 1 remains opponent. Coin toss never changes ownership.
+5. Project sanitized locations into the 30-zone Field. Do not infer LP, phase, turn, or result from location queries; show those only when a writer-verified seat-safe source exists. Unsupported/malformed messages fail closed.
+6. Prove live snapshots, hidden identity redaction, zone/order/count mapping, legal action round-trip, stale/wrong-seat rejection, retry handling and terminal-state behavior. Request Pally graphical QA at 1280×720 and 640×360; attach captures only to PR/Team Room.
+7. Complete the real NPC→duel→actual result→town return→save/reload/recovery loop. Only after Deck Editor merge and proven live Field connection may offline AI work begin for fixed seat 1.
 
-ocgcore remains the rules engine, not the opponent decision layer.
-
-Acceptance:
-1. Fixed identity: seat 0 human; seat 1 AI/opponent. Never swap ownership on coin toss.
-2. Poll only the intended seat. Validate each prompt's owner matches that seat before rendering/responding.
-3. Bind every choice to the `prompt_id` returned by the host. Refuse stale, duplicate, replayed, no-prompt, and other-seat submissions explicitly.
-4. Keep raw frames/bytes and other-seat data out of UI-facing projections. Session currently decodes verified 10/11 and keeps other sanitized seat-view messages opaque; add handlers only with exact pinned-core writer-derived layouts.
-5. Preserve existing verified controller handling for prompt types 10/11, 12,13,14,15,16,18,19 only where the seat-view payload and response encoder are verified. Unsupported types must fail closed with a clear state and no submission.
-6. Keep the poll gate: never advance the engine while a prompt is waiting for an answer.
-7. Add GDScript tests using seat_view/seat_answer fakes, including wrong seat, owner mismatch, stale/replay prompt_id, retries, malformed frames/responses, and unsupported families.
-8. Run current main Native bridge, GDExtension and Godot 4.8 CI/runtime workflows on the exact final SHA; test real-duel seeds 11/22/33 where the harness supports it.
-9. Request Pally review of the same exact SHA before proposing merge.
-
-Coordinate before touching shared workflows or PR #79 main-project extension files. Do not expose raw `process()`, `respond()`, or caller-selected `query_location(viewer,...)` in production GDScript.
-
-## Current repo facts
-- PR #100 merged; Issue #83 closed after exact-head CI and Pally PASS.
-- PR #103 merged; turn-counter change is presentation-only.
-- PR #104 remains Draft at `934573b719cede1fdec439ac325f15d408b94843`; Deck Editor/30-zone field headless tests and Windows demo export pass; Pally graphical QA is pending.
-- PR #79 is a separate Draft for loading the native extension into the main game project. The nested harness proof does not prove exported main-game integration.
-- Linux x86_64 real-duel proof exists. Windows demo export does not prove Windows GDExtension runtime.
+ocgcore remains the rules engine, not the opponent decision layer. Do not duplicate/overwrite the current controller branch or merge old raw-API donors (#73/#79).
 
 ## Native integration rules
 - Keep exact pinned commits: ocgcore `e09e644dc833a73aec384355e7d2bc9187c4d329`; CardScripts `247f3ba97eb1e163a64d8cb7c45262254b7db6a2`; BabelCDB `9dca79decba18fb0cdd1fa036867945b6a5c915e`; godot-cpp `27d9dd23c83871e0619fca5dc2cddfbfd69e926a`.
