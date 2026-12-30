@@ -61,6 +61,9 @@ Native harness wins, presentation-only UI, and Windows demo export do not satisf
 - QA screenshots/recordings belong as PR/Team Room attachments only, not in Git/artifacts/releases.
 
 ## Recent verified changes
+- 2026-12-30: PR #109 advanced to `afdaeae79a6eec8022c38f2d6967e61d2e52ae3f`; exact CI 7/7 PASS. The audit extension covers counted writer layouts t=14/t=31/t=143 and regenerates to 53 stores / 0 unresolved. Pally confirmed the native C/H source tree is byte-identical to its earlier full-reviewed PASS tree; Claude full B1/B2/B3 review remains outstanding.
+- 2026-12-30: PR #106 advanced to `9f5b3cafff3cdea4416fbca22a7066a267ee352f`; exact CI 6/6 PASS including real GDExtension controller smoke (196 prompts, 90 seat0 answers, 106 seat1 answers). Pally D6 PASS; local controller tests 191 PASS / 0 FAIL and fault injection shows the regression catches the old 4-byte response. D1 full-range/cancel and Claude review remain.
+- 2026-12-30: PR #112 advanced to `522a4010edc2cfc956bd05c9b9599b6349de467e`; exact CI 6/6 PASS, Pally independent PASS. Main project loaded the extension, opened real OCG/seat host, seat0 answered prompt 1, seat1's independent prompt 1 was recognized via `(seat,prompt_id)`, refusal counters zero, result marker printed, duel smoke exit 0. Full match/Field integration and Windows OCG DLL runtime remain unproven.
 - 2026-12-29: PR #100 merged; Issue #83 closed after exact-head native/GDExtension/Godot CI and Pally PASS.
 - 2026-12-29: PR #103 merged after exact-head CI and Pally graphical PASS at two resolutions.
 - 2026-12-29: PR #104 received coordinator fixes for Token imports, malformed saved IDs, five-card fallback for short saved Main Decks, and immediate selected-card copy-count refresh. Current head `5d10865...` passes all four workflows; Pally has confirmed code/headless fixes but has not repeated graphical QA on this exact head.
