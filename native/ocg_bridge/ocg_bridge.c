@@ -206,27 +206,39 @@ int ocg_duel_add_deck(ocg_duel *d, int team, const uint32_t *cards, int count) {
     memcpy(order, cards, sizeof(uint32_t) * (size_t)count);
     ocg_shuffle_deck(order, count, d->seed, team);
 
-    uint32_t initial_count = OCG_DuelQueryCount(d->duel, (uint8_t)team, LOCATION_DECK);
+    /* DeckModel sends Main and Extra entries together across the GDExtension
+       boundary. The OCG core requires Extra Deck monsters to be inserted into
+       LOCATION_EXTRA, not LOCATION_DECK. Keep a shared shuffle, but maintain the
+       sequence independently for each physical pile. */
+    const uint32_t extra_deck_mask = 0x00000040u | 0x00002000u |
+                                    0x00800000u | 0x04000000u;
     for (int i = 0; i < count; i++) {
+        ocg_card card;
+        memset(&card, 0, sizeof card);
+        d->lookup(d->user, order[i], &card);
+        const uint8_t location = (card.type & extra_deck_mask)
+            ? LOCATION_EXTRA : LOCATION_DECK;
+        const uint32_t before = OCG_DuelQueryCount(d->duel, (uint8_t)team, location);
+
         OCG_NewCardInfo info;
         memset(&info, 0, sizeof info);
         info.team = (uint8_t)team;
         info.duelist = 0; /* original owner within the team */
         info.code = order[i];
         info.con = (uint8_t)team;
-        info.loc = LOCATION_DECK;
-        info.seq = initial_count + (uint32_t)i;
+        info.loc = location;
+        info.seq = before;
         info.pos = POS_FACEDOWN_DEFENSE;
         OCG_DuelNewCard(d->duel, &info);
 
         /* OCG_DuelNewCard is void in the pinned OCG API. Verify the observable
-           result through the deck count rather than pretending it returns status. */
-        uint32_t expected = initial_count + (uint32_t)i + 1u;
-        uint32_t actual = OCG_DuelQueryCount(d->duel, (uint8_t)team, LOCATION_DECK);
-        if (actual != expected) {
+           result in the correct pile; Extra Deck insertion must not be counted
+           as a Main Deck card. */
+        uint32_t actual = OCG_DuelQueryCount(d->duel, (uint8_t)team, location);
+        if (actual != before + 1u) {
             snprintf(d->last_error, sizeof d->last_error,
-                     "deck insertion verification failed: team=%d index=%d expected=%u actual=%u",
-                     team, i, expected, actual);
+                     "deck insertion verification failed: team=%d index=%d location=0x%02x expected=%u actual=%u",
+                     team, i, location, before + 1u, actual);
             free(order);
             return -1;
         }
