@@ -37,6 +37,18 @@ jobs:
           x86_64-w64-mingw32-gcc --version | head -1
           x86_64-w64-mingw32-g++ --version | head -1
 
+      - name: Install gendef
+        # gendef used to be preinstalled on the runner image and was not on
+        # 2026-12-30, which silently sent the import libraries down the nm
+        # fallback and produced an empty .dll.a. Installing it by name makes the
+        # dependency explicit, and the fallback in the next step stays as the
+        # second line of defence rather than the primary path.
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -qq --no-install-recommends mingw-w64-tools
+          command -v gendef
+          gendef --version 2>&1 | head -1 || true
+
       - name: Fetch the pinned core
         run: |
           set -euo pipefail
