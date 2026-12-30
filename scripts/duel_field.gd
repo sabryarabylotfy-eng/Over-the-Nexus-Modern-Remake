@@ -145,7 +145,7 @@ func _build_ui() -> void:
 	_rival_lp.add_theme_color_override("font_color", RIVAL_COLOR)
 	_player_lp = _label(Vector2(20, 660), 200, "")
 	_player_lp.add_theme_color_override("font_color", PLAYER_COLOR)
-	_mode_label = _label(Vector2(20, 16), 200, "FIELD PREVIEW\\nNo duel rules run here.")
+	_mode_label = _label(Vector2(20, 16), 200, "FIELD PREVIEW\nNo duel rules run here.")
 	_status_label = _label(Vector2(250, 16), 820, "Start a real duel when the native engine is available.")
 	_prompt_panel = PanelContainer.new()
 	_prompt_panel.position = Vector2(18, 86)
