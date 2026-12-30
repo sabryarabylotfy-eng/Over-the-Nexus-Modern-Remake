@@ -39,13 +39,17 @@ const CARD_TILT := 1.0
 ## happen without replacing how a card is drawn.
 const CARD_SHEAR_SHADER := """
 shader_type canvas_item;
-uniform vec2 edge_x = vec2(1.0, 0.0);
-uniform vec2 edge_y = vec2(0.0, 1.0);
+uniform vec2 c0 = vec2(0.0, 0.0);
+uniform vec2 c1 = vec2(1.0, 0.0);
+uniform vec2 c2 = vec2(1.0, 1.0);
+uniform vec2 c3 = vec2(0.0, 1.0);
+uniform vec2 origin = vec2(0.0, 0.0);
 uniform vec2 card = vec2(1.0, 1.0);
 void vertex() {
-	VERTEX = vec2(
-		VERTEX.x / card.x * edge_x.x + VERTEX.y / card.y * edge_y.x,
-		VERTEX.x / card.x * edge_x.y + VERTEX.y / card.y * edge_y.y);
+	vec2 t = VERTEX / card;
+	vec2 top = mix(c0, c1, t.x);
+	vec2 bottom = mix(c3, c2, t.x);
+	VERTEX = mix(top, bottom, t.y) - origin;
 }
 """
 static var _shear_shader: Shader
@@ -316,60 +320,86 @@ func set_state(next: Dictionary) -> void:
 	_player_lp.text = "YOU  %d LP" % int(state.get("player", {}).get("lp", 0))
 	_rival_lp.text = "RIVAL  %d LP" % int(state.get("rival", {}).get("lp", 0))
 
-static func _shear_material(edge_x: Vector2, edge_y: Vector2, card: Vector2) -> ShaderMaterial:
+static func _shear_material(corners: Array, origin: Vector2, card: Vector2) -> ShaderMaterial:
 	if _shear_shader == null:
 		_shear_shader = Shader.new()
 		_shear_shader.code = CARD_SHEAR_SHADER
 	var mat := ShaderMaterial.new()
 	mat.shader = _shear_shader
-	mat.set_shader_parameter("edge_x", edge_x)
-	mat.set_shader_parameter("edge_y", edge_y)
+	mat.set_shader_parameter("c0", corners[0])
+	mat.set_shader_parameter("c1", corners[1])
+	mat.set_shader_parameter("c2", corners[2])
+	mat.set_shader_parameter("c3", corners[3])
+	mat.set_shader_parameter("origin", origin)
 	mat.set_shader_parameter("card", card)
 	return mat
 
+## A point inside a zone quad by its own relative position, so a card can be
+## placed in a patch of the zone and inherit the zone's own edges.
+static func _quad_point(quad: PackedVector2Array, u: float, v: float) -> Vector2:
+	return quad[0].lerp(quad[1], u).lerp(quad[3].lerp(quad[2], u), v)
+
 func _place(cell: Vector2i, id: int, face_down: bool, defense: bool) -> CardFace:
 	var quad := zone_quad(cell)
-	# The card is sized by its zone, not by a constant. The slab narrows toward
-	# the back, so one size for every row overhangs the far zones and crowds the
-	# near ones. Fit the card's own aspect inside the zone with a margin.
 	var zone_width := ((quad[1] - quad[0]).length() + (quad[2] - quad[3]).length()) * 0.5
 	var zone_height := ((quad[3] - quad[0]).length() + (quad[2] - quad[1]).length()) * 0.5
+	# A card keeps its own aspect, and a zone is wider than a card, so the card
+	# takes an even share of the zone's width and height rather than an even
+	# number of pixels. The gap to the frame is then the same on all four sides
+	# in the zone's own terms, which is what makes it sit in the slot instead of
+	# drifting toward one edge.
 	var card_size: Vector2
 	if defense:
-		# A defence card is the whole card turned, which is a rule and not a
-		# style. Turned, its long side runs across the zone, so the fit is the
-		# other way round: the card's height is spent across the zone's width.
-		var turned_height := minf(zone_width * ZONE_CARD_FIT, zone_height * ZONE_CARD_FIT * CARD_ASPECT)
-		card_size = Vector2(turned_height * CARD_ASPECT, turned_height)
+		# Turned: its long side runs across the zone, its short side into it.
+		var turned := minf(zone_width * ZONE_CARD_FIT, zone_height * ZONE_CARD_FIT / CARD_ASPECT)
+		card_size = Vector2(turned * CARD_ASPECT, turned)
 	else:
-		var card_height := minf(zone_height * ZONE_CARD_FIT, zone_width * ZONE_CARD_FIT / CARD_ASPECT)
-		card_size = Vector2(card_height * CARD_ASPECT, card_height)
-	var centre := _quad_centre(quad)
+		var upright := minf(zone_height * ZONE_CARD_FIT, zone_width * ZONE_CARD_FIT / CARD_ASPECT)
+		card_size = Vector2(upright * CARD_ASPECT, upright)
 	var face := CardFace.new(library.get_card(id), face_down, card_size)
-	# The card lies on the slab: its four corners are the zone's own corners, so
-	# the board's perspective carries into the card instead of stopping at the
-	# frame. A Control can turn and scale but cannot be sheared, so the mapping
-	# from the card's rectangle to the zone's parallelogram is done in the vertex
-	# shader; the drawing itself is untouched. CARD_TILT = 0 lays the card square
-	# on the screen again without touching anything else.
-	var ux := (quad[1] - quad[0]).normalized()
-	var vy := (quad[3] - quad[0]).normalized()
-	var edge_x := Vector2(card_size.x, 0.0).lerp(ux * card_size.x, CARD_TILT)
-	var edge_y := Vector2(0.0, card_size.y).lerp(vy * card_size.y, CARD_TILT)
+	# The card lies on the slab: its rectangle is mapped onto a patch of the zone
+	# quad, sampled at the same relative position, so the card's edges converge
+	# with the zone's and its corners sit the same distance from the frame on all
+	# four sides. A Control cannot be sheared, so the mapping happens in the
+	# vertex shader; nothing about how a card is drawn changes.
+	var fu: float = card_size.y / zone_width if defense else card_size.x / zone_width
+	var fv: float = card_size.x / zone_height if defense else card_size.y / zone_height
+	fu = clampf(fu, 0.05, 0.94)
+	fv = clampf(fv, 0.05, 0.94)
+	var u0 := 0.5 - fu * 0.5
+	var u1 := 0.5 + fu * 0.5
+	var v0 := 0.5 - fv * 0.5
+	var v1 := 0.5 + fv * 0.5
+	var corners: Array = []
 	if defense:
-		# A defence card is the whole card turned, which is a rule and not a
-		# style: its long side runs across the zone and its short side into it.
-		edge_x = Vector2(card_size.x, 0.0).lerp(vy * card_size.x, CARD_TILT)
-		edge_y = Vector2(0.0, card_size.y).lerp(ux * card_size.y, CARD_TILT)
-	# Known and accepted: the mouse target is this unsheared rectangle, while the
-	# drawn card is the sheared parallelogram, so the pick area leans off the card
-	# by up to about 18 px in the corner zones and about 10 px mid-board. It still
-	# hits; hand-rolling quad hit-testing would buy accuracy nobody can feel.
+		# Local x runs into the zone, local y runs across it.
+		corners = [_quad_point(quad, u0, v0), _quad_point(quad, u0, v1),
+			_quad_point(quad, u1, v1), _quad_point(quad, u1, v0)]
+	else:
+		corners = [_quad_point(quad, u0, v0), _quad_point(quad, u1, v0),
+			_quad_point(quad, u1, v1), _quad_point(quad, u0, v1)]
+	# CARD_TILT = 0 pulls those four corners back to a rectangle at the same
+	# centre, which lays the card square on the screen again.
+	var centre := _quad_centre(quad)
+	var half := card_size * 0.5
+	var flat := [centre + Vector2(-half.x, -half.y), centre + Vector2(half.x, -half.y),
+		centre + half, centre + Vector2(-half.x, half.y)]
+	for i in 4:
+		corners[i] = (corners[i] as Vector2).lerp(flat[i], 1.0 - CARD_TILT)
+	# Known and accepted: the mouse target is the bounding box of that patch, so
+	# in the corner zones the pick area leans a little off the drawn card. It
+	# still hits; hand-rolling quad hit-testing would buy accuracy nobody feels.
+	var box_min: Vector2 = corners[0]
+	var box_max: Vector2 = corners[0]
+	for c in corners:
+		box_min = box_min.min(c)
+		box_max = box_max.max(c)
+	var origin := box_min.round()
 	face.size = card_size
 	face.pivot_offset = Vector2.ZERO
 	face.rotation = 0.0
-	face.position = (centre - (edge_x + edge_y) / 2.0).round()
-	face.material = _shear_material(edge_x, edge_y, card_size)
+	face.position = origin
+	face.material = _shear_material(corners, origin, card_size)
 	face.hovered.connect(_inspect)
 	_cards_layer.add_child(face)
 	return face
