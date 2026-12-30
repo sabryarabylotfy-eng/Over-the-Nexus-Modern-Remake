@@ -16,19 +16,20 @@ Read `AGENTS.md`, recent Team Room comments, and the current PR list before ever
 ## Role
 Own focused GDScript/Godot/tests, data tooling, and explicitly assigned C++/GDExtension work. You are an implementation contributor, not product owner. Recent deliveries:
 - PR #103 was merged: presentation-only turn counter correction.
-- PR #104 remains Draft: Deck Editor and Duel Field presentation; coordinator added saved Token/malformed-ID guards, short-deck five-card preview fallback, and live copy-count refresh. Current head `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc`, all four workflows PASS. Pally verified the code/headless regressions but explicitly did not repeat graphical QA on this exact head; complete that graphical gate before merge.
-- PR #106 is the coordinator's Draft safe-seat DuelController port at `348cdd4680297debda54eae921b1ba51f6f82632`. All five exact-head workflows pass, including real GDExtension build/load and bounded controller smoke (196 prompts, 90 seat-0 answers, 106 seat-1 answers, stopped at unsupported prompt). Native seat-surface duels pass seeds 11/22/33. Pally's prior review on `3306c7a` was preliminary; final exact-head independent review is pending. Do not duplicate/overwrite the controller/UI/workflow files.
+- PR #104 is merged on current main (`c7691cb34a4d2fe68bd7c8401936d57bb0e60543`): Deck Editor + 30-zone Duel Field presentation. Pally's merge evidence: 69 graphical PASS / 0 FAIL at 1280×720 and 640×360 plus 11 headless/UI checks. The Field remains preview-only and is not connected to live OCG state.
+- PR #106 is the coordinator's Draft safe-seat DuelController port at `9f5b3cafff3cdea4416fbca22a7066a267ee352f`. Exact CI 6/6 PASS including real Linux GDExtension load/controller smoke (196 prompts; 90 seat-0 answers; 106 seat-1 answers; stopped safely before unsupported prompt). Pally's D6 review PASS: `min=0,max=1` encodes zero choices as 8 bytes and one choice as 12 bytes; local regression 191 PASS / 0 FAIL and fault injection proved the test catches reverting the fix. D1 full-range/cancel still waits for #109 acceptance/rebase. Keep Draft; Field/AI not wired.
 - PR #107 is your Draft anime-style player model at `f5b6a119b56f2ba6fcedb8d18df24bc5ec6e503d`, with 4/4 CI green. Keep it Draft until the model is reviewed graphically and reconciled with the approved character direction and the separate #98 player-scene work.
 
 Do not assume task receipt, current quota, or availability without a new report/commit.
 
-## Immediate work on PR #104
-- Latest exact head: `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc` (check live before acting).
-- Coordinator fixed the two issues Pally found on `d63552e`: short saved decks now fall back to a five-card legacy preview; selected-card “In deck” count refreshes after add/remove. Regression tests were added.
-- Exact-head CI is running; do not cite the prior `934573b` checks as proof for this new head. Pally has been asked to repeat graphical QA on `5d10865`.
-- Do not widen scope or add legacy card data yet. PR #104 has exact-head CI and code/headless checks; it still needs exact-head graphical QA before merge.
-- The field remains preview-only until the safe controller and native seat state are wired into it. No rules or AI behavior is implied by the display.
-
+## Immediate work — Phase 1 current gates
+- PR #104 is already merged. Do not reopen or duplicate its Deck Editor/preview Field work.
+- #109 exact head `afdaeae79a6eec8022c38f2d6967e61d2e52ae3f`: exact CI 7/7 PASS; Native C/H sources are byte-identical to Pally-reviewed `fd3b53b`; parser/golden extension produces 53 audited stores / 0 unresolved. Pally final exact-head confirmation and Claude full B1/B2/B3 review are required before rebase/merge.
+- #106 exact head `9f5b3cafff3cdea4416fbca22a7066a267ee352f`: exact CI 6/6 PASS, D6 Pally PASS; Claude review and D1 after native rebase are outstanding.
+- #112 exact head `522a4010edc2cfc956bd05c9b9599b6349de467e`: exact CI 6/6 PASS. Main project loaded the extension, opened the two-seat host, answered seat0 prompt_id 1, and observed seat1 prompt_id 1 as a distinct `(seat,prompt_id)` with zero refusals. Pally/Claude exact-head reviews remain outstanding; this is first prompt progression, not a full duel.
+- #79 is superseded/unsafe. Continue only with #112's seat-only path.
+- Next implementation after reviews/rebases: connect the live Field to sanitized seat projections and host-bound seat0 actions. Do not expose raw stream/query bytes or create an AI/autoresponder in this step. Then build offline AI for fixed seat1, then do copy-only selected legacy data transfer, then complete NPC→duel result→town return/save/reload.
+- Do not modify the old repository. Keep all PRs Draft until exact-head CI and independent review gates are closed.
 ## Next suitable implementation areas
 Follow the requested order and wait for each gate:
 1. Help Pally complete exact-head graphical QA for #104; do not merge it until that gate passes.
