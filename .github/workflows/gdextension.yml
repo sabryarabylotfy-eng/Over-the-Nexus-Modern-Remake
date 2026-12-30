@@ -16,8 +16,11 @@ on:
       - "scripts/ocg_prompt_decoder.gd"
       - "scripts/ocg_message_stream.gd"
       - "tests/ocgduel_extension_load_smoke.gd"
-      - "tests/ocgduel_extension_load_smoke.gd"
       - "tests/ocgduel_real_duel_in_project.gd"
+      - "scripts/duel_controller.gd"
+      - "scripts/duel_field.gd"
+      - "scripts/ocg_field_projection.gd"
+      - "tests/duel_field_live_smoke.gd"
       - "addons/ocgduel/**"
       - "export_presets.cfg"
       - ".gitignore"
@@ -36,8 +39,17 @@ on:
       - "scripts/ocg_duel_session.gd"
       - "scripts/ocg_prompt_decoder.gd"
       - "scripts/ocg_message_stream.gd"
+      - "scripts/duel_controller.gd"
+      - "scripts/duel_field.gd"
+      - "scripts/ocg_field_projection.gd"
+      - "tests/duel_field_live_smoke.gd"
       - "tests/ocgduel_extension_load_smoke.gd"
       - "tests/ocgduel_real_duel_in_project.gd"
+      - "addons/ocgduel/**"
+      - "export_presets.cfg"
+      - ".gitignore"
+      - "README.md"
+      - "native/ocg_gdextension/README.md"
       - ".github/workflows/gdextension.yml"
   workflow_dispatch:
 
@@ -231,10 +243,6 @@ jobs:
           LOAD_EXIT=${PIPESTATUS[0]}
           set -e
           echo "MAIN_PROJECT_LOAD EXIT=$LOAD_EXIT"
-          if grep -q '^SKIPPED:' main-project-load.log; then
-            echo "The load smoke skipped: the extension is not loaded in the main project."
-            exit 1
-          fi
           if ! grep -q 'OCGDUEL EXTENSION LOAD TESTS PASSED' main-project-load.log; then
             echo "The load smoke did not reach its success marker."
             exit 1
@@ -249,27 +257,39 @@ jobs:
           set -euo pipefail
           GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
 
-          # This uses OCGDuelSession.poll_seat()/answer() only. A new prompt is
-          # evidence of progression after the response; the core response API
-          # itself is void and is not described as transactional acceptance. The script exits
-          # non-zero on any shortfall, so the step fails with it. It also exits 0
-          # with a SKIPPED line when the extension is absent, which for this step
-          # is a failure rather than a pass: a skipped proof proves nothing.
+          # This attaches the main project's seat-aware DuelController to both
+          # fixed seats. It responds only to an offered choice and then requires
+          # a new (seat,prompt_id) pair or terminal state. Unsupported payloads
+          # remain opaque; raw process()/respond() are not exposed.
           set +e
           "$GODOT" --headless --path . --script res://tests/ocgduel_real_duel_in_project.gd 2>&1 | tee main-project-duel.log
           DUEL_EXIT=${PIPESTATUS[0]}
           set -e
           echo "MAIN_PROJECT_DUEL EXIT=$DUEL_EXIT"
-          if grep -q '^SKIPPED:' main-project-duel.log; then
-            echo "The real-duel proof skipped: the extension is not loaded in the main project."
-            exit 1
-          fi
-          if ! grep -q 'RESULT: the game project opened a real duel' main-project-duel.log; then
+          if ! grep -q 'RESULT: main project opened a real duel, answered through DuelController, and observed a subsequent host-owned prompt or terminal state.' main-project-duel.log; then
             echo "The seat-aware main-project proof did not reach its success line."
             exit 1
           fi
           if [ "$DUEL_EXIT" -ne 0 ]; then
             echo "The real-duel proof failed."
+            exit 1
+          fi
+
+      - name: Verify live OCG DuelField interaction
+        run: |
+          set -euo pipefail
+          GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
+          set +e
+          "$GODOT" --headless --path . --script res://tests/duel_field_live_smoke.gd 2>&1 | tee live-duel-field.log
+          FIELD_EXIT=${PIPESTATUS[0]}
+          set -e
+          echo "LIVE_DUEL_FIELD EXIT=$FIELD_EXIT"
+          if [ "$FIELD_EXIT" -ne 0 ] || ! grep -q 'LIVE DUEL FIELD TESTS PASSED:' live-duel-field.log; then
+            echo "The player-facing field did not connect to a real OCG prompt."
+            exit 1
+          fi
+          if grep -qE '^(SCRIPT )?ERROR:' live-duel-field.log; then
+            echo "The live field test reported a script/engine error."
             exit 1
           fi
 
