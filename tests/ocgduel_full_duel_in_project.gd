@@ -147,30 +147,48 @@ func query_visibility_is_consistent(data: PackedByteArray) -> bool:
 			offset += 2
 			continue
 		var has_code := false
+		var has_position := false
 		var has_public_flag := false
+		var has_private_field := false
 		var is_public := false
 		var found_end := false
+		var seen_fields := {}
 		while offset + 6 <= data.size():
 			field_length = data.decode_u16(offset)
 			if field_length < 4 or offset + 2 + field_length > data.size():
 				return false
 			var field := data.decode_u32(offset + 2)
+			if seen_fields.has(field):
+				return false
+			seen_fields[field] = true
 			if field == 1:
-				if field_length < 8:
+				if field_length != 8:
 					return false
 				has_code = true
+			elif field == 2:
+				if field_length != 8:
+					return false
+				has_position = true
 			elif field == 0x100000:
-				if field_length < 5:
+				if field_length != 5:
 					return false
 				has_public_flag = true
 				is_public = data.decode_u8(offset + 6) != 0
+			elif field != 0x80000000:
+				has_private_field = true
 			offset += 2 + field_length
 			if field == 0x80000000:
+				if field_length != 4:
+					return false
 				found_end = true
 				break
-		if not found_end or not has_public_flag:
+		if not found_end or not has_position or not has_public_flag:
 			return false
 		if is_public != has_code:
+			return false
+		# Hidden opponent records must retain only position, public state,
+		# and QUERY_END; no type/stats/race/scales/link metadata may leak.
+		if not is_public and has_private_field:
 			return false
 	return true
 
