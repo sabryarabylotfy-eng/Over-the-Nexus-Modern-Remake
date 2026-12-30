@@ -16,3 +16,12 @@ native/ocg_bridge/test_bridge
 
 # Godot-generated extension project metadata
 native/ocg_gdextension/project/*.uid
+
+# Local OCG card databases and generated GDExtension runtime data.
+# These are supplied/staged locally or by CI and must never enter git history.
+/cards.cdb
+/cards.bin
+/native/ocg_gdextension/project/cards.cdb
+/native/ocg_gdextension/project/cards.bin
+/native/ocg_gdextension/project/scripts/
+/native/ocg_gdextension/project/ocg/
