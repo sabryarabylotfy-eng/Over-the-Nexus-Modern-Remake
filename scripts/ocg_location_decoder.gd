@@ -33,6 +33,7 @@ const POS_FACEDOWN := 0x0A
 const POSITION_MASK := POS_FACEUP | POS_FACEDOWN
 
 const LOCATION_DECK := 0x01
+const LOCATION_OVERLAY := 0x80
 const SUPPORTED_LOCATION_FLAGS := 0xFF
 
 const FIELD_LENGTHS := {
@@ -73,9 +74,14 @@ static func supports_query_request(viewer: int, target: int, location: int, flag
 ## Result records preserve zone order. Empty slots are {"empty": true}.
 ## Hidden opponent cards contain placement/public metadata only and never gain
 ## a synthetic code/name from the caller.
-func decode_location(data: PackedByteArray, viewer: int, target: int) -> Dictionary:
+func decode_location(data: PackedByteArray, viewer: int, target: int, location: int) -> Dictionary:
 	if viewer < 0 or viewer > 1 or target < 0 or target > 1:
 		return _failure("Viewer and target must both be seat 0 or 1.")
+	if location <= 0 or (location & ~SUPPORTED_LOCATION_FLAGS) != 0:
+		return _failure("Location query contains an unknown or empty location mask.")
+	var is_overlay_query := (location & LOCATION_OVERLAY) != 0
+	if is_overlay_query and location != LOCATION_OVERLAY:
+		return _failure("Overlay queries must be isolated from non-overlay locations.")
 	if data.size() < 4:
 		return _failure("Location query is shorter than its four-byte payload header.")
 	if data.size() > MAX_QUERY_BYTES:
@@ -161,15 +167,21 @@ func decode_location(data: PackedByteArray, viewer: int, target: int) -> Diction
 				return _failure("Hidden opponent card contains private fields after seat redaction.")
 
 		var position := int(fields[QUERY_POSITION])
-		if (position & ~POSITION_MASK) != 0:
+		if is_overlay_query:
+			# For overlay cards, get_info_location() serializes the overlay
+			# sequence in the QUERY_POSITION slot, not a battle position.
+			if position >= MAX_CARDS:
+				return _failure("Overlay sequence exceeds the location safety limit.")
+		elif (position & ~POSITION_MASK) != 0:
 			return _failure("Card position contains bits outside the pinned OCG position flags.")
 		var card_view: Dictionary = {
 			"empty": false,
 			"position": position,
 			"is_public": is_public,
-			"face_down": (position & POS_FACEDOWN) != 0,
 			"identified": fields.has(QUERY_CODE),
 		}
+		if not is_overlay_query:
+			card_view["face_down"] = (position & POS_FACEDOWN) != 0
 		if fields.has(QUERY_CODE):
 			card_view["code"] = int(fields[QUERY_CODE])
 		if fields.has(QUERY_TYPE):
