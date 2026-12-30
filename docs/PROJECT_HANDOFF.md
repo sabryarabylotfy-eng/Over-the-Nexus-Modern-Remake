@@ -66,12 +66,12 @@ Phase 1 remains in progress until all of these happen in the actual game:
 
 A C harness, native proof, a headless UI prototype, or Windows demo export alone is not completion.
 
-## 6. Next actions — requested order
-1. Pally: complete exact-head graphical QA for #104 (`5d1086530ad86784af8aa32c3d0ec9d1f2039bfc`) including short-deck fallback and live copy counter; merge only after PASS.
-2. Pally: finish independent code review for #106 at `348cdd4680297debda54eae921b1ba51f6f82632`; all five CI workflows and bounded real GDExtension controller smoke are green, but this is not full duel/field proof.
-3. Port/rebase #79 onto current main and prove main-project GDExtension load/real duel through the production seat surface.
-4. Connect Duel Field to sanitized live OCG state/prompts through the reviewed controller; until then, it is preview-only.
-5. **Only after Deck Editor merge and live field connection, implement offline opponent AI** for fixed seat 1; human stays seat 0.
-6. **Only after AI works, copy selected card records/deck definitions from the old project** into the new project. Copy-only; never edit old repo; keep CDB binaries, Lua payloads, ripped art and protected assets out of public history.
-7. Complete NPC/quest → real duel → win/loss → return → save/reload/recovery.
-8. Prove Windows x86_64 GDExtension runtime independently.
+## 6. Next actions — verified sequence
+1. Close exact-head independent review for #109 `afdaeae` (Pally source/audit confirmation; Claude full B1/B2/B3), then rebase it onto current main and merge only after rerun CI.
+2. Rebase #106 `9f5b3c` onto the accepted native base; validate D1 full-range/cancel against the real host and close Claude's independent controller review. D6 is already Pally PASS and exact CI is green.
+3. Reconcile #112 `522a401` with the accepted native/controller heads. Main-project extension load and first host-bound prompt progression are proven; Pally exact-head PASS is recorded; Claude review remains required.
+4. Build the live Duel Field adapter: sanitized seat-scoped query/state projection, public zones/card counts/LP/phase/result, seat-0 legal options bound to `(seat,prompt_id)`, retry handling, fail-closed unsupported state, privacy/stale/wrong-seat tests and graphical QA. No raw stream/query buffers in UI.
+5. Wire NPC/quest start to the accepted live duel and actual OCG outcome, then return to town and test save/reload/recovery. PR #91 remains fake-driver scaffold until replaced and tested.
+6. **Only after the live Field + reviewed native/controller path is accepted, implement offline opponent AI** for fixed seat 1; human remains seat 0.
+7. **Only after AI works, copy selected card records/deck definitions from the old project** into the new project. Copy-only; never edit old repo; keep CDB binaries, Lua payloads, ripped art and protected assets out of public history.
+8. Prove Windows x86_64 OCG GDExtension DLL build/load and real-duel runtime independently. Windows demo EXE/PCK export alone is insufficient.
