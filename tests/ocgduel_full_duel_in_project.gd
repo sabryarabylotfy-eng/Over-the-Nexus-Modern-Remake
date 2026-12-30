@@ -551,7 +551,7 @@ func _init() -> void:
 	var already: int = duel.seat_refusals(SEAT_ALREADY_ANSWERED)
 	var forged: int = duel.seat_refusals(SEAT_BAD_TOKEN)
 	print("seat surface: seed=%d turns=%d answered=%d retries=%d refused_stale=%d refused_replay=%d forged=%d" % [seed_value, turns, answered, retries, stale, already, forged])
-	print("  seat0 view: own_draws_with_codes=%d opponent_draws_with_codes=%d" % [seat0_own, seat0_opp])
+	print("  seat0 view: own_draws_with_codes=%d opponent_draws_with_codes=%d own_draws_visible=%s opponent_draws_redacted=%s opponent_mzone_populated=%s" % [seat0_own, seat0_opp, str(seat0_own > 0), str(seat0_opp == 0), str(opponent_mzone_card_seen)])
 	if ended:
 		print("WIN player=%d through the seat surface" % winner)
 	else:
