@@ -16,7 +16,6 @@ on:
       - "scripts/ocg_prompt_decoder.gd"
       - "scripts/ocg_message_stream.gd"
       - "tests/ocgduel_extension_load_smoke.gd"
-      - "tests/ocgduel_extension_load_smoke.gd"
       - "tests/ocgduel_real_duel_in_project.gd"
       - "addons/ocgduel/**"
       - "export_presets.cfg"
@@ -38,6 +37,11 @@ on:
       - "scripts/ocg_message_stream.gd"
       - "tests/ocgduel_extension_load_smoke.gd"
       - "tests/ocgduel_real_duel_in_project.gd"
+      - "addons/ocgduel/**"
+      - "export_presets.cfg"
+      - ".gitignore"
+      - "README.md"
+      - "native/ocg_gdextension/README.md"
       - ".github/workflows/gdextension.yml"
   workflow_dispatch:
 
@@ -251,7 +255,8 @@ jobs:
 
           # This uses OCGDuelSession.poll_seat()/answer() only. A new prompt is
           # evidence of progression after the response; the core response API
-          # itself is void and is not described as transactional acceptance. The script exits
+          # itself is void and is not described as transactional acceptance.
+          # The script exits
           # non-zero on any shortfall, so the step fails with it. It also exits 0
           # with a SKIPPED line when the extension is absent, which for this step
           # is a failure rather than a pass: a skipped proof proves nothing.
@@ -264,7 +269,7 @@ jobs:
             echo "The real-duel proof skipped: the extension is not loaded in the main project."
             exit 1
           fi
-          if ! grep -q 'RESULT: the game project opened a real duel' main-project-duel.log; then
+          if ! grep -q 'RESULT: main project opened a real duel, answered one seat-owned prompt, and advanced to a distinct prompt.' main-project-duel.log; then
             echo "The seat-aware main-project proof did not reach its success line."
             exit 1
           fi
