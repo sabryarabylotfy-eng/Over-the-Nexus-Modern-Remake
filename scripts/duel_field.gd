@@ -12,10 +12,21 @@ const BOTTOM_HALF := 428.0
 const CENTER_X := 700.0
 ## Row depth boundaries: rival back row, rival monsters, middle, monsters, back row.
 const ROWS := [0.0, 0.215, 0.43, 0.54, 0.765, 1.0]
-## A card on the board stands up and faces the camera. It is drawn square-on, at
-## one size, at its natural aspect: the board carries the perspective, the cards
-## are pictures and never lie skewed on the tilted plane.
+## A card on the board lies on the tilted plane: its own two axes follow the
+## zone's edges, so the board's perspective carries through to the card. It keeps
+## one size and its natural aspect; only the edge directions come from the quad.
 const CARD_ASPECT := 0.693
+## Tag Force read: a near-black teal slab with cyan-white frame lines, and zone
+## frames cut into the mat rather than floating above it.
+const SLAB_FILL := Color("0b2530")
+const SLAB_EDGE := Color("9fe8f5")
+const SLAB_INNER := Color("275763")
+const ZONE_FILL := Color("0d2f3a")
+const ZONE_INNER := Color(1, 1, 1, 0.06)
+const ZONE_CAPTION_SIZE := 10
+## How far the card's own axes lean away from the zone's edges. 1.0 is fully
+## flat on the slab; 0 would stand it square-on to the camera.
+const CARD_TILT := 1.0
 const ZONE_CARD_HEIGHT := 84.0
 const HAND_CARD_SIZE := Vector2(78, 113)
 ## The hand never touches the board: this much clear space sits above it.
@@ -85,22 +96,70 @@ func _draw() -> void:
 		var x := i * 100.0
 		draw_line(Vector2(x, 0), Vector2(CENTER_X + (x - CENTER_X) * 2.2, size.y), Color(0.2, 0.45, 0.8, 0.10), 1.0)
 	var mat := PackedVector2Array([_point(-0.025, -0.02), _point(1.025, -0.02), _point(1.025, 1.02), _point(-0.025, 1.02)])
-	draw_colored_polygon(mat, Color("0f1a36"))
+	draw_colored_polygon(mat, SLAB_FILL)
+	# One slab, one frame: a bright edge, then a hairline just inside it. Tag Force
+	# reads as an object because the board has an edge, not because it has a glow.
 	mat.append(mat[0])
-	draw_polyline(mat, Color("ffb347"), 2.0, true)
-	draw_line(_point(0.15, 0.485), _point(0.85, 0.485), Color(1, 0.7, 0.28, 0.5), 2.0, true)
+	draw_polyline(mat, SLAB_EDGE, 3.0, true)
+	var inner_edge := PackedVector2Array([_point(0.0, 0.012), _point(1.0, 0.012), _point(1.0, 0.988), _point(0.0, 0.988)])
+	inner_edge.append(inner_edge[0])
+	draw_polyline(inner_edge, SLAB_INNER, 1.0, true)
+	draw_line(_point(0.03, 0.485), _point(0.97, 0.485), Color(0.62, 0.91, 0.96, 0.22), 1.0, true)
 	var font := get_theme_default_font()
 	var cells := zone_cells()
 	for key in cells:
 		var quad := zone_quad(cells[key])
 		var color := PLAYER_COLOR if key.begins_with("player") else RIVAL_COLOR
-		draw_colored_polygon(quad, Color(color, 0.07))
+		# Inset, not floating: the fill is the mat's own colour lifted a shade, and
+		# the frame is drawn on the quad itself.
+		draw_colored_polygon(quad, ZONE_FILL)
 		var outline := quad.duplicate()
 		outline.append(quad[0])
-		draw_polyline(outline, Color(color, 0.65), 1.5, true)
+		draw_polyline(outline, Color(color, 0.55), 2.0, true)
+		var lip := _inset(quad, 0.10)
+		lip.append(lip[0])
+		draw_polyline(lip, ZONE_INNER, 1.0, true)
 		var zone: String = key.get_slice("/", 1)
-		var caption := "M" if zone.begins_with("monster") else ("S/T" if zone.begins_with("spell") else zone.to_upper())
-		draw_string(font, Vector2(quad[3].x, quad[3].y - 16), caption, HORIZONTAL_ALIGNMENT_CENTER, quad[2].x - quad[3].x, 11, Color(color, 0.8))
+		if zone.begins_with("monster") or zone.begins_with("spell"):
+			var caption := "M" if zone.begins_with("monster") else "S/T"
+			draw_string(font, Vector2(quad[3].x, quad[3].y - 4.0), caption, HORIZONTAL_ALIGNMENT_CENTER, quad[2].x - quad[3].x, ZONE_CAPTION_SIZE, Color(color, 0.40))
+		else:
+			_draw_zone_glyph(zone, quad, Color(color, 0.85))
+
+## A quad pulled in toward its own centre, so a second line can be drawn inside
+## the first without moving the frame the effects anchor to.
+static func _inset(quad: PackedVector2Array, amount: float) -> PackedVector2Array:
+	var centre := _quad_centre(quad)
+	return PackedVector2Array([
+		quad[0].lerp(centre, amount), quad[1].lerp(centre, amount),
+		quad[2].lerp(centre, amount), quad[3].lerp(centre, amount)])
+
+static func _quad_centre(quad: PackedVector2Array) -> Vector2:
+	return (quad[0] + quad[1] + quad[2] + quad[3]) / 4.0
+
+## Field, extra, grave, deck and banished get a mark instead of a word: a thick
+## single-colour glyph, the way the games mark those four slots.
+func _draw_zone_glyph(zone: String, quad: PackedVector2Array, color: Color) -> void:
+	var centre := _quad_centre(quad)
+	var r: float = minf(quad[1].x - quad[0].x, quad[3].y - quad[0].y) * 0.24
+	match zone:
+		"field":
+			var d := PackedVector2Array([centre + Vector2(0, -r), centre + Vector2(r, 0), centre + Vector2(0, r), centre + Vector2(-r, 0), centre + Vector2(0, -r)])
+			draw_polyline(d, color, 2.0, true)
+		"extra":
+			draw_rect(Rect2(centre - Vector2(r, r), Vector2(r, r) * 2.0), color, false, 2.0)
+			draw_line(centre + Vector2(-r, -r), centre + Vector2(r, r), color, 2.0, true)
+			draw_line(centre + Vector2(-r, r), centre + Vector2(r, -r), color, 2.0, true)
+		"grave", "deck":
+			for i in 3:
+				var rr := r * (1.0 - 0.30 * i)
+				draw_arc(centre, rr, deg_to_rad(-40.0 + 120.0 * i), deg_to_rad(210.0 + 120.0 * i), 12, color, 2.0, true)
+		"banished":
+			var h := PackedVector2Array([
+				centre + Vector2(-r, -r), centre + Vector2(r, -r), centre + Vector2(r * 0.18, 0),
+				centre + Vector2(r, r), centre + Vector2(-r, r), centre + Vector2(-r * 0.18, 0),
+				centre + Vector2(-r, -r)])
+			draw_polyline(h, color, 2.0, true)
 
 func _build_ui() -> void:
 	_cards_layer = Control.new()
@@ -248,13 +307,21 @@ func _place(cell: Vector2i, id: int, face_down: bool, defense: bool) -> CardFace
 		var zone_height := quad[3].y - quad[0].y
 		var turned_height := minf(zone_width * 0.86, zone_height / CARD_ASPECT * 0.86)
 		card_size = Vector2(turned_height * CARD_ASPECT, turned_height)
-	var centre := (quad[0] + quad[1] + quad[2] + quad[3]) / 4.0
+	var centre := _quad_centre(quad)
 	var face := CardFace.new(library.get_card(id), face_down, card_size)
-	# Whole pixels keep the edge crisp instead of resampling it.
-	face.position = (centre - card_size / 2.0).round()
+	# The card lies on the slab: its own axes follow the zone's edges, so the
+	# board's perspective carries into the card instead of stopping at the frame.
+	# CARD_TILT = 0 stands the card square-on again without touching anything else.
+	var ux := (quad[1] - quad[0]).normalized() * CARD_TILT + Vector2(1.0 - CARD_TILT, 0.0)
+	var vy := (quad[3] - quad[0]).normalized() * CARD_TILT + Vector2(0.0, 1.0 - CARD_TILT)
+	var x_axis := ux * card_size.x
+	var y_axis := vy * card_size.y
 	if defense:
-		face.pivot_offset = card_size / 2.0
-		face.rotation = PI / 2.0
+		# A defence card is the whole card turned, which is a rule and not a
+		# style. Turned, its long side runs across the zone, so the axes swap.
+		x_axis = vy * card_size.x
+		y_axis = -ux * card_size.y
+	face.transform = Transform2D(x_axis, y_axis, (centre - (x_axis + y_axis) / 2.0).round())
 	face.hovered.connect(_inspect)
 	_cards_layer.add_child(face)
 	return face
