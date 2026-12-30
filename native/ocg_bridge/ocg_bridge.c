@@ -210,8 +210,8 @@ int ocg_duel_add_deck(ocg_duel *d, int team, const uint32_t *cards, int count) {
        boundary. The OCG core requires Extra Deck monsters to be inserted into
        LOCATION_EXTRA, not LOCATION_DECK. Keep a shared shuffle, but maintain the
        sequence independently for each physical pile. */
-    const uint32_t extra_deck_mask = 0x00000040u | 0x00002000u |
-                                    0x00800000u | 0x04000000u;
+    const uint32_t extra_deck_mask = TYPE_FUSION | TYPE_SYNCHRO |
+                                    TYPE_XYZ | TYPE_LINK;
     for (int i = 0; i < count; i++) {
         ocg_card card;
         memset(&card, 0, sizeof card);
