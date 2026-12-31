@@ -36,7 +36,7 @@ func decide(view: Dictionary) -> Dictionary:
 		if option is Dictionary and not str(option.get("id", "")).is_empty():
 			options.append(option)
 	if options.is_empty():
-		return _refuse("The prompt offered no legal option.")
+		return _refuse("The %s prompt offered no legal option." % (str(view.get("prompt_kind", "")) if not str(view.get("prompt_kind", "")).is_empty() else "unknown"))
 	if int(view.get("prompt_id", 0)) <= 0:
 		return _refuse("The prompt has no host prompt id.")
 

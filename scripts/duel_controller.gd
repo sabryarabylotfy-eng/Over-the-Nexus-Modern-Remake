@@ -604,7 +604,13 @@ func _toggle_selection(card_index: int) -> Dictionary:
 		_selection.append(card_index)
 	else:
 		_selection.remove_at(existing)
-	_refresh_select_card_options()
+	# A tribute prompt is rebuilt by its own rules: its entries are 11 bytes and
+	# its minimum counts release value, so the card-selection rebuild would drop
+	# every option and never offer a submit.
+	if str(_prompt.get("kind", "")) == "select_tribute":
+		_refresh_select_tribute_options()
+	else:
+		_refresh_select_card_options()
 	message = "Selected %d card(s) of the %d to %d the engine asked for. Submit when the selection is complete." % [_selection.size(), int(_prompt.get("min", 1)), int(_prompt.get("max", 1))]
 	return {
 		"ok": true,
