@@ -12,7 +12,7 @@ outside it and cited by URL and timestamp.
 | # | Source | What it is | Use |
 |---|--------|-----------|-----|
 | R1 | https://archive.org/details/yugioh5dsworldchampionship2011overthenexus-tas-garan | Full-game recording, 512x768, both DS screens stacked, 2:52:50 | Primary: layout, ground, buildings, landmarks |
-| R2 | https://www.youtube.com/watch?v=hNLaxk1spBs | Normal playthrough, chapter 1 "Enter Crash Town", 31:47 | Secondary: slower walking passes, shop interiors |
+| R2 | https://www.youtube.com/watch?v=hNLaxk1spBs | Normal playthrough, chapter 1 "Enter Crash Town", 31:47 | Secondary: slower walking passes, veranda detail (6:02) |
 | R3 | https://www.spriters-resource.com/ds_dsi/yugioh5dsworldchampionship2011overthenexus/ | Sprite sheets, NPC sheets, a "Backgrounds" sheet (2104x1192) and a "Scenes" sheet | Unverified: asset pages were behind a human check and not yet viewed |
 | R4 | https://models.spriters-resource.com/ds_dsi/yugioh5dsworldchampionship2011overthenexus/ | Character models and "Race Maps" (Duel Runner tracks) | Negative result: no town geometry is ripped or published |
 | R5 | GameFAQs walkthroughs by Shotgunnova and nekofjung; Yugipedia chapter page | Prose descriptions of where shops and characters are | Cross-check only, never a substitute for R1/R2 |
@@ -74,6 +74,32 @@ rather than papered over.
 ## Street furniture
 
 - Cacti, crates and barrels against building walls, and wooden posts. R1 1:21-1:33.
+
+
+## Second pass: the veranda fronts (R2)
+
+Read from the normal playthrough, R2 6:02, in front of the building West and Nico
+stand at:
+
+- Fronts carry a **raised wooden deck** along the street face, roughly knee height,
+  with a **low wooden railing** and square timber posts carrying the upper floor
+  or canopy. The deck runs the width of the front. R2 6:02.
+- Doorways are **large dark open rectangles** with no door leaf visible; windows
+  are tall, narrow and blue-glazed, set high in the wall. R2 6:02.
+- Walls are smooth pale plaster (grey-cream), undecorated, with a plain parapet.
+  R2 6:02.
+- Ground is **orange-tan dirt with patches and small stones**, not a uniform
+  colour, and no paving of any kind. R2 6:02.
+- Characters are 2D sprites with a soft round shadow, standing on the dirt in
+  front of the deck; the camera looks slightly down on them from behind the
+  player. R2 6:02.
+
+## Coverage note on R2
+
+R2's chapter-1 video spends roughly 13:00-21:00 inside duels and 21:00 onward in
+menus and the card shop. Its town exterior coverage is about 3:00-9:00. It does
+not show the shop row, the crossroads, the bar or the mine, so none of those are
+described here.
 
 ## Deliberately not yet verified
 
