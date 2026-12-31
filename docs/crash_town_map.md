@@ -123,7 +123,11 @@ What that capture shows:
   R1 5:27.
 
 The panel shows one area at a time, so the full plan needs captures at several
-positions; one panel is not the whole town.
+positions; one panel is not the whole town. **Only one panel has been captured so
+far (R1 5:27), and no proportions have been measured from it yet.** The TAS
+recording does not open the map again anywhere else in the town, so closing the
+plan needs a source where the map is opened at several positions along the main
+street, both cross-street arms and the top spur.
 
 ## The main street at full resolution (R1 5:18)
 
