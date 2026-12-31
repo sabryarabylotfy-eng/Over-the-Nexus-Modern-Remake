@@ -29,6 +29,10 @@ var loaded_state: Dictionary = {}
 ## Integration tests can disable automatic checkpoints without disabling
 ## explicit save_game() calls to isolated test slots.
 var automatic_saves_enabled: bool = true
+## Where saves are written. Tests point this at their own directory so a save
+## already on the machine cannot reach them and a test run cannot leave one
+## behind in the player's slot. Empty means the real directory.
+var save_directory_override: String = ""
 
 func _ready() -> void:
 	if not QuestManager.quest_completed.is_connected(_on_quest_completed):
@@ -46,7 +50,7 @@ func save_game(slot_name: String = DEFAULT_SLOT) -> Error:
 		return _set_error(ERR_INVALID_PARAMETER, "Invalid save slot name.")
 
 	var directory_error := DirAccess.make_dir_recursive_absolute(
-		ProjectSettings.globalize_path(SAVE_DIRECTORY)
+		ProjectSettings.globalize_path(_save_directory())
 	)
 	if directory_error != OK:
 		return _set_error(directory_error, "Could not create the save directory.")
@@ -168,9 +172,9 @@ func delete_save(slot_name: String = DEFAULT_SLOT) -> Error:
 
 func get_save_slots() -> PackedStringArray:
 	var slots := PackedStringArray()
-	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(SAVE_DIRECTORY)):
+	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(_save_directory())):
 		return slots
-	for file_name in DirAccess.get_files_at(SAVE_DIRECTORY):
+	for file_name in DirAccess.get_files_at(_save_directory()):
 		if file_name.ends_with(".cfg"):
 			var slot_name := file_name.trim_suffix(".cfg")
 			if _is_valid_slot(slot_name):
@@ -191,8 +195,11 @@ func _is_valid_slot(slot_name: String) -> bool:
 		return false
 	return matcher.search(slot_name) != null
 
+func _save_directory() -> String:
+	return save_directory_override if not save_directory_override.is_empty() else SAVE_DIRECTORY
+
 func _slot_path(slot_name: String) -> String:
-	return "%s/%s.cfg" % [SAVE_DIRECTORY, slot_name]
+	return "%s/%s.cfg" % [_save_directory(), slot_name]
 
 func _set_error(error_code: Error, message: String) -> Error:
 	last_error = message

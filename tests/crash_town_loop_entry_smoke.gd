@@ -38,6 +38,16 @@ func _run() -> void:
 		return
 	# Never checkpoint this run into the player's own slot.
 	save_manager.set("automatic_saves_enabled", false)
+	# Isolate saves. A save already on this machine must not reach this suite - a
+	# pending duel in the player's own slot would otherwise be adopted before the
+	# first assertion - and this run must not leave anything in the player's slot.
+	save_manager.set("save_directory_override", "user://saves/test_crash_town_entry")
+	save_manager.call("delete_save", "main")
+	loop.set("pending_duel", {})
+	loop.set("duel_results", {})
+	loop.set("last_result", {})
+	loop.set("_town_anchor", {})
+	loop.set("_anchor_unapplied", false)
 	# A fixed seed so the real-engine section plays the same duel every run.
 	loop.set("forced_seed", 11)
 	quest_manager.call("reset")
@@ -160,6 +170,7 @@ func _run() -> void:
 		print("PASS: without the extension the field says so and the duel stays pending")
 
 	print("CRASH TOWN ENTRY TESTS PASSED: the challenger's area noticed the player, a real E opened the offer, reading it recorded the duel with its NPC, quest, seed and return position, the field opened on that request, and the duel either ran on the real engine with seat-0 redaction intact or stayed pending with a stated reason.")
+	_drop_isolated_saves(save_manager)
 	quit(0)
 
 func _press_interact() -> void:
@@ -241,3 +252,14 @@ func _run_self_checks() -> void:
 		_fail("the hand guard did not tell a redacted projection from a leaked one")
 		return
 	print("SELF-CHECK: the entry guard rejects a wrong duel, a moved return position, a seedless record and an empty record; the hand guard rejects a leaked card")
+
+func _drop_isolated_saves(save_manager: Node) -> void:
+	var directory := String(save_manager.get("save_directory_override"))
+	if directory.is_empty():
+		return
+	var path := ProjectSettings.globalize_path(directory)
+	if DirAccess.dir_exists_absolute(path):
+		for file_name in DirAccess.get_files_at(path):
+			DirAccess.remove_absolute(path.path_join(file_name))
+		DirAccess.remove_absolute(path)
+	save_manager.set("save_directory_override", "")

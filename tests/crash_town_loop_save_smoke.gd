@@ -32,6 +32,16 @@ func _run() -> void:
 		_fail("SaveManager, QuestManager or CrashTownLoop is missing")
 		return
 	save_manager.set("automatic_saves_enabled", false)
+	# Isolate saves. A save already on this machine must not reach this suite - a
+	# pending duel in the player's own slot would otherwise be adopted before the
+	# first assertion - and this run must not leave anything in the player's slot.
+	save_manager.set("save_directory_override", "user://saves/test_crash_town_save")
+	save_manager.call("delete_save", "main")
+	loop.set("pending_duel", {})
+	loop.set("duel_results", {})
+	loop.set("last_result", {})
+	loop.set("_town_anchor", {})
+	loop.set("_anchor_unapplied", false)
 	loop.set("forced_seed", 11)
 	if bool(save_manager.call("has_save", SLOT)):
 		save_manager.call("delete_save", SLOT)
@@ -210,6 +220,7 @@ func _run() -> void:
 
 	save_manager.call("delete_save", SLOT)
 	print("CRASH TOWN SAVE TESTS PASSED: a save and reload restored the player's position, the win and the completed quest; an interrupted duel survived a reload and resumed with the same seed without replaying the dialogue; an out-of-town position was refused loudly; a schema 1 save loaded its progress and nothing more.")
+	_drop_isolated_saves(save_manager)
 	quit(0)
 
 # ------------------------------------------------------------------ the drives
@@ -347,21 +358,21 @@ func _write_position_save(save_manager: Node, position: Array) -> Dictionary:
 	config.set_value("duel", "pending", duel.get("pending", {}))
 	config.set_value("duel", "results", duel.get("results", {}))
 	config.set_value("duel", "last_result", duel.get("last_result", {}))
-	var directory_error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://saves"))
+	var directory_error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_fixture_directory(save_manager)))
 	if directory_error != OK:
 		return {"ok": false, "error": "could not create the save directory"}
-	return {"ok": config.save(ProjectSettings.globalize_path("user://saves/%s.cfg" % SLOT)) == OK, "error": ""}
+	return {"ok": config.save(ProjectSettings.globalize_path("%s/%s.cfg" % [_fixture_directory(save_manager), SLOT])) == OK, "error": ""}
 
 ## Exactly what tests/create_save_fixture.gd writes: a real schema 1 file.
-func _write_legacy_save(_save_manager: Node) -> bool:
-	var directory_error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://saves"))
+func _write_legacy_save(save_manager: Node) -> bool:
+	var directory_error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_fixture_directory(save_manager)))
 	if directory_error != OK:
 		return false
 	var config := ConfigFile.new()
 	config.set_value("meta", "schema_version", 1)
 	config.set_value("meta", "saved_at_unix", 123456789)
 	config.set_value("progress", "completed_quest_ids", ["fixture_keep_me"])
-	return config.save(ProjectSettings.globalize_path("user://saves/%s.cfg" % SLOT)) == OK
+	return config.save(ProjectSettings.globalize_path("%s/%s.cfg" % [_fixture_directory(save_manager), SLOT])) == OK
 
 # ------------------------------------------------------------------ the guards
 
@@ -523,3 +534,22 @@ func _run_self_checks(save_manager: Node, quest_manager: Node, loop: Node) -> vo
 	loop.set("duel_results", {})
 	town.queue_free()
 	await process_frame
+
+func _drop_isolated_saves(save_manager: Node) -> void:
+	var directory := String(save_manager.get("save_directory_override"))
+	if directory.is_empty():
+		return
+	var path := ProjectSettings.globalize_path(directory)
+	if DirAccess.dir_exists_absolute(path):
+		for file_name in DirAccess.get_files_at(path):
+			DirAccess.remove_absolute(path.path_join(file_name))
+		DirAccess.remove_absolute(path)
+	save_manager.set("save_directory_override", "")
+
+## Where this suite's fixture files belong. The manager may have been pointed at
+## an isolated directory so a save on this machine cannot reach the suite; the
+## fixtures have to land in the same place the manager reads from.
+func _fixture_directory(save_manager: Node) -> String:
+	var directory := String(save_manager.get("save_directory_override"))
+	return directory if not directory.is_empty() else "user://saves"
+
