@@ -219,7 +219,21 @@ jobs:
           rm -rf "$PROJECT/.godot"
           mkdir -p "$PROJECT/.godot"
           printf 'res://ocgduel.gdextension\n' > "$PROJECT/.godot/extension_list.cfg"
-          "$GODOT" --headless --path "$PROJECT" --verbose --script test_validation.gd
+          # Bounded: a step with no bound that hangs sits until the job limit and
+          # says nothing. 124 is a timeout, and it is reported as its own failure.
+          set +e
+          timeout 300 "$GODOT" --headless --path "$PROJECT" --verbose --script test_validation.gd 2>&1 | tee wrapper-validation.log
+          VALIDATION_EXIT=${PIPESTATUS[0]}
+          set -e
+          echo "WRAPPER_VALIDATION EXIT=$VALIDATION_EXIT"
+          if [ "$VALIDATION_EXIT" -eq 124 ]; then
+            echo "::error title=wrapper validation::the extension load smoke exceeded 300s and was stopped"
+            exit 1
+          fi
+          if [ "$VALIDATION_EXIT" -ne 0 ]; then
+            echo "::error title=wrapper validation::exit $VALIDATION_EXIT - $(tail -3 wrapper-validation.log | tr '\n' ' ')"
+            exit 1
+          fi
 
       - name: Prove the controller against the real extension
         # A different check from the main-project duel proof below: this one
@@ -328,10 +342,14 @@ jobs:
           # a new (seat,prompt_id) pair or terminal state. Unsupported payloads
           # remain opaque; raw process()/respond() are not exposed.
           set +e
-          "$GODOT" --headless --path . --script res://tests/ocgduel_real_duel_in_project.gd 2>&1 | tee main-project-duel.log
+          timeout 300 "$GODOT" --headless --path . --script res://tests/ocgduel_real_duel_in_project.gd 2>&1 | tee main-project-duel.log
           DUEL_EXIT=${PIPESTATUS[0]}
           set -e
           echo "MAIN_PROJECT_DUEL EXIT=$DUEL_EXIT"
+          if [ "$DUEL_EXIT" -eq 124 ]; then
+            echo "::error title=main project real duel::the one-step real duel exceeded 300s and was stopped"
+            exit 1
+          fi
           if ! grep -q 'RESULT: main project opened a real duel, answered through DuelController, and observed a subsequent host-owned prompt or terminal state.' main-project-duel.log; then
             echo "The seat-aware main-project proof did not reach its success line."
             exit 1
@@ -439,10 +457,14 @@ jobs:
           set -euo pipefail
           GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
           set +e
-          "$GODOT" --headless --path . --script res://tests/ocg_field_projection_real.gd -- --seed=11 2>&1 | tee field-projection-real.log
+          timeout 300 "$GODOT" --headless --path . --script res://tests/ocg_field_projection_real.gd -- --seed=11 2>&1 | tee field-projection-real.log
           PROJECTION_EXIT=${PIPESTATUS[0]}
           set -e
           echo "FIELD_PROJECTION_REAL EXIT=$PROJECTION_EXIT"
+          if [ "$PROJECTION_EXIT" -eq 124 ]; then
+            echo "::error title=field projection proof::the real-path projection proof exceeded 300s and was stopped"
+            exit 1
+          fi
           if grep -q '^SKIPPED:' field-projection-real.log; then
             echo "the real-path projection proof skipped: the extension is not loaded in the main project"
             exit 1
@@ -469,10 +491,14 @@ jobs:
           set -euo pipefail
           GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
           set +e
-          "$GODOT" --headless --path . --script res://tests/duel_field_live_smoke.gd 2>&1 | tee live-duel-field.log
+          timeout 300 "$GODOT" --headless --path . --script res://tests/duel_field_live_smoke.gd 2>&1 | tee live-duel-field.log
           FIELD_EXIT=${PIPESTATUS[0]}
           set -e
           echo "LIVE_DUEL_FIELD EXIT=$FIELD_EXIT"
+          if [ "$FIELD_EXIT" -eq 124 ]; then
+            echo "::error title=live duel field::the player-facing field proof exceeded 300s and was stopped"
+            exit 1
+          fi
           if [ "$FIELD_EXIT" -ne 0 ] || ! grep -q 'LIVE DUEL FIELD TESTS PASSED:' live-duel-field.log; then
             echo "The player-facing field did not connect to a real OCG prompt."
             exit 1
