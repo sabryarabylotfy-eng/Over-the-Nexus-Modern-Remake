@@ -24,6 +24,14 @@ func _ready() -> void:
 	DialogueManager.dialogue_closed.connect(_on_dialogue_closed)
 	_refresh_name_tag()
 
+## Marking the event handled is a courtesy to the rest of the input path, not a
+## requirement, so it is skipped when this node has no viewport instead of crashing
+## the frame. See the guard at the top of _unhandled_input for when that happens.
+func _consume_input() -> void:
+	var viewport := get_viewport()
+	if viewport != null:
+		viewport.set_input_as_handled()
+
 func _refresh_name_tag() -> void:
 	var npc_data: Dictionary = ContentRegistry.get_npc(content_npc_id)
 	var name_tag := get_node_or_null("NameTag") as Label3D
@@ -42,6 +50,12 @@ func _process(_delta: float) -> void:
 		DialogueManager.set_prompt(false)
 
 func _unhandled_input(event: InputEvent) -> void:
+	# A node that has left the tree can still be handed an input event: the press
+	# that starts a duel changes the scene, and the release of that same key is
+	# delivered afterwards, into the scene being torn down. Acting on it would start
+	# a second interaction, and marking it handled has nowhere to go.
+	if not is_inside_tree():
+		return
 	if not player_nearby or DialogueManager.dialogue_open:
 		return
 	if not event.is_action_pressed("interact"):
@@ -53,13 +67,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if CrashTownLoop.pending_for(content_npc_id):
 		var resumed: Dictionary = CrashTownLoop.resume_pending_duel()
 		if bool(resumed.get("ok", false)):
-			get_viewport().set_input_as_handled()
+			_consume_input()
 			return
 
 	var content := _resolve_interaction_content()
 	if content.is_empty():
 		push_error("NPC interaction refused: content package could not resolve " + content_npc_id)
-		get_viewport().set_input_as_handled()
+		_consume_input()
 		return
 
 	var quest_id := String(content.get("quest_id", ""))
@@ -75,7 +89,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	_duel_id = String(content.get("duel_id", ""))
 	_duel_quest_id = String(content.get("quest_id", ""))
 	_duel_after_dialogue = not _duel_id.is_empty()
-	get_viewport().set_input_as_handled()
+	_consume_input()
 
 ## Resolve every visible string and progression reference from the content
 ## registry. There is deliberately no literal dialogue/quest fallback here.
