@@ -461,6 +461,11 @@ func _test_multi_card_selection() -> void:
 	_expect(int(first.get("seat", -1)) == 0 and int(first.get("prompt_id", 0)) == int(view.prompt_id), "a toggle result includes its fixed seat and exact prompt_id")
 	_expect(duel.responses.is_empty(), "a toggle submits nothing to the engine")
 	_expect(not controller.option_ids().has("select_card:submit"), "one card is still below a minimum of two")
+	# A dropped click leaves the selection one short while the panel looks
+	# unchanged. That must be refused, never submitted as a smaller legal move.
+	var short_submit: Dictionary = _choose(controller, "select_card:submit")
+	_expect(not short_submit.ok, "a selection one short of the minimum is refused instead of submitted")
+	_expect(duel.responses.is_empty(), "a refused below-minimum submit sends nothing to the engine")
 
 	_choose(controller, "select_card:2")
 	_expect(controller.option_ids().has("select_card:submit"), "submit appears once the minimum is met")
