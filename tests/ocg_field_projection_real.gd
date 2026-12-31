@@ -160,10 +160,16 @@ func _run_real() -> void:
 			var ids: Array = controller.option_ids()
 			if ids.is_empty():
 				continue
-			var choice: Dictionary = controller.choose(str(ids[0]), controller.current_prompt_id())
+			# Prefer setting a monster face down. Taking the first option every
+			# time summons face up, so the board never reaches the state this
+			# test exists to check, and the assertion then fires on an empty set
+			# rather than on a leak. Setting is a legal idle action whenever it
+			# is offered, so preferring it does not need a special case.
+			var choice: Dictionary = controller.choose(_preferred_option(ids), controller.current_prompt_id())
 			if bool(choice.get("ok", false)):
 				moved = true
 		if not moved:
+			print("drive stopped after %d steps: neither seat offered an action" % step)
 			break
 
 	var final_snapshot: Dictionary = projection.snapshot(duel, 0)
@@ -181,6 +187,15 @@ func _run_real() -> void:
 	for failure in failures:
 		print("FAIL: ", failure)
 	quit(1)
+
+## Set a monster face down when that is on offer, otherwise take the first
+## action. Both seats use this, so whichever seat gets to set one does.
+func _preferred_option(ids: Array) -> String:
+	for wanted in ["set_monster", "set_spell_trap"]:
+		for id in ids:
+			if str(id).contains(wanted):
+				return str(id)
+	return str(ids[0])
 
 func _has_face_down_opponent_card(state: Dictionary) -> bool:
 	var zones: Dictionary = state.get("rival", {}).get("zones", {})
