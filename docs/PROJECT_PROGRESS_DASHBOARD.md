@@ -2,7 +2,7 @@
 
 > Tracking-only document. Latest verified update: **2026-12-31**, main `e885da4e1ceaedbc133aa64b049e26b050e80f72`.
 > Every status line below was read on that tree, and the file, test or CI job named beside it is where the claim can be checked. This dashboard is not a weighted completion percentage; it separates merged work, automated CI, graphical QA and unverified integration.
-> Twenty-two merges have landed since the previous revision of this file named `a5c4baa` (2026-12-29). What that revision said about open PRs, an unconnected field, or "no AI" was true then and is not true now.
+> Twenty-one merges have landed since the previous revision of this file named `a5c4baa` (2026-12-29). What that revision said about open PRs, an unconnected field, or "no AI" was true then and is not true now.
 
 ## Approved project direction
 - Fidelity: expanded; original story/world is the spine.
