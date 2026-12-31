@@ -1,6 +1,12 @@
 extends CanvasLayer
 ## Lightweight dialogue UI shared by world NPCs.
 
+## Emitted whenever a dialogue stops being open. `completed` is true only when
+## the player read it to the end; a dialogue closed from outside (a quest
+## completion, a scene restart) reports false, so a caller that was waiting for
+## the player to finish does not act on someone else's close.
+signal dialogue_closed(completed: bool)
+
 var dialogue_open: bool = false
 var _lines: Array[String] = []
 var _line_index: int = 0
@@ -84,11 +90,14 @@ func _on_quest_completed(_quest_id: String) -> void:
 	close_dialogue()
 
 func close_dialogue() -> void:
+	var was_open := dialogue_open
 	dialogue_open = false
 	_lines.clear()
 	_line_index = 0
 	_panel.visible = false
 	_prompt_label.visible = false
+	if was_open:
+		dialogue_closed.emit(false)
 
 func _show_current_line() -> void:
 	_body_label.text = _lines[_line_index]
@@ -106,5 +115,6 @@ func advance_dialogue() -> void:
 	if _line_index >= _lines.size():
 		dialogue_open = false
 		_panel.visible = false
+		dialogue_closed.emit(true)
 		return
 	_show_current_line()

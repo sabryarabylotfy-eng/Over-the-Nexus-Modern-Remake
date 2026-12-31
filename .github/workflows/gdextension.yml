@@ -31,6 +31,13 @@ on:
       - "scripts/duel_controller.gd"
       - "scripts/ocg_field_projection.gd"
       - "scripts/duel_field.gd"
+      - "scripts/crash_town_loop.gd"
+      - "scripts/town_return.gd"
+      - "scripts/npc_interactable.gd"
+      - "scenes/main.tscn"
+      - "tests/crash_town_loop_entry_smoke.gd"
+      - "tests/crash_town_loop_return_smoke.gd"
+      - "tests/crash_town_loop_save_smoke.gd"
       - "addons/ocgduel/**"
       - "export_presets.cfg"
       - ".gitignore"
@@ -52,6 +59,13 @@ on:
       - "scripts/duel_controller.gd"
       - "scripts/ocg_field_projection.gd"
       - "scripts/duel_field.gd"
+      - "scripts/crash_town_loop.gd"
+      - "scripts/town_return.gd"
+      - "scripts/npc_interactable.gd"
+      - "scenes/main.tscn"
+      - "tests/crash_town_loop_entry_smoke.gd"
+      - "tests/crash_town_loop_return_smoke.gd"
+      - "tests/crash_town_loop_save_smoke.gd"
       - "tests/duel_controller_extension_smoke.gd"
       - "tests/ocgduel_extension_load_smoke.gd"
       - "tests/ocgduel_real_duel_in_project.gd"
@@ -507,6 +521,30 @@ jobs:
             echo "The live field test reported an engine error or warning."
             exit 1
           fi
+
+      - name: Prove the Crash Town loop against the real engine
+        # The town's NPC asks, the field plays a real duel to a result, the result
+        # returns to the town, and a save restores the place and the outcome. The
+        # same three files run without the extension in the Godot validation job,
+        # where their real-engine sections are skipped instead.
+        run: |
+          set -euo pipefail
+          GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
+          for suite in entry return save; do
+            set +e
+            timeout 900 "$GODOT" --headless --path . --script "res://tests/crash_town_loop_${suite}_smoke.gd" 2>&1 | tee "crash-town-${suite}.log"
+            SUITE_EXIT=${PIPESTATUS[0]}
+            set -e
+            echo "CRASH_TOWN_${suite} EXIT=$SUITE_EXIT"
+            if [ "$SUITE_EXIT" -ne 0 ]; then
+              echo "The Crash Town loop ${suite} test failed."
+              exit 1
+            fi
+            if grep -E '(ERROR|WARNING):' "crash-town-${suite}.log"; then
+              echo "The Crash Town loop ${suite} test reported an engine error or warning."
+              exit 1
+            fi
+          done
 
       - name: Diagnose extension import crash
         if: failure()

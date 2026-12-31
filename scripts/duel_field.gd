@@ -60,6 +60,10 @@ var _prompt_message: Label
 var _prompt_empty: Label
 var _prompt_buttons: Array[Button] = []
 var _prompt_button_ids: Array[String] = []
+## The duel the town asked for, or {} when the field was opened from the pause
+## menu. It carries the town's npc, quest and seed, and it is what the field
+## reports a result back against.
+var _town_duel: Dictionary = {}
 
 ## Zone names: monster0..4, spell0..4, field, grave, banished, deck, extra.
 static func zone_cells() -> Dictionary:
@@ -107,6 +111,51 @@ func _ready() -> void:
 		_info.text = "Card data failed to load: " + library.last_error
 		return
 	deal_preview()
+	_pick_up_town_duel()
+
+## A duel accepted in town starts here, with the seed it was accepted with, so an
+## interrupted duel that is started again is the same duel.
+func _pick_up_town_duel() -> void:
+	var loop := get_node_or_null("/root/CrashTownLoop")
+	if loop == null:
+		return
+	_town_duel = loop.call("take_pending_duel")
+	if _town_duel.is_empty():
+		return
+	var challenger := _challenger_name(String(_town_duel.get("npc_id", "")))
+	if not challenger.is_empty():
+		_set_status("Challenger: %s" % challenger)
+	start_live_duel(int(_town_duel.get("seed", 0)))
+
+func _challenger_name(npc_id: String) -> String:
+	if npc_id.is_empty():
+		return ""
+	var npc: Dictionary = ContentRegistry.get_npc(npc_id)
+	if npc.is_empty():
+		return ""
+	return ContentRegistry.get_localized_text(String(npc.get("display_name_key", "")))
+
+## The town gets the outcome the engine reported. A session that stopped without
+## a result reports nothing, so the duel stays pending in the save and the town
+## can offer it again rather than the player losing it.
+func _resolve_town_duel(result_text: String) -> void:
+	if _town_duel.is_empty() or result_text.is_empty():
+		return
+	var loop := get_node_or_null("/root/CrashTownLoop")
+	if loop == null:
+		return
+	var winner := int(_live_status.get("winner", -1))
+	var outcome := "unfinished"
+	if winner == _live_viewer:
+		outcome = "win"
+	elif winner == 2:
+		outcome = "draw"
+	elif winner >= 0:
+		outcome = "loss"
+	var resolved: Dictionary = loop.call("resolve_duel", outcome)
+	_town_duel = {}
+	if bool(resolved.get("ok", false)):
+		_set_status("Result recorded. Back to town puts you back where you left.")
 
 func _exit_tree() -> void:
 	for controller in _controllers:
@@ -204,7 +253,18 @@ func _build_ui() -> void:
 	add_child(_start_button)
 	_preview_controls.append(_button(Vector2(1160, 560), "New hand", deal_preview))
 	_preview_controls.append(_button(Vector2(1160, 610), "Edit deck", func() -> void: get_tree().change_scene_to_file("res://scenes/deck/deck_editor.tscn")))
-	_button(Vector2(1160, 660), "Back to town", func() -> void: get_tree().change_scene_to_file("res://scenes/main.tscn"))
+	_button(Vector2(1160, 660), "Back to town", _return_to_town)
+
+## Back to town goes through the loop when the town asked for this duel, so the
+## player is put back where they were and the town can show the result. Opened
+## from the pause menu there is no town request and this is the plain scene
+## change it always was.
+func _return_to_town() -> void:
+	var loop := get_node_or_null("/root/CrashTownLoop")
+	if loop != null:
+		loop.call("return_to_town")
+		return
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 func _label(at: Vector2, width: float, text: String) -> Label:
 	var label := Label.new()
@@ -629,6 +689,7 @@ func _end_live_session(reason: String) -> void:
 		_mode_label.text = "FINAL BOARD"
 		_info.text = ""
 		_set_status(reason)
+	_resolve_town_duel(result)
 	_live_status = {}
 
 func _show_human_prompt(view: Dictionary) -> void:

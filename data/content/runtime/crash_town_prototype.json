@@ -17,6 +17,15 @@
       "display_name_key": "npc.crash_town_resident.name",
       "dialogue_id": "dialogue.crash_town_resident.intro",
       "quest_id": "quest.find_the_garage"
+    },
+    {
+      "id": "npc.crash_town_duelist",
+      "content_class": "optional",
+      "area_id": "area.crash_town_prototype",
+      "display_name_key": "npc.crash_town_duelist.name",
+      "dialogue_id": "dialogue.crash_town_duelist.offer",
+      "quest_id": "quest.crash_town_first_duel",
+      "duel_id": "duel.crash_town_challenger"
     }
   ],
   "quests": [
@@ -32,6 +41,19 @@
       "reward_ids": [],
       "completion_title_key": "quest.find_the_garage.completion_title",
       "completion_text_key": "quest.find_the_garage.completion_text"
+    },
+    {
+      "id": "quest.crash_town_first_duel",
+      "content_class": "optional",
+      "quest_type": "side",
+      "area_id": "area.crash_town_prototype",
+      "giver_npc_id": "npc.crash_town_duelist",
+      "title_key": "quest.crash_town_first_duel.title",
+      "objective_key": "quest.crash_town_first_duel.objective",
+      "prerequisite_quest_ids": [],
+      "reward_ids": [],
+      "completion_title_key": "quest.crash_town_first_duel.completion_title",
+      "completion_text_key": "quest.crash_town_first_duel.completion_text"
     }
   ],
   "dialogues": [
@@ -50,6 +72,25 @@
         {
           "id": "garage_hint",
           "line_key": "dialogue.crash_town_resident.garage_hint",
+          "choices": []
+        }
+      ]
+    },
+    {
+      "id": "dialogue.crash_town_duelist.offer",
+      "content_class": "optional",
+      "speaker_npc_id": "npc.crash_town_duelist",
+      "start_node_id": "offer",
+      "nodes": [
+        {
+          "id": "offer",
+          "line_key": "dialogue.crash_town_duelist.offer",
+          "next_node_id": "rules",
+          "choices": []
+        },
+        {
+          "id": "rules",
+          "line_key": "dialogue.crash_town_duelist.rules",
           "choices": []
         }
       ]

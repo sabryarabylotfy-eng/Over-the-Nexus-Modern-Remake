@@ -1,0 +1,29 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/npc_interactable.gd" id="1_script"]
+[ext_resource type="Script" path="res://scripts/stylized_humanoid.gd" id="2_humanoid"]
+[sub_resource type="SphereShape3D" id="Sphere_interaction"]
+radius = 2.2
+
+[node name="DuelistNPC" type="Node3D"]
+script = ExtResource("1_script")
+content_npc_id = "npc.crash_town_duelist"
+
+[node name="Visual" type="Node3D" parent="."]
+script = ExtResource("2_humanoid")
+clothing_color = Color(0.24, 0.42, 0.32, 1)
+pants_color = Color(0.16, 0.16, 0.2, 1)
+skin_color = Color(0.78, 0.6, 0.46, 1)
+hair_color = Color(0.36, 0.16, 0.1, 1)
+accent_color = Color(0.9, 0.35, 0.2, 1)
+trim_color = Color(0.88, 0.86, 0.8, 1)
+
+[node name="InteractionArea" type="Area3D" parent="."]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InteractionArea"]
+shape = SubResource("Sphere_interaction")
+
+[node name="NameTag" type="Label3D" parent="."]
+position = Vector3(0, 2.25, 0)
+text = ""
+font_size = 28
+outline_size = 6
