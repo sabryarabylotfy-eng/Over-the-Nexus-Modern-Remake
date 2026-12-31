@@ -150,7 +150,13 @@ jobs:
           # checkout used by this nested proof project. The upstream CardScripts
           # validation above has already confirmed that the source archive has no
           # GDScript files; none of these temporary copies are committed or packaged.
-          cp scripts/ocg_duel_session.gd scripts/ocg_message_stream.gd scripts/ocg_prompt_decoder.gd scripts/duel_controller.gd "$CARDS/"
+          # This list is the complete preload closure of duel_controller.gd:
+          # the controller preloads the session and the public status, and the
+          # session preloads the stream and the prompt decoder. A file missing
+          # here does not fail the step below - Godot leaves a script that will
+          # not load, and the harness then waits on a controller that never
+          # came up until the job limit. Add every new preload to this line.
+          cp scripts/ocg_duel_session.gd scripts/ocg_message_stream.gd scripts/ocg_prompt_decoder.gd scripts/duel_controller.gd scripts/ocg_duel_status.gd "$CARDS/"
           cp tests/duel_controller_extension_smoke.gd native/ocg_gdextension/project/test_duel_controller.gd
 
       - name: Fetch the pinned godot-cpp
@@ -226,10 +232,13 @@ jobs:
           GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
           PROJECT=native/ocg_gdextension/project
           set +e
-          "$GODOT" --headless --path "$PROJECT" --verbose --script test_duel_controller.gd -- --seed=11 2>&1 | tee controller-seat-surface.log
+          timeout 600 "$GODOT" --headless --path "$PROJECT" --verbose --script test_duel_controller.gd -- --seed=11 2>&1 | tee controller-seat-surface.log
           CONTROLLER_EXIT=${PIPESTATUS[0]}
           set -e
           echo "TEST_DUEL_CONTROLLER EXIT=$CONTROLLER_EXIT"
+          if [ "$CONTROLLER_EXIT" -eq 124 ]; then
+            echo "the controller proof hit its 600s bound: a script that would not load leaves the harness waiting, so the bound turns a silent hang into this log"
+          fi
           if [ "$CONTROLLER_EXIT" -ne 0 ]; then
             echo "seat-aware DuelController failed against the real GDExtension"
             exit 1
