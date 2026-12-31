@@ -24,6 +24,10 @@ on:
       - "scripts/deck_model.gd"
       - "scripts/ocg_location_decoder.gd"
       - "tests/ocgduel_full_duel_in_project.gd"
+      - "tests/ocgduel_opponent_duel_in_project.gd"
+      - "tests/duel_opponent_smoke.gd"
+      - "scripts/duel_opponent.gd"
+      - "scripts/ocg_duel_status.gd"
       - "scripts/duel_controller.gd"
       - "scripts/ocg_field_projection.gd"
       - "scripts/duel_field.gd"
@@ -57,6 +61,10 @@ on:
       - "scripts/deck_model.gd"
       - "scripts/ocg_location_decoder.gd"
       - "tests/ocgduel_full_duel_in_project.gd"
+      - "tests/ocgduel_opponent_duel_in_project.gd"
+      - "tests/duel_opponent_smoke.gd"
+      - "scripts/duel_opponent.gd"
+      - "scripts/ocg_duel_status.gd"
       - "addons/ocgduel/**"
       - "export_presets.cfg"
       - ".gitignore"
@@ -142,7 +150,13 @@ jobs:
           # checkout used by this nested proof project. The upstream CardScripts
           # validation above has already confirmed that the source archive has no
           # GDScript files; none of these temporary copies are committed or packaged.
-          cp scripts/ocg_duel_session.gd scripts/ocg_message_stream.gd scripts/ocg_prompt_decoder.gd scripts/duel_controller.gd "$CARDS/"
+          # This list is the complete preload closure of duel_controller.gd:
+          # the controller preloads the session and the public status, and the
+          # session preloads the stream and the prompt decoder. A file missing
+          # here does not fail the step below - Godot leaves a script that will
+          # not load, and the harness then waits on a controller that never
+          # came up until the job limit. Add every new preload to this line.
+          cp scripts/ocg_duel_session.gd scripts/ocg_message_stream.gd scripts/ocg_prompt_decoder.gd scripts/duel_controller.gd scripts/ocg_duel_status.gd "$CARDS/"
           cp tests/duel_controller_extension_smoke.gd native/ocg_gdextension/project/test_duel_controller.gd
 
       - name: Fetch the pinned godot-cpp
@@ -218,10 +232,13 @@ jobs:
           GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
           PROJECT=native/ocg_gdextension/project
           set +e
-          "$GODOT" --headless --path "$PROJECT" --verbose --script test_duel_controller.gd -- --seed=11 2>&1 | tee controller-seat-surface.log
+          timeout 600 "$GODOT" --headless --path "$PROJECT" --verbose --script test_duel_controller.gd -- --seed=11 2>&1 | tee controller-seat-surface.log
           CONTROLLER_EXIT=${PIPESTATUS[0]}
           set -e
           echo "TEST_DUEL_CONTROLLER EXIT=$CONTROLLER_EXIT"
+          if [ "$CONTROLLER_EXIT" -eq 124 ]; then
+            echo "the controller proof hit its 600s bound: a script that would not load leaves the harness waiting, so the bound turns a silent hang into this log"
+          fi
           if [ "$CONTROLLER_EXIT" -ne 0 ]; then
             echo "seat-aware DuelController failed against the real GDExtension"
             exit 1
@@ -350,6 +367,42 @@ jobs:
               exit 1
             fi
             grep -E "seat surface:|seat0 view:|WIN player=" "full-duel-$seed.log"
+          done
+
+      # The same real-duel proof, but with the opponent layer playing seat 1 and
+      # the player's controller on seat 0. This is the only check that shows a
+      # duel reaching a result with both seats acting through the game's own
+      # controllers rather than the test's own driver.
+      - name: Play a duel with the opponent layer to a result
+        run: |
+          set -euo pipefail
+          GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
+          for seed in 11 22 33; do
+            set +e
+            timeout 600 "$GODOT" --headless --path . --script res://tests/ocgduel_opponent_duel_in_project.gd -- --seed=$seed 2>&1 | tee "opponent-duel-$seed.log"
+            DUEL_EXIT=${PIPESTATUS[0]}
+            set -e
+            echo "OPPONENT_DUEL seed=$seed EXIT=$DUEL_EXIT"
+            # Every failure branch writes an annotation, because a failing step
+            # whose only output is "exit code 1" cannot be diagnosed without the
+            # job log, and the job log needs admin rights to download.
+            if grep -q '^SKIPPED:' "opponent-duel-$seed.log"; then
+              echo "::error title=opponent duel seed $seed::$(grep -m1 '^SKIPPED:' "opponent-duel-$seed.log")"
+              exit 1
+            fi
+            if [ "$DUEL_EXIT" -ne 0 ]; then
+              echo "::error title=opponent duel seed $seed::exit $DUEL_EXIT - $(tail -3 "opponent-duel-$seed.log" | tr '\n' ' ')"
+              exit 1
+            fi
+            if grep -qE '^(SCRIPT )?ERROR:' "opponent-duel-$seed.log"; then
+              echo "::error title=opponent duel seed $seed::$(grep -m1 -E '^(SCRIPT )?ERROR:' "opponent-duel-$seed.log")"
+              exit 1
+            fi
+            if ! grep -q "OPPONENT DUEL PASSED" "opponent-duel-$seed.log"; then
+              echo "::error title=opponent duel seed $seed::no terminal result - $(tail -3 "opponent-duel-$seed.log" | tr '\n' ' ')"
+              exit 1
+            fi
+            grep -E "STATUS:|PLAY:|REDACTION:|OPPONENT DUEL PASSED" "opponent-duel-$seed.log"
           done
 
       - name: Prove the field projection against a real duel

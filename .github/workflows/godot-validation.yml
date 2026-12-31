@@ -202,6 +202,34 @@ jobs:
             exit 1
           fi
 
+      - name: Duel public status tests
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/ocg_duel_status_smoke.gd 2>&1 | tee godot-duel-status-test.log
+          if grep -E '(ERROR|WARNING):' godot-duel-status-test.log; then
+            echo "Godot reported errors or warnings during duel status tests."
+            exit 1
+          fi
+          if ! grep -F "DUEL STATUS TESTS PASSED" godot-duel-status-test.log; then
+            echo "Duel status tests did not reach their success marker."
+            exit 1
+          fi
+
+      - name: Duel opponent decision tests
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/duel_opponent_smoke.gd 2>&1 | tee godot-duel-opponent-test.log
+          if grep -E '(ERROR|WARNING):' godot-duel-opponent-test.log; then
+            echo "Godot reported errors or warnings during opponent decision tests."
+            exit 1
+          fi
+          if ! grep -F "OPPONENT TESTS PASSED" godot-duel-opponent-test.log; then
+            echo "Opponent decision tests did not reach their success marker."
+            exit 1
+          fi
+
       - name: Duel controller UI tests
         shell: bash
         run: |

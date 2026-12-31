@@ -48,6 +48,10 @@ class FakeDuel:
 			return 4
 		if pending_prompt_type == 15 and not _valid_select_card_response(data):
 			return 4
+		if pending_prompt_type == 20 and not _valid_select_tribute_response(data):
+			return 4
+		if pending_prompt_type == 26 and not _valid_select_unselect_response(data):
+			return 4
 		last_answer_seat = seat
 		last_answer_prompt_id = prompt_id
 		responses.append(data)
@@ -56,6 +60,60 @@ class FakeDuel:
 		pending_prompt_type = -1
 		pending_prompt_body = PackedByteArray()
 		return 0
+
+	## The core reads a tribute response the same way it reads a card selection
+	## (playerop.cpp SelectTributeP: parse_response_cards), but a selection is
+	## legal only when the chosen cards' release values add up to the minimum.
+	## Without this the controller's own release guard could be deleted and the
+	## fake host would still accept the answer.
+	func _valid_select_tribute_response(data: PackedByteArray) -> bool:
+		if pending_prompt_body.size() < 14:
+			return false
+		var cancelable := int(pending_prompt_body[1]) != 0
+		var minimum := pending_prompt_body.decode_u32(2)
+		var maximum := pending_prompt_body.decode_u32(6)
+		var candidates := pending_prompt_body.decode_u32(10)
+		if 14 + candidates * 11 != pending_prompt_body.size():
+			return false
+		if data.size() == 4 and data.decode_s32(0) == -1:
+			return cancelable or minimum == 0
+		if data.size() < 8 or data.decode_s32(0) != 0:
+			return false
+		var chosen := data.decode_u32(4)
+		if data.size() != 8 + chosen * 4 or chosen > maximum or chosen > candidates:
+			return false
+		var seen := {}
+		var released := 0
+		for index in range(chosen):
+			var candidate_index := data.decode_u32(8 + index * 4)
+			if candidate_index >= candidates or seen.has(candidate_index):
+				return false
+			seen[candidate_index] = true
+			released += int(pending_prompt_body[14 + candidate_index * 11 + 10])
+		return released >= minimum
+
+	## The core reads two int32s for a refinement: -1 to finish or cancel, or a
+	## selector of 1 and an index into the combined select-then-unselect list
+	## (playerop.cpp SelectUnselectCard step 1).
+	func _valid_select_unselect_response(data: PackedByteArray) -> bool:
+		if pending_prompt_body.size() < 15:
+			return false
+		var finishable := int(pending_prompt_body[1]) != 0
+		var cancelable := int(pending_prompt_body[2]) != 0
+		var select_count := pending_prompt_body.decode_u32(11)
+		var unselect_offset := 15 + select_count * 14
+		if unselect_offset + 4 > pending_prompt_body.size():
+			return false
+		var unselect_count := pending_prompt_body.decode_u32(unselect_offset)
+		if data.size() != 8:
+			return false
+		var selector := data.decode_s32(0)
+		if selector == -1:
+			return finishable or cancelable
+		if selector != 1:
+			return false
+		var index := data.decode_s32(4)
+		return index >= 0 and index < select_count + unselect_count
 
 	func _valid_select_card_response(data: PackedByteArray) -> bool:
 		if pending_prompt_body.size() < 14:
@@ -302,6 +360,212 @@ func _place_body(count: int, mask: int) -> PackedByteArray:
 	body.append_array(mask_bytes)
 	return body
 
+## A tribute summon is the prompt that used to stop every duel: the deck's main
+## monster is level 7, so MSG_SELECT_TRIBUTE (20) arrives on the first summon
+## attempt. Layout from the pinned core, playerop.cpp field::process(SelectTributeP):
+## player, cancelable, min (release value), max (cards), count, then 11-byte
+## entries of code, controller, location, sequence and release value.
+func _select_tribute_body(entries: Array, cancelable: bool, minimum: int, maximum: int) -> PackedByteArray:
+	var body := PackedByteArray([0])
+	body.append_array(PackedByteArray([1 if cancelable else 0]))
+	for value in [minimum, maximum, entries.size()]:
+		var word := PackedByteArray()
+		word.resize(4)
+		word.encode_u32(0, int(value))
+		body.append_array(word)
+	for entry_data in entries:
+		var entry := PackedByteArray()
+		entry.resize(11)
+		entry.encode_u32(0, int(entry_data[0]))
+		entry.encode_u8(4, int(entry_data[1]))
+		entry.encode_u8(5, int(entry_data[2]))
+		entry.encode_u32(6, int(entry_data[3]))
+		entry.encode_u8(10, int(entry_data[4]))
+		body.append_array(entry)
+	return body
+
+func _test_select_tribute_prompt() -> void:
+	var entries := [
+		[46986414, 0, 4, 0, 1],
+		[55144522, 0, 4, 1, 2],
+		[83764718, 0, 4, 2, 1],
+	]
+	var duel := FakeDuel.new()
+	duel.batches.append(_frame(20, _select_tribute_body(entries, false, 2, 2)))
+	var controller = Controller.new()
+	controller.attach(duel, 0)
+	var view: Dictionary = controller.poll()
+	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "select_tribute", "a verified tribute prompt becomes awaiting_choice")
+	_expect(int(view.flags.get("min", -1)) == 2 and int(view.flags.get("max", -1)) == 2, "the tribute release minimum and card maximum reach the UI")
+	_expect(controller.option_ids().size() == 3, "every tribute candidate is offered as a toggle")
+	_expect(not controller.option_ids().has("select_tribute:submit"), "no tribute submit is offered before the release minimum is met")
+	_expect(not controller.option_ids().has("select_card:cancel"), "a non-cancelable tribute offers no cancel")
+	var release_by_code := {}
+	var display_by_code := {}
+	for option in view.options:
+		var entry: Dictionary = option.get("entry", {})
+		release_by_code[int(entry.get("code", 0))] = int(entry.get("release", 0))
+		display_by_code[int(entry.get("code", 0))] = int(option.index)
+		_expect(not entry.has("sequence") and not entry.has("position"), "tribute UI data hides exact card sequence and position")
+	_expect(release_by_code.get(55144522, 0) == 2, "the release value of each tribute candidate is visible to its selecting seat")
+
+	# The internal guard, driven directly: choose() refuses below the minimum
+	# because submit is not offered, so an API-level assertion would stay green
+	# with the release check deleted. This asserts the guard's own words.
+	var internal_empty: Dictionary = controller._submit_tribute_selection()
+	_expect(not internal_empty.ok and str(internal_empty.get("error", "")).find("release") >= 0, "the internal tribute guard refuses an empty selection before the host sees it")
+	_expect(duel.responses.is_empty(), "a refused empty tribute sends nothing to the engine")
+
+	var chosen: Dictionary = _choose(controller, "select_tribute:%d" % int(display_by_code[55144522]))
+	_expect(chosen.ok and bool(chosen.get("toggled", false)), "choosing a tribute card toggles it without submitting")
+	_expect(duel.responses.is_empty(), "a tribute toggle submits nothing to the engine")
+	_expect(controller.option_ids().has("select_tribute:submit"), "one two-release tribute satisfies a minimum of two and offers submit")
+	_expect(controller.ui_state().selection == [int(display_by_code[55144522])], "the pending tribute selection is exposed to a UI")
+
+	var submitted: Dictionary = _choose(controller, "select_tribute:submit")
+	_expect(submitted.ok and duel.responses.size() == 1, "submitting a satisfying tribute sends exactly one response")
+	var response: PackedByteArray = duel.responses[0]
+	_expect(response.size() == 12 and response.decode_s32(0) == 0 and response.decode_u32(4) == 1, "a one-card tribute response is type, count and index")
+	_expect(response.decode_u32(8) == 1, "the tribute response names the engine candidate index that was chosen")
+	_expect(controller.state == Controller.STATE_READY, "a submitted tribute returns the controller to ready")
+
+	# Two one-release tributes also satisfy a minimum of two, and the second
+	# submit only appears once the total is reached.
+	var two_duel := FakeDuel.new()
+	two_duel.batches.append(_frame(20, _select_tribute_body(entries, false, 2, 2)))
+	var two_controller = Controller.new()
+	two_controller.attach(two_duel, 0)
+	two_controller.poll()
+	var first_toggle: Dictionary = _choose(two_controller, "select_tribute:%d" % int(display_by_code[46986414]))
+	_expect(first_toggle.ok and not two_controller.option_ids().has("select_tribute:submit"), "one single-release tribute is still below a minimum of two")
+	var second_toggle: Dictionary = _choose(two_controller, "select_tribute:%d" % int(display_by_code[83764718]))
+	_expect(second_toggle.ok and two_controller.option_ids().has("select_tribute:submit"), "two single-release tributes reach the minimum and offer submit")
+	var two_submit: Dictionary = _choose(two_controller, "select_tribute:submit")
+	_expect(two_submit.ok and two_duel.responses.size() == 1 and two_duel.responses[0].size() == 16, "a two-card tribute response carries both indices")
+
+	# A cancelable tribute can be declined, and a cancel encodes -1.
+	var cancel_duel := FakeDuel.new()
+	cancel_duel.batches.append(_frame(20, _select_tribute_body(entries, true, 2, 2)))
+	var cancel_controller = Controller.new()
+	cancel_controller.attach(cancel_duel, 0)
+	cancel_controller.poll()
+	_expect(cancel_controller.option_ids().has("select_card:cancel"), "a cancelable tribute offers a cancel")
+	var cancelled: Dictionary = _choose(cancel_controller, "select_card:cancel")
+	_expect(cancelled.ok and cancel_duel.responses.size() == 1 and cancel_duel.responses[0].decode_s32(0) == -1, "cancelling a tribute encodes -1")
+
+	# A release minimum the candidates cannot reach offers nothing to submit,
+	# so a decision layer has to refuse rather than guess.
+	var short_duel := FakeDuel.new()
+	short_duel.batches.append(_frame(20, _select_tribute_body(entries, false, 3, 1)))
+	var short_controller = Controller.new()
+	short_controller.attach(short_duel, 0)
+	var short_view: Dictionary = short_controller.poll()
+	_expect(short_view.state == Controller.STATE_AWAITING_CHOICE, "an unreachable release minimum is still a live prompt")
+	_expect(not short_controller.option_ids().has("select_tribute:submit") and not short_controller.option_ids().has("select_card:cancel"), "an unreachable release minimum offers neither submit nor cancel")
+
+	# A malformed tribute body is refused, not half-read.
+	var malformed_duel := FakeDuel.new()
+	malformed_duel.batches.append(_frame(20, _select_tribute_body(entries, false, 2, 2).slice(0, 20)))
+	var malformed_controller = Controller.new()
+	malformed_controller.attach(malformed_duel, 0)
+	var malformed_view: Dictionary = malformed_controller.poll()
+	_expect(malformed_view.state == Controller.STATE_ERROR, "a truncated tribute prompt fails closed")
+
+## A refinement of an existing selection. Layout from the pinned core,
+## playerop.cpp field::process(SelectUnselectCard): player, finishable,
+## cancelable, min, max, then a select list and an unselect list, each a u32
+## count and count 14-byte card entries. The answer is two int32s.
+func _select_unselect_body(select_codes: Array, unselect_codes: Array, finishable: bool, cancelable: bool, minimum: int, maximum: int) -> PackedByteArray:
+	var body := PackedByteArray([0])
+	body.append_array(PackedByteArray([1 if finishable else 0, 1 if cancelable else 0]))
+	for value in [minimum, maximum]:
+		var word := PackedByteArray()
+		word.resize(4)
+		word.encode_u32(0, int(value))
+		body.append_array(word)
+	for codes in [select_codes, unselect_codes]:
+		var count := PackedByteArray()
+		count.resize(4)
+		count.encode_u32(0, codes.size())
+		body.append_array(count)
+		for i in range(codes.size()):
+			var entry := PackedByteArray()
+			entry.resize(14)
+			entry.encode_u32(0, int(codes[i]))
+			entry.encode_u8(4, 0)
+			entry.encode_u8(5, 4)
+			entry.encode_u32(6, i)
+			entry.encode_u32(10, 1)
+			body.append_array(entry)
+	return body
+
+func _test_select_unselect_prompt() -> void:
+	var duel := FakeDuel.new()
+	duel.batches.append(_frame(26, _select_unselect_body([46986414, 55144522], [83764718], true, false, 1, 2)))
+	var controller = Controller.new()
+	controller.attach(duel, 0)
+	var view: Dictionary = controller.poll()
+	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "select_unselect", "a verified refinement prompt becomes awaiting_choice")
+	_expect(bool(view.flags.get("finishable", false)) and not bool(view.flags.get("cancelable", true)), "the refinement flags reach the UI")
+	_expect(int(view.flags.get("min", -1)) == 1 and int(view.flags.get("max", -1)) == 2, "the refinement range reaches the UI")
+	var ids: Array = controller.option_ids()
+	_expect(ids.size() == 4, "two cards to add, one to drop and a finish are offered")
+	_expect(ids.has("select_unselect:card:0") and ids.has("select_unselect:card:1") and ids.has("select_unselect:unselect:0") and ids.has("select_unselect:finish"), "the refinement option ids name both lists and the finish")
+	_expect(not ids.has("select_unselect:cancel"), "a non-cancelable refinement offers no cancel")
+	_expect(int(view.prompt.get("select", []).size()) == 2 and int(view.prompt.get("unselect", []).size()) == 1, "both candidate lists are visible to the selecting seat")
+	for option in view.options:
+		var entry: Dictionary = option.get("entry", {})
+		if not entry.is_empty():
+			_expect(not entry.has("sequence") and not entry.has("position"), "refinement UI data hides exact card sequence and position")
+
+	var added: Dictionary = _choose(controller, "select_unselect:card:0")
+	_expect(added.ok and duel.responses.size() == 1, "adding a card submits one answer")
+	_expect(duel.responses[0].size() == 8, "a refinement answer is two int32s")
+	_expect(duel.responses[0].decode_s32(0) == 1 and duel.responses[0].decode_s32(4) == 0, "adding the first select card sends selector 1 and its combined index")
+
+	var drop_duel := FakeDuel.new()
+	drop_duel.batches.append(_frame(26, _select_unselect_body([46986414, 55144522], [83764718], true, false, 1, 2)))
+	var drop_controller = Controller.new()
+	drop_controller.attach(drop_duel, 0)
+	drop_controller.poll()
+	var dropped: Dictionary = _choose(drop_controller, "select_unselect:unselect:0")
+	_expect(dropped.ok and drop_duel.responses.size() == 1, "dropping a card submits one answer")
+	_expect(drop_duel.responses[0].decode_s32(4) == 2, "an unselect card's index follows the whole select list")
+
+	var finish_duel := FakeDuel.new()
+	finish_duel.batches.append(_frame(26, _select_unselect_body([46986414], [83764718], true, false, 1, 2)))
+	var finish_controller = Controller.new()
+	finish_controller.attach(finish_duel, 0)
+	finish_controller.poll()
+	var finished: Dictionary = _choose(finish_controller, "select_unselect:finish")
+	_expect(finished.ok and finish_duel.responses.size() == 1, "finishing submits one answer")
+	_expect(finish_duel.responses[0].decode_s32(0) == -1, "finishing encodes -1")
+
+	var cancel_duel := FakeDuel.new()
+	cancel_duel.batches.append(_frame(26, _select_unselect_body([46986414], [], false, true, 0, 1)))
+	var cancel_controller = Controller.new()
+	cancel_controller.attach(cancel_duel, 0)
+	cancel_controller.poll()
+	_expect(cancel_controller.option_ids().has("select_unselect:cancel"), "a cancelable refinement offers a cancel")
+	var cancelled: Dictionary = _choose(cancel_controller, "select_unselect:cancel")
+	_expect(cancelled.ok and cancel_duel.responses.size() == 1 and cancel_duel.responses[0].decode_s32(0) == -1, "cancelling a refinement encodes -1")
+
+	# A refinement with no candidates at all is not a prompt the core sends; if
+	# one arrives it is refused rather than shown as an empty choice.
+	var empty_duel := FakeDuel.new()
+	empty_duel.batches.append(_frame(26, _select_unselect_body([], [], true, true, 0, 1)))
+	var empty_controller = Controller.new()
+	empty_controller.attach(empty_duel, 0)
+	var empty_view: Dictionary = empty_controller.poll()
+	_expect(empty_view.state == Controller.STATE_ERROR, "a refinement with no candidates fails closed")
+
+	var malformed_duel := FakeDuel.new()
+	malformed_duel.batches.append(_frame(26, _select_unselect_body([46986414, 55144522], [83764718], true, false, 1, 2).slice(0, 20)))
+	var malformed_controller = Controller.new()
+	malformed_controller.attach(malformed_duel, 0)
+	var malformed_view: Dictionary = malformed_controller.poll()
+	_expect(malformed_view.state == Controller.STATE_ERROR, "a truncated refinement fails closed")
+
 func _test_place_prompt() -> void:
 	var duel := FakeDuel.new()
 	duel.batches.append(_frame(18, _place_body(1, 0x1)))
@@ -544,7 +808,10 @@ func _test_poll_gate() -> void:
 	_expect(controller.option_ids() == ids_before, "the offered options are unchanged by a repeated poll")
 
 	var unsupported_duel := FakeDuel.new()
-	unsupported_duel.batches.append(_frame(20, PackedByteArray([0])))
+	# 21 is MSG_SORT_CHAIN: still an unverified family here, so it
+	# keeps the unsupported-path coverage that type 20 used to carry before the
+	# tribute decoder landed.
+	unsupported_duel.batches.append(_frame(21, PackedByteArray([0])))
 	var unsupported_controller = Controller.new()
 	unsupported_controller.attach(unsupported_duel, 0)
 	unsupported_controller.poll()
@@ -574,6 +841,8 @@ func _run() -> void:
 	_test_option_prompt()
 	_test_select_card_prompt()
 	_test_multi_card_selection()
+	_test_select_tribute_prompt()
+	_test_select_unselect_prompt()
 	_test_place_prompt()
 	_test_position_prompt()
 	_test_unsupported_and_unknown()
@@ -708,14 +977,14 @@ func _test_owner_mismatch_and_retry() -> void:
 
 func _test_unsupported_and_unknown() -> void:
 	var chain_duel := FakeDuel.new()
-	chain_duel.batches.append(_frame(20, PackedByteArray([0, 1, 0, 0, 0, 0])))
+	chain_duel.batches.append(_frame(21, PackedByteArray([0, 1, 0, 0, 0, 0])))
 	var controller = Controller.new()
 	controller.attach(chain_duel, 0)
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_UNSUPPORTED, "an unverified prompt type is reported as unsupported")
 	_expect(view.options.is_empty(), "an unsupported prompt offers no options")
 	_expect(not bool(view.engine_actions_available), "an unsupported prompt claims no engine actions")
-	_expect(view.message.find("20") != -1, "the unsupported message names the prompt type")
+	_expect(view.message.find("21") != -1, "the unsupported message names the prompt type")
 	_expect(not _choose(controller, "battle:attack:0").ok, "nothing can be submitted while the prompt is unsupported")
 	_expect(chain_duel.responses.is_empty(), "an unsupported prompt submits nothing")
 

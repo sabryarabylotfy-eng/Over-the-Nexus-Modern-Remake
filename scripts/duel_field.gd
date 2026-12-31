@@ -5,6 +5,8 @@ extends Control
 
 const FieldProjection = preload("res://scripts/ocg_field_projection.gd")
 const DuelController = preload("res://scripts/duel_controller.gd")
+const Opponent = preload("res://scripts/duel_opponent.gd")
+const DuelStatus = preload("res://scripts/ocg_duel_status.gd")
 
 const COLUMNS := 7
 ## Board trapezoid in the 1280x720 base viewport.
@@ -16,6 +18,7 @@ const CENTER_X := 700.0
 ## Row depth boundaries: rival back row, rival monsters, middle, monsters, back row.
 const ROWS := [0.0, 0.215, 0.43, 0.54, 0.765, 1.0]
 const RIVAL_COLOR := Color("ff5d6c")
+const FIELD_ZONE_COLOR := Color("ffb347")
 const PLAYER_COLOR := Color("34e0ff")
 
 var library := LegacyDeckLibrary.new()
@@ -36,6 +39,13 @@ var _prompt_actions: VBoxContainer
 var _start_button: Button
 var _preview_controls: Array[Button] = []
 var _controllers: Array = []
+var _opponent = Opponent.new()
+## LP, turn, phase and result, as the seat-0 controller last read them from the
+## engine's own public notifications.
+var _live_status: Dictionary = {}
+var _duel_status = null
+var _turn_label: Label
+var _result_label: Label
 var _live_active := false
 var _poll_clock := 0.0
 var _query_clock := 0.0
@@ -135,10 +145,16 @@ func _draw() -> void:
 			continue
 		var quad := zone_quad(cells[key])
 		var color := PLAYER_COLOR if key.begins_with("player") else RIVAL_COLOR
-		draw_colored_polygon(quad, Color(color, 0.07))
+		var is_field_zone: bool = key.ends_with("/field")
+		# The Field Spell zone sits in the monster row's leftmost column. Drawn in
+		# the same colour as a monster zone it read as an empty monster slot with
+		# the neighbouring card inside it, so it carries the board's accent instead.
+		if is_field_zone:
+			color = FIELD_ZONE_COLOR
+		draw_colored_polygon(quad, Color(color, 0.14 if is_field_zone else 0.07))
 		var outline := quad.duplicate()
 		outline.append(quad[0])
-		draw_polyline(outline, Color(color, 0.65), 1.5, true)
+		draw_polyline(outline, Color(color, 0.85 if is_field_zone else 0.65), 2.0 if is_field_zone else 1.5, true)
 		var zone: String = key.get_slice("/", 1)
 		var caption := "M" if zone.begins_with("monster") else ("EMZ" if zone.begins_with("extra_monster") else ("P/S/T" if zone == "spell0" or zone == "spell4" else ("S/T" if zone.begins_with("spell") else zone.to_upper())))
 		draw_string(font, Vector2(quad[3].x, quad[3].y - 4), caption, HORIZONTAL_ALIGNMENT_CENTER, quad[2].x - quad[3].x, 11, Color(color, 0.8))
@@ -152,12 +168,21 @@ func _build_ui() -> void:
 	_preview.position = Vector2(20, 90)
 	add_child(_preview)
 	_info = _label(Vector2(20, 376), 190, "Hover a card to inspect it.")
-	_rival_lp = _label(Vector2(230, 16), 200, "")
+	_rival_lp = _label(Vector2(250, 16), 200, "")
 	_rival_lp.add_theme_color_override("font_color", RIVAL_COLOR)
 	_player_lp = _label(Vector2(20, 660), 200, "")
 	_player_lp.add_theme_color_override("font_color", PLAYER_COLOR)
 	_mode_label = _label(Vector2(20, 16), 200, "FIELD PREVIEW\nNo duel rules run here.")
-	_status_label = _label(Vector2(250, 16), 820, "Start a real duel when the native engine is available.")
+	# The rival's hand is dealt across the top centre (568..832 at five cards), so
+	# the status strip stays left of it and the turn strip sits with the player's
+	# own LP at the bottom, where nothing else is drawn.
+	_status_label = _label(Vector2(250, 40), 300, "Start a real duel when the native engine is available.")
+	_turn_label = _label(Vector2(230, 648), 200, "")
+	_result_label = _label(Vector2(400, 296), 480, "")
+	_result_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_result_label.add_theme_font_size_override("font_size", 28)
+	_result_label.visible = false
 	_prompt_panel = PanelContainer.new()
 	_prompt_panel.position = Vector2(18, 86)
 	_prompt_panel.size = Vector2(220, 470)
@@ -374,9 +399,13 @@ func start_live_duel(seed_override: int = 0) -> bool:
 		_set_status("Seat host failed to open: " + str(_live_duel.call("last_error")))
 		_live_duel = null
 		return false
+	# One public status for both seats: the native seat view hands each public
+	# notification to whichever seat asked for the batch, so two private readers
+	# would each see half the duel.
+	_duel_status = DuelStatus.new()
 	_controllers = [DuelController.new(), DuelController.new()]
 	for seat in range(2):
-		if not bool(_controllers[seat].attach(_live_duel, seat)):
+		if not bool(_controllers[seat].attach(_live_duel, seat, _duel_status)):
 			_set_status("Seat %d controller failed: %s" % [seat, _controllers[seat].message])
 			for controller in _controllers:
 				controller.detach()
@@ -407,6 +436,8 @@ func start_live_duel(seed_override: int = 0) -> bool:
 	_preview.visible = false
 	_info.visible = false
 	_prompt_panel.visible = true
+	_show_result("")
+	_apply_status_labels()
 	_start_button.disabled = true
 	for preview_control in _preview_controls:
 		preview_control.disabled = true
@@ -449,6 +480,8 @@ func _refresh_live_field() -> void:
 		return
 	if not refresh_live_duel():
 		_end_live_session("Live field refresh failed: " + _info.text)
+		return
+	_apply_status_labels()
 
 func _poll_live_controllers() -> void:
 	if not _live_active or _controllers.size() != 2:
@@ -456,6 +489,7 @@ func _poll_live_controllers() -> void:
 	var views: Array[Dictionary] = []
 	for seat in range(2):
 		views.append(_controllers[seat].poll())
+	_live_status = views[0].get("status", {})
 	for seat in range(2):
 		var view: Dictionary = views[seat]
 		var controller_state := str(view.get("state", ""))
@@ -477,10 +511,73 @@ func _poll_live_controllers() -> void:
 			_show_human_prompt(human)
 	elif str(views[1].get("state", "")) == DuelController.STATE_AWAITING_CHOICE:
 		_clear_prompt_actions()
-		_set_status("Opponent seat 1 has a legal engine prompt. Opponent decision logic is not connected yet.")
+		_run_opponent()
 	else:
 		_clear_prompt_actions()
 		_set_status("Live duel running. Waiting for the next seat-owned engine prompt.")
+
+## Seat 1 answers its own prompts through the same controller the player uses.
+## The opponent only ever picks an option id the controller offered, so a wrong
+## decision is a refused choice, never a move the engine did not offer.
+func _run_opponent() -> void:
+	var played := 0
+	for round in range(8):
+		var result: Dictionary = _opponent.take_turn(_controllers[1])
+		if not bool(result.get("ok", false)):
+			_end_live_session("The rival stopped: %s" % str(result.get("reason", "it declined the prompt")))
+			return
+		played += int(result.get("actions", 0))
+		if not bool(result.get("submitted", false)):
+			break
+		if str(_controllers[1].ui_state().get("state", "")) != DuelController.STATE_AWAITING_CHOICE:
+			break
+	if played > 0:
+		_set_status("Rival played %d engine action(s)." % played)
+
+## The status strip: turn, phase and whose turn it is, from the engine's own
+## public notifications. Nothing here is inferred from the board.
+func _status_line() -> String:
+	if _live_status.is_empty():
+		return ""
+	var parts: Array[String] = []
+	var turn := int(_live_status.get("turn", 0))
+	if turn > 0:
+		parts.append("TURN %d" % turn)
+	var phase := str(_live_status.get("phase", ""))
+	if not phase.is_empty():
+		parts.append(phase.to_upper())
+	var turn_player := int(_live_status.get("turn_player", -1))
+	if turn_player >= 0:
+		parts.append("YOUR TURN" if turn_player == _live_viewer else "RIVAL'S TURN")
+	# Two lines: the strip sits in a narrow column beside the player's LP.
+	var head := " · ".join(parts.slice(0, 2))
+	if parts.size() < 3:
+		return head
+	return "%s\n%s" % [head, parts[2]]
+
+## LP comes from the engine's LP notifications; the seat projection has no LP
+## field at all, so it is applied to the same labels after a board refresh.
+func _apply_status_labels() -> void:
+	if _turn_label != null:
+		_turn_label.text = _status_line()
+	var lp: Array = _live_status.get("lp", [])
+	if lp.size() == 2:
+		_set_lp_label(_player_lp, "YOU", {"lp": int(lp[0])})
+		_set_lp_label(_rival_lp, "RIVAL", {"lp": int(lp[1])})
+
+func _result_text() -> String:
+	if _live_status.is_empty() or not bool(_live_status.get("ended", false)):
+		return ""
+	var winner := int(_live_status.get("winner", -1))
+	if winner == 2:
+		return "DUEL OVER — DRAW"
+	return "DUEL OVER — YOU WIN" if winner == _live_viewer else "DUEL OVER — RIVAL WINS"
+
+func _show_result(text: String) -> void:
+	if _result_label == null:
+		return
+	_result_label.text = text
+	_result_label.visible = not text.is_empty()
 
 ## Which seat's view may drive the human prompt. A view that says its prompt
 ## belongs to seat 1 never does: seat 1 has no decision layer, and showing its
@@ -508,13 +605,27 @@ func _end_live_session(reason: String) -> void:
 	detach_live_duel()
 	_live_duel = null
 	_prompt_panel.visible = false
-	_preview.visible = true
-	_info.visible = true
 	_mode_label.text = "FIELD PREVIEW"
 	_start_button.disabled = false
 	for preview_control in _preview_controls:
 		preview_control.disabled = false
-	_set_status(reason)
+	var result := _result_text()
+	_show_result(result)
+	if result.is_empty():
+		_preview.visible = true
+		_info.visible = true
+		_set_status(reason)
+	else:
+		# The duel ended with a result: keep the final board, write the result
+		# once in the banner, and stop claiming a live turn or a live LP.
+		var lp: Array = _live_status.get("lp", [])
+		if lp.size() == 2:
+			_set_lp_label(_player_lp, "YOU", {"lp": int(lp[0])})
+			_set_lp_label(_rival_lp, "RIVAL", {"lp": int(lp[1])})
+		_turn_label.text = ""
+		_mode_label.text = "DUEL OVER"
+		_set_status(reason)
+	_live_status = {}
 
 func _show_human_prompt(view: Dictionary) -> void:
 	var fingerprint := _prompt_fingerprint_for(view)
@@ -529,7 +640,7 @@ func _show_human_prompt(view: Dictionary) -> void:
 		ids.append(str(option.get("id", "")))
 	_prompt_fingerprint = fingerprint
 	_ensure_prompt_widgets()
-	_prompt_heading.text = "YOUR TURN — " + str(view.get("prompt_kind", "choice")).to_upper()
+	_prompt_heading.text = "YOUR CHOICE — " + str(view.get("prompt_kind", "choice")).to_upper()
 	_prompt_message.text = str(view.get("message", "Choose a legal action."))
 	# Reuse the live button instances when the option set is unchanged, so a
 	# selection toggle neither frees the pressed button nor resets the scroll.
