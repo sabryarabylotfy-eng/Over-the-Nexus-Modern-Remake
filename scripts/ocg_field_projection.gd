@@ -3,6 +3,20 @@ class_name OCGFieldProjection
 ## Reads a safe, seat-relative snapshot for the Duel Field.
 ## This script never pumps the duel or submits responses; it only calls
 ## seat_query_location() and consumes the strict decoder's public card views.
+##
+## Hidden identity has two independent guards, and both have to fail before a
+## face-down or opponent card shows a code on the board:
+##   1. the native seat query omits the code for cards the seat may not see, and
+##      the decoder records that as identified = false;
+##   2. _card_code() returns 0 unless the card is marked identified, so a code
+##      present without the flag is ignored here.
+## Measured, not assumed: injecting a code alone into a face-down card changed
+## nothing, and only forcing the code and identified together made the real-path
+## test fail. Do not "simplify" either guard on its own.
+##
+## Sides are defined by the viewer, not by the card: target == viewer is
+## "player" and the other seat is "rival". A snapshot taken with viewer 0 can
+## therefore never report a seat-0 card under rival.
 
 const Decoder = preload("res://scripts/ocg_location_decoder.gd")
 
