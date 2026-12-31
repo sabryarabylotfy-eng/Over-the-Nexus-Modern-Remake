@@ -84,6 +84,10 @@ var _options: Array[Dictionary] = []
 var _option_index: Dictionary = {}
 var _events: Array = []
 var _selection: Array[int] = []
+## Every answer this seat submitted, in order, as "prompt_id:hex". The
+## determinism test compares these across two runs of one seed; the field never
+## reads it, and nothing here depends on it.
+var response_log: Array[String] = []
 
 ## A duel has one public status, shared by both seats: the native seat view
 ## delivers each public notification once, to whichever seat asked for the
@@ -445,6 +449,7 @@ func _submit_response(response: PackedByteArray, option: Dictionary, option_id: 
 		message = "The seat-capable OCG duel is no longer available."
 		return _choice_failure(message)
 	var used_prompt_id := _prompt_id
+	response_log.append("%d:%s" % [used_prompt_id, response.hex_encode()])
 	var result: Dictionary = _session.answer(_duel, _seat, used_prompt_id, response)
 	if not bool(result.get("ok", false)):
 		var reason := str(result.get("error", "the native seat host refused the answer"))
@@ -493,12 +498,13 @@ func _add_select_card_option(display_index: int, candidate: Variant) -> void:
 	var response_index := int(candidate.get("response_index", -1))
 	if not entry is PackedByteArray or entry.size() != 14 or response_index < 0:
 		return
-	# The response index stays private. The UI sees only the randomized order.
+	# The response index stays private. The UI sees only the randomized order,
+	# and two options carrying one code answer with the same canonical instance.
 	var response := PackedByteArray()
 	response.resize(12)
 	response.encode_s32(0, 0)
 	response.encode_u32(4, 1)
-	response.encode_u32(8, response_index)
+	response.encode_u32(8, _canonical_response_index(int(entry.decode_u32(0))))
 	var option := {
 		"id": "select_card:%d" % display_index,
 		"kind": "card",
@@ -653,20 +659,59 @@ func _submit_tribute_selection() -> Dictionary:
 
 ## The count-prefixed response both card selections submit: an int32 zero, the
 ## number of chosen cards, then one response index per chosen card.
+## The engine's candidate order is private: the UI is shown a shuffled list.
+## Two candidates carrying the same code are the same card to the player, so a
+## choice among them is resolved to the lowest engine index carrying that code,
+## and for a multi-card selection the k-th pick of one code to the k-th lowest.
+## This lives in the controller rather than in a policy on purpose: the policy
+## never sees an index, so the shuffle can stay random - and therefore
+## non-invertible - while one seed still plays one duel.
+func _canonical_response_indices(cards: Array) -> Dictionary:
+	var by_code: Dictionary = {}
+	for candidate in cards:
+		if not candidate is Dictionary:
+			continue
+		var entry: Variant = candidate.get("entry", null)
+		var response_index := int(candidate.get("response_index", -1))
+		if not entry is PackedByteArray or entry.size() < 4 or response_index < 0:
+			continue
+		var code := int(entry.decode_u32(0))
+		if not by_code.has(code):
+			by_code[code] = []
+		(by_code[code] as Array).append(response_index)
+	for code in by_code.keys():
+		(by_code[code] as Array).sort()
+	return by_code
+
+func _canonical_response_index(code: int) -> int:
+	var instances: Array = _canonical_response_indices(_prompt.get("cards", [])).get(code, [])
+	return int(instances[0]) if not instances.is_empty() else -1
+
 func _build_selection_response() -> Dictionary:
 	var response := PackedByteArray()
 	response.resize(8 + 4 * _selection.size())
 	response.encode_s32(0, 0)
 	response.encode_u32(4, _selection.size())
 	var cards: Array = _prompt.get("cards", [])
+	var canonical := _canonical_response_indices(cards)
+	var used: Dictionary = {}
 	for selected_index in range(_selection.size()):
 		var display_index := _selection[selected_index]
 		if display_index < 0 or display_index >= cards.size():
 			return _choice_failure("The selected display item no longer maps to a current candidate.")
 		var candidate: Variant = cards[display_index]
-		if not candidate is Dictionary or int(candidate.get("response_index", -1)) < 0:
+		if not candidate is Dictionary:
 			return _choice_failure("The selected candidate has no valid private response mapping.")
-		response.encode_u32(8 + 4 * selected_index, int(candidate["response_index"]))
+		var entry: Variant = candidate.get("entry", null)
+		if not entry is PackedByteArray or entry.size() < 4:
+			return _choice_failure("The selected candidate has no valid private response mapping.")
+		var code := int(entry.decode_u32(0))
+		var instances: Array = canonical.get(code, [])
+		var taken := int(used.get(code, 0))
+		if taken >= instances.size():
+			return _choice_failure("The selected candidate has no valid private response mapping.")
+		response.encode_u32(8 + 4 * selected_index, int(instances[taken]))
+		used[code] = taken + 1
 	return {"ok": true, "response": response, "packed_value": 0, "error": ""}
 
 func _toggle_selection(card_index: int) -> Dictionary:

@@ -405,6 +405,31 @@ jobs:
             grep -E "STATUS:|PLAY:|REDACTION:|OPPONENT DUEL PASSED" "opponent-duel-$seed.log"
           done
 
+      - name: Prove one seed plays one duel
+        run: |
+          set -euo pipefail
+          GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
+          for seed in 11 33; do
+            set +e
+            timeout 600 "$GODOT" --headless --path . --script res://tests/ocgduel_duel_determinism.gd -- --seed=$seed 2>&1 | tee "determinism-$seed.log"
+            EXIT=${PIPESTATUS[0]}
+            set -e
+            echo "DETERMINISM seed=$seed EXIT=$EXIT"
+            # The controller shuffles the presented card order, so a choice that
+            # follows presented position instead of the card shows up here as two
+            # different byte streams from one seed. This step fails loudly rather
+            # than leaving the answer in a log nobody can download.
+            if [ "$EXIT" -ne 0 ]; then
+              echo "::error title=duel determinism seed $seed::exit $EXIT - $(tail -3 "determinism-$seed.log" | tr '\n' ' ')"
+              exit 1
+            fi
+            if ! grep -q "DETERMINISM PASSED" "determinism-$seed.log"; then
+              echo "::error title=duel determinism seed $seed::no determinism result - $(tail -3 "determinism-$seed.log" | tr '\n' ' ')"
+              exit 1
+            fi
+            grep -E "RUN A:|RUN B:|PRESENTED:|SUBMITTED:|DETERMINISM PASSED" "determinism-$seed.log"
+          done
+
       - name: Prove the field projection against a real duel
         # The projection has its own smoke test, but that one drives a FakeDuel.
         # This step asks a real seat_query_location() for both seats and feeds
