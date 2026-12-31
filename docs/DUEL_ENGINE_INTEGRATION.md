@@ -47,7 +47,7 @@ The behavior below is the contract the merged controller implements, and it stay
 
 ## Remaining integration and platform gates
 - **Main-project extension load: proven.** #112 `0f64715`, #117 `050a3c3`, #122 `bd9e9e8`. CI stages the built library into the main game project, runs a real import, asserts the descriptor lands in `.godot/extension_list.cfg`, then answers one prompt per seat and plays full duels to `WIN player=` on seeds 11, 22 and 33. #79 was closed unmerged; it reintroduced the raw API.
-- **The field is fed by real sanitized engine state.** #118 `117db4b` projects it through viewer seat 0 and #120 `eea6da5` adds Start Duel and the prompt panel, both proven by real-path tests in CI. What the field still lacks is everything downstream of the first seat-1 prompt: opponent decisions, LP, phase, result, mission return and save.
+- **The field is fed by real sanitized engine state.** #118 `117db4b` projects it through viewer seat 0 and #120 `eea6da5` adds Start Duel and the prompt panel, both proven by real-path tests in CI. #128 `f5a6940` adds the rest of the duel: `scripts/duel_opponent.gd` drives seat 1 through the same controller, and `scripts/ocg_duel_status.gd` reads LP, turn, phase and the winner from the engine's public notifications, so a duel plays to a result. What the field still lacks is mission return and save.
 - PR #91 mission flow still uses a fake driver and is not wired from the production NPC/scene.
 - Windows: the extension cross-compiles for x86_64 (#80 `344b78d`) and a real Windows machine run on 2026-12-28 registered it, opened a duel, decoded a prompt and had a response accepted. The exported game, a full duel and any UI on Windows are unproven, and the demo artifact carries no DLL.
 
