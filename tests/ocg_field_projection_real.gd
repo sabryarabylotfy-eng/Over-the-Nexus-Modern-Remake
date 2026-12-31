@@ -147,6 +147,7 @@ func _run_real() -> void:
 
 	var state: Dictionary = {}
 	var steps := 0
+	var idle_rounds := 0
 	for step in MAX_STEPS:
 		steps = step
 		var snapshot: Dictionary = projection.snapshot(duel, 0)
@@ -156,8 +157,16 @@ func _run_real() -> void:
 				break
 		var moved := false
 		for controller in [seat0, seat1]:
-			controller.poll()
-			var ids: Array = controller.option_ids()
+			# The controller pumps the seat session one batch per poll and only
+			# offers options once it holds a prompt, so a single poll can come
+			# back empty on a healthy duel. Poll a few times before deciding
+			# the seat has nothing to do.
+			var ids: Array = []
+			for _pump in 3:
+				controller.poll()
+				ids = controller.option_ids()
+				if not ids.is_empty():
+					break
 			if ids.is_empty():
 				continue
 			# Prefer setting a monster face down. Taking the first option every
@@ -169,8 +178,16 @@ func _run_real() -> void:
 			if bool(choice.get("ok", false)):
 				moved = true
 		if not moved:
-			print("drive stopped after %d steps: neither seat offered an action" % step)
-			break
+			idle_rounds += 1
+			if idle_rounds >= 20:
+				var s0: Dictionary = seat0.ui_state()
+				var s1: Dictionary = seat1.ui_state()
+				print("drive stopped after %d steps, %d idle rounds: seat0=%s (%s) seat1=%s (%s)" % [
+					step, idle_rounds, str(s0.get("state", "")), str(s0.get("message", "")),
+					str(s1.get("state", "")), str(s1.get("message", ""))])
+				break
+		else:
+			idle_rounds = 0
 
 	var final_snapshot: Dictionary = projection.snapshot(duel, 0)
 	if not bool(final_snapshot.get("ok", false)):
