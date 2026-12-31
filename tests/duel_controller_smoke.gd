@@ -463,9 +463,18 @@ func _test_multi_card_selection() -> void:
 	_expect(not controller.option_ids().has("select_card:submit"), "one card is still below a minimum of two")
 	# A dropped click leaves the selection one short while the panel looks
 	# unchanged. That must be refused, never submitted as a smaller legal move.
+	# choose() refuses because submit is not offered below the minimum, so this
+	# only covers the API level. The internal guard is driven directly below,
+	# otherwise deleting the min check in _submit_selection leaves this green.
 	var short_submit: Dictionary = _choose(controller, "select_card:submit")
 	_expect(not short_submit.ok, "a selection one short of the minimum is refused instead of submitted")
 	_expect(duel.responses.is_empty(), "a refused below-minimum submit sends nothing to the engine")
+	# Assert the reason, not just the refusal: the fake host also refuses a
+	# below-minimum response, so "not ok" alone stays green with the guard
+	# deleted. The guard's own message names the range it enforced.
+	var internal_short: Dictionary = controller._submit_selection()
+	_expect(not internal_short.ok and str(internal_short.get("error", "")).find("outside the") >= 0, "the internal submit guard refuses a selection below the minimum before the host sees it")
+	_expect(duel.responses.is_empty(), "the internal submit guard sends nothing to the engine")
 
 	_choose(controller, "select_card:2")
 	_expect(controller.option_ids().has("select_card:submit"), "submit appears once the minimum is met")

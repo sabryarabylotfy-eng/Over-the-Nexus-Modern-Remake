@@ -41,8 +41,9 @@ var _poll_clock := 0.0
 var _query_clock := 0.0
 ## The prompt panel is rebuilt only when this fingerprint changes. Rebuilding it
 ## on every poll frees a button between mouse-down and mouse-up, so a real click
-## never lands, empties the scroll of a long option list every 200ms, and wipes
-## the refusal message the player is still reading.
+## never lands, drops hover and keyboard focus, and wipes the refusal message the
+## player is still reading. The ScrollContainer's offset itself survives a
+## rebuild; focus does not.
 var _prompt_fingerprint := ""
 var _prompt_heading: Label
 var _prompt_message: Label

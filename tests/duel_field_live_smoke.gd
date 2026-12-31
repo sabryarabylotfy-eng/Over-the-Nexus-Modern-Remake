@@ -5,8 +5,8 @@ extends SceneTree
 ##
 ## The panel checks are the ones that would have caught a real defect: the
 ## prompt panel used to be rebuilt on every 200ms poll, which freed a button
-## between mouse-down and mouse-up so an ordinary click never fired, emptied
-## the scroll of a long option list, and wiped the refusal message. This test
+## between mouse-down and mouse-up so an ordinary click never fired, dropped
+## hover and keyboard focus, and wiped the refusal message. This test
 ## presses a button with real mouse input held across a poll, and it proves its
 ## own guards can fail by injecting the faults they are meant to catch.
 
