@@ -21,7 +21,7 @@ Verified main `e885da4`. The live field is the surface that needs graphical judg
 ## Recently completed independent QA
 - PR #103, exact SHA `cf0f73411c825d3e1de74467d837c6b4979051ca`: PASS. Godot 4.8 graphical testing at 1280×720 and 640×360, 25/25 checks per resolution; turns 1–5 advanced correctly and the demo summon reset for the next turn. Merged as `a5c4baa1870cf67d2f3a8d9c681c8a91a9da6246`.
 - PR #100 / Issue #83: exact-head PASS on `179e367cdfb0a3eceb41623a93f386dc869803bf`; PR merged and Issue #83 closed.
-- Every verdict after those lives on its own PR and must be read there. This file does not carry them forward: a verdict is only good for the exact head it was written on, and main has moved twenty-two merges since `a5c4baa`.
+- Every verdict after those lives on its own PR and must be read there. This file does not carry them forward: a verdict is only good for the exact head it was written on, and main has moved twenty-one merges since `a5c4baa`.
 
 ## What is on main now that older verdicts predate
 - #104 merged 2026-12-29 22:35Z (Deck Editor and the 30-zone field); #98 `ffebf6d` (Direction A art); #107 `4c69226` (anime-style character).
