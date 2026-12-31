@@ -605,15 +605,26 @@ func _end_live_session(reason: String) -> void:
 	detach_live_duel()
 	_live_duel = null
 	_prompt_panel.visible = false
-	_preview.visible = true
-	_info.visible = true
 	_mode_label.text = "FIELD PREVIEW"
 	_start_button.disabled = false
 	for preview_control in _preview_controls:
 		preview_control.disabled = false
 	var result := _result_text()
 	_show_result(result)
-	_set_status(reason if result.is_empty() else "%s %s" % [reason, result])
+	if result.is_empty():
+		_preview.visible = true
+		_info.visible = true
+		_set_status(reason)
+	else:
+		# The duel ended with a result: keep the final board, write the result
+		# once in the banner, and stop claiming a live turn or a live LP.
+		var lp: Array = _live_status.get("lp", [])
+		if lp.size() == 2:
+			_set_lp_label(_player_lp, "YOU", {"lp": int(lp[0])})
+			_set_lp_label(_rival_lp, "RIVAL", {"lp": int(lp[1])})
+		_turn_label.text = ""
+		_mode_label.text = "DUEL OVER"
+		_set_status(reason)
 	_live_status = {}
 
 func _show_human_prompt(view: Dictionary) -> void:

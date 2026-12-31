@@ -90,4 +90,26 @@ func _run() -> void:
 		quit(1)
 		return
 	print("LAYOUT CAPTURE SAVED: %s" % path)
+	# The end-of-duel frame: the board is cleared and the result banner is what
+	# the player is left with, so it is worth seeing in pixels too.
+	field.set("_live_status", {
+		"lp": [6500, 0],
+		"lp_reported": [true, true],
+		"turn": 9,
+		"turn_player": 0,
+		"phase": "end",
+		"winner": 0,
+		"ended": true,
+	})
+	field.call("_end_live_session", "The OCG engine reports that the duel has ended.")
+	await process_frame
+	await process_frame
+	var end_image: Image = root.get_viewport().get_texture().get_image()
+	var end_path := _out_path().replace(".png", "-result.png")
+	var end_error := end_image.save_png(end_path)
+	if end_error != OK:
+		print("RESULT CAPTURE FAILED: could not write %s (error %d)" % [end_path, end_error])
+		quit(1)
+		return
+	print("RESULT CAPTURE SAVED: %s" % end_path)
 	quit(0)

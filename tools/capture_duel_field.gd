@@ -68,6 +68,7 @@ func _run() -> void:
 		return
 
 	var captured := false
+	var fallback: Dictionary = {}
 	for _cycle in range(MAX_CYCLES):
 		if not bool(field.get("_live_active")):
 			break
@@ -83,8 +84,14 @@ func _run() -> void:
 		if controllers.size() == 2:
 			human_waiting = str(controllers[0].ui_state().get("state", "")) == "awaiting_choice"
 		# A mid-duel frame: past the opening, a real LP value from the engine on
-		# at least one side, and the player's own choices on screen.
-		if turn >= 2 and human_waiting and lp.size() == 2 and (bool(reported[0]) or bool(reported[1])):
+		# at least one side, and the player's own choices on screen. The frame
+		# worth showing is the player's own turn; a chain prompt on the rival's
+		# turn is kept as a fallback so the capture cannot fail over a preference.
+		var mid_duel: bool = turn >= 2 and human_waiting and lp.size() == 2 and (bool(reported[0]) or bool(reported[1]))
+		var player_turn := int(status.get("turn_player", -1)) == 0
+		if mid_duel and not player_turn and fallback.is_empty():
+			fallback = {"turn": turn, "phase": str(status.get("phase", "")), "lp": lp.duplicate(), "turn_player": int(status.get("turn_player", -1))}
+		if mid_duel and player_turn:
 			field.call("_refresh_live_field")
 			await process_frame
 			await process_frame
