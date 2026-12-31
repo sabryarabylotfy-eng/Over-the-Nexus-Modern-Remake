@@ -52,28 +52,37 @@ func _run() -> void:
 	var accepted_at: Vector3 = entry["accepted_at"]
 
 	var engine_path := ClassDB.class_exists("OCGDuel") and DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("res://ocg/scripts"))
+	var expected := ""
 	if engine_path:
 		var played := await _play_to_a_result(field)
 		if not played:
+			return
+		# The engine decides who won, and the loop's job is to map its winner, so
+		# the expectation comes from the engine's own status rather than from a
+		# guess about which side plays better. A real opponent beats seat 0.
+		expected = _outcome_for_winner(field.get("_duel_status"))
+		if expected.is_empty():
+			_fail("the engine's status carries no winner the loop can map")
 			return
 	else:
 		# A status in the exact shape OCGDuelStatus.to_ui() produces. The field's
 		# terminal handler is the same one a real ending runs through.
 		field.set("_live_status", {"ended": true, "winner": 0, "lp": [8000, 0], "lp_reported": [true, true], "turn": 4, "phase": "end", "turn_player": 0})
 		field.call("_end_live_session", "test: the engine reported the end of the duel")
+		expected = "win"
 		print("NOTE: no OCGDuel extension here, so the ending was driven through the field's terminal handler with an engine-shaped status")
 
 	var recorded: String = String(loop.call("outcome_for", DUEL_ID))
 	if recorded.is_empty():
 		_fail("the field did not report a result for the town's duel: " + str(field.get("_status_label").text))
 		return
-	if recorded != "win":
-		_fail("the reported outcome was '%s', not a win" % recorded)
+	if recorded != expected:
+		_fail("the loop recorded '%s' for an engine result of '%s'" % [recorded, expected])
 		return
 	if bool(loop.call("is_pending")):
 		_fail("a resolved duel is still pending")
 		return
-	print("PASS: the field reported the win and cleared the pending duel")
+	print("PASS: the field recorded the engine's own result as '%s' and cleared the pending duel" % expected)
 
 	_press_back_to_town(field)
 	var town: Node = null
@@ -86,11 +95,53 @@ func _run() -> void:
 		_fail("Back to town did not return the player to the town")
 		return
 
-	for failure in _return_failures(town, loop, quest_manager, accepted_at, "win"):
+	for failure in _return_failures(town, loop, quest_manager, accepted_at, expected):
 		_fail(failure)
 		return
-	print("PASS: the town holds the win, the completed quest and a player standing where the duel was accepted")
-	print("CRASH TOWN RETURN TESTS PASSED: the duel's outcome reached the town, the quest completed from it, the pending duel cleared, the player was put back at the position the duel was accepted from, and the town's banner names the win.")
+	print("PASS: the town holds the result ('%s'), the quest state that result implies, and a player standing where the duel was accepted" % expected)
+	# ------------------------------------------------------------ a lost duel
+	# A loss is what a player meets most often against a real opponent, and it has
+	# its own path: the outcome is recorded, the quest stays open so the duel can be
+	# retried, and the town says the duel was lost. Forced through the terminal
+	# handler with a rival winner so it runs with or without the extension.
+	quest_manager.call("reset")
+	loop.set("pending_duel", {})
+	loop.set("duel_results", {})
+	loop.set("last_result", {})
+	loop.set("_town_anchor", {})
+	loop.set("_anchor_unapplied", false)
+	var lost := await _enter_duel()
+	if lost.is_empty():
+		return
+	var lost_field: Node = lost["field"]
+	var lost_at: Vector3 = lost["accepted_at"]
+	lost_field.set("_live_status", {"ended": true, "winner": 1, "lp": [0, 6100], "lp_reported": [true, true], "turn": 9, "phase": "end", "turn_player": 1})
+	lost_field.call("_end_live_session", "test: the engine reported the end of the duel")
+	if String(loop.call("outcome_for", DUEL_ID)) != "loss":
+		_fail("a rival win was recorded as '%s', not a loss" % String(loop.call("outcome_for", DUEL_ID)))
+		return
+	if bool(quest_manager.call("is_quest_completed", QUEST_ID)):
+		_fail("a lost duel completed its quest")
+		return
+	if not bool(quest_manager.call("is_quest_active", QUEST_ID)):
+		_fail("a lost duel closed its quest instead of leaving it open to retry")
+		return
+	print("PASS: a rival win was recorded as a loss and left the quest open")
+	_press_back_to_town(lost_field)
+	var lost_town: Node = null
+	for _frame in range(120):
+		await process_frame
+		if current_scene != null and current_scene.get_node_or_null("TownReturn") != null:
+			lost_town = current_scene
+			break
+	if lost_town == null:
+		_fail("a lost duel did not return the player to the town")
+		return
+	for failure in _return_failures(lost_town, loop, quest_manager, lost_at, "loss"):
+		_fail(failure)
+		return
+	print("PASS: after a loss the town says the duel was lost, the quest is still open and the player is back where they were")
+	print("CRASH TOWN RETURN TESTS PASSED: the engine's own result reached the town through the loop's mapping, the quest state followed that result (completed on a win, left open on a loss), the pending duel cleared, the player was put back at the position the duel was accepted from, and the town's banner named the result.")
 	quit(0)
 
 # ------------------------------------------------------------------ the drive
@@ -247,6 +298,18 @@ func _clear_scene() -> void:
 		current_scene.queue_free()
 		await process_frame
 
+## The loop's mapping, taken from the status object the engine filled in. Seat 0 is
+## the human, so the engine's 0 is a win, 1 a loss and 2 a draw.
+func _outcome_for_winner(status: Variant) -> String:
+	if status == null:
+		return ""
+	var winner := int(status.get("winner"))
+	match winner:
+		0: return "win"
+		1: return "loss"
+		2: return "draw"
+	return ""
+
 func _press_back_to_town(field: Node) -> void:
 	for child in field.get_children():
 		if child is Button and (child as Button).text == "Back to town":
@@ -264,8 +327,11 @@ func _return_failures(town: Node, loop: Node, quest_manager: Node, expected_posi
 		failures.append("the town does not hold the duel's outcome")
 	if bool(loop.call("is_pending")):
 		failures.append("the town still thinks a duel is pending after a result")
-	if not bool(quest_manager.call("is_quest_completed", QUEST_ID)):
-		failures.append("the duel's quest was not completed by the win")
+	if expected_outcome == "win":
+		if not bool(quest_manager.call("is_quest_completed", QUEST_ID)):
+			failures.append("the duel's quest was not completed by the win")
+	elif bool(quest_manager.call("is_quest_completed", QUEST_ID)):
+		failures.append("a duel that was not won completed its quest")
 	var player: Node3D = town.get_node_or_null("Player") as Node3D
 	if player == null:
 		failures.append("the town has no player")
@@ -280,10 +346,17 @@ func _return_failures(town: Node, loop: Node, quest_manager: Node, expected_posi
 		failures.append("the town has no return banner node")
 		return failures
 	var banner: Label = town_return.get("_banner") as Label
-	if banner == null or not banner.visible:
+	var expected_word := ""
+	match expected_outcome:
+		"win": expected_word = "WON"
+		"loss": expected_word = "LOST"
+		"draw": expected_word = "DRAW"
+	if expected_word.is_empty():
+		failures.append("the field reported an outcome the town has no banner for")
+	elif banner == null or not banner.visible:
 		failures.append("the town did not show the duel's result")
-	elif banner.text.find("WON") < 0:
-		failures.append("the town's banner does not say the duel was won: " + banner.text)
+	elif banner.text.find(expected_word) < 0:
+		failures.append("the town's banner does not say the duel was %s: %s" % [expected_outcome, banner.text])
 	return failures
 
 ## Proof that the guard discriminates: the same town state with each thing
@@ -339,7 +412,22 @@ func _run_self_checks() -> void:
 	if no_outcome != 1 or still_pending != 1 or moved != 1 or no_banner != 1 or no_quest != 1:
 		_fail("the return guard did not report each missing thing exactly once (%d/%d/%d/%d/%d)" % [no_outcome, still_pending, moved, no_banner, no_quest])
 		return
-	print("SELF-CHECK: the return guard reports a missing outcome, a duel still pending, a player in the wrong place, a missing banner and an incomplete quest, one each")
+	# The loss branch: a recorded loss must not be treated as a completed quest,
+	# and the banner has to say lost rather than won.
+	loop.set("duel_results", {DUEL_ID: "loss"})
+	banner.text = "YOU LOST THE DUEL"
+	quest_manager.call("reset")
+	if not _return_failures(town, loop, quest_manager, at, "loss").is_empty():
+		_fail("the return guard rejected a correctly recorded loss")
+		return
+	quest_manager.call("start_quest", QUEST_ID, "Answer the challenge", "Duel the challenger and win.")
+	quest_manager.call("complete_quest", QUEST_ID)
+	var loss_completed := _return_failures(town, loop, quest_manager, at, "loss").size()
+	if loss_completed != 1:
+		_fail("the return guard reported %d problems for a loss that completed its quest, not 1" % loss_completed)
+		return
+
+	print("SELF-CHECK: the return guard reports a missing outcome, a duel still pending, a player in the wrong place, a missing banner, an incomplete quest and a loss that completed its quest, one each")
 
 	# Leave the tree and the loop clean for the real run.
 	quest_manager.call("reset")
