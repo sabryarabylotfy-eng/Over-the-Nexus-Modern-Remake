@@ -12,6 +12,10 @@ var _nearby_player: Node3D = null
 var _duel_after_dialogue: bool = false
 var _duel_id: String = ""
 var _duel_quest_id: String = ""
+## The prompt label is shared by every NPC in the town. Only the NPC the player is
+## standing at shows it, and only that NPC clears it: an idle NPC must not keep
+## hiding a prompt another NPC just showed.
+var _prompt_shown: bool = false
 
 func _ready() -> void:
 	var area := $InteractionArea as Area3D
@@ -29,9 +33,12 @@ func _refresh_name_tag() -> void:
 	name_tag.text = ContentRegistry.get_localized_text(name_key) if not name_key.is_empty() else ""
 
 func _process(_delta: float) -> void:
-	if player_nearby and not DialogueManager.dialogue_open:
-		DialogueManager.set_prompt(true)
-	elif not player_nearby:
+	if player_nearby:
+		if not DialogueManager.dialogue_open and not _prompt_shown:
+			_prompt_shown = true
+			DialogueManager.set_prompt(true)
+	elif _prompt_shown:
+		_prompt_shown = false
 		DialogueManager.set_prompt(false)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -144,6 +151,9 @@ func _resolve_interaction_content() -> Dictionary:
 	return result
 
 func _on_dialogue_closed(completed: bool) -> void:
+	# The dialogue hid the prompt; let this NPC show it again if the player is
+	# still standing here.
+	_prompt_shown = false
 	if not _duel_after_dialogue:
 		return
 	_duel_after_dialogue = false
@@ -162,6 +172,7 @@ func _on_body_entered(body: Node3D) -> void:
 	if body is PlayerController:
 		player_nearby = true
 		_nearby_player = body
+		_prompt_shown = true
 		DialogueManager.set_prompt(true)
 
 func _on_body_exited(body: Node3D) -> void:
@@ -169,4 +180,6 @@ func _on_body_exited(body: Node3D) -> void:
 		player_nearby = false
 		if _nearby_player == body:
 			_nearby_player = null
-		DialogueManager.set_prompt(false)
+		if _prompt_shown:
+			_prompt_shown = false
+			DialogueManager.set_prompt(false)
