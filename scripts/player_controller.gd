@@ -8,6 +8,11 @@ class_name PlayerController
 
 @onready var camera_pivot: Node3D = $CameraPivot
 
+func _ready() -> void:
+	# The town and the save layer find the player by group rather than by node
+	# path, so a scene that moves the player does not break them.
+	add_to_group("player")
+
 func _physics_process(delta: float) -> void:
 	var input_vector := Input.get_vector("move_left", "move_right", "move_back", "move_forward")
 	if DialogueManager.dialogue_open:

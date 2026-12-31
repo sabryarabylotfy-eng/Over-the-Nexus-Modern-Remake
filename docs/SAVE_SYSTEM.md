@@ -7,8 +7,10 @@
 - Completed quest IDs are saved automatically when `QuestManager.quest_completed` is emitted during normal gameplay.
 - The default slot is loaded during startup when it exists.
 - Automated functional tests explicitly disable automatic checkpoints, reset only in-memory quest state, and verify that the player's existing `main` save file is unchanged byte-for-byte (or remains absent).
-- The save schema is versioned. Unknown versions and malformed quest data are rejected without partially replacing current progress.
-- This first slice deliberately persists completed quest IDs only. Active dialogue, active objectives, player position, and temporary scene state are not persisted.
+- The save schema is versioned (current: 2). Unknown versions and malformed sections are rejected without partially replacing current progress. A schema 1 file still loads: it carries quest progress only.
+- Schema 2 persists completed quest IDs, where the player was standing in town, the Crash Town duel that was accepted and not finished, the last duel result, and the durable outcome of each duel. Active dialogue, active objectives and other temporary scene state are still not persisted.
+- The stored position is validated against the town's own bounds when it is read. A position outside them is refused rather than applied: the player stays where the scene put them and the town says the saved position was refused.
+- The pending-duel marker is written when a duel is accepted and cleared once when it resolves. `docs/CRASH_TOWN_LOOP.md` covers what recovery means.
 
 ## Restart behavior
 

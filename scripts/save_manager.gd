@@ -1,20 +1,31 @@
 extends Node
 ## Local, offline save storage for durable story progression.
 ##
-## Only completed quest IDs are persisted in this first slice. Active dialogue,
-## active objectives, player position, and other scene state remain transient so
-## Restart Demo keeps its established "reload this scene, retain progress" rule.
+## Schema 2 persists completed quest IDs, where the player was standing, and the
+## Crash Town duel the player accepted and has not finished. Active dialogue and
+## active objectives stay transient so Restart Demo keeps its established
+## "reload this scene, retain progress" rule; a position and a pending duel are
+## not transient scene state, they are what a reload has to give back.
+##
+## Schema 1 files still load: they carry quest progress only and restore no
+## position and no duel.
 
 signal save_written(slot_name: String)
 signal save_deleted(slot_name: String)
 
 const SAVE_DIRECTORY := "user://saves"
 const DEFAULT_SLOT := "main"
-const SAVE_SCHEMA_VERSION := 1
+const SAVE_SCHEMA_VERSION := 2
+## A schema 1 file holds quest progress only. It is read, not rejected, so a save
+## made before the town loop existed keeps the progress it recorded.
+const LEGACY_SCHEMA_VERSION := 1
 const LEGACY_QUEST_ID_ALIASES := {"find_the_garage": "quest.find_the_garage"}
 const SLOT_PATTERN := "^[A-Za-z0-9_-]{1,32}$"
 
 var last_error: String = ""
+## What the last load read for the town and the duel loop, for CrashTownLoop to
+## adopt. Taken once, so a scene reload cannot re-apply an old position.
+var loaded_state: Dictionary = {}
 ## Integration tests can disable automatic checkpoints without disabling
 ## explicit save_game() calls to isolated test slots.
 var automatic_saves_enabled: bool = true
@@ -44,6 +55,18 @@ func save_game(slot_name: String = DEFAULT_SLOT) -> Error:
 	config.set_value("meta", "schema_version", SAVE_SCHEMA_VERSION)
 	config.set_value("meta", "saved_at_unix", int(Time.get_unix_time_from_system()))
 	config.set_value("progress", "completed_quest_ids", QuestManager.completed_quest_ids.duplicate())
+	var loop := _loop()
+	if loop != null and loop.has_method("export_state"):
+		var exported: Dictionary = loop.call("export_state")
+		var town: Variant = exported.get("town", {})
+		if typeof(town) == TYPE_DICTIONARY and not (town as Dictionary).is_empty():
+			config.set_value("town", "position", town.get("position", []))
+			config.set_value("town", "rotation_y", float(town.get("rotation_y", 0.0)))
+		var duel: Variant = exported.get("duel", {})
+		if typeof(duel) == TYPE_DICTIONARY:
+			config.set_value("duel", "pending", duel.get("pending", {}))
+			config.set_value("duel", "results", duel.get("results", {}))
+			config.set_value("duel", "last_result", duel.get("last_result", {}))
 
 	var save_error := config.save(_slot_path(slot_name))
 	if save_error != OK:
@@ -54,6 +77,7 @@ func save_game(slot_name: String = DEFAULT_SLOT) -> Error:
 
 func load_game(slot_name: String = DEFAULT_SLOT) -> Error:
 	last_error = ""
+	loaded_state = {}
 	if not _is_valid_slot(slot_name):
 		return _set_error(ERR_INVALID_PARAMETER, "Invalid save slot name.")
 
@@ -63,7 +87,7 @@ func load_game(slot_name: String = DEFAULT_SLOT) -> Error:
 		return _set_error(load_error, "Could not read save slot '%s'." % slot_name)
 
 	var version: Variant = config.get_value("meta", "schema_version", -1)
-	if typeof(version) != TYPE_INT or version != SAVE_SCHEMA_VERSION:
+	if typeof(version) != TYPE_INT or (int(version) != SAVE_SCHEMA_VERSION and int(version) != LEGACY_SCHEMA_VERSION):
 		return _set_error(ERR_FILE_UNRECOGNIZED, "Unsupported save schema version.")
 
 	var stored_ids: Variant = config.get_value("progress", "completed_quest_ids", [])
@@ -84,7 +108,46 @@ func load_game(slot_name: String = DEFAULT_SLOT) -> Error:
 	for quest_id in restored_ids:
 		QuestManager.completed_quest_ids.append(quest_id)
 	QuestManager._refresh_hud()
+
+	# Schema 2 sections. A schema 1 file has neither, and restores neither.
+	var town: Dictionary = {}
+	if config.has_section("town"):
+		var position: Variant = config.get_value("town", "position", [])
+		if typeof(position) != TYPE_ARRAY or (position as Array).size() != 3:
+			return _set_error(ERR_FILE_CORRUPT, "The saved position is not a three-number vector.")
+		for value in position:
+			if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:
+				return _set_error(ERR_FILE_CORRUPT, "The saved position is not a three-number vector.")
+		var rotation_value: Variant = config.get_value("town", "rotation_y", 0.0)
+		if typeof(rotation_value) != TYPE_FLOAT and typeof(rotation_value) != TYPE_INT:
+			return _set_error(ERR_FILE_CORRUPT, "The saved facing is not a number.")
+		town = {
+			"position": [(position as Array)[0], (position as Array)[1], (position as Array)[2]],
+			"rotation_y": float(rotation_value),
+		}
+
+	var duel: Dictionary = {}
+	for section_key in ["pending", "results", "last_result"]:
+		var stored: Variant = config.get_value("duel", section_key, {})
+		if typeof(stored) != TYPE_DICTIONARY:
+			return _set_error(ERR_FILE_CORRUPT, "The saved duel section '%s' is not a dictionary." % section_key)
+		if not (stored as Dictionary).is_empty():
+			duel[section_key] = (stored as Dictionary).duplicate(true)
+
+	loaded_state = {}
+	if not town.is_empty() or not duel.is_empty():
+		loaded_state = {"town": town, "duel": duel}
 	return OK
+
+## What the last load read for the town and the duel loop. Taken once: a scene
+## reload must not re-apply a position the player has since walked away from.
+func take_loaded_state() -> Dictionary:
+	var state := loaded_state
+	loaded_state = {}
+	return state
+
+func _loop() -> Node:
+	return get_node_or_null("/root/CrashTownLoop")
 
 func has_save(slot_name: String = DEFAULT_SLOT) -> bool:
 	return _is_valid_slot(slot_name) and FileAccess.file_exists(_slot_path(slot_name))

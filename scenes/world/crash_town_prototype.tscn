@@ -1,8 +1,9 @@
-[gd_scene load_steps=23 format=3]
+[gd_scene load_steps=24 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/world/test_npc.tscn" id="1_npc"]
 [ext_resource type="Script" path="res://scripts/quest_trigger.gd" id="2_quest_trigger"]
 [ext_resource type="Script" path="res://scripts/crash_town_dressing.gd" id="3_dressing"]
+[ext_resource type="PackedScene" path="res://scenes/world/duelist_npc.tscn" id="4_duelist"]
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_world"]
 sky_top_color = Color(0.235, 0.451, 0.769, 1)
 sky_horizon_color = Color(0.71, 0.78, 0.80, 1)
@@ -164,6 +165,8 @@ position = Vector3(0, 2, 24.5)
 shape = SubResource("Bounds_end_shape")
 [node name="TestNPC" parent="." instance=ExtResource("1_npc")]
 position = Vector3(2, 0, -3)
+[node name="DuelistNPC" parent="." instance=ExtResource("4_duelist")]
+position = Vector3(-13, 0, 6)
 [node name="GarageObjective" type="Area3D" parent="."]
 position = Vector3(9, 0, -5)
 script = ExtResource("2_quest_trigger")

@@ -302,6 +302,33 @@ jobs:
           if grep -E '(ERROR|WARNING):' godot-ocg-field-projection.log; then exit 1; fi
           grep -F "OCG FIELD PROJECTION TESTS PASSED" godot-ocg-field-projection.log
 
+      # The Crash Town loop. The entry and return tests drive the real input and
+      # scene path; their real-duel sections skip when the extension is absent and
+      # the extension job runs the same files with it built.
+      - name: Crash Town loop entry tests
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 180s godot --headless --path . --script res://tests/crash_town_loop_entry_smoke.gd 2>&1 | tee godot-crash-town-entry.log
+          if grep -E '(ERROR|WARNING):' godot-crash-town-entry.log; then exit 1; fi
+          grep -F "CRASH TOWN ENTRY TESTS PASSED" godot-crash-town-entry.log
+
+      - name: Crash Town loop return tests
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 180s godot --headless --path . --script res://tests/crash_town_loop_return_smoke.gd 2>&1 | tee godot-crash-town-return.log
+          if grep -E '(ERROR|WARNING):' godot-crash-town-return.log; then exit 1; fi
+          grep -F "CRASH TOWN RETURN TESTS PASSED" godot-crash-town-return.log
+
+      - name: Crash Town loop save and recovery tests
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 180s godot --headless --path . --script res://tests/crash_town_loop_save_smoke.gd 2>&1 | tee godot-crash-town-save.log
+          if grep -E '(ERROR|WARNING):' godot-crash-town-save.log; then exit 1; fi
+          grep -F "CRASH TOWN SAVE TESTS PASSED" godot-crash-town-save.log
+
   build-windows-demo:
     name: Export Windows demo
     runs-on: ubuntu-latest
