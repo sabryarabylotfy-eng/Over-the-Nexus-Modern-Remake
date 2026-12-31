@@ -177,14 +177,28 @@ func _run_tests() -> void:
 		return
 
 	# WASD movement still moves the player while the HUD is on screen.
+	# Movement happens in _physics_process, so wait on physics frames rather than
+	# idle frames: 20 idle frames can hold as few as seven physics ticks on a fast
+	# runner, which lands under the 0.2m threshold with nothing wrong in the input
+	# path. Distance alone also cannot tell forward from backward, so the moved
+	# vector is checked against the camera's forward axis.
 	print("MOUSE QA: dialogue and quest passed; checking WASD movement")
+	var camera_pivot := player.get_node_or_null("CameraPivot") as Node3D
+	var forward := Vector3.ZERO
+	if camera_pivot != null:
+		forward = -camera_pivot.global_basis.z
+		forward.y = 0.0
 	var start_position: Vector3 = player.global_position
 	await _send_key(KEY_W, true)
 	for i in 20:
-		await process_frame
+		await physics_frame
 	await _send_key(KEY_W, false)
-	if player.global_position.distance_to(start_position) < 0.2:
+	var moved: Vector3 = player.global_position - start_position
+	if moved.length() < 0.2:
 		_fail("Holding W no longer moves the player.")
+		return
+	if forward.length() > 0.1 and moved.normalized().dot(forward.normalized()) < 0.9:
+		_fail("Holding W moved the player the wrong way: %s against forward %s" % [str(moved), str(forward)])
 		return
 
 	print("MOUSE QA: movement frames completed; checking save isolation")
