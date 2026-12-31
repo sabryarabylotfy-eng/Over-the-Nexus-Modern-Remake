@@ -383,20 +383,23 @@ jobs:
             DUEL_EXIT=${PIPESTATUS[0]}
             set -e
             echo "OPPONENT_DUEL seed=$seed EXIT=$DUEL_EXIT"
+            # Every failure branch writes an annotation, because a failing step
+            # whose only output is "exit code 1" cannot be diagnosed without the
+            # job log, and the job log needs admin rights to download.
             if grep -q '^SKIPPED:' "opponent-duel-$seed.log"; then
-              echo "seed $seed skipped: the extension or the staged card data is missing"
+              echo "::error title=opponent duel seed $seed::$(grep -m1 '^SKIPPED:' "opponent-duel-$seed.log")"
               exit 1
             fi
             if [ "$DUEL_EXIT" -ne 0 ]; then
-              echo "opponent duel failed on seed $seed"
+              echo "::error title=opponent duel seed $seed::exit $DUEL_EXIT - $(tail -3 "opponent-duel-$seed.log" | tr '\n' ' ')"
               exit 1
             fi
             if grep -qE '^(SCRIPT )?ERROR:' "opponent-duel-$seed.log"; then
-              echo "seed $seed reported engine or script errors"
+              echo "::error title=opponent duel seed $seed::$(grep -m1 -E '^(SCRIPT )?ERROR:' "opponent-duel-$seed.log")"
               exit 1
             fi
             if ! grep -q "OPPONENT DUEL PASSED" "opponent-duel-$seed.log"; then
-              echo "seed $seed produced no terminal result with both seats acting"
+              echo "::error title=opponent duel seed $seed::no terminal result - $(tail -3 "opponent-duel-$seed.log" | tr '\n' ' ')"
               exit 1
             fi
             grep -E "STATUS:|PLAY:|REDACTION:|OPPONENT DUEL PASSED" "opponent-duel-$seed.log"
