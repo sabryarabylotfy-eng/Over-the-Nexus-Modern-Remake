@@ -18,8 +18,10 @@ func _run() -> void:
 		for point in field.call("zone_quad", cells[key]):
 			if not Rect2(0, 0, 1280, 720).has_point(point):
 				return _fail("Zone %s is off screen." % key)
-	if cells.size() != 30 or used.size() != 30:
-		return _fail("Expected 30 separate zones, got %d and %d." % [cells.size(), used.size()])
+	# Logical sequence aliases add EMZ/Pendulum entries. The two EMZ pairs
+	# are shared physical cells; Pendulum sequences occupy the outer S/T cells.
+	if cells.size() != 38 or used.size() != 32:
+		return _fail("Expected 38 logical zone entries on 32 physical cells, got %d and %d." % [cells.size(), used.size()])
 	if field.get("state")["player"]["hand"].size() != 5:
 		return _fail("The default preview hand does not have five cards.")
 

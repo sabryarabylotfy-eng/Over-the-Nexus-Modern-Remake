@@ -266,6 +266,14 @@ jobs:
           if grep -E '(ERROR|WARNING):' godot-duel_field.log; then exit 1; fi
           grep -F "DUEL FIELD TESTS PASSED" godot-duel_field.log
 
+      - name: Live OCG field projection tests
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 90s godot --headless --path . --script res://tests/ocg_field_projection_smoke.gd 2>&1 | tee godot-ocg-field-projection.log
+          if grep -E '(ERROR|WARNING):' godot-ocg-field-projection.log; then exit 1; fi
+          grep -F "OCG FIELD PROJECTION TESTS PASSED" godot-ocg-field-projection.log
+
   build-windows-demo:
     name: Export Windows demo
     runs-on: ubuntu-latest
