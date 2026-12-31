@@ -19,13 +19,13 @@ const MSG_WIN := 5
 ## core revision. 10 and 11 arrive decoded through OCGDuelSession; the rest are
 ## decoded here from the session's raw message events.
 const VERIFIED_PROMPT_TYPES := [10, 11]
-const VERIFIED_EXTRA_PROMPT_TYPES := [12, 13, 14, 15, 16, 18, 19, 20]
+const VERIFIED_EXTRA_PROMPT_TYPES := [12, 13, 14, 15, 16, 18, 19, 20, 26]
 
 ## Message types the pinned core waits on a response for. Any of these that is
 ## not in VERIFIED_PROMPT_TYPES becomes STATE_UNSUPPORTED, and no response is
 ## submitted for it.
 const UNVERIFIED_PROMPT_TYPES := [
-	8, 21, 22, 23, 24, 25, 26,
+	8, 21, 22, 23, 24, 25,
 	132, 140, 141, 142, 143,
 ]
 
@@ -363,6 +363,9 @@ func _visible_prompt() -> Dictionary:
 		if _prompt.has(key):
 			var value: Variant = _prompt[key]
 			visible[key] = value.duplicate(true) if value is Dictionary or value is Array else value
+	if _prompt.has("select"):
+		visible["select"] = _visible_codes(_prompt["select"])
+		visible["unselect"] = _visible_codes(_prompt.get("unselect", []))
 	if _prompt.has("cards"):
 		var visible_cards: Array[Dictionary] = []
 		for candidate in _prompt.cards:
@@ -516,6 +519,69 @@ func _add_submit_selection_option(prefix: String = "select_card") -> void:
 		"action_type": -1,
 		"index": -1,
 		"entry": {},
+	}
+	_options.append(option)
+	_option_index[str(option["id"])] = option
+
+## The visible half of a card list: identity only. Source ordering, sequence and
+## position stay out of the UI, as they do for a card selection.
+func _visible_codes(entries: Variant) -> Array[Dictionary]:
+	var codes: Array[Dictionary] = []
+	if typeof(entries) != TYPE_ARRAY:
+		return codes
+	for entry in entries:
+		if entry is PackedByteArray and entry.size() == 14:
+			codes.append({"code": entry.decode_u32(0)})
+	return codes
+
+func _refresh_select_unselect_options() -> void:
+	_options.clear()
+	_option_index.clear()
+	var select_cards: Array = _prompt.get("select", [])
+	var unselect_cards: Array = _prompt.get("unselect", [])
+	for index in range(select_cards.size()):
+		_add_select_unselect_option(index, select_cards[index], "card", index, "select_unselect:card:%d" % index)
+	for index in range(unselect_cards.size()):
+		_add_select_unselect_option(index, unselect_cards[index], "unselect", select_cards.size() + index, "select_unselect:unselect:%d" % index)
+	if bool(_prompt.get("finishable", false)):
+		_add_unselect_finish_option("finish")
+	if bool(_prompt.get("cancelable", false)):
+		_add_unselect_finish_option("cancel")
+
+func _add_select_unselect_option(display_index: int, entry: Variant, kind_name: String, combined_index: int, id: String) -> void:
+	if not entry is PackedByteArray or entry.size() != 14:
+		return
+	# The core reads two int32s back: a selector of 1 and the index into the
+	# combined list, select cards first and then unselect cards.
+	var response := PackedByteArray()
+	response.resize(8)
+	response.encode_s32(0, 1)
+	response.encode_s32(4, combined_index)
+	var option := {
+		"id": id,
+		"kind": kind_name,
+		"action_type": -1,
+		"index": display_index,
+		"entry": {"code": entry.decode_u32(0)},
+		"response_bytes": response,
+	}
+	_options.append(option)
+	_option_index[id] = option
+
+func _add_unselect_finish_option(kind_name: String) -> void:
+	# -1 in the first int32 ends the selection: the core accepts it when the
+	# prompt is finishable or cancelable.
+	var response := PackedByteArray()
+	response.resize(8)
+	response.encode_s32(0, -1)
+	response.encode_s32(4, 0)
+	var option := {
+		"id": "select_unselect:%s" % kind_name,
+		"kind": kind_name,
+		"action_type": -1,
+		"index": -1,
+		"entry": {},
+		"response_bytes": response,
 	}
 	_options.append(option)
 	_option_index[str(option["id"])] = option
@@ -699,6 +765,8 @@ func _set_prompt(prompt: Dictionary) -> void:
 		_refresh_select_card_options()
 	elif str(_prompt.get("kind", "")) == "select_tribute":
 		_refresh_select_tribute_options()
+	elif str(_prompt.get("kind", "")) == "select_unselect":
+		_refresh_select_unselect_options()
 	elif str(_prompt.get("kind", "")) == "place":
 		var mask := int(_prompt.get("mask", 0))
 		var prompting_player := int(_prompt.get("player", 0))
@@ -809,6 +877,8 @@ func _decode_extra_prompt(message_type: int, body: PackedByteArray) -> Dictionar
 			return _decode_select_card(body)
 		20:
 			return _decode_select_tribute(body)
+		26:
+			return _decode_select_unselect(body)
 		16:
 			return _decode_select_chain(body)
 		12:
@@ -884,6 +954,64 @@ func _decode_select_tribute(body: PackedByteArray) -> Dictionary:
 		"max": body.decode_u32(6),
 		"cards": entries,
 	}
+
+func _decode_select_unselect(body: PackedByteArray) -> Dictionary:
+	# playerid, finishable, cancelable, min, max, then a select list and an
+	# unselect list: each is a u32 count followed by count entries of a card code
+	# and a loc_info (controller, location, u32 sequence, u32 position), the same
+	# 14-byte entry a card selection uses. Verified against playerop.cpp
+	# field::process(SelectUnselectCard). This is a refinement of an existing
+	# selection rather than a fresh one: the answer names ONE card, either one to
+	# add from the select list or one to drop from the unselect list.
+	if body.size() < 15 or int(body[0]) > 1:
+		return {}
+	if int(body[1]) > 1 or int(body[2]) > 1:
+		return {}
+	var minimum := body.decode_u32(3)
+	var maximum := body.decode_u32(7)
+	if maximum < 1 or minimum > maximum:
+		return {}
+	var cursor := 11
+	var select_parsed := _read_card_list(body, cursor)
+	if not bool(select_parsed.get("ok", false)):
+		return {}
+	cursor = int(select_parsed["next"])
+	var unselect_parsed := _read_card_list(body, cursor)
+	if not bool(unselect_parsed.get("ok", false)):
+		return {}
+	cursor = int(unselect_parsed["next"])
+	if cursor != body.size():
+		return {}
+	var select_cards: Array = select_parsed["items"]
+	var unselect_cards: Array = unselect_parsed["items"]
+	if select_cards.is_empty() and unselect_cards.is_empty():
+		return {}
+	return {
+		"player": int(body[0]),
+		"kind": "select_unselect",
+		"finishable": int(body[1]) != 0,
+		"cancelable": int(body[2]) != 0,
+		"min": minimum,
+		"max": maximum,
+		"select": select_cards,
+		"unselect": unselect_cards,
+	}
+
+## A u32 count followed by that many 14-byte card entries.
+func _read_card_list(body: PackedByteArray, cursor: int) -> Dictionary:
+	if cursor + 4 > body.size():
+		return {"ok": false}
+	var count := body.decode_u32(cursor)
+	cursor += 4
+	if count > 4096 or cursor + count * 14 != body.size() and count * 14 > body.size():
+		return {"ok": false}
+	if cursor + count * 14 > body.size():
+		return {"ok": false}
+	var items: Array[PackedByteArray] = []
+	for index in range(count):
+		var start := cursor + index * 14
+		items.append(body.slice(start, start + 14))
+	return {"ok": true, "items": items, "next": cursor + count * 14}
 
 func _decode_select_chain(body: PackedByteArray) -> Dictionary:
 	# playerid, spe_count, forced, hint_timing for both players, count, then
@@ -1002,6 +1130,13 @@ func _flags() -> Dictionary:
 		return {"min": int(_prompt.get("min", 0)), "max": int(_prompt.get("max", 0)), "cancelable": bool(_prompt.get("cancelable", false))}
 	if str(_prompt.get("kind", "")) == "select_tribute":
 		return {"min": int(_prompt.get("min", 0)), "max": int(_prompt.get("max", 0)), "cancelable": bool(_prompt.get("cancelable", false))}
+	if str(_prompt.get("kind", "")) == "select_unselect":
+		return {
+			"min": int(_prompt.get("min", 0)),
+			"max": int(_prompt.get("max", 0)),
+			"cancelable": bool(_prompt.get("cancelable", false)),
+			"finishable": bool(_prompt.get("finishable", false)),
+		}
 	if str(_prompt.get("kind", "")) == "place":
 		return {"count": int(_prompt.get("count", 0)), "mask": int(_prompt.get("mask", 0))}
 	if str(_prompt.get("kind", "")) == "chain":

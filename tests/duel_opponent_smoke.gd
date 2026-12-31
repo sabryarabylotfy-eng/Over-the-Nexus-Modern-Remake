@@ -218,6 +218,31 @@ func _run_selection_checks() -> void:
 	var refused := opponent.decide(no_cancel)
 	_expect(not bool(refused.get("ok", true)) and str(refused.get("reason", "")).find("offered no further card") != -1, "a selection with no legal way to complete is refused with a reason")
 
+	# A refinement: it adds a card it is offered before it finishes, drops one
+	# when there is nothing to add, and finishes when neither list has anything.
+	var refine := _view("select_unselect", [
+		_option("select_unselect:card:0", "card", 55144522, 0),
+		_option("select_unselect:card:1", "card", 46986414, 1),
+		_option("select_unselect:unselect:0", "unselect", 83764718, 2),
+		_option("select_unselect:finish", "finish"),
+	], {"min": 1, "max": 2, "finishable": true, "cancelable": false})
+	_expect(str(opponent.decide(refine).get("option_id", "")) == "select_unselect:card:1", "a refinement adds the lowest card it is offered")
+
+	var refine_drop := _view("select_unselect", [
+		_option("select_unselect:unselect:0", "unselect", 83764718, 0),
+		_option("select_unselect:finish", "finish"),
+	], {"min": 0, "max": 2, "finishable": true, "cancelable": false})
+	_expect(str(opponent.decide(refine_drop).get("option_id", "")) == "select_unselect:unselect:0", "a refinement with nothing to add drops the lowest card it is offered")
+
+	var refine_finish := _view("select_unselect", [
+		_option("select_unselect:finish", "finish"),
+		_option("select_unselect:cancel", "cancel"),
+	], {"min": 0, "max": 2, "finishable": true, "cancelable": true})
+	_expect(str(opponent.decide(refine_finish).get("option_id", "")) == "select_unselect:finish", "a refinement with nothing to change finishes")
+
+	var refine_none := _view("select_unselect", [], {"min": 0, "max": 1, "finishable": false, "cancelable": false})
+	_expect(not bool(opponent.decide(refine_none).get("ok", true)), "a refinement that offered nothing is refused")
+
 	# Tribute selection counts release value, not cards: one two-release card is
 	# enough for a min of 2, so it goes first.
 	var tributes := _view("select_tribute", [

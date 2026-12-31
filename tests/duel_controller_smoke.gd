@@ -50,6 +50,8 @@ class FakeDuel:
 			return 4
 		if pending_prompt_type == 20 and not _valid_select_tribute_response(data):
 			return 4
+		if pending_prompt_type == 26 and not _valid_select_unselect_response(data):
+			return 4
 		last_answer_seat = seat
 		last_answer_prompt_id = prompt_id
 		responses.append(data)
@@ -89,6 +91,29 @@ class FakeDuel:
 			seen[candidate_index] = true
 			released += int(pending_prompt_body[14 + candidate_index * 11 + 10])
 		return released >= minimum
+
+	## The core reads two int32s for a refinement: -1 to finish or cancel, or a
+	## selector of 1 and an index into the combined select-then-unselect list
+	## (playerop.cpp SelectUnselectCard step 1).
+	func _valid_select_unselect_response(data: PackedByteArray) -> bool:
+		if pending_prompt_body.size() < 15:
+			return false
+		var finishable := int(pending_prompt_body[1]) != 0
+		var cancelable := int(pending_prompt_body[2]) != 0
+		var select_count := pending_prompt_body.decode_u32(11)
+		var unselect_offset := 15 + select_count * 14
+		if unselect_offset + 4 > pending_prompt_body.size():
+			return false
+		var unselect_count := pending_prompt_body.decode_u32(unselect_offset)
+		if data.size() != 8:
+			return false
+		var selector := data.decode_s32(0)
+		if selector == -1:
+			return finishable or cancelable
+		if selector != 1:
+			return false
+		var index := data.decode_s32(4)
+		return index >= 0 and index < select_count + unselect_count
 
 	func _valid_select_card_response(data: PackedByteArray) -> bool:
 		if pending_prompt_body.size() < 14:
@@ -446,6 +471,101 @@ func _test_select_tribute_prompt() -> void:
 	var malformed_view: Dictionary = malformed_controller.poll()
 	_expect(malformed_view.state == Controller.STATE_ERROR, "a truncated tribute prompt fails closed")
 
+## A refinement of an existing selection. Layout from the pinned core,
+## playerop.cpp field::process(SelectUnselectCard): player, finishable,
+## cancelable, min, max, then a select list and an unselect list, each a u32
+## count and count 14-byte card entries. The answer is two int32s.
+func _select_unselect_body(select_codes: Array, unselect_codes: Array, finishable: bool, cancelable: bool, minimum: int, maximum: int) -> PackedByteArray:
+	var body := PackedByteArray([0])
+	body.append_array(PackedByteArray([1 if finishable else 0, 1 if cancelable else 0]))
+	for value in [minimum, maximum]:
+		var word := PackedByteArray()
+		word.resize(4)
+		word.encode_u32(0, int(value))
+		body.append_array(word)
+	for codes in [select_codes, unselect_codes]:
+		var count := PackedByteArray()
+		count.resize(4)
+		count.encode_u32(0, codes.size())
+		body.append_array(count)
+		for i in range(codes.size()):
+			var entry := PackedByteArray()
+			entry.resize(14)
+			entry.encode_u32(0, int(codes[i]))
+			entry.encode_u8(4, 0)
+			entry.encode_u8(5, 4)
+			entry.encode_u32(6, i)
+			entry.encode_u32(10, 1)
+			body.append_array(entry)
+	return body
+
+func _test_select_unselect_prompt() -> void:
+	var duel := FakeDuel.new()
+	duel.batches.append(_frame(26, _select_unselect_body([46986414, 55144522], [83764718], true, false, 1, 2)))
+	var controller = Controller.new()
+	controller.attach(duel, 0)
+	var view: Dictionary = controller.poll()
+	_expect(view.state == Controller.STATE_AWAITING_CHOICE and view.prompt_kind == "select_unselect", "a verified refinement prompt becomes awaiting_choice")
+	_expect(bool(view.flags.get("finishable", false)) and not bool(view.flags.get("cancelable", true)), "the refinement flags reach the UI")
+	_expect(int(view.flags.get("min", -1)) == 1 and int(view.flags.get("max", -1)) == 2, "the refinement range reaches the UI")
+	var ids: Array = controller.option_ids()
+	_expect(ids.size() == 4, "two cards to add, one to drop and a finish are offered")
+	_expect(ids.has("select_unselect:card:0") and ids.has("select_unselect:card:1") and ids.has("select_unselect:unselect:0") and ids.has("select_unselect:finish"), "the refinement option ids name both lists and the finish")
+	_expect(not ids.has("select_unselect:cancel"), "a non-cancelable refinement offers no cancel")
+	_expect(int(view.prompt.get("select", []).size()) == 2 and int(view.prompt.get("unselect", []).size()) == 1, "both candidate lists are visible to the selecting seat")
+	for option in view.options:
+		var entry: Dictionary = option.get("entry", {})
+		if not entry.is_empty():
+			_expect(not entry.has("sequence") and not entry.has("position"), "refinement UI data hides exact card sequence and position")
+
+	var added: Dictionary = _choose(controller, "select_unselect:card:0")
+	_expect(added.ok and duel.responses.size() == 1, "adding a card submits one answer")
+	_expect(duel.responses[0].size() == 8, "a refinement answer is two int32s")
+	_expect(duel.responses[0].decode_s32(0) == 1 and duel.responses[0].decode_s32(4) == 0, "adding the first select card sends selector 1 and its combined index")
+
+	var drop_duel := FakeDuel.new()
+	drop_duel.batches.append(_frame(26, _select_unselect_body([46986414, 55144522], [83764718], true, false, 1, 2)))
+	var drop_controller = Controller.new()
+	drop_controller.attach(drop_duel, 0)
+	drop_controller.poll()
+	var dropped: Dictionary = _choose(drop_controller, "select_unselect:unselect:0")
+	_expect(dropped.ok and drop_duel.responses.size() == 1, "dropping a card submits one answer")
+	_expect(drop_duel.responses[0].decode_s32(4) == 2, "an unselect card's index follows the whole select list")
+
+	var finish_duel := FakeDuel.new()
+	finish_duel.batches.append(_frame(26, _select_unselect_body([46986414], [83764718], true, false, 1, 2)))
+	var finish_controller = Controller.new()
+	finish_controller.attach(finish_duel, 0)
+	finish_controller.poll()
+	var finished: Dictionary = _choose(finish_controller, "select_unselect:finish")
+	_expect(finished.ok and finish_duel.responses.size() == 1, "finishing submits one answer")
+	_expect(finish_duel.responses[0].decode_s32(0) == -1, "finishing encodes -1")
+
+	var cancel_duel := FakeDuel.new()
+	cancel_duel.batches.append(_frame(26, _select_unselect_body([46986414], [], false, true, 0, 1)))
+	var cancel_controller = Controller.new()
+	cancel_controller.attach(cancel_duel, 0)
+	cancel_controller.poll()
+	_expect(cancel_controller.option_ids().has("select_unselect:cancel"), "a cancelable refinement offers a cancel")
+	var cancelled: Dictionary = _choose(cancel_controller, "select_unselect:cancel")
+	_expect(cancelled.ok and cancel_duel.responses.size() == 1 and cancel_duel.responses[0].decode_s32(0) == -1, "cancelling a refinement encodes -1")
+
+	# A refinement with no candidates at all is not a prompt the core sends; if
+	# one arrives it is refused rather than shown as an empty choice.
+	var empty_duel := FakeDuel.new()
+	empty_duel.batches.append(_frame(26, _select_unselect_body([], [], true, true, 0, 1)))
+	var empty_controller = Controller.new()
+	empty_controller.attach(empty_duel, 0)
+	var empty_view: Dictionary = empty_controller.poll()
+	_expect(empty_view.state == Controller.STATE_ERROR, "a refinement with no candidates fails closed")
+
+	var malformed_duel := FakeDuel.new()
+	malformed_duel.batches.append(_frame(26, _select_unselect_body([46986414, 55144522], [83764718], true, false, 1, 2).slice(0, 20)))
+	var malformed_controller = Controller.new()
+	malformed_controller.attach(malformed_duel, 0)
+	var malformed_view: Dictionary = malformed_controller.poll()
+	_expect(malformed_view.state == Controller.STATE_ERROR, "a truncated refinement fails closed")
+
 func _test_place_prompt() -> void:
 	var duel := FakeDuel.new()
 	duel.batches.append(_frame(18, _place_body(1, 0x1)))
@@ -688,10 +808,10 @@ func _test_poll_gate() -> void:
 	_expect(controller.option_ids() == ids_before, "the offered options are unchanged by a repeated poll")
 
 	var unsupported_duel := FakeDuel.new()
-	# 26 is MSG_SELECT_UNSELECT_CARD: still an unverified family here, so it
+	# 21 is MSG_SORT_CHAIN: still an unverified family here, so it
 	# keeps the unsupported-path coverage that type 20 used to carry before the
 	# tribute decoder landed.
-	unsupported_duel.batches.append(_frame(26, PackedByteArray([0])))
+	unsupported_duel.batches.append(_frame(21, PackedByteArray([0])))
 	var unsupported_controller = Controller.new()
 	unsupported_controller.attach(unsupported_duel, 0)
 	unsupported_controller.poll()
@@ -722,6 +842,7 @@ func _run() -> void:
 	_test_select_card_prompt()
 	_test_multi_card_selection()
 	_test_select_tribute_prompt()
+	_test_select_unselect_prompt()
 	_test_place_prompt()
 	_test_position_prompt()
 	_test_unsupported_and_unknown()
@@ -856,14 +977,14 @@ func _test_owner_mismatch_and_retry() -> void:
 
 func _test_unsupported_and_unknown() -> void:
 	var chain_duel := FakeDuel.new()
-	chain_duel.batches.append(_frame(26, PackedByteArray([0, 1, 0, 0, 0, 0])))
+	chain_duel.batches.append(_frame(21, PackedByteArray([0, 1, 0, 0, 0, 0])))
 	var controller = Controller.new()
 	controller.attach(chain_duel, 0)
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_UNSUPPORTED, "an unverified prompt type is reported as unsupported")
 	_expect(view.options.is_empty(), "an unsupported prompt offers no options")
 	_expect(not bool(view.engine_actions_available), "an unsupported prompt claims no engine actions")
-	_expect(view.message.find("26") != -1, "the unsupported message names the prompt type")
+	_expect(view.message.find("21") != -1, "the unsupported message names the prompt type")
 	_expect(not _choose(controller, "battle:attack:0").ok, "nothing can be submitted while the prompt is unsupported")
 	_expect(chain_duel.responses.is_empty(), "an unsupported prompt submits nothing")
 

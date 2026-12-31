@@ -57,6 +57,8 @@ func decide(view: Dictionary) -> Dictionary:
 			decision = _select_cards(options, view)
 		"select_tribute":
 			decision = _select_tribute(options, view)
+		"select_unselect":
+			decision = _select_unselect(options)
 		"place":
 			decision = _preferred(options, PLACE_PREFERENCE)
 		"position":
@@ -196,7 +198,35 @@ func _select_tribute(options: Array, view: Dictionary) -> Dictionary:
 		return {"ok": false, "reason": "The summon needs %d release value but offered nothing further to tribute." % needed}
 	return {"ok": true, "option_id": str(next["id"]), "reason": "Tributes the highest release value first."}
 
+## A refinement of an existing selection: the answer names one card, either one
+## to add or one to drop. It adds the lowest code it is offered, then drops the
+## lowest code it is offered to remove, then finishes, then cancels - the prompt
+## asks for a change, so a change comes before accepting the current state.
+func _select_unselect(options: Array) -> Dictionary:
+	var add := _lowest_of_kind(options, "card")
+	if not add.is_empty():
+		return {"ok": true, "option_id": str(add["id"]), "reason": "Adds the lowest card the engine offers."}
+	var drop := _lowest_of_kind(options, "unselect")
+	if not drop.is_empty():
+		return {"ok": true, "option_id": str(drop["id"]), "reason": "Drops the lowest card the engine offers to remove."}
+	for option in options:
+		if str(option.get("kind", "")) == "finish":
+			return {"ok": true, "option_id": str(option["id"]), "reason": "Finishes the selection the engine already accepts."}
+	for option in options:
+		if str(option.get("kind", "")) == "cancel":
+			return {"ok": true, "option_id": str(option["id"]), "reason": "Cancels the refinement."}
+	return {"ok": false, "reason": "The refinement offered no card to add, none to drop, no finish and no cancel."}
+
 # ---------------------------------------------------------------- helpers
+
+func _lowest_of_kind(options: Array, kind_name: String) -> Dictionary:
+	var best := {}
+	for option in options:
+		if str(option.get("kind", "")) != kind_name:
+			continue
+		if best.is_empty() or _code_of(option) < _code_of(best):
+			best = option
+	return best
 
 func _lowest_unselected(candidates: Array, selection: Array) -> Dictionary:
 	var best := {}
