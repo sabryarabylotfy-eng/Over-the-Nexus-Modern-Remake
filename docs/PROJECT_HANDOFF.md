@@ -19,7 +19,7 @@ Personal single-player fan remake; the original story/world stays central and co
 
 ## 3. Current verified state
 ### 3.1 The duel is live on one seat
-Press **Start Duel** on the Duel Field and a real duel opens through the pinned core. The board is a seat-safe projection of the player's own view, and the prompt panel offers the engine's own legal actions, each bound to the host's prompt id. The duel then stops at the first decision that belongs to the opponent, because no opponent decision layer exists. `scripts/duel_field.gd` says exactly that on screen rather than inventing a move.
+Press **Start Duel** on the Duel Field and a real duel opens through the pinned core. The board is a seat-safe projection of the player's own view, and the prompt panel offers the engine's own legal actions, each bound to the host's prompt id. The field also drives seat 1 through the same controller the player uses (#128), so the duel plays to a result: the opponent takes the first legal action in a fixed preference order and can only name an option its own prompt offered. A finished duel keeps the final board and states the result.
 
 Reached from the pause menu ("Duel Field Preview"), not from an NPC. Requires a locally built extension and staged `ocg/cards.bin` + `ocg/scripts/`; without them the button reports that the native extension is not installed and the preview still works.
 
@@ -45,10 +45,10 @@ Production GDScript reads seat-filtered views only. The session decoder handles 
 The extension cross-compiles for Windows x86_64 (PR #80 `344b78d`). On 2026-12-28 a real Windows machine registered it, opened a duel, decoded a prompt and had a response accepted, after which the duel advanced (`docs/verification/WINDOWS_RUNTIME_PROOF_2026-12-28.md`). That run proves the extension works on real Windows; it does not prove a full duel, the exported game, or any UI, and the shipped Windows demo artifact contains no DLL.
 
 ## 4. What is not built, with the evidence
-- **Opponent decisions.** No AI or policy script on main; `scripts/duel_field.gd` stops at the first seat-1 prompt and says the decision layer is not connected. ocgcore is a rules engine, not an opponent.
-- **LP.** `scripts/ocg_field_projection.gd` hardcodes `"lp": -1`; the field renders "YOU : LP". Preview mode's 4000 is preview data, not engine state.
+- **Opponent decisions.** `scripts/duel_opponent.gd` (#128) drives seat 1 through `DuelController`, so every action comes from the engine's own option list for that seat. Deterministic, no RNG, no state between prompts. It is a policy, not a good player: it develops the board, then attacks, then ends the phase.
+- **LP, turn, phase and result.** `scripts/ocg_duel_status.gd` reads the public notifications both seats receive: `MSG_DAMAGE` (91), `MSG_RECOVER` (92) and `MSG_PAY_LPCOST` (100) as deltas, `MSG_LPUPDATE` (94) as an exact value, `MSG_NEW_TURN` (40), `MSG_NEW_PHASE` (41) and `MSG_WIN` (5). Starting LP is 8000, the documented host constant in `native/ocg_bridge/ocg_bridge.c`. The projection still carries no LP of its own.
 - **Phase and turn.** Nothing in the live field; the phase row in `scripts/duel_prototype.gd` is the presentation prototype.
-- **Result.** `DuelController` maps `MSG_WIN` to `STATE_ENDED`; the field ends the session with "The OCG engine reports that the duel has ended." No winner, no win/loss screen, no return.
+- **Result.** `DuelController` maps `MSG_WIN` to `STATE_ENDED`; the field shows the winner from that notification in a banner and keeps the final board. There is no mission return yet: the duel is reached from the pause menu, not an NPC.
 - **NPC/quest → duel → return.** No NPC or quest starts a duel. The mission seam exists only in draft PR #91, driven by a fake driver.
 - **Save and recovery.** `SaveManager` persists completed quest IDs only, schema 1 (`docs/SAVE_SYSTEM.md`). No duel state, no pending-duel recovery, no position restore.
 - **Generated town vs hand-built town.** Not on main. `scenes/world/` holds only `crash_town_prototype.tscn` and `test_npc.tscn`, and no generator script exists in `scripts/`. The comparison the owner asked for on 2026-12-30 has not been made on main.
@@ -82,8 +82,8 @@ Each of those prints a success marker the workflow greps for. `docs/PLAYTEST_GUI
 They are different finish lines, and this document does not choose between them. The choice is the owner's. Either way, items 4 and 3 above are still open, so Phase 1 is not finished under either reading.
 
 ## 8. Next actions
-The owner's order gated the offline opponent AI on "Deck Editor merged and the field engine-connected". Both are now true on main, so:
-1. Offline opponent decisions for seat 1, choosing only from the options the engine returns for that seat, stopping cleanly on families it cannot handle. Seat 0 stays human.
+The owner's order gated the offline opponent AI on "Deck Editor merged and the field engine-connected". Both are true, and the first item below landed as #128:
+1. ~~Offline opponent decisions for seat 1~~ — done (#128): `scripts/duel_opponent.gd`, choosing only from the options the engine returns for that seat. Seat 0 stays human. What remains is quality of play, not existence.
 2. After the AI works, copy selected legacy card records and deck definitions from the old repository, copy-only; never modify the old repository.
 3. Complete the NPC/quest → duel → win/loss → return → save/reload loop, which also requires LP, phase and result projection.
 4. Prove Windows x86_64 extension runtime inside an exported build, separately from the demo export.

@@ -623,7 +623,11 @@ func _end_live_session(reason: String) -> void:
 			_set_lp_label(_player_lp, "YOU", {"lp": int(lp[0])})
 			_set_lp_label(_rival_lp, "RIVAL", {"lp": int(lp[1])})
 		_turn_label.text = ""
-		_mode_label.text = "DUEL OVER"
+		# The banner already says the duel is over; this slot says what the field
+		# is now, and the info line must not read "detached" at the moment the
+		# player wins.
+		_mode_label.text = "FINAL BOARD"
+		_info.text = ""
 		_set_status(reason)
 	_live_status = {}
 

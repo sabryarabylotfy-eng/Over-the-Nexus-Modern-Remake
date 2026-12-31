@@ -14,7 +14,7 @@ Seat identity invariant: seat 0 is always the human; seat 1 is always the AI/opp
 ## Where the project actually is
 The duel is real and playable on one seat. Pressing **Start Duel** on the Duel Field opens a genuine duel through the pinned OCG core, the board is projected from the player's own seat, and the prompt panel offers the engine's own legal actions, each bound to the prompt id the host issued. The redaction is intact in that path: the player's view never learns seat 1's hand or face-down identities, and the real-path test is proven to fail when a leak is injected.
 
-It stops at the first decision that belongs to the opponent, because there is no opponent decision layer. That is the honest boundary: seat 0 can play; seat 1 cannot.
+Seat 1 plays too (#128): `scripts/duel_field.gd` drives it through the same `DuelController` the player uses, so the duel runs to a result. The opponent takes the first legal action in a fixed order and can only name an option its own prompt offered; it cannot fabricate a move. LP, turn, phase and the winner are read from the engine's own public notifications (`scripts/ocg_duel_status.gd`), and a finished duel keeps the final board and states the result.
 
 ## What main contains now
 Each line was read on main at `e885da4`; the file named is where it can be checked.
@@ -31,10 +31,10 @@ Each line was read on main at `e885da4`; the file named is where it can be check
 CI on `e885da4`: 5/5 checks green: Import and headless smoke test, Build and load the extension, Export Windows demo, progress, actionlint.
 
 ## What is missing, with the evidence that says so
-- **Opponent decisions.** No AI or policy script exists on main. `scripts/duel_field.gd` states "Opponent decision logic is not connected yet." and stops there rather than inventing a move.
-- **LP.** `scripts/ocg_field_projection.gd` sets `"lp": -1`; the field renders "YOU : LP". No engine LP value reaches the board.
+- **Opponent decisions.** `scripts/duel_opponent.gd` (#128). Deterministic policy over the engine's own options for seat 1, driven through the same controller as the player. Not a strong player: it develops the board, then attacks, then ends the phase.
+- **LP, turn, phase.** `scripts/ocg_duel_status.gd` (#128) computes LP from the engine's damage, recovery and cost deltas plus exact `MSG_LPUPDATE` values, starting from the host's documented 8000, and reads turn and phase from `MSG_NEW_TURN` and `MSG_NEW_PHASE`. The projection itself still carries no LP.
 - **Phase and turn.** Nothing in the live field. The phase row belongs to the presentation prototype (`scripts/duel_prototype.gd`).
-- **Result.** `DuelController` turns `MSG_WIN` into `STATE_ENDED`; the field ends the session with "The OCG engine reports that the duel has ended." There is no winner, no win/loss screen and no return path.
+- **Result.** `DuelController` turns `MSG_WIN` into `STATE_ENDED`; the field shows the winner in a banner and keeps the final board. No mission return path yet.
 - **Prompt families.** The session decodes 10 and 11; the controller adds 12, 13, 14, 15, 16, 18 and 19. Anything else is fail-closed and ends the session (`docs/DUEL_CONTROLLER.md`).
 - **NPC/quest entry and return.** No NPC or quest starts a duel; the field is opened from the pause menu ("Duel Field Preview"). The mission seam lives only in draft PR #91 with a fake driver.
 - **Save and recovery.** `SaveManager` persists completed quest IDs only, schema 1 (`docs/SAVE_SYSTEM.md`). No duel state and no pending-duel recovery.
@@ -61,7 +61,7 @@ Full legacy data verification: 4,058 passcodes resolved; 3,827 script-marked car
 
 ## Next execution order
 The owner's stated gate was "offline opponent AI only after the Deck Editor is merged and the field is engine-connected". Both conditions now hold on main (#104 merged; #118 and #120 on main), so:
-1. Implement offline opponent decisions for seat 1, choosing only from the options the engine actually returns for that seat, and stopping cleanly on any prompt family it cannot handle. Seat 0 stays human.
+1. ~~Implement offline opponent decisions for seat 1~~ — done (#128). Remaining: make the play better than "first legal action", and add handlers for the prompt families still refused (21-25, 132, 140-143). Seat 0 stays human.
 2. After the AI works: copy selected legacy card records and deck definitions from the old project, copy-only, keeping the old repository read-only.
 3. Complete the Crash Town NPC/quest → real duel → win/loss → return → save/reload/recovery loop, which also needs LP, phase and result projection.
 4. Prove Windows x86_64 extension runtime inside an exported build.
