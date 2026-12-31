@@ -24,6 +24,10 @@ on:
       - "scripts/deck_model.gd"
       - "scripts/ocg_location_decoder.gd"
       - "tests/ocgduel_full_duel_in_project.gd"
+      - "tests/ocgduel_opponent_duel_in_project.gd"
+      - "tests/duel_opponent_smoke.gd"
+      - "scripts/duel_opponent.gd"
+      - "scripts/ocg_duel_status.gd"
       - "scripts/duel_controller.gd"
       - "scripts/ocg_field_projection.gd"
       - "scripts/duel_field.gd"
@@ -57,6 +61,10 @@ on:
       - "scripts/deck_model.gd"
       - "scripts/ocg_location_decoder.gd"
       - "tests/ocgduel_full_duel_in_project.gd"
+      - "tests/ocgduel_opponent_duel_in_project.gd"
+      - "tests/duel_opponent_smoke.gd"
+      - "scripts/duel_opponent.gd"
+      - "scripts/ocg_duel_status.gd"
       - "addons/ocgduel/**"
       - "export_presets.cfg"
       - ".gitignore"
@@ -350,6 +358,39 @@ jobs:
               exit 1
             fi
             grep -E "seat surface:|seat0 view:|WIN player=" "full-duel-$seed.log"
+          done
+
+      # The same real-duel proof, but with the opponent layer playing seat 1 and
+      # the player's controller on seat 0. This is the only check that shows a
+      # duel reaching a result with both seats acting through the game's own
+      # controllers rather than the test's own driver.
+      - name: Play a duel with the opponent layer to a result
+        run: |
+          set -euo pipefail
+          GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
+          for seed in 11 22 33; do
+            set +e
+            timeout 600 "$GODOT" --headless --path . --script res://tests/ocgduel_opponent_duel_in_project.gd -- --seed=$seed 2>&1 | tee "opponent-duel-$seed.log"
+            DUEL_EXIT=${PIPESTATUS[0]}
+            set -e
+            echo "OPPONENT_DUEL seed=$seed EXIT=$DUEL_EXIT"
+            if grep -q '^SKIPPED:' "opponent-duel-$seed.log"; then
+              echo "seed $seed skipped: the extension or the staged card data is missing"
+              exit 1
+            fi
+            if [ "$DUEL_EXIT" -ne 0 ]; then
+              echo "opponent duel failed on seed $seed"
+              exit 1
+            fi
+            if grep -qE '^(SCRIPT )?ERROR:' "opponent-duel-$seed.log"; then
+              echo "seed $seed reported engine or script errors"
+              exit 1
+            fi
+            if ! grep -q "OPPONENT DUEL PASSED" "opponent-duel-$seed.log"; then
+              echo "seed $seed produced no terminal result with both seats acting"
+              exit 1
+            fi
+            grep -E "STATUS:|PLAY:|REDACTION:|OPPONENT DUEL PASSED" "opponent-duel-$seed.log"
           done
 
       - name: Prove the field projection against a real duel
