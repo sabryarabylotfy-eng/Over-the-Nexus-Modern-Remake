@@ -21,6 +21,8 @@ on:
       - "tests/ocg_field_projection_real.gd"
       - "tests/ocgduel_full_duel_in_project.gd"
       - "scripts/duel_controller.gd"
+      - "scripts/ocg_field_projection.gd"
+      - "scripts/duel_field.gd"
       - "addons/ocgduel/**"
       - "export_presets.cfg"
       - ".gitignore"
@@ -40,6 +42,8 @@ on:
       - "scripts/ocg_prompt_decoder.gd"
       - "scripts/ocg_message_stream.gd"
       - "scripts/duel_controller.gd"
+      - "scripts/ocg_field_projection.gd"
+      - "scripts/duel_field.gd"
       - "tests/duel_controller_extension_smoke.gd"
       - "tests/ocgduel_extension_load_smoke.gd"
       - "tests/ocgduel_real_duel_in_project.gd"
@@ -359,6 +363,10 @@ jobs:
           fi
           if ! grep -q "OCG FIELD PROJECTION REAL-PATH TESTS PASSED" field-projection-real.log; then
             echo "the real-path projection proof did not reach its success line"
+            exit 1
+          fi
+          if grep -E '(ERROR|WARNING):' field-projection-real.log; then
+            echo "Godot reported errors or warnings during the real-path projection proof"
             exit 1
           fi
           if [ "$PROJECTION_EXIT" -ne 0 ]; then

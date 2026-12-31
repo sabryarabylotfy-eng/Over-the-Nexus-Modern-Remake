@@ -257,6 +257,9 @@ func refresh_live_duel() -> bool:
 	var result: Dictionary = _field_projection.snapshot(_live_duel, _live_viewer)
 	if not bool(result.get("ok", false)):
 		_info.text = "Live field update failed: " + str(result.get("error", "unknown error"))
+		# Clear the board rather than leaving the last good frame on screen.
+		# A stale board shown as current is worse than an empty one.
+		set_state({})
 		return false
 	set_state(result.get("state", {}))
 	_info.text = "Live OCG field — viewer seat %d." % _live_viewer
