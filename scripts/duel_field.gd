@@ -4,6 +4,7 @@ extends Control
 ## hand dealt from the saved deck.
 
 const FieldProjection = preload("res://scripts/ocg_field_projection.gd")
+const DuelController = preload("res://scripts/duel_controller.gd")
 
 const COLUMNS := 7
 ## Board trapezoid in the 1280x720 base viewport.
@@ -28,6 +29,16 @@ var _rival_lp: Label
 var _live_duel: Object = null
 var _live_viewer := 0
 var _field_projection = FieldProjection.new()
+var _mode_label: Label
+var _status_label: Label
+var _prompt_panel: PanelContainer
+var _prompt_actions: VBoxContainer
+var _start_button: Button
+var _preview_controls: Array[Button] = []
+var _controllers: Array = []
+var _live_active := false
+var _poll_clock := 0.0
+var _query_clock := 0.0
 
 ## Zone names: monster0..4, spell0..4, field, grave, banished, deck, extra.
 static func zone_cells() -> Dictionary:
@@ -68,6 +79,7 @@ static func zone_quad(cell: Vector2i) -> PackedVector2Array:
 	return PackedVector2Array([_point(u0, v0), _point(u1, v0), _point(u1, v1), _point(u0, v1)])
 
 func _ready() -> void:
+	set_process(true)
 	QuestManager.visible = false
 	_build_ui()
 	if not library.load_from_files():
@@ -76,7 +88,24 @@ func _ready() -> void:
 	deal_preview()
 
 func _exit_tree() -> void:
+	for controller in _controllers:
+		if controller != null:
+			controller.detach()
+	_controllers.clear()
+	detach_live_duel()
 	QuestManager.visible = true
+
+func _process(delta: float) -> void:
+	if not _live_active:
+		return
+	_poll_clock += delta
+	_query_clock += delta
+	if _poll_clock >= 0.20:
+		_poll_clock = 0.0
+		_poll_live_controllers()
+	if _query_clock >= 0.65:
+		_query_clock = 0.0
+		_refresh_live_field()
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("070b1a"))
@@ -116,9 +145,29 @@ func _build_ui() -> void:
 	_rival_lp.add_theme_color_override("font_color", RIVAL_COLOR)
 	_player_lp = _label(Vector2(20, 660), 200, "")
 	_player_lp.add_theme_color_override("font_color", PLAYER_COLOR)
-	_label(Vector2(20, 16), 200, "FIELD PREVIEW\nNo duel rules run here.")
-	_button(Vector2(1160, 560), "New hand", deal_preview)
-	_button(Vector2(1160, 610), "Edit deck", func() -> void: get_tree().change_scene_to_file("res://scenes/deck/deck_editor.tscn"))
+	_mode_label = _label(Vector2(20, 16), 200, "FIELD PREVIEW\nNo duel rules run here.")
+	_status_label = _label(Vector2(250, 16), 820, "Start a real duel when the native engine is available.")
+	_prompt_panel = PanelContainer.new()
+	_prompt_panel.position = Vector2(18, 86)
+	_prompt_panel.size = Vector2(220, 470)
+	_prompt_panel.visible = false
+	add_child(_prompt_panel)
+	var prompt_scroll := ScrollContainer.new()
+	prompt_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	prompt_scroll.custom_minimum_size = Vector2(210, 450)
+	_prompt_panel.add_child(prompt_scroll)
+	_prompt_actions = VBoxContainer.new()
+	_prompt_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_prompt_actions.add_theme_constant_override("separation", 6)
+	prompt_scroll.add_child(_prompt_actions)
+	_start_button = Button.new()
+	_start_button.text = "Start Duel"
+	_start_button.position = Vector2(1160, 510)
+	_start_button.size = Vector2(110, 40)
+	_start_button.pressed.connect(start_live_duel)
+	add_child(_start_button)
+	_preview_controls.append(_button(Vector2(1160, 560), "New hand", deal_preview))
+	_preview_controls.append(_button(Vector2(1160, 610), "Edit deck", func() -> void: get_tree().change_scene_to_file("res://scenes/deck/deck_editor.tscn")))
 	_button(Vector2(1160, 660), "Back to town", func() -> void: get_tree().change_scene_to_file("res://scenes/main.tscn"))
 
 func _label(at: Vector2, width: float, text: String) -> Label:
@@ -130,16 +179,19 @@ func _label(at: Vector2, width: float, text: String) -> Label:
 	add_child(label)
 	return label
 
-func _button(at: Vector2, text: String, action: Callable) -> void:
+func _button(at: Vector2, text: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.position = at
 	button.size = Vector2(110, 40)
 	button.pressed.connect(action)
 	add_child(button)
+	return button
 
 ## Deals five cards from the saved deck, or from the first legacy deck.
 func deal_preview() -> void:
+	if _live_active:
+		return
 	var model := DeckModel.new()
 	var source := "your saved deck"
 	var saved_error := model.load_from(deck_path)
@@ -271,3 +323,222 @@ func detach_live_duel() -> void:
 
 func _lp_text(label: String, value: int) -> String:
 	return "%s  — LP" % label if value < 0 else "%s  %d LP" % [label, value]
+
+
+## Start a real offline duel. Seat 0 is always the human and seat 1 the rival.
+## The Field renders seat-0-safe projection data and never invents an AI move.
+func start_live_duel(seed_override: int = 0) -> bool:
+	if _live_active:
+		return true
+	if not library.is_loaded() and not library.load_from_files():
+		_status_label.text = "Card data unavailable: " + library.last_error
+		return false
+	if not ClassDB.class_exists("OCGDuel"):
+		_status_label.text = "Native OCG extension is not installed. The preview is still available."
+		return false
+	var cards_path := ProjectSettings.globalize_path("res://ocg/cards.bin")
+	var scripts_path := ProjectSettings.globalize_path("res://ocg/scripts")
+	if not FileAccess.file_exists(cards_path) or not DirAccess.dir_exists_absolute(scripts_path):
+		_status_label.text = "Native card table/scripts are not staged. Build the local OCG runtime first."
+		return false
+	var deck := _runtime_deck()
+	if deck.is_empty():
+		_status_label.text = "A Main Deck with 40–60 known cards is required."
+		return false
+	_live_duel = ClassDB.instantiate("OCGDuel")
+	if _live_duel == null:
+		_status_label.text = "Godot could not create the native OCG duel."
+		return false
+	var seed := seed_override if seed_override > 0 else int(Time.get_ticks_usec() & 0x7fffffff)
+	if not bool(_live_duel.call("open", seed, scripts_path, cards_path)):
+		_status_label.text = "OCG open failed: " + str(_live_duel.call("last_error"))
+		_live_duel = null
+		return false
+	var packed_deck := PackedInt32Array()
+	for card_id in deck:
+		packed_deck.append(int(card_id))
+	for seat in range(2):
+		if not bool(_live_duel.call("add_deck", seat, packed_deck)):
+			_status_label.text = "OCG rejected seat %d deck: %s" % [seat, str(_live_duel.call("last_error"))]
+			_live_duel = null
+			return false
+	_live_duel.call("start")
+	if not bool(_live_duel.call("seat_open", seed)):
+		_status_label.text = "Seat host failed to open: " + str(_live_duel.call("last_error"))
+		_live_duel = null
+		return false
+	_controllers = [DuelController.new(), DuelController.new()]
+	for seat in range(2):
+		if not bool(_controllers[seat].attach(_live_duel, seat)):
+			_status_label.text = "Seat %d controller failed: %s" % [seat, _controllers[seat].message]
+			for controller in _controllers:
+				controller.detach()
+			_controllers.clear()
+			_live_duel = null
+			return false
+	_live_active = true
+	_poll_clock = 0.0
+	_query_clock = 0.0
+	_mode_label.text = "LIVE OCG DUEL"
+	# The OCG core emits the opening draws on its first host pump. Poll both
+	# fixed seats before taking the initial field snapshot, otherwise the UI
+	# would project an empty hand even though the duel has already started.
+	_poll_live_controllers()
+	if not _live_active:
+		return false
+	if not attach_live_duel(_live_duel, 0):
+		_status_label.text = "The live field projection failed: " + _info.text
+		_live_active = false
+		_mode_label.text = "FIELD PREVIEW"
+		for controller in _controllers:
+			controller.detach()
+		_controllers.clear()
+		detach_live_duel()
+		_live_duel = null
+		_start_button.disabled = false
+		return false
+	_preview.visible = false
+	_info.visible = false
+	_prompt_panel.visible = true
+	_start_button.disabled = true
+	for preview_control in _preview_controls:
+		preview_control.disabled = true
+	return true
+
+func _runtime_deck() -> Array:
+	var main: Array = []
+	var extra: Array = []
+	var model := DeckModel.new()
+	if model.load_from(deck_path) == OK:
+		main = model.sections.get("main", []).duplicate()
+		extra = model.sections.get("extra", []).duplicate()
+	if main.size() < DeckModel.MAIN_MINIMUM or main.size() > DeckModel.LIMITS["main"]:
+		main.clear()
+		extra.clear()
+		for deck_name in library.deck_names():
+			var candidate: Dictionary = library.get_deck(deck_name)
+			var candidate_main: Array = candidate.get("main", [])
+			if candidate_main.size() >= DeckModel.MAIN_MINIMUM and candidate_main.size() <= DeckModel.LIMITS["main"]:
+				main = candidate_main.duplicate()
+				extra = candidate.get("extra", []).duplicate()
+				break
+	var result: Array = []
+	for card_id in main:
+		var id := int(card_id)
+		if id <= 0 or not library.has_card(id):
+			return []
+		result.append(id)
+	if result.size() < DeckModel.MAIN_MINIMUM or result.size() > DeckModel.LIMITS["main"]:
+		return []
+	for card_id in extra:
+		var id := int(card_id)
+		if id <= 0 or not library.has_card(id):
+			return []
+		result.append(id)
+	return result
+
+func _refresh_live_field() -> void:
+	if not _live_active:
+		return
+	if not refresh_live_duel():
+		_status_label.text = "Live field refresh failed: " + _info.text
+		_live_active = false
+
+func _poll_live_controllers() -> void:
+	if not _live_active or _controllers.size() != 2:
+		return
+	var views: Array[Dictionary] = []
+	for seat in range(2):
+		views.append(_controllers[seat].poll())
+	for seat in range(2):
+		var view: Dictionary = views[seat]
+		var controller_state := str(view.get("state", ""))
+		if controller_state == DuelController.STATE_ERROR or controller_state == DuelController.STATE_UNAVAILABLE:
+			_status_label.text = "Seat %d stopped safely: %s" % [seat, str(view.get("message", ""))]
+			_live_active = false
+			_clear_prompt_actions()
+			return
+		if controller_state == DuelController.STATE_UNSUPPORTED:
+			_status_label.text = "Engine prompt needs a supported handler: " + str(view.get("message", ""))
+			_live_active = false
+			_clear_prompt_actions()
+			return
+		if controller_state == DuelController.STATE_ENDED:
+			_status_label.text = "The OCG engine reports that the duel has ended."
+			_live_active = false
+			_clear_prompt_actions()
+			return
+	if str(views[0].get("state", "")) == DuelController.STATE_AWAITING_CHOICE:
+		_show_human_prompt(views[0])
+	elif str(views[1].get("state", "")) == DuelController.STATE_AWAITING_CHOICE:
+		_clear_prompt_actions()
+		_status_label.text = "Opponent seat 1 has a legal engine prompt. Opponent decision logic is not connected yet."
+	else:
+		_clear_prompt_actions()
+		_status_label.text = "Live duel running. Waiting for the next seat-owned engine prompt."
+
+func _show_human_prompt(view: Dictionary) -> void:
+	_clear_prompt_actions()
+	var prompt_id := int(view.get("prompt_id", 0))
+	var prompt_kind := str(view.get("prompt_kind", "choice"))
+	var heading := Label.new()
+	heading.text = "YOUR TURN — " + prompt_kind.to_upper()
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_prompt_actions.add_child(heading)
+	var message := Label.new()
+	message.text = str(view.get("message", "Choose a legal action."))
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_prompt_actions.add_child(message)
+	var options: Array = view.get("options", [])
+	for option in options:
+		if not option is Dictionary:
+			continue
+		var option_id := str(option.get("id", ""))
+		if option_id.is_empty():
+			continue
+		var button := Button.new()
+		button.text = _option_label(option)
+		button.custom_minimum_size = Vector2(190, 38)
+		button.pressed.connect(_on_live_option_pressed.bind(option_id, prompt_id))
+		_prompt_actions.add_child(button)
+	if options.is_empty():
+		var empty := Label.new()
+		empty.text = "No verified action is available."
+		_prompt_actions.add_child(empty)
+	_status_label.text = "Seat 0: choose one of the engine's legal actions."
+
+func _option_label(option: Dictionary) -> String:
+	var kind := str(option.get("kind", "action")).replace("_", " ").capitalize()
+	if bool(option.get("selected", false)):
+		kind = "✓ " + kind
+	var entry: Dictionary = option.get("entry", {})
+	var code := int(entry.get("code", 0))
+	if code > 0:
+		var card := library.get_card(code)
+		return "%s: %s" % [kind, str(card.get("name", "Card %d" % code))]
+	if kind == "Submit":
+		return "Confirm selection"
+	if kind == "Pass":
+		return "Pass / decline"
+	return kind
+
+func _on_live_option_pressed(option_id: String, prompt_id: int) -> void:
+	if not _live_active or _controllers.size() != 2:
+		return
+	var result: Dictionary = _controllers[0].choose(option_id, prompt_id)
+	if not bool(result.get("ok", false)):
+		_status_label.text = str(result.get("error", "The engine refused this action."))
+		return
+	if bool(result.get("toggled", false)):
+		_show_human_prompt(_controllers[0].ui_state())
+		return
+	_status_label.text = "Action sent to the OCG engine. Waiting for its next state."
+	_clear_prompt_actions()
+	_poll_clock = 0.20
+
+func _clear_prompt_actions() -> void:
+	if _prompt_actions == null:
+		return
+	for child in _prompt_actions.get_children():
+		_prompt_actions.remove_child(child)
+		child.queue_free()

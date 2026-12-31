@@ -19,6 +19,7 @@ on:
       - "tests/ocgduel_extension_load_smoke.gd"
       - "tests/ocgduel_real_duel_in_project.gd"
       - "tests/ocg_field_projection_real.gd"
+      - "tests/duel_field_live_smoke.gd"
       - "tests/ocgduel_full_duel_in_project.gd"
       - "scripts/duel_controller.gd"
       - "scripts/ocg_field_projection.gd"
@@ -48,6 +49,7 @@ on:
       - "tests/ocgduel_extension_load_smoke.gd"
       - "tests/ocgduel_real_duel_in_project.gd"
       - "tests/ocg_field_projection_real.gd"
+      - "tests/duel_field_live_smoke.gd"
       - "tests/ocgduel_full_duel_in_project.gd"
       - "addons/ocgduel/**"
       - "export_presets.cfg"
@@ -371,6 +373,28 @@ jobs:
           fi
           if [ "$PROJECTION_EXIT" -ne 0 ]; then
             echo "the real-path projection proof failed"
+            exit 1
+          fi
+
+      - name: Verify live OCG DuelField interaction
+        # Drives the player-facing field itself against the native library: the
+        # Start Duel button, the seat-safe projection it draws and the legal
+        # choices it presents. The steps above prove the projection and the
+        # controller separately; this one proves the screen the player uses.
+        run: |
+          set -euo pipefail
+          GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
+          set +e
+          "$GODOT" --headless --path . --script res://tests/duel_field_live_smoke.gd 2>&1 | tee live-duel-field.log
+          FIELD_EXIT=${PIPESTATUS[0]}
+          set -e
+          echo "LIVE_DUEL_FIELD EXIT=$FIELD_EXIT"
+          if [ "$FIELD_EXIT" -ne 0 ] || ! grep -q 'LIVE DUEL FIELD TESTS PASSED:' live-duel-field.log; then
+            echo "The player-facing field did not connect to a real OCG prompt."
+            exit 1
+          fi
+          if grep -qE '^(SCRIPT )?ERROR:' live-duel-field.log; then
+            echo "The live field test reported a script/engine error."
             exit 1
           fi
 
