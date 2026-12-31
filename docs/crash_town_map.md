@@ -102,32 +102,78 @@ not show the shop row, the crossroads, the bar or the mine, so none of those are
 described here.
 
 
-## The game's own minimap (R1 5:27)
+## The plan, measured from the game's own minimap (R1 5:16-5:42)
 
 The original shows a **plan-view minimap panel** on the DS top screen while the
-player walks. R1 5:27 is a clean one. It is the only real plan of the town
-available, and it is what the street layout should be measured from rather than
-guessed from street-level frames.
+player walks. It is the only real plan of the town available, and the street
+layout below is measured from it rather than guessed from street-level frames.
+Three panels were captured along the walk north, at R1 5:19, 5:27 and 5:36, and
+each is read the same way: the panel is cropped from the top screen at capture
+scale (388x366 px), walkable ground is pale cyan and building mass mid-blue, and
+the walkable colour is thresholded so the widest unbroken walkable run can be
+measured on every row.
 
-What that capture shows:
+### What the three panels show together
 
-- Walkable ground reads as a light blue band, building mass as darker blue blocks
-  on both sides. R1 5:27.
-- A **wide main street runs vertically** through the panel, with a **wide cross
-  street meeting it roughly at mid-height**, so the town is a cross, not a single
-  corridor. R1 5:27.
-- The cross street is narrower than the main street and dead-ends into building
-  mass on both sides within the panel. R1 5:27.
-- A short spur runs off the main street near the top of the panel. R1 5:27.
-- The player marker is a pink dot on the main street just above the junction.
-  R1 5:27.
+- **A cross plan, not a single corridor.** A long straight street runs the full
+  height of the panel; a second street crosses it horizontally and runs off both
+  sides of the panel. R1 5:19, 5:27.
+- **Up on the panel is north.** The player marker sits just above the junction at
+  5:27 and the same junction is below the marker at 5:19, while the player is
+  walking north toward the hideout; the marker moves up the panel as he goes.
+  R1 5:19, 5:27.
+- **The cross street's arms do not end in the panel.** Both arms run to the
+  panel's edge with a dark bar across them, so the panel clips them and their
+  true length is not measurable from this source. R1 5:27.
+- **The main street narrows south of the junction.** The southern stretch is
+  visibly narrower than the northern one, and it ends at an **orange marker** on
+  the map, which is a marker, not geometry. R1 5:19.
+- **The north end of the main street is closed by a dark bar** across it, and
+  there are small square recesses (alcoves) off the cross street at its ends,
+  each with a small dark mark that reads as a doorway. R1 5:19, 5:27.
+- **The hideout is a separate enclosed yard at the north end**, an irregular
+  polygon with notched corners rather than a street: the player marker is inside
+  it, and a dark bar across its south edge is the gate back to the street.
+  R1 5:36.
 
-The panel shows one area at a time, so the full plan needs captures at several
-positions; one panel is not the whole town. **Only one panel has been captured so
-far (R1 5:27), and no proportions have been measured from it yet.** The TAS
-recording does not open the map again anywhere else in the town, so closing the
-plan needs a source where the map is opened at several positions along the main
-street, both cross-street arms and the top spur.
+### Measured proportions
+
+| What | Panel | Measure (panel px) |
+| --- | --- | --- |
+| Main street width, north of the junction | R1 5:19 | 72 |
+| Main street width, north of the junction | R1 5:27 | 62 |
+| Cross street depth (its width, across the direction of travel) | R1 5:19 | ~70 |
+| Cross street visible length | R1 5:19 | 308, clipped by the panel edge |
+| Cross street visible length | R1 5:27 | 248, clipped by the panel edge |
+| Southern street width, below the junction | R1 5:19 | 40 |
+| Street south of the junction, junction to the south end | R1 5:19 | ~60-130 |
+
+Read as ratios, because the map's scale in world metres is not published
+anywhere and cannot be recovered from the panel:
+
+- The **cross street is about as wide as the main street** (70 px against 72 px),
+  not narrower. Its length is at least four times the main street's width, and
+  the panel cannot show how much more.
+- The **southern street is about 0.55 of the main street's width** (40 against 72).
+- The **junction sits about one to two main-street widths from the south end** of
+  the street, so the town is not centred on its crossroads: most of the street
+  runs north of it.
+
+Two panels show the same junction from different player positions (5:19 with the
+marker on the junction, 5:27 with it about 50 px north of it). The junction
+measures consistently in both, which is the check that the two views stitch: the
+street width differs by the panel's own scroll (62 against 72 px), and the cross
+street appears in both at the same place relative to the street.
+
+### What the build has to match
+
+A wide straight dirt street running north, a cross street of about the same
+width crossing it low down (roughly a sixth to a third of the way up from the
+south end), a narrower southern approach street, flat-roofed fronts
+shoulder-to-shoulder on both sides of all three, and the hideout yard as a
+separate fenced enclosure at the north end reached through the street's north
+end. What stands along the cross street's arms beyond the panel edge, and what
+the orange marker stands for, are not verified and stay on the list below.
 
 ## The main street at full resolution (R1 5:18)
 
@@ -154,12 +200,14 @@ street, both cross-street arms and the top spur.
 
 These are open, and the scene will not be built around a guess for them:
 
-1. The full street plan beyond the single minimap panel: the shop row, the eastern
-   bar and the southern street are named by R5 and the cross street is visible on
-   the minimap, but no capture yet shows their building fronts or their lengths.
+1. What stands along the cross street's two arms beyond the panel edge: the shop
+   row and the eastern bar are named by R5 and the arms are visible on the
+   minimap, but no capture shows their fronts or their lengths, and the panel
+   clips them.
 2. The mine and its exit, and where the town connects to the world map.
 3. Where NPCs stand in the original, beyond the story beats R5 names.
-4. Building counts and exact proportions along the main street.
+4. Building counts along the main street, and the map's scale in world metres
+   (the minimap gives proportions only).
 5. Whether the "Backgrounds" sheet (R3) contains town backdrop art.
 
 ## Mapping method
