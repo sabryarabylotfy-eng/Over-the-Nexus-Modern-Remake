@@ -144,6 +144,11 @@ func _run_tests() -> void:
 	if restarted_player == null or restarted_npc == null or restarted_trigger == null:
 		_fail("Restart did not rebuild the current exploration scene.")
 		return
+	# The spawn point sits 0.15 m above the ground, so the reloaded player has to
+	# be given the physics frames to settle before the place is compared; checking
+	# two frames after the reload compares a falling player against a standing one.
+	for _settle in range(40):
+		await physics_frame
 	if restarted_player.global_position.distance_to(initial_player_position) > 0.1:
 		_fail("Restart did not return the player to the scene start.")
 		return

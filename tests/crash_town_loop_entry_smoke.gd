@@ -69,7 +69,7 @@ func _run() -> void:
 
 	# Walk up to the challenger. The Area3D has to notice the player on its own:
 	# a duel that only starts from a script call is not a player walking up.
-	var standing_at := Vector3(-13.0, 0.15, 8.0)
+	var standing_at := npc.global_position + Vector3(0, 0.15, 2.0)
 	player.global_position = standing_at
 	var noticed := false
 	for _frame in range(180):
@@ -225,16 +225,16 @@ func _run_self_checks() -> void:
 		"npc_id": NPC_ID,
 		"quest_id": QUEST_ID,
 		"seed": 77,
-		"return_position": [-13.0, 0.15, 8.0],
+		"return_position": [-4.4, 0.15, 0.4],
 	}
-	var at := Vector3(-13.0, 0.15, 8.0)
+	var at := Vector3(-4.4, 0.15, 0.4)
 	if not _entry_failures(clean, DUEL_ID, NPC_ID, QUEST_ID, at).is_empty():
 		_fail("the entry guard rejected a correct record")
 		return
 	var wrong_duel := clean.duplicate(true)
 	wrong_duel["duel_id"] = "duel.something_else"
 	var moved := clean.duplicate(true)
-	moved["return_position"] = [-13.0, 0.15, 18.0]
+	moved["return_position"] = [-4.4, 0.15, 10.4]
 	var no_seed := clean.duplicate(true)
 	no_seed["seed"] = 0
 	var wrong_count := _entry_failures(wrong_duel, DUEL_ID, NPC_ID, QUEST_ID, at).size()
