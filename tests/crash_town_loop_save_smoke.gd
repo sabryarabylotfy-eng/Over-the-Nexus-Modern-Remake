@@ -419,6 +419,14 @@ func _refusal_failures(town: Node, loop: Node) -> Array[String]:
 		failures.append("the refused position was applied anyway: the player is at %s" % str(here))
 	return failures
 
+## One knob per check in _refusal_failures, so a self-check case can break exactly
+## one of them.
+func _set_refusal_state(loop: Node, notice: Label, player: Node3D, refusal: String, notice_text: String, notice_visible: bool, position: Vector3) -> void:
+	loop.set("last_refusal", refusal)
+	notice.text = notice_text
+	notice.visible = notice_visible
+	player.global_position = position
+
 ## Each guard fed a state it must reject, and the clean state it must accept.
 func _run_self_checks(save_manager: Node, quest_manager: Node, loop: Node) -> void:
 	var town: Node = load("res://scenes/main.tscn").instantiate()
@@ -473,29 +481,42 @@ func _run_self_checks(save_manager: Node, quest_manager: Node, loop: Node) -> vo
 		_fail("the recovery guard did not report each broken record exactly once (%d/%d/%d)" % [seed_count, moved_count, empty_count])
 		return
 
-	# The refusal guard, against the state it is meant to catch: no refusal
-	# recorded, and a player placed outside the town.
-	loop.set("last_refusal", "")
-	player.global_position = Vector3(900.0, 0.15, 900.0)
+	# The refusal guard is the one that stops a stale or corrupt position placing
+	# the player somewhere wrong, so each of its three checks gets a state where it
+	# is the only thing that can fire. A state that trips two of them would pass
+	# with any two of the three broken.
 	var notice: Label = town_return.get("_notice") as Label
-	notice.text = "The saved position is not somewhere the town can place the player, so it was refused."
-	notice.visible = true
+	var refusal_text := "The saved position is not somewhere the town can place the player, so it was refused."
+	var inside := Vector3(0.0, 0.15, 4.0)
+	var outside := Vector3(900.0, 0.15, 900.0)
+
+	_set_refusal_state(loop, notice, player, refusal_text, refusal_text, true, inside)
+	if not _refusal_failures(town, loop).is_empty():
+		_fail("the refusal guard rejected a correctly refused position")
+		return
+
+	# Only the record is missing.
+	_set_refusal_state(loop, notice, player, "", refusal_text, true, inside)
+	var unrecorded := _refusal_failures(town, loop).size()
+	if unrecorded != 1:
+		_fail("the refusal guard reported %d problems for a refusal that was never recorded, not 1" % unrecorded)
+		return
+
+	# Only the player is outside the town.
+	_set_refusal_state(loop, notice, player, refusal_text, refusal_text, true, outside)
+	var applied := _refusal_failures(town, loop).size()
+	if applied != 1:
+		_fail("the refusal guard reported %d problems for a player left outside the town, not 1" % applied)
+		return
+
+	# Only the notice is missing.
+	_set_refusal_state(loop, notice, player, refusal_text, refusal_text, false, inside)
 	var silent := _refusal_failures(town, loop).size()
 	if silent != 1:
-		_fail("the refusal guard did not report a refused position that was never recorded (%d)" % silent)
+		_fail("the refusal guard reported %d problems for a hidden notice, not 1" % silent)
 		return
-	loop.set("last_refusal", "The saved position is not somewhere the town can place the player, so it was refused.")
-	var placed_outside := _refusal_failures(town, loop).size()
-	if placed_outside != 1:
-		_fail("the refusal guard did not report a player left outside the town (%d)" % placed_outside)
-		return
-	player.global_position = Vector3(0.0, 0.15, 4.0)
-	notice.visible = false
-	notice.text = ""
-	loop.set("last_refusal", "")
-	if not _refusal_failures(town, loop).is_empty():
-		_fail("the refusal guard rejected a clean town")
-		return
+
+	_set_refusal_state(loop, notice, player, "", "", false, inside)
 	print("SELF-CHECK: the reload, recovery and refusal guards each report their broken case once and accept the clean one")
 
 	quest_manager.call("reset")
