@@ -1,6 +1,8 @@
 # Project Progress Dashboard
 
-> Tracking-only document. Latest verified update: **2026-12-29**, main `a5c4baa1870cf67d2f3a8d9c681c8a91a9da6246`. This dashboard is not a weighted completion percentage. It must distinguish merged work, open PRs, automated CI, graphical QA, and unverified integration.
+> Tracking-only document. Latest verified update: **2026-12-31**, main `e885da4e1ceaedbc133aa64b049e26b050e80f72`.
+> Every status line below was read on that tree, and the file, test or CI job named beside it is where the claim can be checked. This dashboard is not a weighted completion percentage; it separates merged work, automated CI, graphical QA and unverified integration.
+> Twenty-one merges have landed since the previous revision of this file named `a5c4baa` (2026-12-29). What that revision said about open PRs, an unconnected field, or "no AI" was true then and is not true now.
 
 ## Approved project direction
 - Fidelity: expanded; original story/world is the spine.
@@ -10,44 +12,63 @@
 - No 3D monster models; Ace summons may use original 2D/card-led cinematics.
 - Repository is PUBLIC by owner decision (2026-12-28); public visibility does not license redistribution of protected assets.
 
-## Current phase and first milestone
-**Formal phase: Phase 1 of 5 — Game Foundation.** The first exit criterion is a real in-game loop:
-Crash Town NPC/quest → real OCG duel → actual win/loss → return to world → save/reload/recovery.
-Native harness wins, presentation-only UI, and Windows demo export do not satisfy this gate.
+## Current phase and first milestone: two finish lines, not one
+The phase is still **Phase 1 of 5 (Game Foundation)**, but the project currently carries two different definitions of what closes it, and they are not the same finish line:
+
+1. **`docs/ROADMAP.md`:** Phase 1 ends when the full Crash Town NPC/quest → real OCG duel → win/loss → return to world → save/reload/recovery loop is playable in the actual game.
+2. **The owner's instruction of 2026-12-30** (Telegram, 12:01 EET, during the town-generator work): wait for the generator to produce the town, then check whether it matches the hand-built one. The coordinator reads that comparison as the condition that closes the phase. The owner's message asks for the comparison; it does not itself name the phase gate.
+
+These disagree: one is a gameplay loop, the other is a world-quality comparison. This document records both and does not choose between them. The choice belongs to the owner.
 
 ## Latest verified baseline
 
 | Area | Status | Evidence / limitation |
 |---|---|---|
-| OCG per-seat boundary | Merged | PR #100 `adefc943...`; Issue #83 closed. Exact-head CI 6/6, Pally PASS, seeds 11/22/33 through native and GDExtension seat surface, zero opponent draw identities in seat 0, raw production process/respond/query_location(viewer,...) absent. |
-| Post-merge main | Passed | Native bridge, GDExtension, Godot validation, Workflow lint all passed after #100 merge. |
-| Turn counter prototype | Merged | PR #103 `a5c4baa...`; Pally graphical PASS at 1280×720 and 640×360, 25/25 checks per resolution; Turns 1–5 and demo summon reset. Presentation-only. |
-| Deck Editor + Duel Field | Draft / CI green | PR #104 head `5d10865...`; 4/4 workflows green including short-deck fallback and copy-counter regressions, Deck Editor, 30-zone field smoke, Windows demo export. Pally graphical re-review pending. No banlist/effect text; board is preview-only. |
-| Production duel controller | Draft safe-seat port | PR #106 head `9dcb6f0...`; seat-bound poll/answer, prompt_id, owner checks, stale/replay guard, UI-safe projection and SELECT_CARD shuffle mapping. Previous head `3306c7a` passed controller/UI suites and Windows export; latest head extends GDExtension workflow path filters for session/stream/decoder dependencies. Exact-head CI has restarted, real native controller smoke/Pally review pending. Field remains unconnected; no AI. |
-| Main-project GDExtension | Unverified | PR #79 remains Draft. Nested native harness success is not proof that main project loads or exports the extension. |
-| Mission duel seam | Scaffold only | PR #91 uses a fake driver; real controller and NPC/scene wiring are not done. |
-| Windows native extension | Not proven | Windows demo EXE/PCK export is not a Windows x86_64 GDExtension real-duel runtime. |
-| Legacy data | Verified availability | 4,058 passcodes resolved; 3,827 script-marked entries have file matches. Not exhaustive effect-execution proof. |
-| Offline opponent AI | Not implemented | ocgcore is a rules engine, not an opponent decision maker. |
+| OCG per-seat boundary | Merged and proven | PR #100 `adefc943...`; Issue #83 closed. Production GDScript reads through `OCGDuelSession.poll_seat()` and answers through `answer()`; raw `process()`, `respond()` and caller-selected `query_location(viewer,...)` are absent from the production wrapper (`native/ocg_gdextension/README.md`). |
+| Hidden-card redaction | Merged and proven | PR #109 `a90fd8a` (2026-12-30 20:35Z), which carries #111's `SELECT_EFFECTYN` bounds fix. Owner decision 2026-12-30: a player sees its **own** Deck identities in `SELECT_SUM` (23) and `SELECT_UNSELECT_CARD` (26); the same cards are zeroed when the prompt is addressed to the other seat. Evidence: `docs/duel/AUDIENCE_MATRIX.md` and the native `test_audience.c`, exercised by the "Audit native audience store bounds" step of the GDExtension job. The separate contract *document* (PR #86 / #89) is still open draft; what is on main is the matrix plus the implementation. |
+| Seat-scoped DuelController | Merged | PR #106 `fee27df` (2026-12-30 20:50Z). Fixed seats, host `prompt_id` binding, stale/replay refusal, poll gate, fail-closed unknown families. Contract: `docs/DUEL_CONTROLLER.md`. |
+| Deck Editor + field presentation | Merged | PR #104 (merged 2026-12-29 22:35Z): `scripts/deck_editor.gd`, `scenes/deck/deck_editor.tscn`, `tests/deck_editor_smoke.gd`, and the 30-zone field. No banlist or effect text. |
+| Main-project GDExtension load | Proven in CI | PRs #112 `0f64715`, #122 `bd9e9e8`. The "Load the extension from the main game project" step stages the built library and `ocg/` data, runs a real import, asserts the descriptor is in `.godot/extension_list.cfg`, then passes the load smoke. |
+| Real duel from the main project | Proven in CI | PR #112 `tests/ocgduel_real_duel_in_project.gd` (one answer per seat, then a distinct host-owned prompt); PR #117/#122 restored `tests/ocgduel_full_duel_in_project.gd`, which the "Play full duels from the main game project" step drives to `WIN player=` on seeds 11, 22 and 33. |
+| Live seat-safe field projection | Merged and proven | PR #118 `117db4b`. `OCGFieldProjection.snapshot(duel, viewer)` reads `seat_query_location()` only, with two independent identity guards (native redaction plus `_card_code()` returning 0 unless the card is marked `identified`). `tests/ocg_field_projection_real.gd` runs it against the real library and is proven able to fail when a leak is injected. |
+| Start Duel and player-facing live duel | Merged and proven | PR #120 `eea6da5`. "Start Duel" in `scripts/duel_field.gd` opens a real duel with the saved deck, shows the engine's own legal options bound to the prompt id, and submits the player's pick. `tests/duel_field_live_smoke.gd` presses a button with real mouse input across a poll and asserts the accepted action. |
+| Opponent decisions (seat 1) | **Not implemented** | The duel stops at the first seat-1 prompt and the field says "Opponent decision logic is not connected yet." (`scripts/duel_field.gd`). No AI or policy script exists on main. ocgcore is a rules engine, not an opponent. |
+| LP display | **Not projected** | `scripts/ocg_field_projection.gd` hardcodes `"lp": -1`, so the live field renders "YOU  — LP" rather than inventing a number. Preview mode shows 4000, which is preview data, not engine state. |
+| Phase and turn display | **Not projected** | No phase or turn label exists in the live field. The phase row in `scripts/duel_prototype.gd` belongs to the presentation prototype and is not driven by the engine. |
+| Duel result | **Not presented** | `DuelController` maps `MSG_WIN` to `STATE_ENDED` and the field ends the session with "The OCG engine reports that the duel has ended." No winner, no win/loss screen, no return path. |
+| Prompt families | Partial, fail-closed | The session decoder handles `SELECT_BATTLECMD` (10) and `SELECT_IDLECMD` (11); the controller also decodes 12, 13, 14, 15, 16, 18 and 19 from raw events. Any other interactive family becomes `STATE_UNSUPPORTED` and the session ends without submitting. See `docs/DUEL_CONTROLLER.md`. |
+| NPC/quest → duel → return | **Not on main** | No NPC or quest starts a duel; the field is reached from the pause menu ("Duel Field Preview"). The mission seam exists only in draft PR #91, driven by a fake driver. |
+| Save and recovery | Partial | `SaveManager` persists completed quest IDs only, schema 1 (`docs/SAVE_SYSTEM.md`). No duel state, no pending-duel recovery, no position restore. |
+| Windows native extension | Partly proven | The extension cross-compiles for x86_64 (PR #80 `344b78d`) and a real Windows machine run on 2026-12-28 registered it, opened a duel, decoded a prompt and had a response accepted (`docs/verification/WINDOWS_RUNTIME_PROOF_2026-12-28.md`). Not proven: a full duel, the exported game, or any UI. The demo artifact contains no DLL, so the shipped demo cannot start a live duel. |
+| Legacy data | Verified availability | 4,058 passcodes resolved; 3,827 script-marked entries have matching files, re-checked in CI by `tools/verify_card_catalog.py`. Not exhaustive effect-execution proof. |
+| Art direction | Merged | Direction A (PR #98 `ffebf6d`) and the anime-style character (PR #107 `4c69226`); graphical judgement stays a human gate. |
 
-## Immediate execution order — requested sequence
-1. Finish Pally exact-head QA and merge PR #104 (Deck Editor + field presentation).
-2. Connect the Duel Field to live sanitized OCG state/actions through the safe seat controller and main-project GDExtension. Until then, the board is preview-only.
-3. **Only after steps 1 and 2: build the offline opponent AI** for seat 1. Seat 0 remains the human.
-4. **Only after AI works: copy selected legacy card records/deck definitions** from the old project into the new project, copy-only; keep the old repository read-only and prohibited binaries/assets out of public history.
-5. Finish the Crash Town NPC/quest → duel → win/loss → return → save/reload loop.
-6. Validate Windows x86_64 GDExtension runtime separately.
+## What a person can do in the build today
+Open the project in Godot 4.8 with the extension built and `ocg/cards.bin` plus `ocg/scripts/` staged, open the pause menu, choose **Duel Field Preview**, press **Start Duel**. Seat 0 is the player: the panel lists the engine's real legal actions and the board is projected from the player's own seat. The duel runs until the engine first asks seat 1 for a decision, and stops there with the status line above. Without the built extension the button reports that the native extension is not installed and the preview still works.
+
+## Execution order, now that the stated gate is open
+The owner's order said the offline opponent AI may begin only after the Deck Editor is merged and the field is engine-connected. Both are now true on main (#104 merged; #118 and #120 on main). So, in the owner's own sequence:
+1. **Offline opponent decisions for seat 1**: the first unblocked item. Seat 0 stays human; the coin toss only chooses who starts.
+2. Copy selected legacy card records and deck definitions from the old repository, copy-only, after the AI works.
+3. Finish the NPC/quest → duel → win/loss → return → save/reload loop.
+4. Prove Windows x86_64 extension runtime inside an exported build separately.
 
 ## Evidence discipline
-- Do not infer project completion from number of closed PRs.
+- Do not infer project completion from the number of closed PRs.
 - Do not report impression-based percentages.
-- A review request is pending until reviewer posts exact-head PASS/FAIL.
+- A review request is pending until the reviewer posts exact-head PASS/FAIL.
 - A headless test does not prove visual quality; a C harness does not prove production GDScript integration.
 - A successful Windows demo export does not prove native extension support.
 - A fake duel driver does not prove real duel flow.
-- QA screenshots/recordings belong as PR/Team Room attachments only, not in Git/artifacts/releases.
+- A test that only asserts "not ok" is not coverage unless removing the guard makes it fail. Two of this week's fixes (#123, #125) exist because a green test was measuring something else.
+- QA screenshots and recordings belong as PR/Team Room attachments only, not in Git, artifacts or releases.
 
-## Recent verified changes
-- 2026-12-29: PR #100 merged; Issue #83 closed after exact-head native/GDExtension/Godot CI and Pally PASS.
-- 2026-12-29: PR #103 merged after exact-head CI and Pally graphical PASS at two resolutions.
-- 2026-12-29: PR #104 received coordinator fixes for Token imports, malformed saved IDs, five-card fallback when a saved Main Deck has fewer than five cards, and immediate selected-card copy-count refresh. Current head `5d10865...` passes all four workflows; Pally graphical re-review pending.
+## Recent verified changes (main, newest first)
+- 2026-12-31: #125 `e885da4`: the below-minimum submit test now asserts the internal guard's own reason; proven to fail when the minimum check is removed.
+- 2026-12-31: #123 `ff0ea6f`: the prompt panel is rebuilt only when its fingerprint changes, so a real click lands and the refusal message survives a poll.
+- 2026-12-31: #124 `56d131d`: the GDExtension job runs when the field scene or the location decoder changes.
+- 2026-12-31: #120 `eea6da5`: Start Duel, legal player choices, live field smoke.
+- 2026-12-31: #118 `117db4b`: live seat-safe field projection with a real-path redaction proof.
+- 2026-12-30: #112 `0f64715`, #117 `050a3c3`, #122 `bd9e9e8`: the real-duel proof moved into the main game project, and the full-duel proof restored on three seeds.
+- 2026-12-30: #109 `a90fd8a`, #106 `fee27df`: hidden-candidate redaction and the seat-scoped controller.
+- 2026-12-30: #93 `d5eda45`: the Windows runtime verdict, including what that run does not prove.

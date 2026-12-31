@@ -2,41 +2,33 @@
 
 Read `AGENTS.md` and the recent AI Team Room comments before every review. Pally is an independent exact-head runtime/visual reviewer and may contribute focused implementation only when coordinated.
 
-## Immediate task — PR #104 graphical QA
-Review exact current head: `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc` on `claude/duel-field-deck-editor`. The previous report on `d63552e` found one fail and two low issues; coordinator fixes for the short saved-deck preview and live copy counter are included in this new head. Do not reuse older results as final PASS.
+## Current review targets (2026-12-31)
+Verified main `e885da4`. The live field is the surface that needs graphical judgement now: a real duel runs on it, so the review is of the screen a player uses rather than of a preview.
 
-Verify and report PASS/FAIL separately:
-1. Deck Editor opens from the pause menu; Main/Extra/Side decks are visible and usable.
-2. Search, filters, sort, hover/preview, add/remove and template copy work through real mouse input.
-3. Main 40–60, Extra/Side up to 15, three-copy cap, alias counting, Token rejection, malformed saved IDs, save/reload, save-over-existing, and damaged-file preservation.
-4. Duel Field shows 30 distinct zones, card/hand placement, face-down identity concealment, LP labels and zone names.
-5. Test 1280×720 and 640×360 or another smaller supported window; report clipped/overlapping controls.
-6. Open both surfaces via pause menu and return without scene/state regressions.
-7. Explicitly state that the field is preview-only and whether any input is merely inspection/preview rather than duel action.
+**The live duel field**
+- Pause menu, **Duel Field Preview**, then **Start Duel**. Needs a locally built extension with `ocg/cards.bin` and `ocg/scripts/` staged. Without them the button must report that the native extension is not installed and leave the preview usable.
+- The panel must list only the engine's own legal actions for the player's turn; a real mouse click must land (the panel is rebuilt only when its fingerprint changes, #123), and a refusal message must stay on screen across a poll.
+- The LP labels must tell the truth: in live mode they read "YOU  — LP" and "RIVAL  — LP", because the projection carries no LP (`"lp": -1` in `scripts/ocg_field_projection.gd`). A number here would be invented. Preview mode's 4000 is preview data, not engine state.
+- The board must show no identity for seat 1's hand or face-down cards while a real duel runs.
+- The stop state: when the engine first asks seat 1, the field must say the opponent decision layer is not connected, stay interactive, and keep "Back to town" usable. "New hand" and "Edit deck" are disabled for the duration of a live session and must return when it ends.
+- Two resolutions: 1280×720 and 640×360, or state that a resolution is unsupported. Report clipped or overlapping controls.
+- Say explicitly that the duel ends at that stop: it is not a full duel, there is no result screen, and no win or loss is presented.
 
-Use Godot 4.8 graphical runtime, exact SHA. Attach focused screenshots/recordings to the PR or Team Room comment only. Never commit them or upload them as workflow/release artifacts. Headless CI is green on this SHA but does not replace graphical QA.
+**After the opponent decision layer lands**
+- Every seat-1 action must come from the option list the engine returned for seat 1 and be bound to the host's prompt id. A fabricated move, an answered prompt the engine did not issue, or a seat swap is a FAIL.
+- The player's view must still learn nothing about seat 1's hand or face-down cards, whatever the opponent chooses.
 
 ## Recently completed independent QA
-- PR #103, exact SHA `cf0f73411c825d3e1de74467d837c6b4979051ca`: PASS. Godot 4.8 stable graphical testing at 1280×720 and 640×360, 25/25 checks per resolution. Turns 1–5 advanced correctly; demo summon reset for the next turn; no controls outside viewport. Headless fault-injection checks also failed correctly when counter/header/message behavior was broken. PR #103 was then merged as `a5c4baa1870cf67d2f3a8d9c681c8a91a9da6246`.
-- PR #100 / Issue #83: exact-head Pally PASS on `179e367cdfb0a3eceb41623a93f386dc869803bf`; PR merged. Issue #83 closed.
+- PR #103, exact SHA `cf0f73411c825d3e1de74467d837c6b4979051ca`: PASS. Godot 4.8 graphical testing at 1280×720 and 640×360, 25/25 checks per resolution; turns 1–5 advanced correctly and the demo summon reset for the next turn. Merged as `a5c4baa1870cf67d2f3a8d9c681c8a91a9da6246`.
+- PR #100 / Issue #83: exact-head PASS on `179e367cdfb0a3eceb41623a93f386dc869803bf`; PR merged and Issue #83 closed.
+- Every verdict after those lives on its own PR and must be read there. This file does not carry them forward: a verdict is only good for the exact head it was written on, and main has moved twenty-one merges since `a5c4baa`.
 
-## Next independent reviews — exact current targets
-
-**PR #104 — Deck Editor + Duel Field**
-- Branch `claude/duel-field-deck-editor`, exact head `5d1086530ad86784af8aa32c3d0ec9d1f2039bfc`.
-- Earlier review on `d63552e` reported 62 PASS / 1 FAIL plus two low UI issues. Coordinator fixed the short saved-deck five-card preview and live “In deck” counter, with regression coverage. Exact-head CI is 4/4 green.
-- Re-run graphical QA on this exact SHA at 1280×720 and 640×360 (or state unsupported resolution). Include the previous checklist: deck editor open from pause, search/filter/sort, Main/Extra/Side, add/remove/save/reload, short saved draft fallback, copy count updates, 30 distinct board zones, LP, opponent hand concealment, pause transitions. State explicitly that the board is still preview-only.
-- Report PASS/FAIL for each item, Godot 4.8 build, OS/renderer, actual input actions and exact SHA. Captures attach to PR/Team Room only.
-
-**PR #106 — seat-aware DuelController**
-- Branch `chatgpt/seat-aware-duel-controller`, exact current head `9dcb6f07d2f1db5104646c312f7cc1ab6f1e7223`.
-- Previous head `3306c7a` passed full Godot validation, including controller/UI suites and Windows demo export. Current head `9dcb6f0` updates the GDExtension workflow's path filters to include session/stream/decoder dependencies. Exact-head CI has just restarted; the real extension test remains unverified until its workflow finishes.
-- Once those checks finish, review owner/seat binding (seat 0 human, seat 1 opponent), host prompt_id, stale/delayed UI action and replay refusal, poll gate, fail-closed unsupported/malformed prompts, UI projection leakage, and SELECT_CARD display shuffle with its private original-index response mapping.
-- The new extension smoke is a bounded first-legal-option test driver, not opponent AI and not a full-duel win claim. Do not approve or call this production field integration unless the real GDExtension run passes on this exact SHA.
-
-**After these gates**
-- Only after PR #104 is merged and the field is connected to live sanitized OCG state should offline opponent AI begin.
-- Only after AI works should the project copy selected legacy card records/deck definitions from the old repository. Old repo must remain unchanged; no CDB binaries, Lua payloads, ripped art or protected game assets in the public repository.
+## What is on main now that older verdicts predate
+- #104 merged 2026-12-29 22:35Z (Deck Editor and the 30-zone field); #98 `ffebf6d` (Direction A art); #107 `4c69226` (anime-style character).
+- #109 `a90fd8a` (hidden-candidate redaction, carrying #111's bounds fix); #106 `fee27df` (seat-scoped controller).
+- #112 `0f64715`, #117 `050a3c3`, #122 `bd9e9e8`: the extension loads in the main game project and CI plays full duels on seeds 11, 22 and 33.
+- #118 `117db4b` (live seat-safe projection), #120 `eea6da5` (Start Duel and legal player choices), #123 `ff0ea6f`, #124 `56d131d`, #125 `e885da4`.
+- Not on main: opponent decisions, LP/phase/result projection, NPC quest entry and return, save or pending-duel recovery, and the generated-town comparison.
 
 ## Evidence standard
 For every report include exact branch+SHA, Godot version, OS/renderer, resolution, tested actions, expected vs actual, PASS/FAIL, logs, and remaining risks. Requests do not count as a completed review; a posted report/evidence does.

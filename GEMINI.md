@@ -5,11 +5,11 @@ Read `AGENTS.md` and recent comments in the [AI Team Room](https://github.com/sa
 ## Access status
 A verified Gemini repository connection or current repository write permission is **not confirmed**. Do not claim access, push commits, or post reports unless the connection is explicitly verified.
 
-## Research order after the current field/editor gate
-1. Independently review the exact-head safe-seat DuelController and main-project extension path.
-2. **Do not start opponent AI design/implementation until the Deck Editor is merged and the Duel Field is connected to real sanitized OCG state.**
-3. Then research a fully offline deterministic opponent decision layer: legal action selection, phase priorities, chain responses, battle choices, and later personality/deck strategy. ocgcore is rules-only, not AI.
-4. Only after an AI opponent works, audit how to copy selected card records and deck definitions from the old project into the new repo. Old repo remains read-only. Do not propose copying CDB binaries, Lua payloads, ripped artwork, or other protected game assets into the public repo.
+## Research order, with the field/editor gate now satisfied
+The Deck Editor is merged (#104, 2026-12-29) and the field is connected to real sanitized OCG state on main (#118, #120), so the condition that used to block opponent-AI research no longer applies.
+1. Independently review the seat-scoped DuelController and the main-project extension path as they exist on main: `docs/DUEL_CONTROLLER.md`, `scripts/duel_controller.gd`, `scripts/ocg_field_projection.gd`, and the native proofs in `tests/` that `.github/workflows/gdextension.yml` runs.
+2. Research a fully offline deterministic opponent decision layer: legal action selection from the options the engine returns for seat 1, phase priorities, chain responses, battle choices, and later personality and deck strategy. ocgcore is rules-only, not AI. Any design that fabricates a move or answers a prompt the engine did not issue is out of scope.
+3. Only after an AI opponent works, audit how to copy selected card records and deck definitions from the old project into the new repo. Old repo remains read-only. Do not propose copying CDB binaries, Lua payloads, ripped artwork, or other protected game assets into the public repo.
 - Keep findings source-cited and distinguish facts from assumptions; do not duplicate the implementation owner's files.
 
 ## Reporting
