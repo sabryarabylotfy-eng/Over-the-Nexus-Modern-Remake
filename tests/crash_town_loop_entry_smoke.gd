@@ -79,8 +79,15 @@ func _run() -> void:
 	if not bool(quest_manager.call("is_quest_active", QUEST_ID)):
 		_fail("the challenger did not start its quest")
 		return
-	var npc_record: Dictionary = ContentRegistry.get_npc(NPC_ID)
-	var dialogue_record: Dictionary = ContentRegistry.get_dialogue(String(npc_record.get("dialogue_id", "")))
+	# A --script main loop does not resolve autoloads as compile-time globals, so
+	# every autoload is reached through the tree here, as tests/functional_smoke.gd
+	# does. The nodes exist at runtime; only the bare identifier does not compile.
+	var content_registry: Node = root.get_node_or_null("ContentRegistry")
+	if content_registry == null:
+		_fail("ContentRegistry autoload is missing")
+		return
+	var npc_record: Dictionary = content_registry.call("get_npc", NPC_ID)
+	var dialogue_record: Dictionary = content_registry.call("get_dialogue", String(npc_record.get("dialogue_id", "")))
 	var node_count := (dialogue_record.get("nodes", []) as Array).size()
 	if node_count < 1:
 		_fail("the challenger's dialogue record has no nodes")
@@ -92,12 +99,17 @@ func _run() -> void:
 
 	# Read it to the end. The duel starts from the close, not from the interact
 	# that opened the dialogue, so a player can still read the offer.
-	for _line in range(node_count):
+	# Read the position before the last press: that press closes the dialogue,
+	# which accepts the duel and queues the scene change, and the old scene is
+	# freed before the next frame returns.
+	var accepted_at := Vector3.ZERO
+	for index in range(node_count):
+		if index == node_count - 1:
+			accepted_at = player.global_position
 		await _press_interact()
 	if bool(dialogue_manager.get("dialogue_open")):
 		_fail("the dialogue did not close after its last line")
 		return
-	var accepted_at := player.global_position
 
 	var pending: Dictionary = loop.call("take_pending_duel")
 	for failure in _entry_failures(pending, DUEL_ID, NPC_ID, QUEST_ID, accepted_at):

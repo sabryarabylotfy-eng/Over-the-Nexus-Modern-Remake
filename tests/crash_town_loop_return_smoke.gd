@@ -125,10 +125,20 @@ func _enter_duel() -> Dictionary:
 	if not bool(dialogue_manager.get("dialogue_open")):
 		_fail("the challenger's dialogue did not open")
 		return {}
-	var node_count := ((ContentRegistry.get_dialogue("dialogue.crash_town_duelist.offer").get("nodes", [])) as Array).size()
-	for _line in range(node_count):
+	var content_registry: Node = root.get_node_or_null("ContentRegistry")
+	if content_registry == null:
+		_fail("ContentRegistry autoload is missing")
+		return {}
+	var offer: Dictionary = content_registry.call("get_dialogue", "dialogue.crash_town_duelist.offer")
+	var node_count := ((offer.get("nodes", [])) as Array).size()
+	# The last press closes the dialogue, which accepts the duel and queues the
+	# scene change; the old scene is freed before the next frame returns, so the
+	# position is read before that press rather than after it.
+	var accepted_at := Vector3.ZERO
+	for index in range(node_count):
+		if index == node_count - 1:
+			accepted_at = player.global_position
 		await _press_interact()
-	var accepted_at := player.global_position
 	var field: Node = null
 	for _frame in range(120):
 		await process_frame

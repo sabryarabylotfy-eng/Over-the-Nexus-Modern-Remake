@@ -244,10 +244,20 @@ func _enter_duel() -> Dictionary:
 	if not bool(dialogue_manager.get("dialogue_open")):
 		_fail("the challenger's dialogue did not open")
 		return {}
-	var node_count := ((ContentRegistry.get_dialogue("dialogue.crash_town_duelist.offer").get("nodes", [])) as Array).size()
-	for _line in range(node_count):
+	var content_registry: Node = root.get_node_or_null("ContentRegistry")
+	if content_registry == null:
+		_fail("ContentRegistry autoload is missing")
+		return {}
+	var offer: Dictionary = content_registry.call("get_dialogue", "dialogue.crash_town_duelist.offer")
+	var node_count := ((offer.get("nodes", [])) as Array).size()
+	# The last press closes the dialogue, which accepts the duel and queues the
+	# scene change; the old scene is freed before the next frame returns, so the
+	# position is read before that press rather than after it.
+	var accepted_at := Vector3.ZERO
+	for index in range(node_count):
+		if index == node_count - 1:
+			accepted_at = player.global_position
 		await _press_interact()
-	var accepted_at := player.global_position
 	var field: Node = null
 	for _frame in range(120):
 		await process_frame
@@ -326,10 +336,11 @@ func _press_interact() -> void:
 func _write_position_save(save_manager: Node, position: Array) -> Dictionary:
 	var loop: Node = root.get_node_or_null("CrashTownLoop")
 	var exported: Dictionary = loop.call("export_state")
+	var quests: Node = root.get_node_or_null("QuestManager")
 	var config := ConfigFile.new()
 	config.set_value("meta", "schema_version", 2)
 	config.set_value("meta", "saved_at_unix", int(Time.get_unix_time_from_system()))
-	config.set_value("progress", "completed_quest_ids", QuestManager.completed_quest_ids.duplicate())
+	config.set_value("progress", "completed_quest_ids", quests.get("completed_quest_ids").duplicate())
 	config.set_value("town", "position", position)
 	config.set_value("town", "rotation_y", 0.0)
 	var duel: Dictionary = exported.get("duel", {})
