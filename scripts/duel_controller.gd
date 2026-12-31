@@ -4,6 +4,7 @@ extends RefCounted
 ## Only verified prompt layouts become choices; unsupported data fails closed.
 
 const Session = preload("res://scripts/ocg_duel_session.gd")
+const Status = preload("res://scripts/ocg_duel_status.gd")
 
 const STATE_UNAVAILABLE := "unavailable"
 const STATE_READY := "ready"
@@ -18,13 +19,13 @@ const MSG_WIN := 5
 ## core revision. 10 and 11 arrive decoded through OCGDuelSession; the rest are
 ## decoded here from the session's raw message events.
 const VERIFIED_PROMPT_TYPES := [10, 11]
-const VERIFIED_EXTRA_PROMPT_TYPES := [12, 13, 14, 15, 16, 18, 19]
+const VERIFIED_EXTRA_PROMPT_TYPES := [12, 13, 14, 15, 16, 18, 19, 20]
 
 ## Message types the pinned core waits on a response for. Any of these that is
 ## not in VERIFIED_PROMPT_TYPES becomes STATE_UNSUPPORTED, and no response is
 ## submitted for it.
 const UNVERIFIED_PROMPT_TYPES := [
-	8, 20, 21, 22, 23, 24, 25, 26,
+	8, 21, 22, 23, 24, 25, 26,
 	132, 140, 141, 142, 143,
 ]
 
@@ -72,6 +73,7 @@ var state := STATE_UNAVAILABLE
 var message := ""
 
 var _session = Session.new()
+var _status = Status.new()
 var _duel: Object = null
 var _seat := 0
 var _prompt_id := 0
@@ -99,6 +101,7 @@ func attach(duel: Object, seat: int) -> bool:
 		return false
 	_duel = duel
 	_select_card_rng.randomize()
+	_status = Status.new()
 	state = STATE_READY
 	message = "Seat %d attached. Poll for a seat-filtered engine view." % _seat
 	return true
@@ -144,6 +147,11 @@ func poll() -> Dictionary:
 
 	var prompt_seen := false
 	for event in _events:
+		var message_type: int = int(event.get("type", -1))
+		var body_value: Variant = event.get("body", PackedByteArray())
+		var body: PackedByteArray = PackedByteArray()
+		if typeof(body_value) == TYPE_PACKED_BYTE_ARRAY:
+			body = body_value
 		if str(event.get("kind", "")) == "prompt":
 			if prompt_seen:
 				_reset_prompt()
@@ -156,11 +164,14 @@ func poll() -> Dictionary:
 			prompt_seen = true
 			continue
 
-		var message_type: int = int(event.get("type", -1))
-		var body_value: Variant = event.get("body", PackedByteArray())
-		var body: PackedByteArray = PackedByteArray()
-		if typeof(body_value) == TYPE_PACKED_BYTE_ARRAY:
-			body = body_value
+		# Public notifications feed the LP/turn/phase/result view. A frame this
+		# reader claims to understand and cannot parse is a fault, not noise.
+		if not _status.apply(message_type, body):
+			_reset_prompt()
+			state = STATE_ERROR
+			message = "Seat %d received a malformed public notification: %s" % [_seat, _status.last_error]
+			return ui_state()
+
 		if VERIFIED_EXTRA_PROMPT_TYPES.has(message_type):
 			if body.is_empty():
 				_reset_prompt()
@@ -190,6 +201,17 @@ func poll() -> Dictionary:
 					state = STATE_UNSUPPORTED
 					message = "The engine sent an unsatisfiable card-selection range (%d to %d) for %d candidates." % [select_minimum, select_maximum, select_candidates.size()]
 					return ui_state()
+			if str(decoded.get("kind", "")) == "select_tribute":
+				# min is the total release value the summon needs, not a card count.
+				var tribute_minimum := int(decoded.get("min", 0))
+				var tribute_maximum := int(decoded.get("max", 0))
+				var tribute_candidates: Array = decoded.get("cards", [])
+				if tribute_maximum < 1 or tribute_minimum < 0 or tribute_candidates.is_empty():
+					_options.clear()
+					_option_index.clear()
+					state = STATE_UNSUPPORTED
+					message = "The engine sent an unsatisfiable tribute range (%d release for at most %d card(s)) for %d candidates." % [tribute_minimum, tribute_maximum, tribute_candidates.size()]
+					return ui_state()
 			if str(decoded.get("kind", "")) == "place" and int(decoded.get("count", 0)) != 1:
 				_options.clear()
 				_option_index.clear()
@@ -207,7 +229,7 @@ func poll() -> Dictionary:
 				return ui_state()
 			_reset_prompt()
 			state = STATE_ENDED
-			message = "The duel has ended."
+			message = "The duel has ended: %s." % _status.result_line(_seat).to_lower()
 			return ui_state()
 
 		if UNVERIFIED_PROMPT_TYPES.has(message_type):
@@ -298,6 +320,7 @@ func ui_state() -> Dictionary:
 		"selection": _selection.duplicate(),
 		"events": [],
 		"prompt": _visible_prompt(),
+		"status": _status.to_ui(),
 	}
 
 func _visible_entry(value: Variant) -> Dictionary:
@@ -308,6 +331,8 @@ func _visible_entry(value: Variant) -> Dictionary:
 		safe["code"] = int(value["code"])
 	if value.has("direct_attackable"):
 		safe["direct_attackable"] = int(value["direct_attackable"])
+	if value.has("release"):
+		safe["release"] = int(value["release"])
 	return safe
 
 func _visible_options() -> Array[Dictionary]:
@@ -340,6 +365,10 @@ func _visible_prompt() -> Dictionary:
 					# Candidate identities are authorized to the selecting seat;
 					# source ordering, sequence and position are not UI data.
 					visible_cards.append({"code": raw_entry.decode_u32(0)})
+				elif raw_entry.size() == 11:
+					# A tribute candidate also carries the release value the
+					# summon is counting, which the choice depends on.
+					visible_cards.append({"code": raw_entry.decode_u32(0), "release": int(raw_entry[10])})
 		visible["cards"] = visible_cards
 	return visible
 
@@ -354,6 +383,10 @@ func option_ids() -> Array[String]:
 
 func current_prompt_id() -> int:
 	return _prompt_id
+
+## LP, turn, phase and result, as the engine last reported them.
+func status_view() -> Dictionary:
+	return _status.to_ui()
 
 func choose(option_id: String, expected_prompt_id: int) -> Dictionary:
 	if state != STATE_AWAITING_CHOICE:
@@ -374,6 +407,14 @@ func choose(option_id: String, expected_prompt_id: int) -> Dictionary:
 			return _toggle_selection(int(option["index"]))
 		if str(option.get("kind", "")) == "submit":
 			return _submit_selection()
+	if prompt_kind == "select_tribute":
+		# Every tribute is a toggle and the submit carries the whole set: the
+		# engine reads one response per prompt, and the release total is only
+		# known once the cards have been picked.
+		if str(option.get("kind", "")) == "card":
+			return _toggle_selection(int(option["index"]))
+		if str(option.get("kind", "")) == "submit":
+			return _submit_tribute_selection()
 	var encoded: Dictionary
 	if prompt_kind == "idle":
 		encoded = _session.encode_idle_choice(_prompt, int(option["action_type"]), int(option["index"]))
@@ -461,9 +502,9 @@ func _add_select_card_option(display_index: int, candidate: Variant) -> void:
 	_options.append(option)
 	_option_index[str(option["id"])] = option
 
-func _add_submit_selection_option() -> void:
+func _add_submit_selection_option(prefix: String = "select_card") -> void:
 	var option := {
-		"id": "select_card:submit",
+		"id": "%s:submit" % prefix,
 		"kind": "submit",
 		"action_type": -1,
 		"index": -1,
@@ -471,6 +512,89 @@ func _add_submit_selection_option() -> void:
 	}
 	_options.append(option)
 	_option_index[str(option["id"])] = option
+
+func _refresh_select_tribute_options() -> void:
+	_options.clear()
+	_option_index.clear()
+	var cards: Array = _prompt.get("cards", [])
+	for display_index in range(cards.size()):
+		_add_select_tribute_option(display_index, cards[display_index])
+	# The engine counts release value, not cards: one tribute of two releases
+	# can satisfy a min of 2 on its own.
+	var needed := int(_prompt.get("min", 1))
+	var maximum := int(_prompt.get("max", 1))
+	if _tribute_release_total() >= needed and _selection.size() <= maximum:
+		_add_submit_selection_option("select_tribute")
+	if bool(_prompt.get("cancelable", false)) or needed == 0:
+		_add_cancel_option()
+
+func _tribute_release_total() -> int:
+	var cards: Array = _prompt.get("cards", [])
+	var total := 0
+	for display_index in _selection:
+		if display_index < 0 or display_index >= cards.size():
+			continue
+		var candidate: Variant = cards[display_index]
+		if candidate is Dictionary and candidate.get("entry", null) is PackedByteArray:
+			var entry: PackedByteArray = candidate["entry"]
+			if entry.size() == 11:
+				total += int(entry[10])
+	return total
+
+func _add_select_tribute_option(display_index: int, candidate: Variant) -> void:
+	if not candidate is Dictionary:
+		return
+	var entry: Variant = candidate.get("entry", null)
+	var response_index := int(candidate.get("response_index", -1))
+	if not entry is PackedByteArray or entry.size() != 11 or response_index < 0:
+		return
+	var response := PackedByteArray()
+	response.resize(12)
+	response.encode_s32(0, 0)
+	response.encode_u32(4, 1)
+	response.encode_u32(8, response_index)
+	var option := {
+		"id": "select_tribute:%d" % display_index,
+		"kind": "card",
+		"action_type": -1,
+		"index": display_index,
+		"response_index": response_index,
+		"entry": {"code": entry.decode_u32(0), "release": int(entry[10])},
+		"selected": _selection.has(display_index),
+		"response_bytes": response,
+	}
+	_options.append(option)
+	_option_index[str(option["id"])] = option
+
+func _submit_tribute_selection() -> Dictionary:
+	var needed := int(_prompt.get("min", 1))
+	var maximum := int(_prompt.get("max", 1))
+	var released := _tribute_release_total()
+	if released < needed or _selection.size() > maximum:
+		return _choice_failure("The tributes are worth %d release of the %d the engine asked for, in %d card(s) of at most %d." % [released, needed, _selection.size(), maximum])
+	var built := _build_selection_response()
+	if not bool(built.get("ok", false)):
+		return _choice_failure(str(built.get("error", "the tribute response could not be built")))
+	var submitted := {"id": "select_tribute:submit", "kind": "submit", "indices": _selection.duplicate()}
+	return _submit_response(built.get("response", PackedByteArray()), submitted, "select_tribute:submit")
+
+## The count-prefixed response both card selections submit: an int32 zero, the
+## number of chosen cards, then one response index per chosen card.
+func _build_selection_response() -> Dictionary:
+	var response := PackedByteArray()
+	response.resize(8 + 4 * _selection.size())
+	response.encode_s32(0, 0)
+	response.encode_u32(4, _selection.size())
+	var cards: Array = _prompt.get("cards", [])
+	for selected_index in range(_selection.size()):
+		var display_index := _selection[selected_index]
+		if display_index < 0 or display_index >= cards.size():
+			return _choice_failure("The selected display item no longer maps to a current candidate.")
+		var candidate: Variant = cards[display_index]
+		if not candidate is Dictionary or int(candidate.get("response_index", -1)) < 0:
+			return _choice_failure("The selected candidate has no valid private response mapping.")
+		response.encode_u32(8 + 4 * selected_index, int(candidate["response_index"]))
+	return {"ok": true, "response": response, "packed_value": 0, "error": ""}
 
 func _toggle_selection(card_index: int) -> Dictionary:
 	var existing := _selection.find(card_index)
@@ -498,24 +622,15 @@ func _submit_selection() -> Dictionary:
 	var maximum := int(_prompt.get("max", 1))
 	if _selection.size() < minimum or _selection.size() > maximum:
 		return _choice_failure("The selection holds %d cards, outside the %d to %d the engine asked for." % [_selection.size(), minimum, maximum])
-	var response := PackedByteArray()
-	response.resize(8 + 4 * _selection.size())
-	response.encode_s32(0, 0)
-	response.encode_u32(4, _selection.size())
-	var cards: Array = _prompt.get("cards", [])
-	for selected_index in range(_selection.size()):
-		var display_index := _selection[selected_index]
-		if display_index < 0 or display_index >= cards.size():
-			return _choice_failure("The selected display item no longer maps to a current candidate.")
-		var candidate: Variant = cards[display_index]
-		if not candidate is Dictionary or int(candidate.get("response_index", -1)) < 0:
-			return _choice_failure("The selected candidate has no valid private response mapping.")
-		response.encode_u32(8 + 4 * selected_index, int(candidate["response_index"]))
+	var built := _build_selection_response()
+	if not bool(built.get("ok", false)):
+		return _choice_failure(str(built.get("error", "the selection response could not be built")))
 	var submitted := {"id": "select_card:submit", "kind": "submit", "indices": _selection.duplicate()}
-	return _submit_response(response, submitted, "select_card:submit")
+	return _submit_response(built.get("response", PackedByteArray()), submitted, "select_card:submit")
 
 func reset() -> void:
 	_session.reset()
+	_status = Status.new()
 	_reset_prompt()
 	_events.clear()
 	state = STATE_READY if _duel != null else STATE_UNAVAILABLE
@@ -570,6 +685,8 @@ func _set_prompt(prompt: Dictionary) -> void:
 	elif str(_prompt.get("kind", "")) == "select_card":
 		_prompt["multi"] = int(_prompt.get("max", 1)) > 1
 		_refresh_select_card_options()
+	elif str(_prompt.get("kind", "")) == "select_tribute":
+		_refresh_select_tribute_options()
 	elif str(_prompt.get("kind", "")) == "place":
 		var mask := int(_prompt.get("mask", 0))
 		var prompting_player := int(_prompt.get("player", 0))
@@ -678,6 +795,8 @@ func _decode_extra_prompt(message_type: int, body: PackedByteArray) -> Dictionar
 	match message_type:
 		15:
 			return _decode_select_card(body)
+		20:
+			return _decode_select_tribute(body)
 		16:
 			return _decode_select_chain(body)
 		12:
@@ -724,6 +843,33 @@ func _decode_select_card(body: PackedByteArray) -> Dictionary:
 		"min": body.decode_u32(2),
 		"max": body.decode_u32(6),
 		"multi": body.decode_u32(6) > 1 or body.decode_u32(2) > 1,
+		"cards": entries,
+	}
+
+func _decode_select_tribute(body: PackedByteArray) -> Dictionary:
+	# playerid, cancelable, min, max, count, then count entries of a card code,
+	# a loc_info (controller, location, sequence) and the release value the
+	# summon counts: 11 bytes per entry. Verified against playerop.cpp
+	# field::process(SelectTributeP). min is the total release value needed, not
+	# a card count. Unlike a card selection the candidates are face-up field
+	# cards sorted by the core rather than a draw order, so the order is kept.
+	if body.size() < 14 or int(body[0]) > 1:
+		return {}
+	var count := body.decode_u32(10)
+	if count == 0 or count > 4096:
+		return {}
+	if 14 + count * 11 != body.size():
+		return {}
+	var entries: Array[Dictionary] = []
+	for response_index in range(count):
+		var start := 14 + response_index * 11
+		entries.append({"entry": body.slice(start, start + 11), "response_index": response_index})
+	return {
+		"player": int(body[0]),
+		"kind": "select_tribute",
+		"cancelable": int(body[1]) != 0,
+		"min": body.decode_u32(2),
+		"max": body.decode_u32(6),
 		"cards": entries,
 	}
 
@@ -841,6 +987,8 @@ func _flags() -> Dictionary:
 			"can_shuffle": bool(_prompt.get("can_shuffle", false)),
 		}
 	if str(_prompt.get("kind", "")) == "select_card":
+		return {"min": int(_prompt.get("min", 0)), "max": int(_prompt.get("max", 0)), "cancelable": bool(_prompt.get("cancelable", false))}
+	if str(_prompt.get("kind", "")) == "select_tribute":
 		return {"min": int(_prompt.get("min", 0)), "max": int(_prompt.get("max", 0)), "cancelable": bool(_prompt.get("cancelable", false))}
 	if str(_prompt.get("kind", "")) == "place":
 		return {"count": int(_prompt.get("count", 0)), "mask": int(_prompt.get("mask", 0))}

@@ -544,7 +544,10 @@ func _test_poll_gate() -> void:
 	_expect(controller.option_ids() == ids_before, "the offered options are unchanged by a repeated poll")
 
 	var unsupported_duel := FakeDuel.new()
-	unsupported_duel.batches.append(_frame(20, PackedByteArray([0])))
+	# 26 is MSG_SELECT_UNSELECT_CARD: still an unverified family here, so it
+	# keeps the unsupported-path coverage that type 20 used to carry before the
+	# tribute decoder landed.
+	unsupported_duel.batches.append(_frame(26, PackedByteArray([0])))
 	var unsupported_controller = Controller.new()
 	unsupported_controller.attach(unsupported_duel, 0)
 	unsupported_controller.poll()
@@ -708,14 +711,14 @@ func _test_owner_mismatch_and_retry() -> void:
 
 func _test_unsupported_and_unknown() -> void:
 	var chain_duel := FakeDuel.new()
-	chain_duel.batches.append(_frame(20, PackedByteArray([0, 1, 0, 0, 0, 0])))
+	chain_duel.batches.append(_frame(26, PackedByteArray([0, 1, 0, 0, 0, 0])))
 	var controller = Controller.new()
 	controller.attach(chain_duel, 0)
 	var view: Dictionary = controller.poll()
 	_expect(view.state == Controller.STATE_UNSUPPORTED, "an unverified prompt type is reported as unsupported")
 	_expect(view.options.is_empty(), "an unsupported prompt offers no options")
 	_expect(not bool(view.engine_actions_available), "an unsupported prompt claims no engine actions")
-	_expect(view.message.find("20") != -1, "the unsupported message names the prompt type")
+	_expect(view.message.find("26") != -1, "the unsupported message names the prompt type")
 	_expect(not _choose(controller, "battle:attack:0").ok, "nothing can be submitted while the prompt is unsupported")
 	_expect(chain_duel.responses.is_empty(), "an unsupported prompt submits nothing")
 

@@ -5,6 +5,7 @@ extends Control
 
 const FieldProjection = preload("res://scripts/ocg_field_projection.gd")
 const DuelController = preload("res://scripts/duel_controller.gd")
+const Opponent = preload("res://scripts/duel_opponent.gd")
 
 const COLUMNS := 7
 ## Board trapezoid in the 1280x720 base viewport.
@@ -36,6 +37,12 @@ var _prompt_actions: VBoxContainer
 var _start_button: Button
 var _preview_controls: Array[Button] = []
 var _controllers: Array = []
+var _opponent = Opponent.new()
+## LP, turn, phase and result, as the seat-0 controller last read them from the
+## engine's own public notifications.
+var _live_status: Dictionary = {}
+var _turn_label: Label
+var _result_label: Label
 var _live_active := false
 var _poll_clock := 0.0
 var _query_clock := 0.0
@@ -157,7 +164,14 @@ func _build_ui() -> void:
 	_player_lp = _label(Vector2(20, 660), 200, "")
 	_player_lp.add_theme_color_override("font_color", PLAYER_COLOR)
 	_mode_label = _label(Vector2(20, 16), 200, "FIELD PREVIEW\nNo duel rules run here.")
-	_status_label = _label(Vector2(250, 16), 820, "Start a real duel when the native engine is available.")
+	_status_label = _label(Vector2(250, 40), 800, "Start a real duel when the native engine is available.")
+	_turn_label = _label(Vector2(430, 16), 320, "")
+	_turn_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_result_label = _label(Vector2(400, 296), 480, "")
+	_result_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_result_label.add_theme_font_size_override("font_size", 28)
+	_result_label.visible = false
 	_prompt_panel = PanelContainer.new()
 	_prompt_panel.position = Vector2(18, 86)
 	_prompt_panel.size = Vector2(220, 470)
@@ -407,6 +421,8 @@ func start_live_duel(seed_override: int = 0) -> bool:
 	_preview.visible = false
 	_info.visible = false
 	_prompt_panel.visible = true
+	_show_result("")
+	_apply_status_labels()
 	_start_button.disabled = true
 	for preview_control in _preview_controls:
 		preview_control.disabled = true
@@ -449,6 +465,8 @@ func _refresh_live_field() -> void:
 		return
 	if not refresh_live_duel():
 		_end_live_session("Live field refresh failed: " + _info.text)
+		return
+	_apply_status_labels()
 
 func _poll_live_controllers() -> void:
 	if not _live_active or _controllers.size() != 2:
@@ -456,6 +474,7 @@ func _poll_live_controllers() -> void:
 	var views: Array[Dictionary] = []
 	for seat in range(2):
 		views.append(_controllers[seat].poll())
+	_live_status = views[0].get("status", {})
 	for seat in range(2):
 		var view: Dictionary = views[seat]
 		var controller_state := str(view.get("state", ""))
@@ -477,10 +496,69 @@ func _poll_live_controllers() -> void:
 			_show_human_prompt(human)
 	elif str(views[1].get("state", "")) == DuelController.STATE_AWAITING_CHOICE:
 		_clear_prompt_actions()
-		_set_status("Opponent seat 1 has a legal engine prompt. Opponent decision logic is not connected yet.")
+		_run_opponent()
 	else:
 		_clear_prompt_actions()
 		_set_status("Live duel running. Waiting for the next seat-owned engine prompt.")
+
+## Seat 1 answers its own prompts through the same controller the player uses.
+## The opponent only ever picks an option id the controller offered, so a wrong
+## decision is a refused choice, never a move the engine did not offer.
+func _run_opponent() -> void:
+	var played := 0
+	for round in range(8):
+		var result: Dictionary = _opponent.take_turn(_controllers[1])
+		if not bool(result.get("ok", false)):
+			_end_live_session("The rival stopped: %s" % str(result.get("reason", "it declined the prompt")))
+			return
+		played += int(result.get("actions", 0))
+		if not bool(result.get("submitted", false)):
+			break
+		if str(_controllers[1].ui_state().get("state", "")) != DuelController.STATE_AWAITING_CHOICE:
+			break
+	if played > 0:
+		_set_status("Rival played %d engine action(s)." % played)
+
+## The status strip: turn, phase and whose turn it is, from the engine's own
+## public notifications. Nothing here is inferred from the board.
+func _status_line() -> String:
+	if _live_status.is_empty():
+		return ""
+	var parts: Array[String] = []
+	var turn := int(_live_status.get("turn", 0))
+	if turn > 0:
+		parts.append("TURN %d" % turn)
+	var phase := str(_live_status.get("phase", ""))
+	if not phase.is_empty():
+		parts.append(phase.to_upper())
+	var turn_player := int(_live_status.get("turn_player", -1))
+	if turn_player >= 0:
+		parts.append("YOUR TURN" if turn_player == _live_viewer else "RIVAL'S TURN")
+	return "  ·  ".join(parts)
+
+## LP comes from the engine's LP notifications; the seat projection has no LP
+## field at all, so it is applied to the same labels after a board refresh.
+func _apply_status_labels() -> void:
+	if _turn_label != null:
+		_turn_label.text = _status_line()
+	var lp: Array = _live_status.get("lp", [])
+	if lp.size() == 2:
+		_set_lp_label(_player_lp, "YOU", {"lp": int(lp[0])})
+		_set_lp_label(_rival_lp, "RIVAL", {"lp": int(lp[1])})
+
+func _result_text() -> String:
+	if _live_status.is_empty() or not bool(_live_status.get("ended", false)):
+		return ""
+	var winner := int(_live_status.get("winner", -1))
+	if winner == 2:
+		return "DUEL OVER — DRAW"
+	return "DUEL OVER — YOU WIN" if winner == _live_viewer else "DUEL OVER — RIVAL WINS"
+
+func _show_result(text: String) -> void:
+	if _result_label == null:
+		return
+	_result_label.text = text
+	_result_label.visible = not text.is_empty()
 
 ## Which seat's view may drive the human prompt. A view that says its prompt
 ## belongs to seat 1 never does: seat 1 has no decision layer, and showing its
@@ -514,7 +592,10 @@ func _end_live_session(reason: String) -> void:
 	_start_button.disabled = false
 	for preview_control in _preview_controls:
 		preview_control.disabled = false
-	_set_status(reason)
+	var result := _result_text()
+	_show_result(result)
+	_set_status(reason if result.is_empty() else "%s %s" % [reason, result])
+	_live_status = {}
 
 func _show_human_prompt(view: Dictionary) -> void:
 	var fingerprint := _prompt_fingerprint_for(view)
