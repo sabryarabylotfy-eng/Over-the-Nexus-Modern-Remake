@@ -39,6 +39,16 @@ var _controllers: Array = []
 var _live_active := false
 var _poll_clock := 0.0
 var _query_clock := 0.0
+## The prompt panel is rebuilt only when this fingerprint changes. Rebuilding it
+## on every poll frees a button between mouse-down and mouse-up, so a real click
+## never lands, empties the scroll of a long option list every 200ms, and wipes
+## the refusal message the player is still reading.
+var _prompt_fingerprint := ""
+var _prompt_heading: Label
+var _prompt_message: Label
+var _prompt_empty: Label
+var _prompt_buttons: Array[Button] = []
+var _prompt_button_ids: Array[String] = []
 
 ## Zone names: monster0..4, spell0..4, field, grave, banished, deck, extra.
 static func zone_cells() -> Dictionary:
@@ -321,37 +331,33 @@ func detach_live_duel() -> void:
 	_live_duel = null
 	_info.text = "Live duel detached."
 
-func _lp_text(label: String, value: int) -> String:
-	return "%s  — LP" % label if value < 0 else "%s  %d LP" % [label, value]
-
-
 ## Start a real offline duel. Seat 0 is always the human and seat 1 the rival.
 ## The Field renders seat-0-safe projection data and never invents an AI move.
 func start_live_duel(seed_override: int = 0) -> bool:
 	if _live_active:
 		return true
 	if not library.is_loaded() and not library.load_from_files():
-		_status_label.text = "Card data unavailable: " + library.last_error
+		_set_status("Card data unavailable: " + library.last_error)
 		return false
 	if not ClassDB.class_exists("OCGDuel"):
-		_status_label.text = "Native OCG extension is not installed. The preview is still available."
+		_set_status("Native OCG extension is not installed. The preview is still available.")
 		return false
 	var cards_path := ProjectSettings.globalize_path("res://ocg/cards.bin")
 	var scripts_path := ProjectSettings.globalize_path("res://ocg/scripts")
 	if not FileAccess.file_exists(cards_path) or not DirAccess.dir_exists_absolute(scripts_path):
-		_status_label.text = "Native card table/scripts are not staged. Build the local OCG runtime first."
+		_set_status("Native card table/scripts are not staged. Build the local OCG runtime first.")
 		return false
 	var deck := _runtime_deck()
 	if deck.is_empty():
-		_status_label.text = "A Main Deck with 40–60 known cards is required."
+		_set_status("A Main Deck with 40–60 known cards is required.")
 		return false
 	_live_duel = ClassDB.instantiate("OCGDuel")
 	if _live_duel == null:
-		_status_label.text = "Godot could not create the native OCG duel."
+		_set_status("Godot could not create the native OCG duel.")
 		return false
 	var seed := seed_override if seed_override > 0 else int(Time.get_ticks_usec() & 0x7fffffff)
 	if not bool(_live_duel.call("open", seed, scripts_path, cards_path)):
-		_status_label.text = "OCG open failed: " + str(_live_duel.call("last_error"))
+		_set_status("OCG open failed: " + str(_live_duel.call("last_error")))
 		_live_duel = null
 		return false
 	var packed_deck := PackedInt32Array()
@@ -359,18 +365,18 @@ func start_live_duel(seed_override: int = 0) -> bool:
 		packed_deck.append(int(card_id))
 	for seat in range(2):
 		if not bool(_live_duel.call("add_deck", seat, packed_deck)):
-			_status_label.text = "OCG rejected seat %d deck: %s" % [seat, str(_live_duel.call("last_error"))]
+			_set_status("OCG rejected seat %d deck: %s" % [seat, str(_live_duel.call("last_error"))])
 			_live_duel = null
 			return false
 	_live_duel.call("start")
 	if not bool(_live_duel.call("seat_open", seed)):
-		_status_label.text = "Seat host failed to open: " + str(_live_duel.call("last_error"))
+		_set_status("Seat host failed to open: " + str(_live_duel.call("last_error")))
 		_live_duel = null
 		return false
 	_controllers = [DuelController.new(), DuelController.new()]
 	for seat in range(2):
 		if not bool(_controllers[seat].attach(_live_duel, seat)):
-			_status_label.text = "Seat %d controller failed: %s" % [seat, _controllers[seat].message]
+			_set_status("Seat %d controller failed: %s" % [seat, _controllers[seat].message])
 			for controller in _controllers:
 				controller.detach()
 			_controllers.clear()
@@ -387,7 +393,7 @@ func start_live_duel(seed_override: int = 0) -> bool:
 	if not _live_active:
 		return false
 	if not attach_live_duel(_live_duel, 0):
-		_status_label.text = "The live field projection failed: " + _info.text
+		_set_status("The live field projection failed: " + _info.text)
 		_live_active = false
 		_mode_label.text = "FIELD PREVIEW"
 		for controller in _controllers:
@@ -409,7 +415,7 @@ func _runtime_deck() -> Array:
 	var main: Array = []
 	var extra: Array = []
 	var model := DeckModel.new()
-	if model.load_from(deck_path) == OK:
+	if model.load_from(deck_path) == OK and model.problems().is_empty():
 		main = model.sections.get("main", []).duplicate()
 		extra = model.sections.get("extra", []).duplicate()
 	if main.size() < DeckModel.MAIN_MINIMUM or main.size() > DeckModel.LIMITS["main"]:
@@ -441,8 +447,7 @@ func _refresh_live_field() -> void:
 	if not _live_active:
 		return
 	if not refresh_live_duel():
-		_status_label.text = "Live field refresh failed: " + _info.text
-		_live_active = false
+		_end_live_session("Live field refresh failed: " + _info.text)
 
 func _poll_live_controllers() -> void:
 	if not _live_active or _controllers.size() != 2:
@@ -454,58 +459,129 @@ func _poll_live_controllers() -> void:
 		var view: Dictionary = views[seat]
 		var controller_state := str(view.get("state", ""))
 		if controller_state == DuelController.STATE_ERROR or controller_state == DuelController.STATE_UNAVAILABLE:
-			_status_label.text = "Seat %d stopped safely: %s" % [seat, str(view.get("message", ""))]
-			_live_active = false
-			_clear_prompt_actions()
+			_end_live_session("Seat %d stopped safely: %s" % [seat, str(view.get("message", ""))])
 			return
 		if controller_state == DuelController.STATE_UNSUPPORTED:
-			_status_label.text = "Engine prompt needs a supported handler: " + str(view.get("message", ""))
-			_live_active = false
-			_clear_prompt_actions()
+			_end_live_session("Engine prompt needs a supported handler: " + str(view.get("message", "")))
 			return
 		if controller_state == DuelController.STATE_ENDED:
-			_status_label.text = "The OCG engine reports that the duel has ended."
-			_live_active = false
-			_clear_prompt_actions()
+			_end_live_session("The OCG engine reports that the duel has ended.")
 			return
 	if str(views[0].get("state", "")) == DuelController.STATE_AWAITING_CHOICE:
-		_show_human_prompt(views[0])
+		var human: Dictionary = human_prompt_view(views)
+		if human.is_empty():
+			_clear_prompt_actions()
+			_set_status("The engine routed a prompt to seat 1 through the human controller. Nothing was submitted.")
+		else:
+			_show_human_prompt(human)
 	elif str(views[1].get("state", "")) == DuelController.STATE_AWAITING_CHOICE:
 		_clear_prompt_actions()
-		_status_label.text = "Opponent seat 1 has a legal engine prompt. Opponent decision logic is not connected yet."
+		_set_status("Opponent seat 1 has a legal engine prompt. Opponent decision logic is not connected yet.")
 	else:
 		_clear_prompt_actions()
-		_status_label.text = "Live duel running. Waiting for the next seat-owned engine prompt."
+		_set_status("Live duel running. Waiting for the next seat-owned engine prompt.")
+
+## Which seat's view may drive the human prompt. A view that says its prompt
+## belongs to seat 1 never does: seat 1 has no decision layer, and showing its
+## prompt as the human's would hand the player a turn that is not theirs.
+static func human_prompt_view(views: Array) -> Dictionary:
+	if views.size() != 2:
+		return {}
+	var first: Dictionary = views[0]
+	if str(first.get("state", "")) != DuelController.STATE_AWAITING_CHOICE:
+		return {}
+	if int(first.get("player", 0)) == 1:
+		return {}
+	return first
+
+## Ends the live session and gives the player a way back. Every terminal state
+## used to leave _start_button disabled and the prompt panel empty, so the duel
+## was over with no way to start another one in that scene.
+func _end_live_session(reason: String) -> void:
+	_live_active = false
+	_clear_prompt_actions()
+	for controller in _controllers:
+		if controller != null:
+			controller.detach()
+	_controllers.clear()
+	detach_live_duel()
+	_live_duel = null
+	_prompt_panel.visible = false
+	_preview.visible = true
+	_info.visible = true
+	_mode_label.text = "FIELD PREVIEW"
+	_start_button.disabled = false
+	for preview_control in _preview_controls:
+		preview_control.disabled = false
+	_set_status(reason)
 
 func _show_human_prompt(view: Dictionary) -> void:
-	_clear_prompt_actions()
-	var prompt_id := int(view.get("prompt_id", 0))
-	var prompt_kind := str(view.get("prompt_kind", "choice"))
-	var heading := Label.new()
-	heading.text = "YOUR TURN — " + prompt_kind.to_upper()
-	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_prompt_actions.add_child(heading)
-	var message := Label.new()
-	message.text = str(view.get("message", "Choose a legal action."))
-	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_prompt_actions.add_child(message)
-	var options: Array = view.get("options", [])
+	var fingerprint := _prompt_fingerprint_for(view)
+	if fingerprint == _prompt_fingerprint:
+		return
+	var options: Array = []
+	for option in view.get("options", []):
+		if option is Dictionary and not str(option.get("id", "")).is_empty():
+			options.append(option)
+	var ids: Array[String] = []
 	for option in options:
-		if not option is Dictionary:
-			continue
-		var option_id := str(option.get("id", ""))
-		if option_id.is_empty():
-			continue
+		ids.append(str(option.get("id", "")))
+	_prompt_fingerprint = fingerprint
+	_ensure_prompt_widgets()
+	_prompt_heading.text = "YOUR TURN — " + str(view.get("prompt_kind", "choice")).to_upper()
+	_prompt_message.text = str(view.get("message", "Choose a legal action."))
+	# Reuse the live button instances when the option set is unchanged, so a
+	# selection toggle neither frees the pressed button nor resets the scroll.
+	if ids == _prompt_button_ids:
+		for index in _prompt_buttons.size():
+			_prompt_buttons[index].text = _option_label(options[index])
+	else:
+		_rebuild_prompt_buttons(ids, options, int(view.get("prompt_id", 0)))
+	_prompt_empty.visible = ids.is_empty()
+	_set_status("Seat 0: choose one of the engine's legal actions.")
+
+## Everything the panel shows, in one string. Only a change here rebuilds it.
+func _prompt_fingerprint_for(view: Dictionary) -> String:
+	var parts: Array[String] = [
+		str(int(view.get("prompt_id", 0))),
+		str(view.get("prompt_kind", "")),
+		str(view.get("message", "")),
+		str(view.get("selection", [])),
+	]
+	for option in view.get("options", []):
+		if option is Dictionary:
+			parts.append(str(option.get("id", "")))
+			parts.append("1" if bool(option.get("selected", false)) else "0")
+	return "|".join(parts)
+
+func _ensure_prompt_widgets() -> void:
+	if _prompt_heading != null:
+		return
+	_prompt_heading = Label.new()
+	_prompt_heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_prompt_actions.add_child(_prompt_heading)
+	_prompt_message = Label.new()
+	_prompt_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_prompt_actions.add_child(_prompt_message)
+	_prompt_empty = Label.new()
+	_prompt_empty.text = "No verified action is available."
+	_prompt_empty.visible = false
+	_prompt_actions.add_child(_prompt_empty)
+
+func _rebuild_prompt_buttons(ids: Array[String], options: Array, prompt_id: int) -> void:
+	for button in _prompt_buttons:
+		_prompt_actions.remove_child(button)
+		button.queue_free()
+	_prompt_buttons.clear()
+	_prompt_button_ids = ids.duplicate()
+	for index in ids.size():
 		var button := Button.new()
-		button.text = _option_label(option)
+		button.text = _option_label(options[index])
 		button.custom_minimum_size = Vector2(190, 38)
-		button.pressed.connect(_on_live_option_pressed.bind(option_id, prompt_id))
+		button.pressed.connect(_on_live_option_pressed.bind(ids[index], prompt_id))
 		_prompt_actions.add_child(button)
-	if options.is_empty():
-		var empty := Label.new()
-		empty.text = "No verified action is available."
-		_prompt_actions.add_child(empty)
-	_status_label.text = "Seat 0: choose one of the engine's legal actions."
+		_prompt_buttons.append(button)
+	_prompt_actions.move_child(_prompt_empty, -1)
 
 func _option_label(option: Dictionary) -> String:
 	var kind := str(option.get("kind", "action")).replace("_", " ").capitalize()
@@ -527,18 +603,31 @@ func _on_live_option_pressed(option_id: String, prompt_id: int) -> void:
 		return
 	var result: Dictionary = _controllers[0].choose(option_id, prompt_id)
 	if not bool(result.get("ok", false)):
-		_status_label.text = str(result.get("error", "The engine refused this action."))
+		_set_status(str(result.get("error", "The engine refused this action.")))
 		return
 	if bool(result.get("toggled", false)):
 		_show_human_prompt(_controllers[0].ui_state())
 		return
-	_status_label.text = "Action sent to the OCG engine. Waiting for its next state."
+	_set_status("Action sent to the OCG engine. Waiting for its next state.")
 	_clear_prompt_actions()
 	_poll_clock = 0.20
 
 func _clear_prompt_actions() -> void:
 	if _prompt_actions == null:
 		return
+	_prompt_fingerprint = ""
+	_prompt_heading = null
+	_prompt_message = null
+	_prompt_empty = null
+	_prompt_buttons.clear()
+	_prompt_button_ids.clear()
 	for child in _prompt_actions.get_children():
 		_prompt_actions.remove_child(child)
 		child.queue_free()
+
+## Status text is written only when it changes. A repeated assignment would
+## replace a refusal message the player is still reading on the next poll.
+func _set_status(next: String) -> void:
+	if _status_label == null or _status_label.text == next:
+		return
+	_status_label.text = next

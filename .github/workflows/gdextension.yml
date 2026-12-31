@@ -393,8 +393,8 @@ jobs:
             echo "The player-facing field did not connect to a real OCG prompt."
             exit 1
           fi
-          if grep -qE '^(SCRIPT )?ERROR:' live-duel-field.log; then
-            echo "The live field test reported a script/engine error."
+          if grep -E '(ERROR|WARNING):' live-duel-field.log; then
+            echo "The live field test reported an engine error or warning."
             exit 1
           fi
 
