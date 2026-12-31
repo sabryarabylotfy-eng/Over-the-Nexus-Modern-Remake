@@ -101,12 +101,58 @@ menus and the card shop. Its town exterior coverage is about 3:00-9:00. It does
 not show the shop row, the crossroads, the bar or the mine, so none of those are
 described here.
 
+
+## The game's own minimap (R1 5:27)
+
+The original shows a **plan-view minimap panel** on the DS top screen while the
+player walks. R1 5:27 is a clean one. It is the only real plan of the town
+available, and it is what the street layout should be measured from rather than
+guessed from street-level frames.
+
+What that capture shows:
+
+- Walkable ground reads as a light blue band, building mass as darker blue blocks
+  on both sides. R1 5:27.
+- A **wide main street runs vertically** through the panel, with a **wide cross
+  street meeting it roughly at mid-height**, so the town is a cross, not a single
+  corridor. R1 5:27.
+- The cross street is narrower than the main street and dead-ends into building
+  mass on both sides within the panel. R1 5:27.
+- A short spur runs off the main street near the top of the panel. R1 5:27.
+- The player marker is a pink dot on the main street just above the junction.
+  R1 5:27.
+
+The panel shows one area at a time, so the full plan needs captures at several
+positions; one panel is not the whole town.
+
+## The main street at full resolution (R1 5:18)
+
+- Flat-roofed fronts with a **thin dark trim along the parapet edge**, cream and
+  white plaster, one red front and one green front further down. R1 5:18.
+- A **wooden veranda deck with a slatted white-painted railing** on the left
+  foreground, and a dark unglazed window opening above it. R1 5:18.
+- A green-and-cream awning over a doorway on the left, and a wooden crate or box
+  standing against the wall on the right. R1 5:18.
+- The street is straight, wide, and runs to a **distant blue-grey mountain** at the
+  vanishing point. R1 5:18.
+
+## The hideout exterior (R1 5:39)
+
+- A **vertical-plank wooden cabin** with a large dark open doorway, standing on a
+  low deck reached by three or four wooden steps. R1 5:39.
+- A **split-rail wooden fence** across the foreground left, a saguaro cactus
+  beside it, and a small green shrub at the foot of the steps. R1 5:39.
+- The cabin sits directly against **red-brown rock cliffs** that fill the
+  background, with a second rounded hill behind. R1 5:39.
+- Ground in front is flat, pale sand-coloured dirt. R1 5:39.
+
 ## Deliberately not yet verified
 
 These are open, and the scene will not be built around a guess for them:
 
-1. The full street plan: the shop row, the crossroads, the eastern bar and the
-   southern street are named by R5 but their geometry has not been observed yet.
+1. The full street plan beyond the single minimap panel: the shop row, the eastern
+   bar and the southern street are named by R5 and the cross street is visible on
+   the minimap, but no capture yet shows their building fronts or their lengths.
 2. The mine and its exit, and where the town connects to the world map.
 3. Where NPCs stand in the original, beyond the story beats R5 names.
 4. Building counts and exact proportions along the main street.
