@@ -96,7 +96,17 @@ func _human_side_choice(controller: Object) -> Dictionary:
 				return controller.choose(cancel, prompt_id)
 			return {"ok": false, "reason": "no further card could be chosen"}
 		return controller.choose(str(best["id"]), prompt_id)
-	return controller.choose(str(options[options.size() - 1]["id"]), prompt_id)
+	# Keyed on the option id rather than its position: this policy is deliberately
+	# the opposite end of the opponent's rules, but it must not introduce variance
+	# of its own into a duel that is supposed to be reproducible from its seed.
+	var best_id := ""
+	for option in options:
+		var candidate_id := str(option.get("id", ""))
+		if candidate_id > best_id:
+			best_id = candidate_id
+	if best_id.is_empty():
+		return {"ok": false, "reason": "the prompt offered nothing"}
+	return controller.choose(best_id, prompt_id)
 
 func _run() -> void:
 	var seed_value := _seed_from_args()
