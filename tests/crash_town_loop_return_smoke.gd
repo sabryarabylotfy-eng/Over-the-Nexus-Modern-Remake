@@ -39,6 +39,16 @@ func _run() -> void:
 	# Before anything else: the self-check completes a quest, which would
 	# otherwise checkpoint into the player's own save slot.
 	save_manager.set("automatic_saves_enabled", false)
+	# Isolate saves. A save already on this machine must not reach this suite - a
+	# pending duel in the player's own slot would otherwise be adopted before the
+	# first assertion - and this run must not leave anything in the player's slot.
+	save_manager.set("save_directory_override", "user://saves/test_crash_town_return")
+	save_manager.call("delete_save", "main")
+	loop.set("pending_duel", {})
+	loop.set("duel_results", {})
+	loop.set("last_result", {})
+	loop.set("_town_anchor", {})
+	loop.set("_anchor_unapplied", false)
 	# A fixed seed so a real duel played through the field is reproducible.
 	loop.set("forced_seed", 11)
 	quest_manager.call("reset")
@@ -142,6 +152,7 @@ func _run() -> void:
 		return
 	print("PASS: after a loss the town says the duel was lost, the quest is still open and the player is back where they were")
 	print("CRASH TOWN RETURN TESTS PASSED: the engine's own result reached the town through the loop's mapping, the quest state followed that result (completed on a win, left open on a loss), the pending duel cleared, the player was put back at the position the duel was accepted from, and the town's banner named the result.")
+	_drop_isolated_saves(save_manager)
 	quit(0)
 
 # ------------------------------------------------------------------ the drive
@@ -447,3 +458,14 @@ func _press_interact() -> void:
 		event.pressed = pressed
 		Input.parse_input_event(event)
 		await process_frame
+
+func _drop_isolated_saves(save_manager: Node) -> void:
+	var directory := String(save_manager.get("save_directory_override"))
+	if directory.is_empty():
+		return
+	var path := ProjectSettings.globalize_path(directory)
+	if DirAccess.dir_exists_absolute(path):
+		for file_name in DirAccess.get_files_at(path):
+			DirAccess.remove_absolute(path.path_join(file_name))
+		DirAccess.remove_absolute(path)
+	save_manager.set("save_directory_override", "")
