@@ -18,6 +18,7 @@ const CENTER_X := 700.0
 ## Row depth boundaries: rival back row, rival monsters, middle, monsters, back row.
 const ROWS := [0.0, 0.215, 0.43, 0.54, 0.765, 1.0]
 const RIVAL_COLOR := Color("ff5d6c")
+const FIELD_ZONE_COLOR := Color("ffb347")
 const PLAYER_COLOR := Color("34e0ff")
 
 var library := LegacyDeckLibrary.new()
@@ -144,10 +145,16 @@ func _draw() -> void:
 			continue
 		var quad := zone_quad(cells[key])
 		var color := PLAYER_COLOR if key.begins_with("player") else RIVAL_COLOR
-		draw_colored_polygon(quad, Color(color, 0.07))
+		var is_field_zone: bool = key.ends_with("/field")
+		# The Field Spell zone sits in the monster row's leftmost column. Drawn in
+		# the same colour as a monster zone it read as an empty monster slot with
+		# the neighbouring card inside it, so it carries the board's accent instead.
+		if is_field_zone:
+			color = FIELD_ZONE_COLOR
+		draw_colored_polygon(quad, Color(color, 0.14 if is_field_zone else 0.07))
 		var outline := quad.duplicate()
 		outline.append(quad[0])
-		draw_polyline(outline, Color(color, 0.65), 1.5, true)
+		draw_polyline(outline, Color(color, 0.85 if is_field_zone else 0.65), 2.0 if is_field_zone else 1.5, true)
 		var zone: String = key.get_slice("/", 1)
 		var caption := "M" if zone.begins_with("monster") else ("EMZ" if zone.begins_with("extra_monster") else ("P/S/T" if zone == "spell0" or zone == "spell4" else ("S/T" if zone.begins_with("spell") else zone.to_upper())))
 		draw_string(font, Vector2(quad[3].x, quad[3].y - 4), caption, HORIZONTAL_ALIGNMENT_CENTER, quad[2].x - quad[3].x, 11, Color(color, 0.8))
@@ -161,14 +168,16 @@ func _build_ui() -> void:
 	_preview.position = Vector2(20, 90)
 	add_child(_preview)
 	_info = _label(Vector2(20, 376), 190, "Hover a card to inspect it.")
-	_rival_lp = _label(Vector2(230, 16), 200, "")
+	_rival_lp = _label(Vector2(250, 16), 200, "")
 	_rival_lp.add_theme_color_override("font_color", RIVAL_COLOR)
 	_player_lp = _label(Vector2(20, 660), 200, "")
 	_player_lp.add_theme_color_override("font_color", PLAYER_COLOR)
 	_mode_label = _label(Vector2(20, 16), 200, "FIELD PREVIEW\nNo duel rules run here.")
-	_status_label = _label(Vector2(250, 40), 800, "Start a real duel when the native engine is available.")
-	_turn_label = _label(Vector2(430, 16), 320, "")
-	_turn_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	# The rival's hand is dealt across the top centre (568..832 at five cards), so
+	# the status strip stays left of it and the turn strip sits with the player's
+	# own LP at the bottom, where nothing else is drawn.
+	_status_label = _label(Vector2(250, 40), 300, "Start a real duel when the native engine is available.")
+	_turn_label = _label(Vector2(230, 648), 200, "")
 	_result_label = _label(Vector2(400, 296), 480, "")
 	_result_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -540,7 +549,11 @@ func _status_line() -> String:
 	var turn_player := int(_live_status.get("turn_player", -1))
 	if turn_player >= 0:
 		parts.append("YOUR TURN" if turn_player == _live_viewer else "RIVAL'S TURN")
-	return "  ·  ".join(parts)
+	# Two lines: the strip sits in a narrow column beside the player's LP.
+	var head := " · ".join(parts.slice(0, 2))
+	if parts.size() < 3:
+		return head
+	return "%s\n%s" % [head, parts[2]]
 
 ## LP comes from the engine's LP notifications; the seat projection has no LP
 ## field at all, so it is applied to the same labels after a board refresh.
@@ -616,7 +629,7 @@ func _show_human_prompt(view: Dictionary) -> void:
 		ids.append(str(option.get("id", "")))
 	_prompt_fingerprint = fingerprint
 	_ensure_prompt_widgets()
-	_prompt_heading.text = "YOUR TURN — " + str(view.get("prompt_kind", "choice")).to_upper()
+	_prompt_heading.text = "YOUR CHOICE — " + str(view.get("prompt_kind", "choice")).to_upper()
 	_prompt_message.text = str(view.get("message", "Choose a legal action."))
 	# Reuse the live button instances when the option set is unchanged, so a
 	# selection toggle neither frees the pressed button nor resets the scroll.
