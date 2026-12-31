@@ -2,23 +2,36 @@ extends RefCounted
 class_name OCGDuelStatus
 ## The public duel state a player needs: LP, turn, phase and the result.
 ##
-## The engine never sends a "here is the state" message. What it does send, to
-## both seats, is a small set of public notifications that the native audience
-## validator already allows through (native/ocg_bridge/ocg_audience.c,
-## public_payload_ok): MSG_WIN 5, MSG_NEW_TURN 40, MSG_NEW_PHASE 41 and
-## MSG_LPUPDATE 94. This class reads exactly those four shapes and nothing
-## else: no card identity, no prompt payload, no seat-private data.
+## The engine never sends a "here is the state" message. What it does send is a
+## small set of public notifications that the native audience validator already
+## allows through (native/ocg_bridge/ocg_audience.c, public_payload_ok):
+## MSG_WIN 5, MSG_NEW_TURN 40, MSG_NEW_PHASE 41, MSG_DAMAGE 91, MSG_RECOVER 92,
+## MSG_LPUPDATE 94 and MSG_PAY_LPCOST 100. This class reads exactly those shapes
+## and nothing else: no card identity, no prompt payload, no seat-private data.
 ##
-## LP starts at 8000 because the native host sets both teams' startingLP to
-## 8000 (native/ocg_bridge/ocg_bridge.c). The core does not report that value,
-## so it is a documented host constant here, not a guess; every later value
-## comes from a MSG_LPUPDATE frame, and lp_reported says which players the
-## engine has actually reported.
+## LP starts at 8000 because the native host sets both teams' startingLP to 8000
+## (native/ocg_bridge/ocg_bridge.c). The core never sends that number, and it
+## does not send a running total either: it reports damage, recoveries, costs and
+## - only when a card sets LP directly - an exact resulting value. So LP here is
+## the documented start plus every delta the engine reported, with MSG_LPUPDATE
+## overriding with the engine's exact number when one arrives. That is the same
+## arithmetic the engine did to its own player state, from the engine's own
+## messages, not a guess. lp_reported says which players the engine has told us
+## anything about.
+##
+## ONE INSTANCE PER DUEL, SHARED BY BOTH SEATS. The native seat view delivers a
+## pumped batch to whichever seat asked for it, so a public notification is
+## delivered once, to one seat, not to both. Two independent readers would each
+## see half the duel: that is exactly how the first real run reported no LP and
+## no winner while the duel had plainly ended.
 
 const MSG_WIN := 5
 const MSG_NEW_TURN := 40
 const MSG_NEW_PHASE := 41
+const MSG_DAMAGE := 91
+const MSG_RECOVER := 92
 const MSG_LPUPDATE := 94
+const MSG_PAY_LPCOST := 100
 
 const STARTING_LP := 8000
 
@@ -60,6 +73,26 @@ func apply(frame_type: int, body: PackedByteArray) -> bool:
 				return _fail("MSG_LPUPDATE named player %d." % int(body[0]))
 			lp[int(body[0])] = body.decode_u32(1)
 			lp_reported[int(body[0])] = true
+		MSG_DAMAGE:
+			# player, then the damage amount as u32. The engine has already
+			# subtracted it from its own player state when it writes this.
+			var damaged := _lp_delta(body, "MSG_DAMAGE", true)
+			if damaged < 0:
+				return false
+			lp[damaged] = maxi(0, lp[damaged] - body.decode_u32(1))
+			lp_reported[damaged] = true
+		MSG_RECOVER:
+			var recovered := _lp_delta(body, "MSG_RECOVER")
+			if recovered < 0:
+				return false
+			lp[recovered] = lp[recovered] + body.decode_u32(1)
+			lp_reported[recovered] = true
+		MSG_PAY_LPCOST:
+			var paid := _lp_delta(body, "MSG_PAY_LPCOST")
+			if paid < 0:
+				return false
+			lp[paid] = maxi(0, lp[paid] - body.decode_u32(1))
+			lp_reported[paid] = true
 		MSG_NEW_TURN:
 			if body.size() != 1:
 				return _fail("MSG_NEW_TURN carried %d bytes, not 1." % body.size())
@@ -87,6 +120,20 @@ func apply(frame_type: int, body: PackedByteArray) -> bool:
 			return true
 	frames_applied += 1
 	return true
+
+## Both delta frames carry a player byte and a u32 amount. Returns the player,
+## or -1 with last_error set when the frame is not that shape.
+func _lp_delta(body: PackedByteArray, name: String, allow_zero: bool = false) -> int:
+	if body.size() != 5:
+		last_error = "%s carried %d bytes, not 5." % [name, body.size()]
+		return -1
+	if int(body[0]) > 1:
+		last_error = "%s named player %d." % [name, int(body[0])]
+		return -1
+	if not allow_zero and body.decode_u32(1) == 0:
+		last_error = "%s carried a zero amount." % name
+		return -1
+	return int(body[0])
 
 func to_ui() -> Dictionary:
 	return {

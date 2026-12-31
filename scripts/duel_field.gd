@@ -6,6 +6,7 @@ extends Control
 const FieldProjection = preload("res://scripts/ocg_field_projection.gd")
 const DuelController = preload("res://scripts/duel_controller.gd")
 const Opponent = preload("res://scripts/duel_opponent.gd")
+const DuelStatus = preload("res://scripts/ocg_duel_status.gd")
 
 const COLUMNS := 7
 ## Board trapezoid in the 1280x720 base viewport.
@@ -41,6 +42,7 @@ var _opponent = Opponent.new()
 ## LP, turn, phase and result, as the seat-0 controller last read them from the
 ## engine's own public notifications.
 var _live_status: Dictionary = {}
+var _duel_status = null
 var _turn_label: Label
 var _result_label: Label
 var _live_active := false
@@ -388,9 +390,13 @@ func start_live_duel(seed_override: int = 0) -> bool:
 		_set_status("Seat host failed to open: " + str(_live_duel.call("last_error")))
 		_live_duel = null
 		return false
+	# One public status for both seats: the native seat view hands each public
+	# notification to whichever seat asked for the batch, so two private readers
+	# would each see half the duel.
+	_duel_status = DuelStatus.new()
 	_controllers = [DuelController.new(), DuelController.new()]
 	for seat in range(2):
-		if not bool(_controllers[seat].attach(_live_duel, seat)):
+		if not bool(_controllers[seat].attach(_live_duel, seat, _duel_status)):
 			_set_status("Seat %d controller failed: %s" % [seat, _controllers[seat].message])
 			for controller in _controllers:
 				controller.detach()

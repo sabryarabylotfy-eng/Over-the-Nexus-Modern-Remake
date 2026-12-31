@@ -22,6 +22,7 @@ extends SceneTree
 const Controller = preload("res://scripts/duel_controller.gd")
 const Opponent = preload("res://scripts/duel_opponent.gd")
 const FieldProjection = preload("res://scripts/ocg_field_projection.gd")
+const DuelStatus = preload("res://scripts/ocg_duel_status.gd")
 
 const DECK := [46986414,46986414,46986414,46986414,46986414, 55144522,55144522,55144522, 83764718,83764718, 26202165,26202165,26202165, 54652250,54652250, 89631139,89631139,89631139,89631139,89631139, 46986414,46986414,46986414,46986414,46986414, 55144522,55144522, 26202165,26202165,26202165, 54652250,54652250,54652250, 89631139,89631139,89631139, 46986414,46986414,46986414, 55144522,55144522,55144522]
 
@@ -123,9 +124,12 @@ func _run() -> void:
 		_fail("the native seat host failed to open")
 		return
 
+	# One status shared by both seats, because the native seat view delivers a
+	# public notification once, to whichever seat asked for the pumped batch.
+	var shared_status = DuelStatus.new()
 	var controllers: Array = [Controller.new(), Controller.new()]
 	for seat in range(2):
-		if not bool(controllers[seat].attach(duel, seat)):
+		if not bool(controllers[seat].attach(duel, seat, shared_status)):
 			_fail("seat %d controller could not attach: %s" % [seat, controllers[seat].message])
 			return
 	var opponent = Opponent.new()
@@ -201,7 +205,7 @@ func _run() -> void:
 				stop_reason = "the engine stopped asking either seat for %d cycles" % STALL_LIMIT
 				break
 
-	var status: Dictionary = controllers[0].status_view()
+	var status: Dictionary = shared_status.to_ui()
 	print("STATUS: turn=%d phase=%s turn_player=%d lp=%s reported=%s winner=%d ended=%s" % [
 		int(status.get("turn", 0)), str(status.get("phase", "")), int(status.get("turn_player", -1)),
 		str(status.get("lp", [])), str(status.get("lp_reported", [])),

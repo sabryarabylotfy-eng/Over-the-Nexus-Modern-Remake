@@ -85,7 +85,11 @@ var _option_index: Dictionary = {}
 var _events: Array = []
 var _selection: Array[int] = []
 
-func attach(duel: Object, seat: int) -> bool:
+## A duel has one public status, shared by both seats: the native seat view
+## delivers each public notification once, to whichever seat asked for the
+## pumped batch, so two private readers would each see half the duel. Pass the
+## same status object to both seats.
+func attach(duel: Object, seat: int, shared_status: Variant = null) -> bool:
 	_duel = null
 	_seat = seat
 	_reset_prompt()
@@ -101,7 +105,10 @@ func attach(duel: Object, seat: int) -> bool:
 		return false
 	_duel = duel
 	_select_card_rng.randomize()
-	_status = Status.new()
+	if shared_status != null and shared_status.has_method("apply"):
+		_status = shared_status
+	else:
+		_status = Status.new()
 	state = STATE_READY
 	message = "Seat %d attached. Poll for a seat-filtered engine view." % _seat
 	return true
@@ -636,7 +643,6 @@ func _submit_selection() -> Dictionary:
 
 func reset() -> void:
 	_session.reset()
-	_status = Status.new()
 	_reset_prompt()
 	_events.clear()
 	state = STATE_READY if _duel != null else STATE_UNAVAILABLE
