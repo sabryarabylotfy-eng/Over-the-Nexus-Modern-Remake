@@ -39,8 +39,15 @@ func _refresh_name_tag() -> void:
 		return
 	var name_key := String(npc_data.get("display_name_key", ""))
 	name_tag.text = ContentRegistry.get_localized_text(name_key) if not name_key.is_empty() else ""
+	# The original game shows no floating name over a character's head, so the
+	# tag is kept for the dialogue speaker line and drawn in the world only while
+	# the player is close enough to talk.
+	name_tag.visible = false
 
 func _process(_delta: float) -> void:
+	var name_tag := get_node_or_null("NameTag") as Label3D
+	if name_tag != null:
+		name_tag.visible = player_nearby
 	if player_nearby:
 		if not DialogueManager.dialogue_open and not _prompt_shown:
 			_prompt_shown = true

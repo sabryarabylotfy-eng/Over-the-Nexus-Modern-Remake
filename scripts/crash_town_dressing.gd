@@ -66,14 +66,14 @@ func _box(parent: Node3D, node_name: String, position_3d: Vector3, size_3d: Vect
 	parent.add_child(item)
 	return item
 
-func _cylinder(parent: Node3D, node_name: String, position_3d: Vector3, radius: float, height: float, color: Color, top_radius: float = -1.0) -> MeshInstance3D:
+func _cylinder(parent: Node3D, node_name: String, position_3d: Vector3, radius: float, height: float, color: Color, top_radius: float = -1.0, segments: int = 10) -> MeshInstance3D:
 	var item := MeshInstance3D.new()
 	item.name = node_name
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = radius if top_radius < 0.0 else top_radius
 	mesh.bottom_radius = radius
 	mesh.height = height
-	mesh.radial_segments = 10
+	mesh.radial_segments = segments
 	item.mesh = mesh
 	item.position = position_3d
 	item.material_override = _material(color, 0.92, 0.0)
@@ -218,14 +218,20 @@ func _add_landmarks() -> void:
 	_add_saguaro(landmarks, Vector3(-7.2, 0, 20.6), 1.0)
 	_add_saguaro(landmarks, Vector3(-6.1, 0, -19.2), 0.85)
 
-	# The savepoint: a blue crystal on a low stone plinth by the crossroads.
+	# The savepoint: a faceted crystal hovering clear of the ground, point to
+	# point, with nothing under it. In the original it is a landmark the player
+	# walks up to, not a shape resting on a base.
 	var savepoint := Node3D.new()
 	savepoint.name = "Savepoint"
 	savepoint.position = Vector3(5.05, 0, 1.2)
 	landmarks.add_child(savepoint)
-	_cylinder(savepoint, "Plinth", Vector3(0, 0.14, 0), 0.62, 0.28, Color(0.451, 0.416, 0.361))
-	_cylinder(savepoint, "Crystal", Vector3(0, 1.02, 0), 0.42, 1.55, Color(0.235, 0.545, 0.831), 0.0)
-	_cylinder(savepoint, "CrystalCap", Vector3(0, 1.80, 0), 0.30, 0.42, Color(0.318, 0.647, 0.902), 0.0)
+	var crystal_glow := _material(Color(0.235, 0.545, 0.831), 0.40, 0.0, true)
+	var lower := _cylinder(savepoint, "CrystalLower", Vector3(0, 1.05, 0), 0.0, 0.85, Color(0.235, 0.545, 0.831), 0.46, 6)
+	lower.material_override = crystal_glow
+	lower.rotation.y = 0.3
+	var upper := _cylinder(savepoint, "CrystalUpper", Vector3(0, 1.90, 0), 0.46, 0.85, Color(0.318, 0.647, 0.902), 0.0, 6)
+	upper.material_override = crystal_glow
+	upper.rotation.y = 0.3
 
 	# Distant blue-grey mountains closing the street's vanishing point.
 	var ranges := Node3D.new()
@@ -308,6 +314,12 @@ func _dress_hideout() -> void:
 			if i < 2:
 				_box(dressing, "Rail", Vector3(3.6 * side, 0.85, z + 0.95), Vector3(0.10, 0.12, 1.9), WOOD_RAIL)
 				_box(dressing, "RailLow", Vector3(3.6 * side, 0.45, z + 0.95), Vector3(0.10, 0.10, 1.9), WOOD_RAIL)
+	# The gate in the yard fence: two posts and a crossbeam across the opening at
+	# the street's north end, so the passage reads as a way through rather than a
+	# dead end the player cannot get past.
+	for side in [-1.0, 1.0]:
+		_box(dressing, "GatePost", Vector3(3.05 * side, 1.30, -18.10), Vector3(0.24, 2.6, 0.24), WOOD_POST)
+	_box(dressing, "GateBeam", Vector3(0, 2.55, -18.10), Vector3(6.5, 0.26, 0.28), WOOD_POST)
 	_add_saguaro(dressing, Vector3(-6.4, 0, -20.4), 0.9)
 	_cylinder(dressing, "Shrub", Vector3(1.9, 0.35, -18.6), 0.42, 0.7, Color(0.322, 0.400, 0.278))
 

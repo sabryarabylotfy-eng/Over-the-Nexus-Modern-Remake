@@ -1,4 +1,4 @@
-[gd_scene load_steps=114 format=3]
+[gd_scene load_steps=117 format=3]
 [ext_resource type="PackedScene" path="res://scenes/world/test_npc.tscn" id="1_npc"]
 [ext_resource type="Script" path="res://scripts/quest_trigger.gd" id="2_quest_trigger"]
 [ext_resource type="Script" path="res://scripts/crash_town_dressing.gd" id="3_dressing"]
@@ -42,16 +42,16 @@ metallic = 0.00
 roughness = 1.00
 metallic_specular = 0.15
 albedo_texture = SubResource("Tex_dirt")
-uv1_scale = Vector3(26, 26, 1)
+uv1_scale = Vector3(70, 70, 1)
 [sub_resource type="StandardMaterial3D" id="Mat_dirt_far"]
-albedo_color = Color(0.55, 0.46, 0.34, 1)
+albedo_color = Color(0.545, 0.447, 0.325, 1)
 metallic = 0.00
 roughness = 1.00
 metallic_specular = 0.15
 [sub_resource type="PlaneMesh" id="Plane_ground"]
-size = Vector2(56, 56)
+size = Vector2(170, 170)
 [sub_resource type="BoxShape3D" id="Box_ground"]
-size = Vector3(56, 0.4, 56)
+size = Vector3(170, 0.4, 170)
 [sub_resource type="PlaneMesh" id="Plane_distant_ground"]
 size = Vector2(1500, 1500)
 [sub_resource type="BoxMesh" id="Box_W_main_0"]
@@ -242,8 +242,10 @@ albedo_color = Color(0.33, 0.24, 0.16, 1)
 metallic = 0.00
 roughness = 0.95
 metallic_specular = 0.15
-[sub_resource type="BoxMesh" id="Box_parapet"]
-size = Vector3(1, 0.16, 1)
+[sub_resource type="BoxMesh" id="Box_rim_x"]
+size = Vector3(1, 0.40, 0.18)
+[sub_resource type="BoxMesh" id="Box_rim_z"]
+size = Vector3(0.18, 0.40, 1)
 [sub_resource type="BoxMesh" id="Box_cabin"]
 size = Vector3(8.000, 3.400, 3.600)
 [sub_resource type="BoxShape3D" id="Shape_cabin"]
@@ -269,19 +271,27 @@ size = Vector3(6.000, 1.10, 0.200)
 [sub_resource type="BoxShape3D" id="Shape_fence_4"]
 size = Vector3(6.000, 1.10, 0.200)
 [sub_resource type="BoxMesh" id="Box_cliff_a"]
-size = Vector3(16.000, 7.500, 11.000)
+size = Vector3(16.000, 8.500, 10.000)
 [sub_resource type="BoxMesh" id="Box_cliff_b"]
-size = Vector3(18.000, 9.500, 12.000)
+size = Vector3(18.000, 11.000, 11.000)
 [sub_resource type="BoxMesh" id="Box_cliff_c"]
-size = Vector3(16.000, 6.500, 12.000)
+size = Vector3(16.000, 7.500, 10.000)
 [sub_resource type="BoxMesh" id="Box_cliff_d"]
-size = Vector3(18.000, 8.000, 12.000)
+size = Vector3(20.000, 10.500, 12.000)
+[sub_resource type="BoxMesh" id="Box_cliff_e"]
+size = Vector3(16.000, 8.000, 12.000)
+[sub_resource type="SphereMesh" id="Sphere_rock"]
+radius = 1.0
+height = 2.0
+radial_segments = 12
+rings = 6
 [sub_resource type="SphereShape3D" id="Garage_trigger_shape"]
 radius = 1.8
-[sub_resource type="CylinderMesh" id="Garage_marker_mesh"]
-top_radius = 0.7
-bottom_radius = 0.7
-height = 0.08
+[sub_resource type="SphereMesh" id="Garage_marker_mesh"]
+radius = 0.30
+height = 0.60
+radial_segments = 12
+rings = 6
 [sub_resource type="StandardMaterial3D" id="Garage_marker_material"]
 albedo_color = Color(0.08, 0.65, 0.95, 1)
 emission_enabled = true
@@ -320,10 +330,25 @@ position = Vector3(-10.000, 2.300, -16.250)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_W_main_0"]
 mesh = SubResource("Box_W_main_0")
 material_override = SubResource("Mat_plaster_white")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_W_main_0"]
-position = Vector3(0, 2.220, 0)
-scale = Vector3(8.180, 1, 3.680)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_W_main_0"]
+position = Vector3(0, 2.400, -1.660)
+scale = Vector3(8.000, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_W_main_0"]
+position = Vector3(0, 2.400, 1.660)
+scale = Vector3(8.000, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_W_main_0"]
+position = Vector3(-3.910, 2.400, 0)
+scale = Vector3(1, 1, 3.500)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_W_main_0"]
+position = Vector3(3.910, 2.400, 0)
+scale = Vector3(1, 1, 3.500)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_W_main_0"]
 shape = SubResource("Shape_W_main_0")
@@ -332,10 +357,25 @@ position = Vector3(-10.000, 2.800, -12.750)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_W_main_1"]
 mesh = SubResource("Box_W_main_1")
 material_override = SubResource("Mat_plaster_cream")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_W_main_1"]
-position = Vector3(0, 2.720, 0)
-scale = Vector3(8.180, 1, 3.680)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_W_main_1"]
+position = Vector3(0, 2.900, -1.660)
+scale = Vector3(8.000, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_W_main_1"]
+position = Vector3(0, 2.900, 1.660)
+scale = Vector3(8.000, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_W_main_1"]
+position = Vector3(-3.910, 2.900, 0)
+scale = Vector3(1, 1, 3.500)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_W_main_1"]
+position = Vector3(3.910, 2.900, 0)
+scale = Vector3(1, 1, 3.500)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_W_main_1"]
 shape = SubResource("Shape_W_main_1")
@@ -344,10 +384,25 @@ position = Vector3(-10.000, 2.000, -9.250)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_W_main_2"]
 mesh = SubResource("Box_W_main_2")
 material_override = SubResource("Mat_plaster_red")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_W_main_2"]
-position = Vector3(0, 1.920, 0)
-scale = Vector3(8.180, 1, 3.680)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_W_main_2"]
+position = Vector3(0, 2.100, -1.660)
+scale = Vector3(8.000, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_W_main_2"]
+position = Vector3(0, 2.100, 1.660)
+scale = Vector3(8.000, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_W_main_2"]
+position = Vector3(-3.910, 2.100, 0)
+scale = Vector3(1, 1, 3.500)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_W_main_2"]
+position = Vector3(3.910, 2.100, 0)
+scale = Vector3(1, 1, 3.500)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_W_main_2"]
 shape = SubResource("Shape_W_main_2")
@@ -356,10 +411,25 @@ position = Vector3(-10.000, 2.500, -5.750)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_W_main_3"]
 mesh = SubResource("Box_W_main_3")
 material_override = SubResource("Mat_plaster_tan")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_W_main_3"]
-position = Vector3(0, 2.420, 0)
-scale = Vector3(8.180, 1, 3.680)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_W_main_3"]
+position = Vector3(0, 2.600, -1.660)
+scale = Vector3(8.000, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_W_main_3"]
+position = Vector3(0, 2.600, 1.660)
+scale = Vector3(8.000, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_W_main_3"]
+position = Vector3(-3.910, 2.600, 0)
+scale = Vector3(1, 1, 3.500)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_W_main_3"]
+position = Vector3(3.910, 2.600, 0)
+scale = Vector3(1, 1, 3.500)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_W_main_3"]
 shape = SubResource("Shape_W_main_3")
@@ -368,10 +438,25 @@ position = Vector3(10.000, 2.600, -16.250)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_E_main_0"]
 mesh = SubResource("Box_E_main_0")
 material_override = SubResource("Mat_plaster_tan")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_E_main_0"]
-position = Vector3(0, 2.520, 0)
-scale = Vector3(8.180, 1, 3.680)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_E_main_0"]
+position = Vector3(0, 2.700, -1.660)
+scale = Vector3(8.000, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_E_main_0"]
+position = Vector3(0, 2.700, 1.660)
+scale = Vector3(8.000, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_E_main_0"]
+position = Vector3(-3.910, 2.700, 0)
+scale = Vector3(1, 1, 3.500)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_E_main_0"]
+position = Vector3(3.910, 2.700, 0)
+scale = Vector3(1, 1, 3.500)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_E_main_0"]
 shape = SubResource("Shape_E_main_0")
@@ -380,10 +465,25 @@ position = Vector3(10.000, 2.100, -12.750)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_E_main_1"]
 mesh = SubResource("Box_E_main_1")
 material_override = SubResource("Mat_plaster_white")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_E_main_1"]
-position = Vector3(0, 2.020, 0)
-scale = Vector3(8.180, 1, 3.680)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_E_main_1"]
+position = Vector3(0, 2.200, -1.660)
+scale = Vector3(8.000, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_E_main_1"]
+position = Vector3(0, 2.200, 1.660)
+scale = Vector3(8.000, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_E_main_1"]
+position = Vector3(-3.910, 2.200, 0)
+scale = Vector3(1, 1, 3.500)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_E_main_1"]
+position = Vector3(3.910, 2.200, 0)
+scale = Vector3(1, 1, 3.500)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_E_main_1"]
 shape = SubResource("Shape_E_main_1")
@@ -392,10 +492,25 @@ position = Vector3(10.000, 2.900, -9.250)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_E_main_2"]
 mesh = SubResource("Box_E_main_2")
 material_override = SubResource("Mat_plaster_green")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_E_main_2"]
-position = Vector3(0, 2.820, 0)
-scale = Vector3(8.180, 1, 3.680)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_E_main_2"]
+position = Vector3(0, 3.000, -1.660)
+scale = Vector3(8.000, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_E_main_2"]
+position = Vector3(0, 3.000, 1.660)
+scale = Vector3(8.000, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_E_main_2"]
+position = Vector3(-3.910, 3.000, 0)
+scale = Vector3(1, 1, 3.500)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_E_main_2"]
+position = Vector3(3.910, 3.000, 0)
+scale = Vector3(1, 1, 3.500)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_E_main_2"]
 shape = SubResource("Shape_E_main_2")
@@ -404,10 +519,25 @@ position = Vector3(10.000, 2.300, -5.750)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_E_main_3"]
 mesh = SubResource("Box_E_main_3")
 material_override = SubResource("Mat_plaster_cream")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_E_main_3"]
-position = Vector3(0, 2.220, 0)
-scale = Vector3(8.180, 1, 3.680)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_E_main_3"]
+position = Vector3(0, 2.400, -1.660)
+scale = Vector3(8.000, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_E_main_3"]
+position = Vector3(0, 2.400, 1.660)
+scale = Vector3(8.000, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_E_main_3"]
+position = Vector3(-3.910, 2.400, 0)
+scale = Vector3(1, 1, 3.500)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_E_main_3"]
+position = Vector3(3.910, 2.400, 0)
+scale = Vector3(1, 1, 3.500)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_E_main_3"]
 shape = SubResource("Shape_E_main_3")
@@ -416,10 +546,25 @@ position = Vector3(-22.750, 2.300, -8.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_NW_cross_0"]
 mesh = SubResource("Box_NW_cross_0")
 material_override = SubResource("Mat_plaster_ochre")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_NW_cross_0"]
-position = Vector3(0, 2.220, 0)
-scale = Vector3(2.680, 1, 8.180)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_NW_cross_0"]
+position = Vector3(0, 2.400, -3.910)
+scale = Vector3(2.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_NW_cross_0"]
+position = Vector3(0, 2.400, 3.910)
+scale = Vector3(2.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_NW_cross_0"]
+position = Vector3(-1.160, 2.400, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_NW_cross_0"]
+position = Vector3(1.160, 2.400, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_NW_cross_0"]
 shape = SubResource("Shape_NW_cross_0")
@@ -428,10 +573,25 @@ position = Vector3(-20.250, 2.800, -8.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_NW_cross_1"]
 mesh = SubResource("Box_NW_cross_1")
 material_override = SubResource("Mat_plaster_cream")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_NW_cross_1"]
-position = Vector3(0, 2.720, 0)
-scale = Vector3(2.680, 1, 8.180)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_NW_cross_1"]
+position = Vector3(0, 2.900, -3.910)
+scale = Vector3(2.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_NW_cross_1"]
+position = Vector3(0, 2.900, 3.910)
+scale = Vector3(2.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_NW_cross_1"]
+position = Vector3(-1.160, 2.900, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_NW_cross_1"]
+position = Vector3(1.160, 2.900, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_NW_cross_1"]
 shape = SubResource("Shape_NW_cross_1")
@@ -440,10 +600,25 @@ position = Vector3(-17.750, 2.000, -8.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_NW_cross_2"]
 mesh = SubResource("Box_NW_cross_2")
 material_override = SubResource("Mat_plaster_tan")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_NW_cross_2"]
-position = Vector3(0, 1.920, 0)
-scale = Vector3(2.680, 1, 8.180)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_NW_cross_2"]
+position = Vector3(0, 2.100, -3.910)
+scale = Vector3(2.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_NW_cross_2"]
+position = Vector3(0, 2.100, 3.910)
+scale = Vector3(2.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_NW_cross_2"]
+position = Vector3(-1.160, 2.100, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_NW_cross_2"]
+position = Vector3(1.160, 2.100, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_NW_cross_2"]
 shape = SubResource("Shape_NW_cross_2")
@@ -452,10 +627,25 @@ position = Vector3(-15.250, 2.500, -8.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_NW_cross_3"]
 mesh = SubResource("Box_NW_cross_3")
 material_override = SubResource("Mat_plaster_white")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_NW_cross_3"]
-position = Vector3(0, 2.420, 0)
-scale = Vector3(2.680, 1, 8.180)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_NW_cross_3"]
+position = Vector3(0, 2.600, -3.910)
+scale = Vector3(2.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_NW_cross_3"]
+position = Vector3(0, 2.600, 3.910)
+scale = Vector3(2.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_NW_cross_3"]
+position = Vector3(-1.160, 2.600, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_NW_cross_3"]
+position = Vector3(1.160, 2.600, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_NW_cross_3"]
 shape = SubResource("Shape_NW_cross_3")
@@ -464,10 +654,25 @@ position = Vector3(-22.700, 2.100, 12.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_SW_cross_0"]
 mesh = SubResource("Box_SW_cross_0")
 material_override = SubResource("Mat_plaster_ochre")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_SW_cross_0"]
-position = Vector3(0, 2.020, 0)
-scale = Vector3(2.780, 1, 8.180)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_SW_cross_0"]
+position = Vector3(0, 2.200, -3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_SW_cross_0"]
+position = Vector3(0, 2.200, 3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_SW_cross_0"]
+position = Vector3(-1.210, 2.200, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_SW_cross_0"]
+position = Vector3(1.210, 2.200, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_SW_cross_0"]
 shape = SubResource("Shape_SW_cross_0")
@@ -476,10 +681,25 @@ position = Vector3(-20.100, 2.500, 12.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_SW_cross_1"]
 mesh = SubResource("Box_SW_cross_1")
 material_override = SubResource("Mat_plaster_cream")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_SW_cross_1"]
-position = Vector3(0, 2.420, 0)
-scale = Vector3(2.780, 1, 8.180)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_SW_cross_1"]
+position = Vector3(0, 2.600, -3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_SW_cross_1"]
+position = Vector3(0, 2.600, 3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_SW_cross_1"]
+position = Vector3(-1.210, 2.600, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_SW_cross_1"]
+position = Vector3(1.210, 2.600, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_SW_cross_1"]
 shape = SubResource("Shape_SW_cross_1")
@@ -488,10 +708,25 @@ position = Vector3(-17.500, 2.200, 12.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_SW_cross_2"]
 mesh = SubResource("Box_SW_cross_2")
 material_override = SubResource("Mat_plaster_tan")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_SW_cross_2"]
-position = Vector3(0, 2.120, 0)
-scale = Vector3(2.780, 1, 8.180)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_SW_cross_2"]
+position = Vector3(0, 2.300, -3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_SW_cross_2"]
+position = Vector3(0, 2.300, 3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_SW_cross_2"]
+position = Vector3(-1.210, 2.300, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_SW_cross_2"]
+position = Vector3(1.210, 2.300, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_SW_cross_2"]
 shape = SubResource("Shape_SW_cross_2")
@@ -500,10 +735,25 @@ position = Vector3(-14.900, 2.700, 12.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_SW_cross_3"]
 mesh = SubResource("Box_SW_cross_3")
 material_override = SubResource("Mat_plaster_white")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_SW_cross_3"]
-position = Vector3(0, 2.620, 0)
-scale = Vector3(2.780, 1, 8.180)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_SW_cross_3"]
+position = Vector3(0, 2.800, -3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_SW_cross_3"]
+position = Vector3(0, 2.800, 3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_SW_cross_3"]
+position = Vector3(-1.210, 2.800, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_SW_cross_3"]
+position = Vector3(1.210, 2.800, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_SW_cross_3"]
 shape = SubResource("Shape_SW_cross_3")
@@ -512,10 +762,25 @@ position = Vector3(-12.300, 2.000, 12.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_SW_cross_4"]
 mesh = SubResource("Box_SW_cross_4")
 material_override = SubResource("Mat_plaster_ochre")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_SW_cross_4"]
-position = Vector3(0, 1.920, 0)
-scale = Vector3(2.780, 1, 8.180)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_SW_cross_4"]
+position = Vector3(0, 2.100, -3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_SW_cross_4"]
+position = Vector3(0, 2.100, 3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_SW_cross_4"]
+position = Vector3(-1.210, 2.100, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_SW_cross_4"]
+position = Vector3(1.210, 2.100, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_SW_cross_4"]
 shape = SubResource("Shape_SW_cross_4")
@@ -524,10 +789,25 @@ position = Vector3(15.250, 2.400, -8.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_NE_cross_0"]
 mesh = SubResource("Box_NE_cross_0")
 material_override = SubResource("Mat_plaster_cream")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_NE_cross_0"]
-position = Vector3(0, 2.320, 0)
-scale = Vector3(2.680, 1, 8.180)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_NE_cross_0"]
+position = Vector3(0, 2.500, -3.910)
+scale = Vector3(2.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_NE_cross_0"]
+position = Vector3(0, 2.500, 3.910)
+scale = Vector3(2.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_NE_cross_0"]
+position = Vector3(-1.160, 2.500, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_NE_cross_0"]
+position = Vector3(1.160, 2.500, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_NE_cross_0"]
 shape = SubResource("Shape_NE_cross_0")
@@ -536,10 +816,25 @@ position = Vector3(17.750, 2.700, -8.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_NE_cross_1"]
 mesh = SubResource("Box_NE_cross_1")
 material_override = SubResource("Mat_plaster_ochre")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_NE_cross_1"]
-position = Vector3(0, 2.620, 0)
-scale = Vector3(2.680, 1, 8.180)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_NE_cross_1"]
+position = Vector3(0, 2.800, -3.910)
+scale = Vector3(2.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_NE_cross_1"]
+position = Vector3(0, 2.800, 3.910)
+scale = Vector3(2.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_NE_cross_1"]
+position = Vector3(-1.160, 2.800, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_NE_cross_1"]
+position = Vector3(1.160, 2.800, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_NE_cross_1"]
 shape = SubResource("Shape_NE_cross_1")
@@ -548,10 +843,25 @@ position = Vector3(20.250, 2.100, -8.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_NE_cross_2"]
 mesh = SubResource("Box_NE_cross_2")
 material_override = SubResource("Mat_plaster_white")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_NE_cross_2"]
-position = Vector3(0, 2.020, 0)
-scale = Vector3(2.680, 1, 8.180)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_NE_cross_2"]
+position = Vector3(0, 2.200, -3.910)
+scale = Vector3(2.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_NE_cross_2"]
+position = Vector3(0, 2.200, 3.910)
+scale = Vector3(2.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_NE_cross_2"]
+position = Vector3(-1.160, 2.200, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_NE_cross_2"]
+position = Vector3(1.160, 2.200, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_NE_cross_2"]
 shape = SubResource("Shape_NE_cross_2")
@@ -560,10 +870,25 @@ position = Vector3(22.750, 2.500, -8.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_NE_cross_3"]
 mesh = SubResource("Box_NE_cross_3")
 material_override = SubResource("Mat_plaster_tan")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_NE_cross_3"]
-position = Vector3(0, 2.420, 0)
-scale = Vector3(2.680, 1, 8.180)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_NE_cross_3"]
+position = Vector3(0, 2.600, -3.910)
+scale = Vector3(2.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_NE_cross_3"]
+position = Vector3(0, 2.600, 3.910)
+scale = Vector3(2.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_NE_cross_3"]
+position = Vector3(-1.160, 2.600, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_NE_cross_3"]
+position = Vector3(1.160, 2.600, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_NE_cross_3"]
 shape = SubResource("Shape_NE_cross_3")
@@ -572,10 +897,25 @@ position = Vector3(12.300, 2.500, 12.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_SE_cross_0"]
 mesh = SubResource("Box_SE_cross_0")
 material_override = SubResource("Mat_plaster_tan")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_SE_cross_0"]
-position = Vector3(0, 2.420, 0)
-scale = Vector3(2.780, 1, 8.180)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_SE_cross_0"]
+position = Vector3(0, 2.600, -3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_SE_cross_0"]
+position = Vector3(0, 2.600, 3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_SE_cross_0"]
+position = Vector3(-1.210, 2.600, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_SE_cross_0"]
+position = Vector3(1.210, 2.600, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_SE_cross_0"]
 shape = SubResource("Shape_SE_cross_0")
@@ -584,10 +924,25 @@ position = Vector3(14.900, 2.100, 12.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_SE_cross_1"]
 mesh = SubResource("Box_SE_cross_1")
 material_override = SubResource("Mat_plaster_cream")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_SE_cross_1"]
-position = Vector3(0, 2.020, 0)
-scale = Vector3(2.780, 1, 8.180)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_SE_cross_1"]
+position = Vector3(0, 2.200, -3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_SE_cross_1"]
+position = Vector3(0, 2.200, 3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_SE_cross_1"]
+position = Vector3(-1.210, 2.200, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_SE_cross_1"]
+position = Vector3(1.210, 2.200, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_SE_cross_1"]
 shape = SubResource("Shape_SE_cross_1")
@@ -596,10 +951,25 @@ position = Vector3(17.500, 2.400, 12.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_SE_cross_2"]
 mesh = SubResource("Box_SE_cross_2")
 material_override = SubResource("Mat_plaster_white")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_SE_cross_2"]
-position = Vector3(0, 2.320, 0)
-scale = Vector3(2.780, 1, 8.180)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_SE_cross_2"]
+position = Vector3(0, 2.500, -3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_SE_cross_2"]
+position = Vector3(0, 2.500, 3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_SE_cross_2"]
+position = Vector3(-1.210, 2.500, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_SE_cross_2"]
+position = Vector3(1.210, 2.500, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_SE_cross_2"]
 shape = SubResource("Shape_SE_cross_2")
@@ -608,10 +978,25 @@ position = Vector3(20.100, 2.000, 12.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_SE_cross_3"]
 mesh = SubResource("Box_SE_cross_3")
 material_override = SubResource("Mat_plaster_ochre")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_SE_cross_3"]
-position = Vector3(0, 1.920, 0)
-scale = Vector3(2.780, 1, 8.180)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_SE_cross_3"]
+position = Vector3(0, 2.100, -3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_SE_cross_3"]
+position = Vector3(0, 2.100, 3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_SE_cross_3"]
+position = Vector3(-1.210, 2.100, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_SE_cross_3"]
+position = Vector3(1.210, 2.100, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_SE_cross_3"]
 shape = SubResource("Shape_SE_cross_3")
@@ -620,10 +1005,25 @@ position = Vector3(22.700, 2.600, 12.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_SE_cross_4"]
 mesh = SubResource("Box_SE_cross_4")
 material_override = SubResource("Mat_plaster_cream")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_SE_cross_4"]
-position = Vector3(0, 2.520, 0)
-scale = Vector3(2.780, 1, 8.180)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_SE_cross_4"]
+position = Vector3(0, 2.700, -3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_SE_cross_4"]
+position = Vector3(0, 2.700, 3.910)
+scale = Vector3(2.600, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_SE_cross_4"]
+position = Vector3(-1.210, 2.700, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_SE_cross_4"]
+position = Vector3(1.210, 2.700, 0)
+scale = Vector3(1, 1, 8.000)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_SE_cross_4"]
 shape = SubResource("Shape_SE_cross_4")
@@ -632,10 +1032,25 @@ position = Vector3(-7.250, 2.200, 10.333)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_W_appr_0"]
 mesh = SubResource("Box_W_appr_0")
 material_override = SubResource("Mat_plaster_cream")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_W_appr_0"]
-position = Vector3(0, 2.120, 0)
-scale = Vector3(7.680, 1, 4.847)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_W_appr_0"]
+position = Vector3(0, 2.300, -2.243)
+scale = Vector3(7.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_W_appr_0"]
+position = Vector3(0, 2.300, 2.243)
+scale = Vector3(7.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_W_appr_0"]
+position = Vector3(-3.660, 2.300, 0)
+scale = Vector3(1, 1, 4.667)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_W_appr_0"]
+position = Vector3(3.660, 2.300, 0)
+scale = Vector3(1, 1, 4.667)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_W_appr_0"]
 shape = SubResource("Shape_W_appr_0")
@@ -644,10 +1059,25 @@ position = Vector3(-7.250, 2.700, 15.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_W_appr_1"]
 mesh = SubResource("Box_W_appr_1")
 material_override = SubResource("Mat_plaster_white")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_W_appr_1"]
-position = Vector3(0, 2.620, 0)
-scale = Vector3(7.680, 1, 4.847)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_W_appr_1"]
+position = Vector3(0, 2.800, -2.243)
+scale = Vector3(7.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_W_appr_1"]
+position = Vector3(0, 2.800, 2.243)
+scale = Vector3(7.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_W_appr_1"]
+position = Vector3(-3.660, 2.800, 0)
+scale = Vector3(1, 1, 4.667)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_W_appr_1"]
+position = Vector3(3.660, 2.800, 0)
+scale = Vector3(1, 1, 4.667)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_W_appr_1"]
 shape = SubResource("Shape_W_appr_1")
@@ -656,10 +1086,25 @@ position = Vector3(-7.250, 2.100, 19.667)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_W_appr_2"]
 mesh = SubResource("Box_W_appr_2")
 material_override = SubResource("Mat_plaster_tan")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_W_appr_2"]
-position = Vector3(0, 2.020, 0)
-scale = Vector3(7.680, 1, 4.847)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_W_appr_2"]
+position = Vector3(0, 2.200, -2.243)
+scale = Vector3(7.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_W_appr_2"]
+position = Vector3(0, 2.200, 2.243)
+scale = Vector3(7.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_W_appr_2"]
+position = Vector3(-3.660, 2.200, 0)
+scale = Vector3(1, 1, 4.667)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_W_appr_2"]
+position = Vector3(3.660, 2.200, 0)
+scale = Vector3(1, 1, 4.667)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_W_appr_2"]
 shape = SubResource("Shape_W_appr_2")
@@ -668,10 +1113,25 @@ position = Vector3(7.250, 2.400, 10.333)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_E_appr_0"]
 mesh = SubResource("Box_E_appr_0")
 material_override = SubResource("Mat_plaster_white")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_E_appr_0"]
-position = Vector3(0, 2.320, 0)
-scale = Vector3(7.680, 1, 4.847)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_E_appr_0"]
+position = Vector3(0, 2.500, -2.243)
+scale = Vector3(7.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_E_appr_0"]
+position = Vector3(0, 2.500, 2.243)
+scale = Vector3(7.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_E_appr_0"]
+position = Vector3(-3.660, 2.500, 0)
+scale = Vector3(1, 1, 4.667)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_E_appr_0"]
+position = Vector3(3.660, 2.500, 0)
+scale = Vector3(1, 1, 4.667)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_E_appr_0"]
 shape = SubResource("Shape_E_appr_0")
@@ -680,10 +1140,25 @@ position = Vector3(7.250, 2.000, 15.000)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_E_appr_1"]
 mesh = SubResource("Box_E_appr_1")
 material_override = SubResource("Mat_plaster_tan")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_E_appr_1"]
-position = Vector3(0, 1.920, 0)
-scale = Vector3(7.680, 1, 4.847)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_E_appr_1"]
+position = Vector3(0, 2.100, -2.243)
+scale = Vector3(7.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_E_appr_1"]
+position = Vector3(0, 2.100, 2.243)
+scale = Vector3(7.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_E_appr_1"]
+position = Vector3(-3.660, 2.100, 0)
+scale = Vector3(1, 1, 4.667)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_E_appr_1"]
+position = Vector3(3.660, 2.100, 0)
+scale = Vector3(1, 1, 4.667)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_E_appr_1"]
 shape = SubResource("Shape_E_appr_1")
@@ -692,10 +1167,25 @@ position = Vector3(7.250, 2.600, 19.667)
 [node name="Mesh" type="MeshInstance3D" parent="Buildings/B_E_appr_2"]
 mesh = SubResource("Box_E_appr_2")
 material_override = SubResource("Mat_plaster_cream")
-[node name="Parapet" type="MeshInstance3D" parent="Buildings/B_E_appr_2"]
-position = Vector3(0, 2.520, 0)
-scale = Vector3(7.680, 1, 4.847)
-mesh = SubResource("Box_parapet")
+[node name="RimNorth" type="MeshInstance3D" parent="Buildings/B_E_appr_2"]
+position = Vector3(0, 2.700, -2.243)
+scale = Vector3(7.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimSouth" type="MeshInstance3D" parent="Buildings/B_E_appr_2"]
+position = Vector3(0, 2.700, 2.243)
+scale = Vector3(7.500, 1, 1)
+mesh = SubResource("Box_rim_x")
+material_override = SubResource("Mat_parapet")
+[node name="RimWest" type="MeshInstance3D" parent="Buildings/B_E_appr_2"]
+position = Vector3(-3.660, 2.700, 0)
+scale = Vector3(1, 1, 4.667)
+mesh = SubResource("Box_rim_z")
+material_override = SubResource("Mat_parapet")
+[node name="RimEast" type="MeshInstance3D" parent="Buildings/B_E_appr_2"]
+position = Vector3(3.660, 2.700, 0)
+scale = Vector3(1, 1, 4.667)
+mesh = SubResource("Box_rim_z")
 material_override = SubResource("Mat_parapet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/B_E_appr_2"]
 shape = SubResource("Shape_E_appr_2")
@@ -745,20 +1235,64 @@ material_override = SubResource("Mat_fence")
 shape = SubResource("Shape_fence_4")
 [node name="Cliffs" type="Node3D" parent="."]
 [node name="Cliff_cliff_a" type="MeshInstance3D" parent="Cliffs"]
-position = Vector3(-10.000, 3.250, -34.500)
+position = Vector3(-14.000, 3.750, -35.000)
 mesh = SubResource("Box_cliff_a")
 material_override = SubResource("Mat_cliff")
 [node name="Cliff_cliff_b" type="MeshInstance3D" parent="Cliffs"]
-position = Vector3(13.000, 4.250, -38.000)
+position = Vector3(11.000, 5.000, -38.500)
 mesh = SubResource("Box_cliff_b")
 material_override = SubResource("Mat_cliff_dark")
 [node name="Cliff_cliff_c" type="MeshInstance3D" parent="Cliffs"]
-position = Vector3(-28.000, 2.750, -40.000)
+position = Vector3(-32.000, 3.250, -41.000)
 mesh = SubResource("Box_cliff_c")
 material_override = SubResource("Mat_cliff_dark")
 [node name="Cliff_cliff_d" type="MeshInstance3D" parent="Cliffs"]
-position = Vector3(1.000, 3.500, -50.000)
+position = Vector3(-2.000, 4.750, -52.000)
 mesh = SubResource("Box_cliff_d")
+material_override = SubResource("Mat_cliff")
+[node name="Cliff_cliff_e" type="MeshInstance3D" parent="Cliffs"]
+position = Vector3(30.000, 3.500, -44.000)
+mesh = SubResource("Box_cliff_e")
+material_override = SubResource("Mat_cliff")
+[node name="Rock_0" type="MeshInstance3D" parent="Cliffs"]
+position = Vector3(-14.000, 3.900, -31.000)
+scale = Vector3(9.500, 4.600, 7.000)
+mesh = SubResource("Sphere_rock")
+material_override = SubResource("Mat_cliff")
+[node name="Rock_1" type="MeshInstance3D" parent="Cliffs"]
+position = Vector3(-4.000, 2.900, -33.000)
+scale = Vector3(8.500, 3.600, 6.500)
+mesh = SubResource("Sphere_rock")
+material_override = SubResource("Mat_cliff_dark")
+[node name="Rock_2" type="MeshInstance3D" parent="Cliffs"]
+position = Vector3(6.000, 3.500, -32.000)
+scale = Vector3(9.000, 4.200, 7.000)
+mesh = SubResource("Sphere_rock")
+material_override = SubResource("Mat_cliff")
+[node name="Rock_3" type="MeshInstance3D" parent="Cliffs"]
+position = Vector3(15.000, 2.700, -34.500)
+scale = Vector3(8.500, 3.400, 6.500)
+mesh = SubResource("Sphere_rock")
+material_override = SubResource("Mat_cliff_dark")
+[node name="Rock_4" type="MeshInstance3D" parent="Cliffs"]
+position = Vector3(-25.000, 2.500, -35.000)
+scale = Vector3(9.000, 3.200, 6.500)
+mesh = SubResource("Sphere_rock")
+material_override = SubResource("Mat_cliff")
+[node name="Rock_5" type="MeshInstance3D" parent="Cliffs"]
+position = Vector3(1.000, 1.900, -27.000)
+scale = Vector3(6.000, 2.600, 5.000)
+mesh = SubResource("Sphere_rock")
+material_override = SubResource("Mat_cliff_dark")
+[node name="Rock_6" type="MeshInstance3D" parent="Cliffs"]
+position = Vector3(-10.000, 2.100, -26.500)
+scale = Vector3(5.500, 2.800, 4.600)
+mesh = SubResource("Sphere_rock")
+material_override = SubResource("Mat_cliff")
+[node name="Rock_7" type="MeshInstance3D" parent="Cliffs"]
+position = Vector3(24.000, 2.300, -37.000)
+scale = Vector3(8.000, 3.000, 6.000)
+mesh = SubResource("Sphere_rock")
 material_override = SubResource("Mat_cliff")
 [node name="WorldBounds" type="Node3D" parent="."]
 [node name="WestBoundary" type="StaticBody3D" parent="WorldBounds"]
@@ -787,6 +1321,6 @@ script = ExtResource("2_quest_trigger")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="GarageObjective"]
 shape = SubResource("Garage_trigger_shape")
 [node name="ObjectiveMarker" type="MeshInstance3D" parent="GarageObjective"]
-position = Vector3(0, 0.06, 0)
+position = Vector3(0, 1.35, 0)
 mesh = SubResource("Garage_marker_mesh")
 material_override = SubResource("Garage_marker_material")

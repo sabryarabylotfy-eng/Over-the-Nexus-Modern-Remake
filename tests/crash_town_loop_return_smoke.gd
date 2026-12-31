@@ -172,7 +172,7 @@ func _enter_duel() -> Dictionary:
 	if player == null or npc == null:
 		_fail("the town has no Player or no challenger NPC")
 		return {}
-	player.global_position = Vector3(-13.0, 0.15, 8.0)
+	player.global_position = npc.global_position + Vector3(0, 0.15, 2.0)
 	var noticed := false
 	for _frame in range(180):
 		await physics_frame
@@ -379,7 +379,7 @@ func _run_self_checks() -> void:
 	await process_frame
 	var loop: Node = root.get_node_or_null("CrashTownLoop")
 	var quest_manager: Node = root.get_node_or_null("QuestManager")
-	var at := Vector3(-13.0, 0.15, 8.0)
+	var at := Vector3(-4.4, 0.15, 0.4)
 
 	# A clean state: the outcome recorded, the quest completed, the player placed,
 	# and a banner saying so. Built here so the broken copies below differ by one
