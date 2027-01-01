@@ -381,6 +381,13 @@ jobs:
           use-dotnet: false
           include-templates: true
 
+      - name: Install the mingw import-table reader
+        # The export reads the import table of the exe and every shipped DLL,
+        # which needs x86_64-w64-mingw32-objdump. This job runs on a clean
+        # ubuntu runner, so it does not have the toolchain the cross-compile
+        # job installed.
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq binutils-mingw-w64-x86-64
+
       - name: Stage the extension, the card table and the scripts
         # Fetches the pinned card data itself and verifies the cards.cdb sha1,
         # stages the DLLs, resolves the MinGW runtime DLLs and proves the import
