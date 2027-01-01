@@ -10,8 +10,10 @@ The remake remains a personal, independent fan project for private enjoyment and
 
 ## Current playable slice
 
-The first exploration slice is being built around a small Crash Town block:
+The game opens on a title screen, and the first exploration slice sits behind it:
 
+- A title screen with New Game, Continue, Duel Log, Settings, About and Quit; Continue is dimmed until a save exists, and Duel Log and Settings say they are not built (`docs/MAIN_MENU.md`).
+- A dialogue panel of its own (`scenes/ui/dialogue_box.tscn`), with a gold name plate, a portrait slot and body text that types itself in. It has no advance sound and no portrait art yet.
 - Third-person placeholder character with a follow camera.
 - WASD movement and collision against the town buildings and outer boundaries.
 - A marked road leading from the starting area toward the old garage.
@@ -21,11 +23,12 @@ The first exploration slice is being built around a small Crash Town block:
 - Pause menu with Resume, Restart Demo, and Quit Game.
 - On-screen control hints.
 
-The project is still a prototype. The headless integration tests validate the pause/dialogue/quest flow, but a graphical playtest on a desktop is still required before calling the demo finished.
-
 ## Controls
 
+- **Arrow keys / mouse** — choose a row on the title screen, Enter or A to accept
 - **WASD** — move
+- **E** — talk to the nearby resident and advance dialogue
+- **ESC** — pause or resume, or close the dialogue and the title screen's panels
 - **E** — talk to the nearby resident and advance dialogue
 - **ESC** — pause or resume
 

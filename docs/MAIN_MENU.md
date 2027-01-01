@@ -1,10 +1,14 @@
 # Main menu (entry screen)
 
 `scenes/menu/title_screen.tscn` is the project's `run/main_scene`. It hosts the
-menu from the `pally/main-menu` branch (`scenes/menu/main_menu.tscn`,
-`scripts/menu/main_menu.gd`, `scripts/menu/menu_badge.gd`) and answers the
-`menu_action(id)` signal it emits. The menu keeps its own layout, art and input;
-the host owns only what each action does.
+menu scene `scenes/menu/main_menu.tscn` (`scripts/menu/main_menu.gd`,
+`scripts/menu/menu_badge.gd`) and answers the `menu_action(id)` signal it emits.
+The menu keeps its own layout, art and input; the host
+(`scripts/menu/title_screen.gd`) owns only what each action does. Both scenes
+landed on main in #153 `40d807a`, the only commit that has touched either one,
+and the layout and art follow the owner's reference package that came in with
+that merge. `scenes/main.tscn` is unchanged by it, so the town is still the same
+scene it was.
 
 | Item | Action |
 | --- | --- |
@@ -32,6 +36,7 @@ Yu-Gi-Oh! 5D's: Over the Nexus artwork), loaded by `_build_logo()` in
 `scripts/menu/main_menu.gd`. It is not an original asset for this project and
 must be replaced or cleared before a public release or any build sent outside
 the repository. The Crash Town background (`menu_bg.png`) is an illustrated
-scene, not a game asset. `assets/menu/yusei_fudo.png` ships in the branch zip
-but nothing in the menu loads it; it looks like original character artwork and
-should be treated the same way before release.
+scene, not a game asset. `assets/menu/yusei_fudo.png` is committed on main with
+its `.import` and nothing loads it: no script or scene in the repository
+references it. It looks like original character artwork, so treat it the same
+way before release, and either use it or remove it.

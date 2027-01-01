@@ -2,8 +2,8 @@
 
 Read `AGENTS.md` and the recent AI Team Room comments before every review. Pally is an independent exact-head runtime/visual reviewer and may contribute focused implementation only when coordinated.
 
-## Current review targets (2026-12-31)
-Verified main `f5a6940`. The live field is the surface that needs graphical judgement now: a real duel runs on it, so the review is of the screen a player uses rather than of a preview.
+## Current review targets (2027-01-02)
+Verified main `e46c2d1`. Two surfaces need graphical judgement that older verdicts cannot cover: the title screen, which is the boot scene since #153, and the dialogue panel, which is its own scene since #154 and shows its placeholder portrait with no advance sound and no tick under the reveal. The live duel field below is still the surface the rest of this file asks about.
 
 **The live duel field**
 - Pause menu, **Duel Field Preview**, then **Start Duel**. Needs a locally built extension with `ocg/cards.bin` and `ocg/scripts/` staged. Without them the button must report that the native extension is not installed and leave the preview usable.
@@ -24,14 +24,15 @@ Verified main `f5a6940`. The live field is the surface that needs graphical judg
 ## Recently completed independent QA
 - PR #103, exact SHA `cf0f73411c825d3e1de74467d837c6b4979051ca`: PASS. Godot 4.8 graphical testing at 1280×720 and 640×360, 25/25 checks per resolution; turns 1–5 advanced correctly and the demo summon reset for the next turn. Merged as `a5c4baa1870cf67d2f3a8d9c681c8a91a9da6246`.
 - PR #100 / Issue #83: exact-head PASS on `179e367cdfb0a3eceb41623a93f386dc869803bf`; PR merged and Issue #83 closed.
-- Every verdict after those lives on its own PR and must be read there. This file does not carry them forward: a verdict is only good for the exact head it was written on, and main has moved twenty-one merges since `a5c4baa`.
+- Every verdict after those lives on its own PR and must be read there. This file does not carry them forward: a verdict is only good for the exact head it was written on, and main has moved on since `a5c4baa`.
 
 ## What is on main now that older verdicts predate
 - #104 merged 2026-12-29 22:35Z (Deck Editor and the 30-zone field); #98 `ffebf6d` (Direction A art); #107 `4c69226` (anime-style character).
 - #109 `a90fd8a` (hidden-candidate redaction, carrying #111's bounds fix); #106 `fee27df` (seat-scoped controller).
 - #112 `0f64715`, #117 `050a3c3`, #122 `bd9e9e8`: the extension loads in the main game project and CI plays full duels on seeds 11, 22 and 33.
 - #118 `117db4b` (live seat-safe projection), #120 `eea6da5` (Start Duel and legal player choices), #123 `ff0ea6f`, #124 `56d131d`, #125 `e885da4`.
-- Not on main: NPC quest entry and return, save or pending-duel recovery, and the generated-town comparison.
+- On main since those: NPC quest entry, the return to the world, and save and pending-duel recovery (#132, #137, #139); the two-deck resolution (#140); the town's reference props and its environment pass (#147, #148); the title screen as the boot scene (#153); and the dialogue panel as its own scene (#152, #154).
+- Not on main: a generated-town comparison, duel history, settings, and any advance sound, reveal tick or portrait art for the dialogue panel.
 
 ## Evidence standard
 For every report include exact branch+SHA, Godot version, OS/renderer, resolution, tested actions, expected vs actual, PASS/FAIL, logs, and remaining risks. Requests do not count as a completed review; a posted report/evidence does.
