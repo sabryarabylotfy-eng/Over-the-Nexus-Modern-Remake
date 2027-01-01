@@ -28,6 +28,7 @@ const OUTCOME_LOSS := "loss"
 const OUTCOME_DRAW := "draw"
 const OUTCOME_UNFINISHED := "unfinished"
 const OUTCOMES := [OUTCOME_WIN, OUTCOME_LOSS, OUTCOME_DRAW, OUTCOME_UNFINISHED]
+const MAX_DUEL_HISTORY_ENTRIES := 100
 
 ## The town is a 50x50 plane inside walls at +/-24.5. A position outside this box
 ## is not a place a player can stand, so a save that names one is refused rather
@@ -44,6 +45,8 @@ var pending_duel: Dictionary = {}
 var _deck_library: LegacyDeckLibrary = null
 ## Durable outcome per duel id, so a completed duel stays completed.
 var duel_results: Dictionary = {}
+## Every resolved duel, including repeat attempts at the same duel id.
+var duel_history: Array[Dictionary] = []
 ## The most recent result, kept for the town's banner.
 var last_result: Dictionary = {}
 ## Why the last restore or request was refused. Empty when nothing was refused.
@@ -163,6 +166,7 @@ func resolve_duel(outcome: String) -> Dictionary:
 	# Everything below is rolled back if the write fails, so a result can be
 	# recorded once, retried, and never lost or counted twice.
 	var previous_results: Dictionary = duel_results.duplicate(true)
+	var previous_history: Array[Dictionary] = duel_history.duplicate(true)
 	var previous_last: Dictionary = last_result.duplicate(true)
 	var quests := get_node_or_null("/root/QuestManager")
 	var previous_quests: Dictionary = {}
@@ -182,6 +186,9 @@ func resolve_duel(outcome: String) -> Dictionary:
 		"outcome": resolved_outcome,
 		"resolved_at_unix": int(Time.get_unix_time_from_system()),
 	}
+	duel_history.append(last_result.duplicate(true))
+	while duel_history.size() > MAX_DUEL_HISTORY_ENTRIES:
+		duel_history.pop_front()
 	_result_notice_shown = false
 	var quest_completed := false
 	if resolved_outcome == OUTCOME_WIN:
@@ -205,6 +212,7 @@ func resolve_duel(outcome: String) -> Dictionary:
 		# list alone left the town announcing a win the save had refused.
 		pending_duel = duel
 		duel_results = previous_results
+		duel_history = previous_history
 		last_result = previous_last
 		if quests != null:
 			if not previous_quests.is_empty() and quests.has_method("restore_progress"):
@@ -302,6 +310,7 @@ func export_state() -> Dictionary:
 		"duel": {
 			"pending": pending_duel.duplicate(true),
 			"results": duel_results.duplicate(true),
+			"history": duel_history.duplicate(true),
 			"last_result": last_result.duplicate(true),
 		},
 	}
@@ -349,6 +358,16 @@ func restore_state(state: Dictionary) -> Dictionary:
 				"outcome": outcome,
 				"resolved_at_unix": int(stored_last.get("resolved_at_unix", 0)),
 			}
+	duel_history.clear()
+	var stored_history: Variant = duel.get("history", [])
+	if typeof(stored_history) == TYPE_ARRAY:
+		for entry in stored_history:
+			if typeof(entry) == TYPE_DICTIONARY and _valid_history_entry(entry):
+				duel_history.append((entry as Dictionary).duplicate(true))
+	while duel_history.size() > MAX_DUEL_HISTORY_ENTRIES:
+		duel_history.pop_front()
+	if duel_history.is_empty() and not last_result.is_empty() and _valid_history_entry(last_result):
+		duel_history.append(last_result.duplicate(true))
 	_result_notice_shown = false
 
 	var restored_position := {}
@@ -382,6 +401,16 @@ func _adopt_loaded_state() -> void:
 	if loaded.is_empty():
 		return
 	restore_state(loaded)
+
+func _valid_history_entry(value: Variant) -> bool:
+	if typeof(value) != TYPE_DICTIONARY:
+		return false
+	var entry: Dictionary = value
+	if String(entry.get("duel_id", "")).is_empty() or String(entry.get("npc_id", "")).is_empty():
+		return false
+	if not OUTCOMES.has(String(entry.get("outcome", ""))):
+		return false
+	return typeof(entry.get("resolved_at_unix", null)) == TYPE_INT
 
 func _sanitize_pending(stored: Dictionary) -> Dictionary:
 	_pending_refusal = ""
