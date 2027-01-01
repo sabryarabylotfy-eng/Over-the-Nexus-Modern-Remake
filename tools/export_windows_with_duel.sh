@@ -213,7 +213,11 @@ note "total: $total bytes"
 if command -v "$MINGW_OBJDUMP" >/dev/null 2>&1; then
 	note ""
 	note "=== import closure of everything shipped (what a bare Windows machine must resolve) ==="
-	system_dll='^(kernel32|user32|gdi32|advapi32|shell32|shlwapi|ole32|oleaut32|comdlg32|comctl32|ws2_32|winmm|dbghelp|bcrypt|ntdll|msvcrt|ucrtbase|ucrtbased|version|setupapi|imm32|wininet|dinput8|xinput.*|d3d.*|dxgi|opengl32|winspool|iphlpapi|rpcrt4|crypt32|secur32|psapi|powrprof|userenv|mpr|netapi32|uxtheme|dwmapi|api-ms-win-.*|ext-ms-.*)\.dll$'
+	# Everything Windows itself supplies. A name here is not shipped beside the
+	# exe because the operating system provides it; anything not here and not
+	# in the build directory fails the export. The list is the import table of
+	# a real exported build, plus the usual Graphics/audio/DirectX families.
+	system_dll='^(kernel32|user32|gdi32|advapi32|shell32|shlwapi|ole32|oleaut32|comdlg32|comctl32|ws2_32|wsock32|winmm|dbghelp|bcrypt|ntdll|msvcrt|ucrtbase|ucrtbased|version|setupapi|imm32|wininet|winhttp|dinput8|xinput.*|d3d.*|dxgi|dwrite|dwmapi|dcomp|dnsapi|opengl32|winspool|iphlpapi|rpcrt4|crypt32|secur32|psapi|powrprof|userenv|mpr|netapi32|uxtheme|combase|uiautomationcore|avrt|hid|shcore|api-ms-win-.*|ext-ms-.*)\.dll$'
 	unresolved=0
 	shopt -s nullglob
 	lower_names=()
