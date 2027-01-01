@@ -107,11 +107,10 @@ func load_game(slot_name: String = DEFAULT_SLOT) -> Error:
 		if not quest_id.is_empty() and not restored_ids.has(quest_id):
 			restored_ids.append(quest_id)
 
-	# Restore only durable progress. Scene-local state is intentionally untouched.
-	QuestManager.completed_quest_ids.clear()
-	for quest_id in restored_ids:
-		QuestManager.completed_quest_ids.append(quest_id)
-	QuestManager._refresh_hud()
+	# Nothing is applied yet: every section is validated first, and the whole load
+	# is applied once at the end. A file that fails one check must leave the game
+	# exactly as it was, which it did not do when quest progress was written
+	# before the position and duel sections had been read.
 
 	# Schema 2 sections. A schema 1 file has neither, and restores neither.
 	var town: Dictionary = {}
@@ -137,6 +136,13 @@ func load_game(slot_name: String = DEFAULT_SLOT) -> Error:
 			return _set_error(ERR_FILE_CORRUPT, "The saved duel section '%s' is not a dictionary." % section_key)
 		if not (stored as Dictionary).is_empty():
 			duel[section_key] = (stored as Dictionary).duplicate(true)
+
+	# Every section has been validated, so the load can be applied as one step.
+	# Restore only durable progress. Scene-local state is intentionally untouched.
+	QuestManager.completed_quest_ids.clear()
+	for quest_id in restored_ids:
+		QuestManager.completed_quest_ids.append(quest_id)
+	QuestManager._refresh_hud()
 
 	loaded_state = {}
 	if not town.is_empty() or not duel.is_empty():

@@ -153,9 +153,13 @@ func _resolve_town_duel(result_text: String) -> void:
 	elif winner >= 0:
 		outcome = "loss"
 	var resolved: Dictionary = loop.call("resolve_duel", outcome)
-	_town_duel = {}
 	if bool(resolved.get("ok", false)):
+		_town_duel = {}
 		_set_status("Result recorded. Back to town puts you back where you left.")
+	else:
+		# The result never reached the disk. Keep the town's duel so the next
+		# attempt can record it, and say so instead of claiming it was recorded.
+		_set_status("The result could not be saved, so it is still pending. Back to town and finish the duel again.")
 
 func _exit_tree() -> void:
 	for controller in _controllers:
