@@ -112,11 +112,18 @@ func _run() -> void:
 	# The write cannot complete because the temporary path is occupied by a
 	# directory. The save that was already there has to survive it untouched.
 	var temp_path := _isolated_path("main.cfg.tmp")
+	var bytes_before := FileAccess.get_file_as_bytes(_isolated_path("main.cfg"))
 	DirAccess.make_dir_recursive_absolute(temp_path)
 	loop.set("pending_duel", _pending(7777))
 	var blocked_error: Error = save_manager.call("save_game", "main")
 	_check(blocked_error != OK, "a save that cannot be written reports an error")
 	_check(_saved_seed(_isolated_path("main.cfg")) == 4242, "a save that could not be written leaves the previous save as it was")
+	# The property, not the error code: the slot on disk was never opened for
+	# writing, so it is byte for byte the file it was before the attempt. This is
+	# the case the old code failed - it wrote straight into the slot, so the same
+	# attempt replaced the save with a new one.
+	var bytes_after := FileAccess.get_file_as_bytes(_isolated_path("main.cfg"))
+	_check(bytes_after == bytes_before, "the slot's bytes are unchanged by a write that never completed")
 	_check(not FileAccess.file_exists(temp_path), "the failed write does not leave its temporary file behind")
 
 	# The auditor's case: a save truncated to 212 bytes. After the fix a partial
@@ -140,7 +147,13 @@ func _run() -> void:
 	_check(save_manager.call("load_game", "main") == OK, "a boot with a truncated temporary file still loads the save")
 	_check(int((save_manager.get("loaded_state") as Dictionary).get("duel", {}).get("pending", {}).get("seed", -1)) == 4242, "the truncated temporary file was not read as the save")
 	save_manager.call("take_loaded_state")
-	DirAccess.remove_absolute(temp_path)
+	# A leftover partial file must not poison the next write either: the write
+	# clears it, completes, and leaves the slot correct with no temporary file.
+	loop.set("pending_duel", _pending(5150))
+	_check(save_manager.call("save_game", "main") == OK, "a save after a leftover partial temporary file completes")
+	_check(_saved_seed(_isolated_path("main.cfg")) == 5150, "the save after a leftover partial file holds the new state")
+	_check(not FileAccess.file_exists(temp_path), "the save after a leftover partial file leaves no temporary file")
+	loop.set("pending_duel", _pending(4242))
 
 	# ---- 2. A failed result save puts the quest back, HUD text included -------
 	loop.set("pending_duel", _pending(99))
