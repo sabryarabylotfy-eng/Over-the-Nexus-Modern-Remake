@@ -15,6 +15,9 @@ var _buttons: Dictionary = {}
 var _status: Label
 var _overlay: Control
 var _character_world: Node3D
+var _ui_root: Control
+var _pulse_tween: Tween
+var _button_keys: Array[String] = []
 
 static func unlocked_ids(completed: Array) -> PackedStringArray:
 	var ids := PackedStringArray()
@@ -45,14 +48,39 @@ static func history_summary(history: Array) -> Dictionary:
 	return result
 
 func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build_backdrop()
+	_build_ui_root()
 	_build_logo()
 	_build_buttons()
+	_build_character()
 	_build_footer()
-	# SaveManager and CrashTownLoop restore the campaign through deferred startup
-	# callbacks. Build the roster only after those callbacks have had a frame.
-	call_deferred("_finish_startup")
+	_refresh_state()
+	_apply_selection()
+	resized.connect(_apply_layout)
+	_apply_layout()
+	_buttons["new"].grab_focus()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and is_node_ready():
+		_apply_layout()
+
+func _build_ui_root() -> void:
+	_ui_root = Control.new()
+	_ui_root.name = "MenuDesignCanvas"
+	_ui_root.size = Vector2(1280, 720)
+	_ui_root.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(_ui_root)
+
+func _apply_layout() -> void:
+	if not is_instance_valid(_ui_root):
+		return
+	var viewport_size := get_viewport_rect().size
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+		return
+	var factor := minf(viewport_size.x / 1280.0, viewport_size.y / 720.0)
+	_ui_root.scale = Vector2.ONE * factor
+	_ui_root.position = (viewport_size - Vector2(1280, 720) * factor) * 0.5
 func _finish_startup() -> void:
 	await get_tree().process_frame
 	_build_character()
@@ -69,57 +97,92 @@ func _build_backdrop() -> void:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	var shade := ColorRect.new()
-	shade.color = Color(0.015,0.035,0.075,0.13)
+	shade.name = "MenuReadabilityShade"
+	shade.color = Color(0.015, 0.045, 0.12, 0.12)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
-
 func _build_logo() -> void:
 	var logo := VBoxContainer.new()
 	logo.name = "GameLogo"
-	logo.position = Vector2(72,18)
-	logo.size = Vector2(520,210)
-	logo.add_theme_constant_override("separation",-5)
-	add_child(logo)
-	var brand := Label.new()
-	brand.text = "5D’S  YU-GI-OH!"
-	brand.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	brand.add_theme_font_size_override("font_size",46)
-	brand.add_theme_color_override("font_color",Color("#f5d28a"))
-	brand.add_theme_color_override("font_outline_color",Color("#140b18"))
-	brand.add_theme_constant_override("outline_size",7)
-	logo.add_child(brand)
-	var title := Label.new()
-	title.text = "OVER THE NEXUS"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size",48)
-	title.add_theme_color_override("font_color",Color("#dceeff"))
-	title.add_theme_color_override("font_outline_color",Color("#061c42"))
-	title.add_theme_constant_override("outline_size",8)
-	logo.add_child(title)
-	var subtitle := Label.new()
-	subtitle.text = "MODERN REMAKE"
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size",29)
-	subtitle.add_theme_color_override("font_color",Color("#3bd5ff"))
-	subtitle.add_theme_color_override("font_outline_color",Color("#073b78"))
-	subtitle.add_theme_constant_override("outline_size",4)
-	logo.add_child(subtitle)
+	logo.position = Vector2(70, 8)
+	logo.size = Vector2(510, 220)
+	logo.add_theme_constant_override("separation", -5)
+	_ui_root.add_child(logo)
+	logo.add_child(_logo_label("5D’S  YU-GI-OH!", 47, Color("#f5d28a"), Color("#140b18"), 7))
+	logo.add_child(_logo_label("OVER THE NEXUS", 48, Color("#dceeff"), Color("#061c42"), 8))
+	logo.add_child(_logo_label("MODERN REMAKE", 30, Color("#3bd5ff"), Color("#073b78"), 5))
 
+func _logo_label(value: String, font_size: int, color: Color, outline: Color, outline_size: int) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_outline_color", outline)
+	label.add_theme_constant_override("outline_size", outline_size)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
 func _build_buttons() -> void:
 	var stack := VBoxContainer.new()
 	stack.name = "MainMenuButtons"
-	stack.position = Vector2(122,300)
-	stack.size = Vector2(355,345)
-	stack.add_theme_constant_override("separation",7)
-	add_child(stack)
-	_add_button(stack,"new","❯❯     بدء اللعبة",true,_new_game)
-	_add_button(stack,"continue","▣     متابعة اللعبة",false,_continue_game)
-	_add_button(stack,"history","⚔     سجل المبارزات",false,open_duel_history)
-	_add_button(stack,"settings","⚙     إعدادات اللعبة",false,_settings)
-	_add_button(stack,"about","ⓘ     حول اللعبة",false,_about)
-	_add_button(stack,"exit","⇥     خروج",false,func(): get_tree().quit())
+	stack.position = Vector2(122, 300)
+	stack.size = Vector2(360, 352)
+	stack.add_theme_constant_override("separation", 8)
+	_ui_root.add_child(stack)
+	_add_button(stack, "new", "❯❯", "بدء اللعبة", _new_game)
+	_add_button(stack, "continue", "▣", "متابعة اللعبة", _continue_game)
+	_add_button(stack, "history", "⚔", "سجل المبارزات", open_duel_history)
+	_add_button(stack, "settings", "⚙", "إعدادات اللعبة", _settings)
+	_add_button(stack, "about", "ⓘ", "حول اللعبة", _about)
+	_add_button(stack, "exit", "⇥", "خروج", func(): get_tree().quit())
 
+func _add_button(parent: VBoxContainer, key: String, glyph: String, caption: String, action: Callable) -> void:
+	var row := PanelContainer.new()
+	row.name = "Menu_" + key
+	row.custom_minimum_size = Vector2(360, 52)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.focus_mode = Control.FOCUS_ALL
+	row.mouse_filter = Control.MOUSE_FILTER_STOP
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 17)
+	margin.add_theme_constant_override("margin_right", 22)
+	margin.add_theme_constant_override("margin_top", 2)
+	margin.add_theme_constant_override("margin_bottom", 2)
+	row.add_child(margin)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 13)
+	margin.add_child(line)
+	var icon_label := Label.new()
+	icon_label.name = "Icon"
+	icon_label.text = glyph
+	icon_label.custom_minimum_size = Vector2(38, 36)
+	icon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	icon_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	icon_label.add_theme_font_size_override("font_size", 27)
+	icon_label.add_theme_color_override("font_color", Color("#e8f5ff"))
+	icon_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(icon_label)
+	var label := Label.new()
+	label.name = "ArabicLabel"
+	label.text = caption
+	label.text_direction = Control.TEXT_DIRECTION_RTL
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.add_theme_font_size_override("font_size", 25)
+	label.add_theme_color_override("font_color", Color("#f0f6ff"))
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(label)
+	row.set_meta("icon", icon_label)
+	row.set_meta("label", label)
+	row.set_meta("action", action)
+	row.gui_input.connect(_on_row_gui_input.bind(key))
+	row.mouse_entered.connect(_on_row_hover.bind(key))
+	row.focus_entered.connect(_on_row_hover.bind(key))
+	parent.add_child(row)
+	_buttons[key] = row
+	_button_keys.append(key)
 func _add_button(parent: VBoxContainer, key: String, caption: String, primary: bool, action: Callable) -> void:
 	var button := Button.new()
 	button.name = "Menu_" + key
@@ -144,14 +207,14 @@ func _add_button(parent: VBoxContainer, key: String, caption: String, primary: b
 func _build_character() -> void:
 	var container := SubViewportContainer.new()
 	container.name = "CharacterPreview"
-	container.position = Vector2(770,105)
-	container.size = Vector2(500,590)
+	container.position = Vector2(760, 80)
+	container.size = Vector2(520, 585)
 	container.stretch = true
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(container)
+	_ui_root.add_child(container)
 	var viewport := SubViewport.new()
 	viewport.name = "CharacterViewport"
-	viewport.size = Vector2i(800,900)
+	viewport.size = Vector2i(800, 900)
 	viewport.transparent_bg = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	container.add_child(viewport)
@@ -160,25 +223,24 @@ func _build_character() -> void:
 	viewport.add_child(_character_world)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0,0,0,0)
+	env.background_color = Color(0, 0, 0, 0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#d7e4ff")
 	env.ambient_light_energy = 0.9
-	var we := WorldEnvironment.new()
-	we.environment = env
-	_character_world.add_child(we)
+	var world_environment := WorldEnvironment.new()
+	world_environment.environment = env
+	_character_world.add_child(world_environment)
 	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-35,-28,0)
+	light.rotation_degrees = Vector3(-35, -28, 0)
 	light.light_energy = 1.3
 	_character_world.add_child(light)
 	var camera := Camera3D.new()
-	camera.position = Vector3(0,2.05,7.2)
+	camera.position = Vector3(0, 2.05, 7.2)
 	camera.fov = 38
-	camera.look_at(Vector3(0,0.95,0),Vector3.UP)
+	camera.look_at(Vector3(0, 0.95, 0), Vector3.UP)
 	camera.current = true
 	_character_world.add_child(camera)
 	_refresh_character()
-
 func _refresh_character() -> void:
 	if _character_world == null:
 		return
@@ -218,32 +280,42 @@ func _refresh_character() -> void:
 func _build_footer() -> void:
 	var bar := ColorRect.new()
 	bar.name = "FooterBar"
-	bar.position = Vector2(0,643)
-	bar.size = Vector2(1280,77)
-	bar.color = Color(0.015,0.025,0.06,0.78)
-	add_child(bar)
+	bar.position = Vector2(0, 656)
+	bar.size = Vector2(1280, 64)
+	bar.color = Color(0.015, 0.035, 0.075, 0.82)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_root.add_child(bar)
+	var top_line := ColorRect.new()
+	top_line.color = Color(0.04, 0.45, 1.0, 0.9)
+	top_line.size = Vector2(1280, 2)
+	top_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(top_line)
 	var controls := Label.new()
+	controls.name = "ControllerHints"
 	controls.text = "🅰  تأكيد     🅱  عودة"
-	controls.position = Vector2(48,651)
-	controls.size = Vector2(340,30)
-	controls.add_theme_font_size_override("font_size",19)
-	controls.add_theme_color_override("font_color",Color.WHITE)
-	add_child(controls)
+	controls.position = Vector2(48, 665)
+	controls.size = Vector2(340, 34)
+	controls.add_theme_font_size_override("font_size", 21)
+	controls.add_theme_color_override("font_color", Color.WHITE)
+	controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_root.add_child(controls)
 	var tagline := Label.new()
+	tagline.name = "MenuTagline"
 	tagline.text = "Return to the Duel...\nand the journey continues..."
-	tagline.position = Vector2(890,635)
-	tagline.size = Vector2(360,58)
-	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tagline.add_theme_font_size_override("font_size",19)
-	tagline.add_theme_color_override("font_color",Color.WHITE)
-	tagline.add_theme_color_override("font_outline_color",Color("#10131c"))
-	tagline.add_theme_constant_override("outline_size",5)
-	add_child(tagline)
-
+	tagline.position = Vector2(865, 628)
+	tagline.size = Vector2(375, 58)
+	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tagline.add_theme_font_size_override("font_size", 21)
+	tagline.add_theme_color_override("font_color", Color.WHITE)
+	tagline.add_theme_color_override("font_outline_color", Color("#10131c"))
+	tagline.add_theme_constant_override("outline_size", 5)
+	tagline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_root.add_child(tagline)
 func _refresh_state() -> void:
-	var button: Button = _buttons.get("continue")
-	if button: button.disabled = not SaveManager.has_save()
-
+	var available := SaveManager.has_save()
+	var row := _buttons.get("continue") as PanelContainer
+	if row != null:
+		row.modulate = Color.WHITE if available else Color(0.65, 0.72, 0.82, 0.72)
 func _new_game() -> void:
 	if SaveManager.has_save() or not QuestManager.completed_quest_ids.is_empty():
 		var dialog := ConfirmationDialog.new()
@@ -342,11 +414,63 @@ func open_duel_history() -> void:
 	close.grab_focus()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") and _overlay != null and is_instance_valid(_overlay):
-		_overlay.queue_free()
-		_overlay = null
+	if not event.is_pressed() or event.is_echo():
+		return
+	if _overlay != null and is_instance_valid(_overlay):
+		if event.is_action_pressed("ui_cancel"):
+			_overlay.queue_free()
+			_overlay = null
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("ui_down"):
+		_selected = (_selected + 1) % _button_keys.size()
+		_apply_selection()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_up"):
+		_selected = (_selected - 1 + _button_keys.size()) % _button_keys.size()
+		_apply_selection()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_accept"):
+		var row := _buttons[_button_keys[_selected]] as PanelContainer
+		var action: Callable = row.get_meta("action")
+		action.call()
 		get_viewport().set_input_as_handled()
 
+func _apply_selection() -> void:
+	for index in _button_keys.size():
+		var key := _button_keys[index]
+		var row := _buttons[key] as PanelContainer
+		var selected := index == _selected
+		row.add_theme_stylebox_override("panel", _button_style(selected))
+		var label := row.get_meta("label") as Label
+		label.add_theme_font_size_override("font_size", 26 if selected else 25)
+		label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.25) if selected else Color(0.94, 0.97, 1.0))
+		var icon := row.get_meta("icon") as Label
+		icon.add_theme_color_override("font_color", Color(1.0, 0.84, 0.25) if selected else Color("#e8f5ff"))
+	if _pulse_tween:
+		_pulse_tween.kill()
+	if _button_keys.is_empty():
+		return
+	var selected_row := _buttons[_button_keys[_selected]] as PanelContainer
+	selected_row.self_modulate = Color.WHITE
+	_pulse_tween = create_tween().set_loops()
+	_pulse_tween.tween_property(selected_row, "self_modulate", Color(1.08, 1.05, 0.98), 0.95).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_pulse_tween.tween_property(selected_row, "self_modulate", Color.WHITE, 0.95).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+func _on_row_hover(key: String) -> void:
+	var index := _button_keys.find(key)
+	if index >= 0 and index != _selected:
+		_selected = index
+		_apply_selection()
+
+func _on_row_gui_input(event: InputEvent, key: String) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var index := _button_keys.find(key)
+		if index >= 0:
+			_selected = index
+			_apply_selection()
+			var action: Callable = (_buttons[key] as PanelContainer).get_meta("action")
+			action.call()
 func _change_scene(path: String) -> void:
 	var error := get_tree().change_scene_to_file(path)
 	if error != OK:
@@ -364,12 +488,20 @@ func _panel_style(fill: Color, border: Color) -> StyleBoxFlat:
 	style.content_margin_bottom = 14
 	return style
 
-func _button_style(fill: Color, border: Color, width: int) -> StyleBoxFlat:
+func _button_style(selected: bool) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = border
-	style.set_border_width_all(width)
-	style.set_corner_radius_all(11)
-	style.content_margin_left = 12
-	style.content_margin_right = 12
+	style.set_corner_radius_all(10)
+	style.set_border_width_all(3 if selected else 2)
+	style.content_margin_left = 5
+	style.content_margin_right = 5
+	if selected:
+		style.bg_color = Color(0.20, 0.105, 0.015, 0.96)
+		style.border_color = Color(1.0, 0.72, 0.06)
+		style.shadow_color = Color(1.0, 0.62, 0.02, 0.62)
+		style.shadow_size = 10
+	else:
+		style.bg_color = Color(0.015, 0.075, 0.17, 0.94)
+		style.border_color = Color(0.02, 0.55, 1.0)
+		style.shadow_color = Color(0.0, 0.42, 1.0, 0.42)
+		style.shadow_size = 5
 	return style
