@@ -329,6 +329,21 @@ jobs:
           if grep -E '(ERROR|WARNING):' godot-crash-town-save.log; then exit 1; fi
           grep -F "CRASH TOWN SAVE TESTS PASSED" godot-crash-town-save.log
 
+      # The failure paths: a save write that fails, a corrupt save, and a pending
+      # duel with no usable seed. This suite provokes those failures on purpose,
+      # so SaveManager's own warnings are expected here and the check is for real
+      # errors only - "SCRIPT ERROR", "ERROR:" - not the warnings the product
+      # emits when it correctly refuses something.
+      - name: Crash Town save failure-path tests
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 180s godot --headless --path . --script res://tests/crash_town_loop_save_safety_smoke.gd 2>&1 | tee godot-crash-town-save-safety.log
+          if grep -E '(SCRIPT ERROR|ERROR):' godot-crash-town-save-safety.log; then exit 1; fi
+          if ! grep -qE '^PASS: ' godot-crash-town-save-safety.log; then echo "no checks ran"; exit 1; fi
+          if grep -E '^FAIL: ' godot-crash-town-save-safety.log; then exit 1; fi
+          grep -F "SAVE SAFETY TESTS PASSED" godot-crash-town-save-safety.log
+
   build-windows-demo:
     name: Export Windows demo
     runs-on: ubuntu-latest

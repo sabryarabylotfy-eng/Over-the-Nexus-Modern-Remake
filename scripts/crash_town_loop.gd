@@ -90,10 +90,19 @@ func request_duel(duel_id: String, npc_id: String, quest_id: String, player: Nod
 	}
 	_town_anchor = {"position": here, "rotation_y": challenger.rotation.y}
 	_anchor_unapplied = true
+	var save_status := _write_save()
+	if save_status == SAVE_FAILED:
+		# The duel never reached the disk, so it must not become the scene the
+		# player is looking at: a duel that a restart would forget is worse than
+		# no duel. Roll the request back and leave the town exactly as it was, so
+		# the offer can be taken again.
+		pending_duel = {}
+		_town_anchor = {}
+		_anchor_unapplied = false
+		return _refuse("The duel could not be saved, so it was not started. Try again.")
 	duel_requested.emit(duel_id)
-	var durable := _write_save()
 	_change_scene(FIELD_SCENE)
-	return {"ok": true, "error": "", "duel": pending_duel.duplicate(true), "durable": durable}
+	return {"ok": true, "error": "", "duel": pending_duel.duplicate(true), "durable": save_status == SAVE_WRITTEN, "save_status": save_status}
 
 ## What the field asks for when it opens. It does not clear the record: a duel
 ## that never reaches a result must stay pending.
@@ -129,6 +138,14 @@ func resolve_duel(outcome: String) -> Dictionary:
 		return _refuse("No duel is pending, so there is no result to record.")
 	var resolved_outcome := outcome if OUTCOMES.has(outcome) else OUTCOME_UNFINISHED
 	var duel := pending_duel.duplicate(true)
+	# Everything below is rolled back if the write fails, so a result can be
+	# recorded once, retried, and never lost or counted twice.
+	var previous_results: Dictionary = duel_results.duplicate(true)
+	var previous_last: Dictionary = last_result.duplicate(true)
+	var quests := get_node_or_null("/root/QuestManager")
+	var previous_completed: Array = []
+	if quests != null:
+		previous_completed = (quests.get("completed_quest_ids") as Array).duplicate()
 	pending_duel = {}
 	duel_results[String(duel.get("duel_id", ""))] = resolved_outcome
 	last_result = {
@@ -142,15 +159,39 @@ func resolve_duel(outcome: String) -> Dictionary:
 	var quest_completed := false
 	if resolved_outcome == OUTCOME_WIN:
 		quest_completed = _complete_duel_quest(String(duel.get("quest_id", "")))
+	var save_status := _write_save()
+	if save_status == SAVE_FAILED:
+		# Nothing reached the disk, so nothing may change in memory either. The
+		# duel stays pending with its own seed, the result is not recorded, and
+		# the quest completion is undone, so the caller can try again.
+		pending_duel = duel
+		duel_results = previous_results
+		last_result = previous_last
+		if quests != null:
+			var completed: Array = quests.get("completed_quest_ids")
+			completed.clear()
+			completed.append_array(previous_completed)
+			quests.call("_refresh_hud")
+		return {
+			"ok": false,
+			"error": "The result could not be saved, so it is still pending.",
+			"duel": duel.duplicate(true),
+			"outcome": resolved_outcome,
+			"quest_completed": false,
+			"durable": false,
+			"save_status": save_status,
+			"retryable": true,
+		}
 	duel_resolved.emit(String(duel.get("duel_id", "")), resolved_outcome)
-	var durable := _write_save()
 	return {
 		"ok": true,
 		"error": "",
 		"duel": duel,
 		"outcome": resolved_outcome,
 		"quest_completed": quest_completed,
-		"durable": durable,
+		"durable": save_status == SAVE_WRITTEN,
+		"save_status": save_status,
+		"retryable": false,
 	}
 
 ## The town shows the last result once per visit. A reload shows it again,
@@ -240,7 +281,7 @@ func restore_state(state: Dictionary) -> Dictionary:
 	if typeof(stored_pending) == TYPE_DICTIONARY and not (stored_pending as Dictionary).is_empty():
 		var accepted := _sanitize_pending(stored_pending)
 		if accepted.is_empty():
-			last_refusal = "The saved duel is incomplete, so it was not restored."
+			last_refusal = _pending_refusal if not _pending_refusal.is_empty() else "The saved duel is incomplete, so it was not restored."
 		else:
 			pending_duel = accepted
 
@@ -299,10 +340,26 @@ func _adopt_loaded_state() -> void:
 	restore_state(loaded)
 
 func _sanitize_pending(stored: Dictionary) -> Dictionary:
+	_pending_refusal = ""
 	for key in ["duel_id", "npc_id", "quest_id"]:
 		if typeof(stored.get(key, null)) != TYPE_STRING or String(stored.get(key, "")).strip_edges().is_empty():
 			return {}
-	if typeof(stored.get("seed", null)) != TYPE_INT:
+	var seed_value := 0
+	if typeof(stored.get("seed", null)) == TYPE_INT:
+		seed_value = int(stored["seed"])
+	# The seed is what makes a resumed duel the same duel. Zero or negative is
+	# not a seed the field would ever start, and duel_field.gd substitutes the
+	# clock for anything <= 0, so accepting one would silently turn the saved
+	# duel into a different one. Refuse it here, where the reason is known.
+	if seed_value <= 0:
+		_pending_refusal = "The saved duel has no usable seed, so it was not restored."
+		return {}
+	# The three ids are not independent strings: the NPC record names the duel it
+	# offers and the quest it gives. A save that names content this build does not
+	# have is refused at load rather than restored into a loop that cannot finish
+	# it.
+	if not _content_matches(String(stored["duel_id"]), String(stored["npc_id"]), String(stored["quest_id"])):
+		_pending_refusal = "The saved duel names content this build does not have, so it was not restored."
 		return {}
 	var position: Variant = stored.get("return_position", null)
 	if typeof(position) != TYPE_ARRAY or (position as Array).size() != 3:
@@ -320,10 +377,33 @@ func _sanitize_pending(stored: Dictionary) -> Dictionary:
 		"duel_id": String(stored["duel_id"]),
 		"npc_id": String(stored["npc_id"]),
 		"quest_id": String(stored["quest_id"]),
-		"seed": int(stored["seed"]),
+		"seed": seed_value,
 		"return_position": [stored_position.x, stored_position.y, stored_position.z],
 		"return_rotation_y": float(stored["return_rotation_y"]),
 	}
+
+## The reason a pending record was refused, so restore_state can say which check
+## failed instead of the one generic sentence it used to print for all of them.
+var _pending_refusal := ""
+
+## True when the three ids agree with each other and with the content package:
+## the NPC exists, it offers this duel, and the quest it names exists and is that
+## NPC's quest.
+func _content_matches(duel_id: String, npc_id: String, quest_id: String) -> bool:
+	var registry := get_node_or_null("/root/ContentRegistry")
+	if registry == null:
+		return false
+	var npc: Dictionary = registry.call("get_npc", npc_id)
+	if npc.is_empty():
+		return false
+	if String(npc.get("duel_id", "")) != duel_id:
+		return false
+	if quest_id.is_empty():
+		return true
+	var quest: Dictionary = registry.call("get_quest", quest_id)
+	if quest.is_empty():
+		return false
+	return String(quest.get("giver_npc_id", "")) == npc_id
 
 func _sanitize_position(town: Dictionary) -> Dictionary:
 	var stored: Variant = town.get("position", null)
@@ -359,11 +439,18 @@ func _complete_duel_quest(quest_id: String) -> bool:
 	QuestManager.complete_quest(quest_id)
 	return QuestManager.is_quest_completed(quest_id)
 
-func _write_save() -> bool:
+## What the last durable write did. "Not attempted" is not a failure: tests and
+## the field's preview disable automatic saves on purpose, and a caller that
+## treated that as a failed write would refuse work that is perfectly valid.
+const SAVE_NOT_ATTEMPTED := 0
+const SAVE_WRITTEN := 1
+const SAVE_FAILED := 2
+
+func _write_save() -> int:
 	var save_manager := get_node_or_null("/root/SaveManager")
 	if save_manager == null or not bool(save_manager.get("automatic_saves_enabled")):
-		return false
-	return int(save_manager.call("save_game")) == OK
+		return SAVE_NOT_ATTEMPTED
+	return SAVE_WRITTEN if int(save_manager.call("save_game")) == OK else SAVE_FAILED
 
 func _player_node() -> Node3D:
 	var tree := get_tree()
