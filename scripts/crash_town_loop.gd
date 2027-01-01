@@ -52,6 +52,18 @@ var last_refusal: String = ""
 ## the real engine is the same duel every run; play leaves it at 0.
 var forced_seed: int = 0
 
+## Drops everything this loop carries in memory. New Game calls it so the town
+## opens fresh even when the previous session loaded a save at boot; the file on
+## disk is left alone until the next checkpoint replaces it.
+func reset_state() -> void:
+	pending_duel = {}
+	duel_results = {}
+	last_result = {}
+	_town_anchor = {}
+	_anchor_unapplied = false
+	last_refusal = ""
+	_result_notice_shown = false
+
 var _result_notice_shown := false
 var _adopted := false
 ## Where the player stands when they are in town, held in memory so the town can
