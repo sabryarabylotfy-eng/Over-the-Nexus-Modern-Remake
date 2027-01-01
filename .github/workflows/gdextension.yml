@@ -450,7 +450,7 @@ jobs:
         run: |
           set -euo pipefail
           GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
-          for deck in base counter announce_number announce_race sort_chain; do
+          for deck in base counter announce_number announce_race announce_attrib sort_chain; do
             for seed in 11 22 33; do
               set +e
               timeout 600 "$GODOT" --headless --path . --script res://tests/ocgduel_prompt_family_probe.gd -- --deck=$deck --seed=$seed 2>&1 | tee "probe-$deck-$seed.log"

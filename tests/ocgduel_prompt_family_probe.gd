@@ -39,9 +39,12 @@ const DECKS := {
 	"announce_number": {"target": 143, "cards": [85087012,85087012,85087012,3280747,3280747,3280747]},
 	# 140 ANNOUNCE_RACE: DNA Surgery and The Hunter with 7 Weapons both declare a Type.
 	"announce_race": {"target": 140, "cards": [74701381,74701381,74701381,1525329,1525329,1525329]},
-	# 21 SELECT_CHAIN: two copies of Messenger of Peace both trigger their
-	# standby maintenance in the same window, so the player must order them.
-	"sort_chain": {"target": 21, "cards": [44656491,44656491,44656491]},
+	# 141 ANNOUNCE_ATTRIB: DNA Transplant declares an Attribute.
+	"announce_attrib": {"target": 141, "cards": [56769674,56769674,56769674]},
+	# 21 SORT_CHAIN: two Sangan on the field both trigger when Dark Hole or
+	# Torrential Tribute destroys them in the same window, so the turn player
+	# must order their own simultaneous triggers.
+	"sort_chain": {"target": 21, "cards": [26202165,26202165,26202165,53129443,53129443,53582587,53582587]},
 }
 
 func _initialize() -> void:
