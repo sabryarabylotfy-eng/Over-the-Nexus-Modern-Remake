@@ -1,8 +1,9 @@
-[gd_scene load_steps=117 format=3]
+[gd_scene load_steps=118 format=3]
 [ext_resource type="PackedScene" path="res://scenes/world/test_npc.tscn" id="1_npc"]
 [ext_resource type="Script" path="res://scripts/quest_trigger.gd" id="2_quest_trigger"]
 [ext_resource type="Script" path="res://scripts/crash_town_dressing.gd" id="3_dressing"]
 [ext_resource type="PackedScene" path="res://scenes/world/duelist_npc.tscn" id="4_duelist"]
+[ext_resource type="Script" path="res://scripts/crash_town_environment.gd" id="5_environment"]
 
 [sub_resource type="FastNoiseLite" id="Noise_dirt"]
 frequency = 0.035
@@ -17,25 +18,31 @@ seamless = true
 color_ramp = SubResource("Grad_dirt")
 noise = SubResource("Noise_dirt")
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_world"]
-sky_top_color = Color(0.235, 0.451, 0.769, 1)
-sky_horizon_color = Color(0.74, 0.79, 0.80, 1)
-ground_bottom_color = Color(0.40, 0.34, 0.27, 1)
-ground_horizon_color = Color(0.55, 0.48, 0.39, 1)
+sky_top_color = Color(0.129, 0.224, 0.478, 1)
+sky_horizon_color = Color(0.969, 0.612, 0.353, 1)
+sky_curve = 0.13
+ground_bottom_color = Color(0.259, 0.196, 0.157, 1)
+ground_horizon_color = Color(0.549, 0.396, 0.286, 1)
+ground_curve = 0.12
+sun_angle_max = 9.0
+sun_curve = 0.22
 [sub_resource type="Sky" id="Sky_world"]
 sky_material = SubResource("SkyMaterial_world")
 [sub_resource type="Environment" id="Environment_world"]
 background_mode = 2
 sky = SubResource("Sky_world")
-ambient_light_source = 3
-ambient_light_color = Color(0.62, 0.70, 0.85, 1)
-ambient_light_energy = 0.40
+ambient_light_source = 2
+ambient_light_color = Color(0.612, 0.545, 0.498, 1)
+ambient_light_energy = 1.0
+reflected_light_source = 2
 tonemap_mode = 3
-tonemap_exposure = 0.85
+tonemap_exposure = 0.95
+tonemap_white = 6.0
 fog_enabled = true
-fog_light_color = Color(0.74, 0.68, 0.60, 1)
-fog_light_energy = 0.7
-fog_density = 0.0035
-fog_sky_affect = 0.2
+fog_light_color = Color(0.78, 0.635, 0.475, 1)
+fog_light_energy = 0.8
+fog_density = 0.005
+fog_sky_affect = 0.15
 [sub_resource type="StandardMaterial3D" id="Mat_dirt"]
 albedo_color = Color(1.0, 1.0, 1.0, 1)
 metallic = 0.00
@@ -50,6 +57,8 @@ roughness = 1.00
 metallic_specular = 0.15
 [sub_resource type="PlaneMesh" id="Plane_ground"]
 size = Vector2(170, 170)
+subdivide_width = 64
+subdivide_depth = 64
 [sub_resource type="BoxShape3D" id="Box_ground"]
 size = Vector3(170, 0.4, 170)
 [sub_resource type="PlaneMesh" id="Plane_distant_ground"]
@@ -303,16 +312,24 @@ size = Vector3(56, 6, 1)
 
 [node name="CrashTownPrototype" type="Node3D"]
 script = ExtResource("3_dressing")
+[node name="SkyFill" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.5236, 1.309, 0)
+light_color = Color(0.72, 0.73, 0.80, 1)
+light_energy = 0.28
+sky_mode = 1
+[node name="EnvironmentDressing" type="Node3D" parent="."]
+script = ExtResource("5_environment")
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_world")
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
-rotation = Vector3(-1.02, -0.72, 0)
-light_color = Color(1, 0.957, 0.898, 1)
-light_energy = 0.95
+rotation = Vector3(-0.34034, -1.8326, 0)
+light_color = Color(1, 0.827, 0.639, 1)
+light_energy = 1.45
 shadow_enabled = true
-shadow_bias = 0.04
-shadow_blur = 1.4
-directional_shadow_max_distance = 80.0
+shadow_bias = 0.05
+shadow_blur = 1.8
+directional_shadow_mode = 2
+directional_shadow_max_distance = 110.0
 [node name="Ground" type="StaticBody3D" parent="."]
 [node name="Mesh" type="MeshInstance3D" parent="Ground"]
 mesh = SubResource("Plane_ground")
