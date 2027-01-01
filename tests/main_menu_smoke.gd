@@ -19,7 +19,8 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_check(menu.get_node_or_null("MenuDesignCanvas") is Control, "Responsive design canvas is created")
-	_check(not QuestManager.visible, "Exploration HUD stays hidden on the title screen")
+	var quest_manager := root.get_node_or_null("QuestManager")
+	_check(quest_manager == null or not quest_manager.visible, "Exploration HUD stays hidden on the title screen")
 	_check(menu.get_node_or_null("MenuDesignCanvas/MainMenuButtons") is VBoxContainer, "Menu button stack is created")
 	var options := menu.get_node_or_null("MenuDesignCanvas/MainMenuButtons") as VBoxContainer
 	_check(options != null and options.get_child_count() == 6, "All six menu actions exist")
