@@ -16,6 +16,7 @@ func _run() -> void:
 	var menu := MENU_SCENE.instantiate()
 	root.add_child(menu)
 	await process_frame
+	await process_frame
 	_check(menu.get_node_or_null("MainMenuButtons/Menu_new") is Button, "New Game button exists")
 	_check(menu.get_node_or_null("MainMenuButtons/Menu_history") is Button, "Duel Record button exists")
 	_check(menu.get_node_or_null("CharacterPreview/CharacterViewport") is SubViewport, "Character preview viewport exists")
