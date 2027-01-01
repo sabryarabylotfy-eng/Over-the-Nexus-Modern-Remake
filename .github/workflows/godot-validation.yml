@@ -344,6 +344,19 @@ jobs:
           if grep -E '^FAIL: ' godot-crash-town-save-safety.log; then exit 1; fi
           grep -F "SAVE SAFETY TESTS PASSED" godot-crash-town-save-safety.log
 
+      # The save is renamed into place and a failed write rolls back what it
+      # changed. Like the failure-path suite above, this one provokes the failure
+      # paths on purpose, so the grep is for real errors only.
+      - name: Crash Town save atomicity and rollback tests
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 180s godot --headless --path . --script res://tests/crash_town_loop_save_atomicity_smoke.gd 2>&1 | tee godot-crash-town-save-atomicity.log
+          if grep -E '(SCRIPT ERROR|ERROR):' godot-crash-town-save-atomicity.log; then exit 1; fi
+          if ! grep -qE '^PASS: ' godot-crash-town-save-atomicity.log; then echo "no checks ran"; exit 1; fi
+          if grep -E '^FAIL: ' godot-crash-town-save-atomicity.log; then exit 1; fi
+          grep -F "SAVE ATOMICITY TESTS PASSED" godot-crash-town-save-atomicity.log
+
   build-windows-demo:
     name: Export Windows demo
     runs-on: ubuntu-latest
