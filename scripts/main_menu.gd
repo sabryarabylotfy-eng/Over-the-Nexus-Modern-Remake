@@ -12,6 +12,7 @@ const CAST := [
 ]
 
 var _buttons: Dictionary = {}
+var _selected := 0
 var _status: Label
 var _overlay: Control
 var _character_world: Node3D
