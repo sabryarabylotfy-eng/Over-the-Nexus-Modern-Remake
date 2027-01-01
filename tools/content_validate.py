@@ -12,7 +12,7 @@ from typing import Any
 
 CLASSES = {"original_canon", "expanded_canon", "optional"}
 ID_RE = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$")
-KINDS = ("areas", "npcs", "quests", "dialogues", "rewards", "unlock_edges")
+KINDS = ("areas", "npcs", "quests", "dialogues", "rewards", "unlock_edges", "duels")
 
 
 def validate_package(package: Any, source: str = "<memory>", localization_keys: set[str] | None = None) -> list[str]:
@@ -58,6 +58,7 @@ def validate_package(package: Any, source: str = "<memory>", localization_keys: 
     quests = {r.get("id"): r for r in records["quests"] if isinstance(r.get("id"), str)}
     dialogues = {r.get("id"): r for r in records["dialogues"] if isinstance(r.get("id"), str)}
     rewards = {r.get("id"): r for r in records["rewards"] if isinstance(r.get("id"), str)}
+    duels = {r.get("id"): r for r in records["duels"] if isinstance(r.get("id"), str)}
     for rid, reward in rewards.items():
         if not isinstance(reward.get("reward_type"), str) or reward.get("reward_type") not in {"story_flag", "item", "currency", "cosmetic", "deck"}:
             fail(f"{rid}: unsupported reward_type")
@@ -81,6 +82,23 @@ def validate_package(package: Any, source: str = "<memory>", localization_keys: 
         quest_id = npc.get("quest_id")
         if quest_id is not None and (not isinstance(quest_id, str) or quest_id not in quests):
             fail(f"{nid}: missing quest_id '{quest_id}'")
+        duel_id = npc.get("duel_id")
+        if duel_id is not None and (not isinstance(duel_id, str) or duel_id not in duels):
+            fail(f"{nid}: missing duel_id '{duel_id}'")
+
+    # A duel record is the whole of what the two seats play: which deck the player
+    # brings, which deck the opponent brings, and the rules. An empty field would
+    # resolve to a duel nobody can play, so each one is required. The opponent's
+    # deck is a legacy deck name, which this tool cannot resolve without the card
+    # data; that check lives in DuelDecks, at the moment a duel is accepted.
+    for did, duel in duels.items():
+        area_id = duel.get("area_id")
+        if area_id is not None and (not isinstance(area_id, str) or area_id not in areas):
+            fail(f"{did}: missing area_id '{area_id}'")
+        for field in ("player_deck", "opponent_deck", "rules"):
+            value = duel.get(field)
+            if not isinstance(value, str) or not value.strip():
+                fail(f"{did}: {field} must be a non-empty string")
 
     quest_graph: dict[str, list[str]] = defaultdict(list)
     for qid, quest in quests.items():

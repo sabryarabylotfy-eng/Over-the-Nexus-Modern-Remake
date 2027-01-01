@@ -88,6 +88,13 @@ func get_deck(deck_name: String) -> Dictionary:
 		return {}
 	return _decks[deck_name].duplicate(true)
 
+## The whole card table, read-only, for callers that validate a deck against the
+## same cards a duel will use: DuelDecks hands it to DeckModel so a deck is
+## checked against real cards rather than against an empty table. Callers read
+## it and never write to it.
+func cards() -> Dictionary:
+	return _cards
+
 ## Structural report for one deck, or an empty dictionary if unknown.
 ## Zero is an empty placeholder. Different passcodes are never merged.
 func validate_deck(deck_name: String) -> Dictionary:

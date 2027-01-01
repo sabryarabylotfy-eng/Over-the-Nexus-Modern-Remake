@@ -357,6 +357,19 @@ jobs:
           if grep -E '^FAIL: ' godot-crash-town-save-atomicity.log; then exit 1; fi
           grep -F "SAVE ATOMICITY TESTS PASSED" godot-crash-town-save-atomicity.log
 
+      # The two decks a duel is dealt, without the engine: the opponent plays the
+      # original's deck unpadded, the player keeps the 40-card minimum, and a deck
+      # naming a card or a name this build does not have is refused with a reason.
+      - name: Duel deck resolution tests
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 180s godot --headless --path . --script res://tests/crash_town_duel_decks_smoke.gd 2>&1 | tee godot-duel-decks.log
+          if grep -E '(SCRIPT ERROR|ERROR):' godot-duel-decks.log; then exit 1; fi
+          if ! grep -qE '^PASS: ' godot-duel-decks.log; then echo "no checks ran"; exit 1; fi
+          if grep -E '^FAIL: ' godot-duel-decks.log; then exit 1; fi
+          grep -F "DUEL DECKS TESTS PASSED" godot-duel-decks.log
+
   build-windows-demo:
     name: Export Windows demo
     runs-on: ubuntu-latest

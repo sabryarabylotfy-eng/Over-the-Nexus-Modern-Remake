@@ -25,6 +25,38 @@ and what it deliberately does not do.
    duel. A reload restores all of it. A duel that was interrupted is recovered by
    talking to the challenger again, which resumes it with the same seed.
 
+## The two decks a duel is played with
+A duel record in the content package names both decks and the rules:
+
+```
+{"id": "duel.crash_town_challenger", "player_deck": "saved",
+ "opponent_deck": "rpg002_0_rd", "rules": "ocg_standard"}
+```
+
+`player_deck` is `saved` (the deck in the editor) or a legacy deck name. The
+player's deck must pass `DeckModel`: 40 to 60 Main Deck cards, no unknown cards,
+no tokens, no more than three copies. If the saved deck fails those rules, the
+player falls back to the first legacy deck that passes them and the pair says
+which deck is being played.
+
+The opponent's deck is the original game's, taken as the legacy data gives it.
+By the owner's decision of 2027-01-01 the 40-card minimum applies to the player's
+deck only, so the opponent's deck is never padded, topped up or substituted. A
+zero in the legacy data is an empty slot, not a card, so it is skipped. Of the 305
+legacy decks, 84 carry such slots and come out between 25 and 39 cards; they are
+playable as opponents now, and 221 were already 40. Every non-zero card in all 305
+resolves in the shipped card set, so no deck is refused for a missing card today.
+What still applies is structure: every card must resolve, and a deck naming a card
+this build does not have refuses the duel with the card named rather than dropping
+it quietly.
+
+The town resolves both decks before it promises a duel, so a challenge whose
+decks cannot be dealt is refused while the player is still in front of the NPC.
+The resolved pair travels in the pending record and in the save
+(`duel.pending.decks`), which is what makes a reload deal the same two decks
+rather than resolving them again against content that may have changed. The
+recorded result names the opponent deck and the rules it was played under.
+
 ## What an interrupted duel means
 
 The OCG engine keeps no state across a restart, and nothing in this project can

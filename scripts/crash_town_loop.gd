@@ -38,6 +38,10 @@ const TOWN_FLOOR_MIN := -1.0
 const TOWN_FLOOR_MAX := 12.0
 
 var pending_duel: Dictionary = {}
+## Loaded on the first duel request and kept: the town resolves both decks before
+## it promises a duel, so a challenge that cannot be dealt is refused in town
+## rather than after the scene change.
+var _deck_library: LegacyDeckLibrary = null
 ## Durable outcome per duel id, so a completed duel stays completed.
 var duel_results: Dictionary = {}
 ## The most recent result, kept for the town's banner.
@@ -80,6 +84,11 @@ func request_duel(duel_id: String, npc_id: String, quest_id: String, player: Nod
 		return _refuse("The duel '%s' is still pending, so '%s' was not started." % [String(pending_duel.get("duel_id", "")), duel_id])
 
 	var seed_value := seed_override if seed_override > 0 else _new_seed()
+	# Both decks are resolved here, before anything is promised: the pair is what
+	# the field will deal, what the save records, and what a reload deals again.
+	var pair := _resolve_duel_pair(duel_id)
+	if not bool(pair.get("ok", false)):
+		return _refuse(String(pair.get("error", "The decks for this duel could not be resolved, so it was not started.")))
 	# A request can arrive while the same duel is already pending and armed. The
 	# rollback below has to put that state back, not empty it: "leave the town as
 	# it was" means the previous promise, its seed and its anchor.
@@ -93,6 +102,12 @@ func request_duel(duel_id: String, npc_id: String, quest_id: String, player: Nod
 		"seed": seed_value,
 		"return_position": [here.x, here.y, here.z],
 		"return_rotation_y": challenger.rotation.y,
+		"decks": {
+			"player": (pair.get("player", []) as Array).duplicate(),
+			"opponent": (pair.get("opponent", []) as Array).duplicate(),
+			"opponent_deck": String(pair.get("opponent_deck", "")),
+			"rules": String(pair.get("rules", "")),
+		},
 	}
 	_town_anchor = {"position": here, "rotation_y": challenger.rotation.y}
 	_anchor_unapplied = true
@@ -162,6 +177,8 @@ func resolve_duel(outcome: String) -> Dictionary:
 		"duel_id": String(duel.get("duel_id", "")),
 		"npc_id": String(duel.get("npc_id", "")),
 		"quest_id": String(duel.get("quest_id", "")),
+		"opponent_deck": String((duel.get("decks", {}) as Dictionary).get("opponent_deck", "")),
+		"rules": String((duel.get("decks", {}) as Dictionary).get("rules", "")),
 		"outcome": resolved_outcome,
 		"resolved_at_unix": int(Time.get_unix_time_from_system()),
 	}
@@ -327,6 +344,8 @@ func restore_state(state: Dictionary) -> Dictionary:
 				"duel_id": String(stored_last.get("duel_id", "")),
 				"npc_id": String(stored_last.get("npc_id", "")),
 				"quest_id": String(stored_last.get("quest_id", "")),
+				"opponent_deck": String(stored_last.get("opponent_deck", "")),
+				"rules": String(stored_last.get("rules", "")),
 				"outcome": outcome,
 				"resolved_at_unix": int(stored_last.get("resolved_at_unix", 0)),
 			}
@@ -399,6 +418,23 @@ func _sanitize_pending(stored: Dictionary) -> Dictionary:
 	if not _content_matches(String(stored["duel_id"]), String(stored["npc_id"]), String(stored["quest_id"])):
 		_pending_refusal = "The saved duel names content this build does not have, so it was not restored."
 		return {}
+	# The decks the duel was accepted with. A save written before the pair was
+	# recorded carries none, and the field resolves it from the duel record; a
+	# save that carries one must carry a playable one, because it is the pair a
+	# restore will deal.
+	var decks: Dictionary = {}
+	var stored_decks: Variant = stored.get("decks", {})
+	if typeof(stored_decks) == TYPE_DICTIONARY and not (stored_decks as Dictionary).is_empty():
+		var pair := DuelDecks.validate_pair(stored_decks)
+		if not bool(pair.get("ok", false)):
+			_pending_refusal = String(pair.get("error", "The saved duel's decks are unusable, so it was not restored."))
+			return {}
+		decks = {
+			"player": pair["player"],
+			"opponent": pair["opponent"],
+			"opponent_deck": String(pair.get("opponent_deck", "")),
+			"rules": String(pair.get("rules", "")),
+		}
 	var position: Variant = stored.get("return_position", null)
 	if typeof(position) != TYPE_ARRAY or (position as Array).size() != 3:
 		return {}
@@ -418,6 +454,7 @@ func _sanitize_pending(stored: Dictionary) -> Dictionary:
 		"seed": seed_value,
 		"return_position": [stored_position.x, stored_position.y, stored_position.z],
 		"return_rotation_y": float(stored["return_rotation_y"]),
+		"decks": decks,
 	}
 
 ## The reason a pending record was refused, so restore_state can say which check
@@ -442,6 +479,22 @@ func _content_matches(duel_id: String, npc_id: String, quest_id: String) -> bool
 	if quest.is_empty():
 		return false
 	return String(quest.get("giver_npc_id", "")) == npc_id
+
+## Both decks for a duel, resolved from the duel's content record. The town asks
+## this before it promises a duel, so a challenge whose decks cannot be dealt is
+## refused while the player is still standing in front of the NPC.
+func _resolve_duel_pair(duel_id: String) -> Dictionary:
+	var registry := get_node_or_null("/root/ContentRegistry")
+	if registry == null:
+		return {"ok": false, "error": "The content registry is not available, so the duel was not started."}
+	var record: Dictionary = registry.call("get_duel", duel_id)
+	if record.is_empty():
+		return {"ok": false, "error": "The duel '%s' has no content record, so it was not started." % duel_id}
+	if _deck_library == null:
+		_deck_library = LegacyDeckLibrary.new()
+		if not _deck_library.load_from_files():
+			return {"ok": false, "error": "The card data is unavailable, so the duel was not started: " + _deck_library.last_error}
+	return DuelDecks.pair_for(record, _deck_library)
 
 func _sanitize_position(town: Dictionary) -> Dictionary:
 	var stored: Variant = town.get("position", null)

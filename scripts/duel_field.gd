@@ -22,7 +22,7 @@ const FIELD_ZONE_COLOR := Color("ffb347")
 const PLAYER_COLOR := Color("34e0ff")
 
 var library := LegacyDeckLibrary.new()
-var deck_path := "user://decks/my_deck.json"
+var deck_path := DuelDecks.SAVED_DECK_PATH
 var state: Dictionary = {}
 var _cards_layer: Control
 var _preview: CardFace
@@ -63,6 +63,9 @@ var _prompt_button_ids: Array[String] = []
 ## The duel the town asked for, or {} when the field was opened from the pause
 ## menu. It carries the town's npc, quest and seed, and it is what the field
 ## reports a result back against.
+## The two decks the running duel was dealt from, kept so a test can see the
+## pair the field actually used rather than the pair it meant to use.
+var last_deck_pair: Dictionary = {}
 var _town_duel: Dictionary = {}
 
 ## Zone names: monster0..4, spell0..4, field, grave, banished, deck, extra.
@@ -437,10 +440,11 @@ func start_live_duel(seed_override: int = 0) -> bool:
 	if not FileAccess.file_exists(cards_path) or not DirAccess.dir_exists_absolute(scripts_path):
 		_set_status("Native card table/scripts are not staged. Build the local OCG runtime first.")
 		return false
-	var deck := _runtime_deck()
-	if deck.is_empty():
-		_set_status("A Main Deck with 40–60 known cards is required.")
+	var pair := duel_pair()
+	if not bool(pair.get("ok", false)):
+		_set_status(String(pair.get("error", "The decks for this duel could not be resolved.")))
 		return false
+	last_deck_pair = pair.duplicate(true)
 	_live_duel = ClassDB.instantiate("OCGDuel")
 	if _live_duel == null:
 		_set_status("Godot could not create the native OCG duel.")
@@ -450,10 +454,13 @@ func start_live_duel(seed_override: int = 0) -> bool:
 		_set_status("OCG open failed: " + str(_live_duel.call("last_error")))
 		_live_duel = null
 		return false
-	var packed_deck := PackedInt32Array()
-	for card_id in deck:
-		packed_deck.append(int(card_id))
+	# One deck per seat. Seat 0 is always the player and seat 1 is always the
+	# opponent, and they are no longer the same list.
 	for seat in range(2):
+		var cards: Array = pair.get("player", []) if seat == 0 else pair.get("opponent", [])
+		var packed_deck := PackedInt32Array()
+		for card_id in cards:
+			packed_deck.append(int(card_id))
 		if not bool(_live_duel.call("add_deck", seat, packed_deck)):
 			_set_status("OCG rejected seat %d deck: %s" % [seat, str(_live_duel.call("last_error"))])
 			_live_duel = null
@@ -507,37 +514,43 @@ func start_live_duel(seed_override: int = 0) -> bool:
 		preview_control.disabled = true
 	return true
 
-func _runtime_deck() -> Array:
-	var main: Array = []
-	var extra: Array = []
-	var model := DeckModel.new()
-	if model.load_from(deck_path) == OK and model.problems().is_empty():
-		main = model.sections.get("main", []).duplicate()
-		extra = model.sections.get("extra", []).duplicate()
-	if main.size() < DeckModel.MAIN_MINIMUM or main.size() > DeckModel.LIMITS["main"]:
-		main.clear()
-		extra.clear()
-		for deck_name in library.deck_names():
-			var candidate: Dictionary = library.get_deck(deck_name)
-			var candidate_main: Array = candidate.get("main", [])
-			if candidate_main.size() >= DeckModel.MAIN_MINIMUM and candidate_main.size() <= DeckModel.LIMITS["main"]:
-				main = candidate_main.duplicate()
-				extra = candidate.get("extra", []).duplicate()
-				break
-	var result: Array = []
-	for card_id in main:
-		var id := int(card_id)
-		if id <= 0 or not library.has_card(id):
-			return []
-		result.append(id)
-	if result.size() < DeckModel.MAIN_MINIMUM or result.size() > DeckModel.LIMITS["main"]:
-		return []
-	for card_id in extra:
-		var id := int(card_id)
-		if id <= 0 or not library.has_card(id):
-			return []
-		result.append(id)
-	return result
+## The two decks this duel is played with.
+##
+## A town duel uses the pair the town resolved and recorded when the player
+## accepted it, so a reload deals the same two decks instead of resolving them
+## again against content that may have changed. A duel with no recorded pair is
+## resolved from its duel record. The pause menu's practice duel has no opponent
+## record at all, so both seats play the player's own deck.
+func duel_pair() -> Dictionary:
+	if not _town_duel.is_empty():
+		var stored: Variant = _town_duel.get("decks", {})
+		if typeof(stored) == TYPE_DICTIONARY and not (stored as Dictionary).is_empty():
+			return DuelDecks.validate_pair(stored)
+		var duel_id := String(_town_duel.get("duel_id", ""))
+		if duel_id.is_empty():
+			return {"ok": false, "error": "The pending duel has no duel id, so its decks cannot be resolved."}
+		var registry := get_node_or_null("/root/ContentRegistry")
+		if registry == null:
+			return {"ok": false, "error": "The content registry is not available, so the duel was not started."}
+		var record: Dictionary = registry.call("get_duel", duel_id)
+		if record.is_empty():
+			return {"ok": false, "error": "The duel '%s' has no content record, so it was not started." % duel_id}
+		return DuelDecks.pair_for(record, library, deck_path)
+	var practice := DuelDecks.player_deck(deck_path, library)
+	if not bool(practice.get("ok", false)):
+		return practice
+	var cards: Array = practice.get("cards", [])
+	return {
+		"ok": true,
+		"error": "",
+		"player": cards.duplicate(),
+		"opponent": cards.duplicate(),
+		"player_source": String(practice.get("source", "")),
+		"player_main_size": int(practice.get("main_size", 0)),
+		"opponent_deck": "",
+		"opponent_main_size": int(practice.get("main_size", 0)),
+		"rules": "",
+	}
 
 func _refresh_live_field() -> void:
 	if not _live_active:
