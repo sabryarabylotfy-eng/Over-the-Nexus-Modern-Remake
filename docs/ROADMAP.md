@@ -3,9 +3,11 @@
 ## Vision
 A personal, independent, offline, PC-first Godot 4.8 remake inspired by *Yu-Gi-Oh! 5D's: Over the Nexus*. The original story/world remains the spine; expanded and optional content must be classified and must not contradict/block required progression. Duels use the authentic OCG engine behind a readable card-first UI. Monsters remain cards, not 3D models; Ace summons can receive original 2D/card-led cinematics.
 
-Formal phase remains **Phase 1 of 5 — Game Foundation**.
+**Phase 1 of 5 — Game Foundation — is closed** (owner decision, 2027-01-01). It closed on the loop written here since 2026-12-28: the Crash Town NPC/quest → real duel → win/loss → return → save/reload loop is playable on main (#132) and hardened so a failed save cannot lose a result or open a duel a restart would forget (#137). A second reading, recorded on 2026-12-30 and treated here as a possible close condition - the generated town compared against the hand-built one - was **dropped rather than run**. It was never a gate and no comparison is owed.
 
-**Two readings of the Phase 1 finish line exist and this document does not choose between them.** The one written here since 2026-12-28 is the full loop: Crash Town NPC/quest → real duel → win/loss → return → save/reload playable in the actual game. A second reading, recorded by the coordinator on 2026-12-30, treats the generated town compared against the hand-built one as the close condition, which is a graphical and structural comparison rather than a gameplay loop. The owner's own message asks for that comparison but does not name it as the phase gate. They are not the same gate, neither has been met, and which one closes Phase 1 is the owner's call.
+The formal phase is now **Phase 2 of 5 — Native Duel Engine and Player-Facing Duel UI**. Its checklist below is complete on main, so the next milestone is the owner's to name; this roadmap does not invent one. One Phase 1 item stays open as ordinary work, not as a gate: graphical QA and polish of the exploration loop, which waits on real character models.
+
+This file is the phase plan. `docs/PROJECT_PROGRESS_DASHBOARD.md` carries the verified baseline row by row, and `docs/DEVELOPMENT_PLAN.md` is the original planning record, kept for history and superseded by this file.
 
 ## Phase 1 — Game Foundation
 - [x] Godot 4.8 project foundation, third-person controller/camera, Crash Town greybox, garage landmark, and world boundaries.
@@ -16,7 +18,7 @@ Formal phase remains **Phase 1 of 5 — Game Foundation**.
 - [x] Presentation prototype turn counter fix (#103, merged; no rules behavior).
 - [x] Load the safe GDExtension from the main game project and prove its actual runtime path (#112 `0f64715`, #117 `050a3c3`, #122 `bd9e9e8`; the CI job stages the library into the main project, asserts the descriptor is registered and plays real duels there).
 - [x] Port DuelController onto `poll_seat()/answer()` with prompt ownership, fixed seats, and UI-safe projections (#106 `fee27df`, #109 `a90fd8a`; contract in `docs/DUEL_CONTROLLER.md`).
-- [ ] Complete Crash Town mission-to-duel-to-return-and-save loop with real engine actions and win/loss. The duel half exists and is startable from the field (#118 `117db4b`, #120 `eea6da5`); what is missing is the opponent decision layer, LP/phase/result, NPC entry and return, and save/recovery.
+- [x] Complete Crash Town mission-to-duel-to-return-and-save loop with real engine actions and win/loss (#132 `f2c407b`; the opponent layer #128, LP/phase/result projection #128, the return path and save schema 2, and #137's failure paths so a save that cannot be written refuses the duel or keeps the result pending).
 - [ ] Graphical QA and polish the full exploration loop; maintain approved art direction.
   - Approved: direction A ("Denim Duelist"), chosen by the owner on 2026-12-28 (Telegram message 8162867175) from `docs/art/art-direction-sheet.png` and recorded in `docs/art/CHARACTER_DIRECTION_A.md`. Styled stand-ins and the town palette are merged (#98 `ffebf6d`) and the anime-style character landed in #107 `4c69226`. Real character models are still ahead, so the item stays open.
 
@@ -29,11 +31,11 @@ Formal phase remains **Phase 1 of 5 — Game Foundation**.
 - [x] Merge Deck Editor and complete its field presentation QA (#104, merged 2026-12-29).
 - [x] Load/validate the safe native extension in the main game project (#112, #117, #122).
 - [x] Connect the Duel Field to sanitized live engine state and legal prompts through the safe seat controller (#118 projection, #120 Start Duel and prompt panel; proven by `tests/ocg_field_projection_real.gd` and `tests/duel_field_live_smoke.gd` in CI).
-- [ ] Complete real player-facing win/loss/return/save behavior. The field stops at the first seat-1 prompt and says so; there is no result screen, no mission return and no duel save.
-- [ ] **Only after Deck Editor is merged and the field is engine-connected:** implement deterministic offline opponent AI and NPC duel personalities for seat 1.
+- [x] Complete real player-facing win/loss/return/save behavior (#132 `f2c407b`, #137 `20b1509`; the field reports the engine's own result, the town restores the place, and a failed save never loses the result).
+- [x] **After Deck Editor is merged and the field is engine-connected:** deterministic offline opponent AI for seat 1 (#128 `f5a6940`; what remains is quality of play and the prompt families still refused, not existence).
 - [ ] Build/test Windows x86_64 GDExtension and prove it loads/duels inside the exported Windows game.
 
-## Phase 3 — Legacy Cards, Decks, and Collection (deferred until AI)
+## Phase 3 — Legacy Cards, Decks, and Collection (unblocked: the Deck Editor, the engine-connected field and the opponent AI are all on main)
 - [x] Preserve the existing 4,058-passcode legacy card-pool manifest and 305 legacy deck definitions as reference data.
 - [x] Preserve Main/Extra/Side arrays, duplicate entries, and zero-slot placeholders in imported data.
 - [x] Verify 4,058/4,058 legacy passcodes resolve against pinned BabelCDB.
