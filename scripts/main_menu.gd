@@ -52,7 +52,9 @@ static func history_summary(history: Array) -> Dictionary:
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	QuestManager.visible = false
+	var quest_manager := get_node_or_null("/root/QuestManager")
+	if quest_manager != null:
+		quest_manager.visible = false
 	_build_backdrop()
 	_build_ui_root()
 	_build_logo()
@@ -224,7 +226,8 @@ func _refresh_character() -> void:
 	for child in _character_world.get_children():
 		if child is AnimeCharacter:
 			child.queue_free()
-	var completed: Array = QuestManager.completed_quest_ids.duplicate()
+	var quest_manager := get_node_or_null("/root/QuestManager")
+	var completed: Array = quest_manager.completed_quest_ids.duplicate() if quest_manager != null else []
 	var selected := active_id(completed)
 	var unlocked := unlocked_ids(completed)
 	var supporting_index := 0
@@ -289,12 +292,17 @@ func _build_footer() -> void:
 	tagline.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui_root.add_child(tagline)
 func _refresh_state() -> void:
-	var available := SaveManager.has_save()
+	var save_manager := get_node_or_null("/root/SaveManager")
+	var available := save_manager != null and bool(save_manager.call("has_save"))
 	var row := _buttons.get("continue") as PanelContainer
 	if row != null:
 		row.modulate = Color.WHITE if available else Color(0.65, 0.72, 0.82, 0.72)
 func _new_game() -> void:
-	if SaveManager.has_save() or not QuestManager.completed_quest_ids.is_empty():
+	var save_manager := get_node_or_null("/root/SaveManager")
+	var quest_manager := get_node_or_null("/root/QuestManager")
+	var has_save := save_manager != null and bool(save_manager.call("has_save"))
+	var has_progress := quest_manager != null and not (quest_manager.get("completed_quest_ids") as Array).is_empty()
+	if has_save or has_progress:
 		var dialog := ConfirmationDialog.new()
 		dialog.title = "بدء لعبة جديدة؟"
 		dialog.dialog_text = "سيتم استبدال الحفظ الحالي. هل تريد المتابعة؟"
@@ -305,18 +313,31 @@ func _new_game() -> void:
 		_start_new_game()
 
 func _start_new_game() -> void:
-	if SaveManager.has_save() and SaveManager.delete_save() != OK:
+	var save_manager := get_node_or_null("/root/SaveManager")
+	var quest_manager := get_node_or_null("/root/QuestManager")
+	var town_loop := get_node_or_null("/root/CrashTownLoop")
+	if save_manager != null and bool(save_manager.call("has_save")) and int(save_manager.call("delete_save")) != OK:
 		return
-	QuestManager.reset()
-	CrashTownLoop.reset_campaign_state()
-	QuestManager.visible = true
+	if quest_manager != null:
+		quest_manager.call("reset")
+	if town_loop != null:
+		town_loop.call("reset_campaign_state")
+	if quest_manager != null:
+		quest_manager.visible = true
 	_change_scene(GAME_SCENE)
 
 func _continue_game() -> void:
-	if not SaveManager.has_save(): return
-	if SaveManager.load_game() != OK: return
-	CrashTownLoop.restore_state(SaveManager.take_loaded_state())
-	QuestManager.visible = true
+	var save_manager := get_node_or_null("/root/SaveManager")
+	var town_loop := get_node_or_null("/root/CrashTownLoop")
+	var quest_manager := get_node_or_null("/root/QuestManager")
+	if save_manager == null or not bool(save_manager.call("has_save")):
+		return
+	if int(save_manager.call("load_game")) != OK:
+		return
+	if town_loop != null:
+		town_loop.call("restore_state", save_manager.call("take_loaded_state"))
+	if quest_manager != null:
+		quest_manager.visible = true
 	_change_scene(GAME_SCENE)
 
 func _settings() -> void:
@@ -358,7 +379,9 @@ func open_duel_history() -> void:
 	title.add_theme_font_size_override("font_size",30)
 	title.add_theme_color_override("font_color",Color("#f2c14e"))
 	content.add_child(title)
-	var history: Array = CrashTownLoop.duel_history.duplicate(true)
+	var town_loop := get_node_or_null("/root/CrashTownLoop")
+	var stored_history: Variant = town_loop.get("duel_history") if town_loop != null else []
+	var history: Array = (stored_history as Array).duplicate(true) if typeof(stored_history) == TYPE_ARRAY else []
 	var summary := history_summary(history)
 	var stats := Label.new()
 	stats.name = "HistoryStats"
