@@ -29,6 +29,11 @@ var loaded_state: Dictionary = {}
 ## Integration tests can disable automatic checkpoints without disabling
 ## explicit save_game() calls to isolated test slots.
 var automatic_saves_enabled: bool = true
+## A caller that is about to write the save itself can suspend the automatic
+## checkpoints it would otherwise trigger, so one state change produces one
+## write. A nested write that lands while the caller's own write fails would
+## leave the disk and memory disagreeing about the same moment.
+var _automatic_saves_suspended: int = 0
 ## Where saves are written. Tests point this at their own directory so a save
 ## already on the machine cannot reach them and a test run cannot leave one
 ## behind in the player's slot. Empty means the real directory.
@@ -72,12 +77,58 @@ func save_game(slot_name: String = DEFAULT_SLOT) -> Error:
 			config.set_value("duel", "results", duel.get("results", {}))
 			config.set_value("duel", "last_result", duel.get("last_result", {}))
 
-	var save_error := config.save(_slot_path(slot_name))
+	var save_error := _write_slot_atomically(config, slot_name)
 	if save_error != OK:
-		return _set_error(save_error, "Could not write save slot '%s'." % slot_name)
+		return save_error
 
 	save_written.emit(slot_name)
 	return OK
+
+## Writes the slot through a temporary file in the same directory and renames it
+## over the real one.
+##
+## Writing into the live file cannot promise anything: a write that stops halfway
+## leaves a truncated save where a good one used to be, and the next boot then has
+## neither the old save nor the new. A rename inside one directory is atomic, so
+## the slot is either the previous good save or the completed new one, and a
+## failed write costs the attempt rather than the save.
+func _write_slot_atomically(config: ConfigFile, slot_name: String) -> Error:
+	var target_path := _slot_path(slot_name)
+	var temp_path := target_path + ".tmp"
+	# A leftover from a write that died before its rename is not a save.
+	if FileAccess.file_exists(temp_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+	var save_error := config.save(temp_path)
+	if save_error != OK:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+		return _set_error(save_error, "Could not write save slot '%s'." % slot_name)
+	# Read the temporary file back before it is allowed to become the save: a
+	# short or malformed write is caught here, while the previous save is still
+	# the one on disk, instead of on the next boot.
+	var check := ConfigFile.new()
+	var read_error := check.load(temp_path)
+	if read_error != OK or not check.has_section("meta") or not check.has_section("progress"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+		return _set_error(ERR_FILE_CORRUPT, "The save for slot '%s' did not survive being written, so the previous save was kept." % slot_name)
+	var rename_error := DirAccess.rename_absolute(
+		ProjectSettings.globalize_path(temp_path),
+		ProjectSettings.globalize_path(target_path)
+	)
+	if rename_error != OK:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+		return _set_error(rename_error, "Could not replace save slot '%s'." % slot_name)
+	return OK
+
+## Suspend the automatic checkpoints a state change would trigger, so the caller
+## can write the save itself exactly once. Pair every call with a resume.
+func suspend_automatic_saves() -> void:
+	_automatic_saves_suspended += 1
+
+func resume_automatic_saves() -> void:
+	_automatic_saves_suspended = maxi(0, _automatic_saves_suspended - 1)
+
+func automatic_saves_suspended() -> bool:
+	return _automatic_saves_suspended > 0
 
 func load_game(slot_name: String = DEFAULT_SLOT) -> Error:
 	last_error = ""
@@ -189,8 +240,9 @@ func get_save_slots() -> PackedStringArray:
 	return slots
 
 func _on_quest_completed(_quest_id: String) -> void:
-	# Quest completion is the first durable progression checkpoint.
-	if automatic_saves_enabled:
+	# Quest completion is the first durable progression checkpoint, unless the
+	# caller is already writing the save that records it.
+	if automatic_saves_enabled and not automatic_saves_suspended():
 		save_game(DEFAULT_SLOT)
 
 func _is_valid_slot(slot_name: String) -> bool:

@@ -80,6 +80,12 @@ func request_duel(duel_id: String, npc_id: String, quest_id: String, player: Nod
 		return _refuse("The duel '%s' is still pending, so '%s' was not started." % [String(pending_duel.get("duel_id", "")), duel_id])
 
 	var seed_value := seed_override if seed_override > 0 else _new_seed()
+	# A request can arrive while the same duel is already pending and armed. The
+	# rollback below has to put that state back, not empty it: "leave the town as
+	# it was" means the previous promise, its seed and its anchor.
+	var previous_pending: Dictionary = pending_duel.duplicate(true)
+	var previous_anchor: Dictionary = _town_anchor.duplicate(true)
+	var previous_anchor_unapplied := _anchor_unapplied
 	pending_duel = {
 		"duel_id": duel_id,
 		"npc_id": npc_id,
@@ -94,11 +100,12 @@ func request_duel(duel_id: String, npc_id: String, quest_id: String, player: Nod
 	if save_status == SAVE_FAILED:
 		# The duel never reached the disk, so it must not become the scene the
 		# player is looking at: a duel that a restart would forget is worse than
-		# no duel. Roll the request back and leave the town exactly as it was, so
-		# the offer can be taken again.
-		pending_duel = {}
-		_town_anchor = {}
-		_anchor_unapplied = false
+		# no duel. Put back exactly what was there before the request - which may
+		# be the same duel, still pending, with the seed and anchor it already had
+		# - so the offer can be taken again.
+		pending_duel = previous_pending
+		_town_anchor = previous_anchor
+		_anchor_unapplied = previous_anchor_unapplied
 		return _refuse("The duel could not be saved, so it was not started. Try again.")
 	duel_requested.emit(duel_id)
 	_change_scene(FIELD_SCENE)
@@ -143,6 +150,9 @@ func resolve_duel(outcome: String) -> Dictionary:
 	var previous_results: Dictionary = duel_results.duplicate(true)
 	var previous_last: Dictionary = last_result.duplicate(true)
 	var quests := get_node_or_null("/root/QuestManager")
+	var previous_quests: Dictionary = {}
+	if quests != null and quests.has_method("snapshot_progress"):
+		previous_quests = quests.call("snapshot_progress")
 	var previous_completed: Array = []
 	if quests != null:
 		previous_completed = (quests.get("completed_quest_ids") as Array).duplicate()
@@ -158,20 +168,35 @@ func resolve_duel(outcome: String) -> Dictionary:
 	_result_notice_shown = false
 	var quest_completed := false
 	if resolved_outcome == OUTCOME_WIN:
+		# Completing the quest emits quest_completed, and SaveManager answers that
+		# with a checkpoint of its own. This function writes the save below, so the
+		# automatic one is suspended across the completion: one state change, one
+		# write. Two writes leave a window where the disk already holds the result
+		# while the code below is about to decide it does not.
+		var save_manager := get_node_or_null("/root/SaveManager")
+		if save_manager != null and save_manager.has_method("suspend_automatic_saves"):
+			save_manager.call("suspend_automatic_saves")
 		quest_completed = _complete_duel_quest(String(duel.get("quest_id", "")))
+		if save_manager != null and save_manager.has_method("resume_automatic_saves"):
+			save_manager.call("resume_automatic_saves")
 	var save_status := _write_save()
 	if save_status == SAVE_FAILED:
 		# Nothing reached the disk, so nothing may change in memory either. The
-		# duel stays pending with its own seed, the result is not recorded, and
-		# the quest completion is undone, so the caller can try again.
+		# duel stays pending with its own seed, the result is not recorded, and the
+		# quest is put back exactly as it was: completed list, active quest and the
+		# HUD text that said the challenge was answered. Rolling back the completed
+		# list alone left the town announcing a win the save had refused.
 		pending_duel = duel
 		duel_results = previous_results
 		last_result = previous_last
 		if quests != null:
-			var completed: Array = quests.get("completed_quest_ids")
-			completed.clear()
-			completed.append_array(previous_completed)
-			quests.call("_refresh_hud")
+			if not previous_quests.is_empty() and quests.has_method("restore_progress"):
+				quests.call("restore_progress", previous_quests)
+			else:
+				var completed: Array = quests.get("completed_quest_ids")
+				completed.clear()
+				completed.append_array(previous_completed)
+				quests.call("_refresh_hud")
 		return {
 			"ok": false,
 			"error": "The result could not be saved, so it is still pending.",
@@ -344,9 +369,22 @@ func _sanitize_pending(stored: Dictionary) -> Dictionary:
 	for key in ["duel_id", "npc_id", "quest_id"]:
 		if typeof(stored.get(key, null)) != TYPE_STRING or String(stored.get(key, "")).strip_edges().is_empty():
 			return {}
+	# A seed is a number, however the file spells it: ConfigFile round-trips an
+	# int, but a hand-edited save can hold 4242.0 or "4242" and those are the same
+	# duel. Only a value that is not a whole number at all is refused.
 	var seed_value := 0
-	if typeof(stored.get("seed", null)) == TYPE_INT:
-		seed_value = int(stored["seed"])
+	var stored_seed: Variant = stored.get("seed", null)
+	match typeof(stored_seed):
+		TYPE_INT:
+			seed_value = int(stored_seed)
+		TYPE_FLOAT:
+			var float_seed := float(stored_seed)
+			if is_finite(float_seed) and floor(float_seed) == float_seed:
+				seed_value = int(float_seed)
+		TYPE_STRING:
+			var text_seed := String(stored_seed).strip_edges()
+			if text_seed.is_valid_int():
+				seed_value = text_seed.to_int()
 	# The seed is what makes a resumed duel the same duel. Zero or negative is
 	# not a seed the field would ever start, and duel_field.gd substitutes the
 	# clock for anything <= 0, so accepting one would silently turn the saved

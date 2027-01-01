@@ -136,6 +136,31 @@ func reset() -> void:
 func is_quest_active(quest_id: String) -> bool:
 	return active_quest_id == quest_id
 
+## Everything a failed save has to put back. Completing a quest changes what the
+## HUD says as well as what is recorded, so rolling back only the completed list
+## would leave the town showing a win the save never kept.
+func snapshot_progress() -> Dictionary:
+	return {
+		"active_quest_id": active_quest_id,
+		"active_quest_title": active_quest_title,
+		"active_objective": active_objective,
+		"completed_quest_ids": completed_quest_ids.duplicate(),
+		"completion_notice_generation": _completion_notice_generation,
+	}
+
+func restore_progress(state: Dictionary) -> void:
+	active_quest_id = String(state.get("active_quest_id", ""))
+	active_quest_title = String(state.get("active_quest_title", ""))
+	active_objective = String(state.get("active_objective", ""))
+	var completed: Variant = state.get("completed_quest_ids", [])
+	completed_quest_ids.clear()
+	if typeof(completed) == TYPE_ARRAY:
+		for quest_id in completed:
+			if typeof(quest_id) == TYPE_STRING:
+				completed_quest_ids.append(String(quest_id))
+	_completion_notice_generation = int(state.get("completion_notice_generation", _completion_notice_generation))
+	_refresh_hud()
+
 func is_quest_completed(quest_id: String) -> bool:
 	return completed_quest_ids.has(quest_id)
 

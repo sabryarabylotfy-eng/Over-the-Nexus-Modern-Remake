@@ -86,12 +86,13 @@ by Cloudflare from here).
 Built in `scripts/crash_town_dressing.gd`, on the two approach rows either side
 of the entrance stretch. Each item names the frame it comes from:
 
-- **Arcade front**, east side: a raised plinth with three steps, two arched
-  blue-glazed openings with columns between them, and a beam across the top.
-  R1 1:28-1:29.
-- **Red brick front**, east side, next block in: brick colour over the plaster,
-  two rows of four small dark windows, a door, a string course at the top.
-  R1 1:28-1:29.
+- **Red brick front**, east side, the first of the three on the walk in: brick
+  colour over the plaster, two rows of four small dark windows, a door, a string
+  course at the top. It sits between z 13.8 and 16.2, ahead of the arcade as the
+  player comes in past the banner at z 19.4. R1 1:28-1:29.
+- **Arcade front**, east side, the next block in: a raised plinth with three
+  steps, two arched blue-glazed openings with columns between them, and a beam
+  across the top. It sits between z 9.0 and 11.8. R1 1:28-1:29.
 - **"Red Sand" shop front**, west side, opposite the arcade: a board over the
   door carrying the name the reference shows, plus stacked crates and green
   sacks outside. R1 1:31-1:32. The name stays as the original has it.
