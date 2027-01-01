@@ -187,15 +187,15 @@ func _refresh_character() -> void:
 			break
 	var actor := CHARACTER_SCRIPT.new() as Node3D
 	actor.name = "Lead_" + selected
-	actor.jacket_color = record.jacket
-	actor.accent_color = record.accent
-	actor.hair_color = record.hair
-	actor.eye_color = record.eyes
-	actor.trim_color = Color("#e8e3d3")
-	actor.pants_color = Color("#202638")
-	actor.skin_color = Color("#efc7ad")
-	actor.metal_color = Color("#f2c14e")
-	actor.tip_color = record.accent
+	actor.set("jacket_color", record.jacket)
+	actor.set("accent_color", record.accent)
+	actor.set("hair_color", record.hair)
+	actor.set("eye_color", record.eyes)
+	actor.set("trim_color", Color("#e8e3d3"))
+	actor.set("pants_color", Color("#202638"))
+	actor.set("skin_color", Color("#efc7ad"))
+	actor.set("metal_color", Color("#f2c14e"))
+	actor.set("tip_color", record.accent)
 	actor.scale = Vector3.ONE * 1.62
 	_character_world.add_child(actor)
 	var cast_label := Label.new()
