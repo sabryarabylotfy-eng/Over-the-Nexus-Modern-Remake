@@ -216,6 +216,20 @@ jobs:
             exit 1
           fi
 
+      - name: Duel controller prompt family tests
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/duel_controller_prompt_families_smoke.gd 2>&1 | tee godot-duel-prompt-families.log
+          if grep -E '(ERROR|WARNING):' godot-duel-prompt-families.log; then
+            echo "Godot reported errors or warnings during prompt family tests."
+            exit 1
+          fi
+          if ! grep -F "DUEL CONTROLLER PROMPT FAMILY TESTS PASSED" godot-duel-prompt-families.log; then
+            echo "Prompt family tests did not reach their success marker."
+            exit 1
+          fi
+
       - name: Duel public status tests
         shell: bash
         run: |
