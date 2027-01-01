@@ -113,6 +113,21 @@ jobs:
             exit 1
           fi
 
+      - name: Capture dialogue box preview from the real Godot runtime
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/dialogue_visual_preview.gd 2>&1 | tee godot-dialogue-preview.log
+          grep -F "DIALOGUE PREVIEW CAPTURED" godot-dialogue-preview.log
+
+      - name: Upload dialogue box preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-dialogue-box-preview
+          path: artifacts/dialogue-box-preview.png
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Duel presentation prototype tests
         shell: bash
         run: |
