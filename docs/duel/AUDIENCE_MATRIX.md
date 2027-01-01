@@ -5,6 +5,8 @@ from the pinned core's own writer, not guessed. The core is
 `edo9300/ygopro-core` at `e09e644dc833a73aec384355e7d2bc9187c4d329`, the same
 commit `native-bridge.yml` builds.
 
+Revised 2027-01-02 for #156 `7eecb5a`. That merge routed the three announce answers (see the MSG_HINT row), classified `MSG_ADD_COUNTER` (101), `MSG_REMOVE_COUNTER` (102), `MSG_TOSS_COIN` (130) and `MSG_TOSS_DICE` (131) as public with shape checks, and is why the "not verified" list further down was rewritten: it had drifted from the switch and still named types this table itself classifies. Nothing dated is deleted; the sections below keep what was true when they were written.
+
 Two functions implement this file: `ocg_duel_filter_batch` (lenient, used by the
 real-duel test to measure the stream) and `ocg_duel_view_batch` (strict, for the
 game: any type classified REFUSE fails the whole batch and nothing is written).
@@ -32,7 +34,7 @@ These are the types that actually appeared in the three real duels CI plays
 | Type | Name | Class | Why |
 |---|---|---|---|
 | 1 | MSG_RETRY | PUBLIC | no payload beyond the type |
-| 2 | MSG_HINT | **SUBTYPE-ADDRESSED** | `HINT_EVENT` (1) and `HINT_SELECTMSG` (3) are routed to their player byte only; every other subtype still refuses. HINT_SELECTMSG may carry a card code, so it is never public |
+| 2 | MSG_HINT | **SUBTYPE-ADDRESSED** | `HINT_EVENT` (1), `HINT_SELECTMSG` (3), `HINT_RACE` (6), `HINT_ATTRIB` (7) and `HINT_NUMBER` (9) are routed to their player byte only; every other subtype still refuses. HINT_SELECTMSG may carry a card code, so it is never public; the three announce answers carry only the value the addressed seat just chose. HINT_RACE, HINT_ATTRIB and HINT_NUMBER were routed in #156 `7eecb5a` |
 | 5 | MSG_WIN | PUBLIC | player and reason |
 | 10 | MSG_SELECT_BATTLECMD | **ADDRESSED** | `playerop.cpp:18`; the prompt goes only to the player byte it starts with |
 | 11 | MSG_SELECT_IDLECMD | **ADDRESSED** | `playerop.cpp:72`; delivered only to the seat it asks |
@@ -102,10 +104,7 @@ Every type not listed above is REFUSE by default. That is the whole point of
 `ocg_audience_classify`: the default arm returns REFUSE, so a type the core adds
 later, or one nobody has read the writer for, cannot pass.
 
-Types that the core defines and this slice has **not** verified, so they are
-refused: 3, 4, 6, 7, 8, 12, 13, 14, 21, 22, 23, 24, 25, 30, 34, 35, 36, 37,
-38, 39, 42, 55, 56, 64, 65, 80, 81, 92, 93, 94, 95, 96, 97, 100, 101, 102,
-112, 120, 121, 122, 123, 130, 131, 132, 133, 140, 141, 142, 143, 161, 162,
+Types that the core defines and this slice has **not** verified are refused, because `ocg_audience_classify` falls through to REFUSE for anything the switch does not name. On main the switch classifies the types in the table above plus 101, 102, 130 and 131 (added in #156 `7eecb5a`), redacts 53, 54 and 160 by location and 2 and 33 per seat or hand, and refuses the rest. Two of the refused ones are worth naming because other documents talk about them: 8 `MSG_REQUEST_DECK` has no writer in the pinned core at all, and 132 `MSG_ROCK_PAPER_SCISSORS` is an interactive prompt the duel controller decodes and can answer, but the view refuses the frame before the controller ever sees it, so a duel that reaches the toss stops at the audience filter.
 163, 164, 165, 170, 180, 190.
 
 ## Hidden identities inside addressed selection prompts
@@ -339,9 +338,9 @@ Still open:
 
 ## Why prompts are addressed rather than redacted
 
-`MSG_HINT` (2) is subtype-aware: `HINT_EVENT` (1) and `HINT_SELECTMSG` (3) are routed to their player byte only, after validating the exact 11-byte payload; every other subtype is refused. The pinned writers emit a player id and event/timing number for HINT_EVENT, not a card code. HINT_SELECTMSG is different and must never be public: the pinned core writes card codes into its value at `operations.cpp` 1271, 1287, 2876, 4536, 4932 and 4984 and through `Duel.Hint` at `libduel.cpp:3476`. The ten `playerop.cpp` sites that emit HINT_SELECTMSG write 0 there, so an earlier version of this line cited the wrong file; the conclusion (never public, seat-routed) is unchanged. HINT_CARD, HINT_CODE, HINT_OPSELECTED, HINT_RACE, HINT_ATTRIB and HINT_NUMBER remain refused.
+`MSG_HINT` (2) is subtype-aware: `HINT_EVENT` (1), `HINT_SELECTMSG` (3), `HINT_RACE` (6), `HINT_ATTRIB` (7) and `HINT_NUMBER` (9) are routed to their player byte only, after validating the exact 11-byte payload; every other subtype is refused. The pinned writers emit a player id and event/timing number for HINT_EVENT, not a card code. HINT_SELECTMSG is different and must never be public: the pinned core writes card codes into its value at `operations.cpp` 1271, 1287, 2876, 4536, 4932 and 4984 and through `Duel.Hint` at `libduel.cpp:3476`. The ten `playerop.cpp` sites that emit HINT_SELECTMSG write 0 there, so an earlier version of this line cited the wrong file; the conclusion (never public, seat-routed) is unchanged. The three announce answers were added in #156 `7eecb5a`: each is written by `playerop.cpp` at the end of its own processor, addressed to the player who answered, and carries only the value that player was already offered in its own prompt (a race mask, an attribute mask, the chosen number), so routing one reveals nothing that seat did not just choose for itself. HINT_CARD (10), HINT_CODE (8) and HINT_OPSELECTED remain refused, and HINT_CODE is the one that matters: it carries a card code.
 
-Measured, not assumed: a real duel emits exactly these two hint subtypes and `MSG_CONFIRM_CARDS`, and nothing else this table refuses. Seeds 11, 22 and 33 emit HINT_EVENT and HINT_SELECTMSG only (11-byte frames), and `MSG_CONFIRM_CARDS` (16-byte frames) appears once the hints pass. Refusing any of them stops every real duel at its first occurrence, which is what the three-seed run reported when only HINT_EVENT was routed.
+Measured, not assumed: a real duel emits exactly these hint subtypes and `MSG_CONFIRM_CARDS`, and nothing else this table refuses. Seeds 11, 22 and 33 emit HINT_EVENT and HINT_SELECTMSG only (11-byte frames), and `MSG_CONFIRM_CARDS` (16-byte frames) appears once the hints pass. Refusing any of them stops every real duel at its first occurrence, which is what the three-seed run reported when only HINT_EVENT was routed. Those three seeds reach no announce prompt, so they say nothing about HINT_RACE, HINT_ATTRIB or HINT_NUMBER; those three are routed on the writer's own account, not on an observed frame, and `tests/ocgduel_prompt_family_probe.gd` is where a duel that does reach an announce prompt reports it.
 
 `MSG_CONFIRM_CARDS` (31) is addressed: `libduel.cpp:891`, `operations.cpp:490` and `operations.cpp:2936` all write the player byte first, and `operations.cpp:491` writes `1 - playerid`, i.e. the opponent of the player who drew is the seat that gets to see those cards. The payload carries card codes, so the frame goes to that seat and to no other.
 
