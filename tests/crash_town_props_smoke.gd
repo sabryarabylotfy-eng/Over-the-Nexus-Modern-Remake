@@ -186,11 +186,17 @@ func _uses_mesh(node: Node, expected_path: String) -> bool:
 ## Proof that the checks above discriminate: a town with no props, and a town
 ## with the props node but nothing in it, must each be reported as broken.
 func _run_self_checks() -> void:
+	# The fixtures go into the tree before they are queried. A detached node
+	# answers global_transform with an engine error, and the workflow step greps
+	# this log for ERROR/WARNING, so a detached fixture fails the suite even when
+	# every assertion in it passes.
 	var no_props := Node3D.new()
+	root.add_child(no_props)
 	if _prop_failures(no_props).size() != 1:
 		_fail("the prop check did not report a town with no props exactly once")
 		return
 	var fake_town := Node3D.new()
+	root.add_child(fake_town)
 	var empty_root := Node3D.new()
 	empty_root.name = "CrashTownPrototype"
 	var empty_props := Node3D.new()
