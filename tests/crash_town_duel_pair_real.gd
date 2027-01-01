@@ -150,6 +150,20 @@ func _run() -> void:
 		String(pair.get("rules", "")), String(pair.get("player_source", "")),
 	])
 	_expect(_counts(player_cards) != _counts(opponent_cards), "the two seats are given different decks")
+	# Why the checks below cannot pass by chance: a hand is five cards, and the two
+	# decks share at most four of them, so a five-card hand drawn from one deck
+	# must contain a card the other deck does not have. If both seats were handed
+	# the same array, the seat that should have had the other deck would fail its
+	# subset check on every run, not occasionally.
+	var shared := 0
+	var player_counts := _counts(player_cards)
+	var opponent_counts := _counts(opponent_cards)
+	for card_id in player_counts:
+		shared += mini(int(player_counts[card_id]), int(opponent_counts.get(card_id, 0)))
+	print("OVERLAP: the two decks share %d card(s); the player has %d the opponent does not, the opponent has %d the player does not" % [
+		shared, player_cards.size() - shared, opponent_cards.size() - shared,
+	])
+	_expect(shared < 5, "the two decks share fewer than five cards, so a five-card hand from one cannot pass as a hand from the other")
 	_expect(opponent_cards.size() < DeckModel.MAIN_MINIMUM or int(pair.get("opponent_main_size", 0)) < DeckModel.MAIN_MINIMUM, "the opponent's deck is under the player's 40-card minimum")
 
 	var duel: Object = ClassDB.instantiate("OCGDuel")

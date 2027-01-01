@@ -130,7 +130,15 @@ func _run() -> void:
 	_check(int(opponent.get("main_size", 0)) < DeckModel.MAIN_MINIMUM, "the opponent's deck is under the player's 40-card minimum, and is accepted")
 
 	# ---- the player keeps the 40-card minimum ---------------------------------
-	var thirty_nine: Array = expected.slice(0, 39)
+	# Fixtures for the player's deck come from a deck with 40 Main Deck cards: the
+	# challenger's own deck is 33 and could never make one. Only Main Deck cards go
+	# in, so the fixture is a legal player deck rather than a mixed pile.
+	var player_pool: Array = []
+	for value in library.get_deck("default_jf").get("main", []):
+		if int(value) != 0:
+			player_pool.append(int(value))
+	_check(player_pool.size() >= 40, "the player fixture deck has at least 40 Main Deck cards (%d)" % player_pool.size())
+	var thirty_nine: Array = player_pool.slice(0, 39)
 	var short_path := _write_deck("player_39.json", thirty_nine)
 	# With card data present, a saved deck that fails the rules falls back to a
 	# legacy deck that passes them - the behaviour the field has always had - and
@@ -143,10 +151,14 @@ func _run() -> void:
 	var short_only := DuelDecks.player_deck(short_path, EmptyLibrary.new())
 	_check(not bool(short_only.get("ok", false)), "a 39-card player deck with no fallback is refused")
 	_check(String(short_only.get("error", "")).find("40") >= 0, "the refusal for a short player deck names the minimum")
-	var forty: Array = expected.slice(0, 40)
+	var forty: Array = player_pool.slice(0, 40)
 	var full_path := _write_deck("player_40.json", forty)
 	var full_deck := DuelDecks.player_deck(full_path, library)
 	_check(bool(full_deck.get("ok", false)), "a 40-card player deck is accepted: %s" % String(full_deck.get("error", "")))
+	# The player's own deck is played, not silently swapped for a legacy one. Before
+	# this change DeckModel was built with no card table, so problems() called every
+	# card unknown and this branch was never taken.
+	_check(String(full_deck.get("source", "")) == "your saved deck", "a valid saved deck is the deck that is played, not a fallback (%s)" % String(full_deck.get("source", "")))
 
 	# ---- structural refusals, with the reason named ---------------------------
 	var unknown := DuelDecks.opponent_deck("no_such_deck", library)
