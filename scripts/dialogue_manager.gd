@@ -7,13 +7,10 @@ extends CanvasLayer
 ## the player to finish does not act on someone else's close.
 signal dialogue_closed(completed: bool)
 
-const COLOR_PANEL := Color("#07152b")
-const COLOR_PANEL_INNER := Color("#0b2040")
 const COLOR_CYAN := Color("#18a8ff")
 const COLOR_CYAN_SOFT := Color("#65caff")
 const COLOR_GOLD := Color("#ffc52e")
 const COLOR_TEXT := Color("#f3f7ff")
-const COLOR_MUTED := Color("#9db8d8")
 
 var dialogue_open: bool = false
 var _lines: Array[String] = []
@@ -60,7 +57,7 @@ func _build_ui() -> void:
 	_prompt_panel.add_child(prompt_margin)
 
 	_prompt_label = Label.new()
-	_prompt_label.text = "E   تحدث"
+	_prompt_label.text = "E   TALK"
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_prompt_label.add_theme_font_size_override("font_size", 21)
@@ -99,7 +96,7 @@ func _build_ui() -> void:
 
 	_speaker_label = Label.new()
 	_speaker_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_speaker_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_speaker_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_speaker_label.add_theme_font_size_override("font_size", 27)
 	_speaker_label.add_theme_color_override("font_color", COLOR_GOLD)
 	_speaker_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.75))
@@ -107,7 +104,7 @@ func _build_ui() -> void:
 	header.add_child(_speaker_label)
 
 	var dialogue_tag := Label.new()
-	dialogue_tag.text = "حوار"
+	dialogue_tag.text = "DIALOGUE"
 	dialogue_tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	dialogue_tag.add_theme_font_size_override("font_size", 16)
 	dialogue_tag.add_theme_color_override("font_color", COLOR_CYAN_SOFT)
@@ -124,7 +121,7 @@ func _build_ui() -> void:
 	_body_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body_label.custom_minimum_size = Vector2(0, 82)
 	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_body_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_body_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_body_label.add_theme_font_size_override("font_size", 23)
 	_body_label.add_theme_color_override("font_color", COLOR_TEXT)
@@ -138,7 +135,7 @@ func _build_ui() -> void:
 	column.add_child(footer)
 
 	_continue_label = Label.new()
-	_continue_label.text = "E   متابعة"
+	_continue_label.text = "E   CONTINUE"
 	_continue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_continue_label.add_theme_font_size_override("font_size", 17)
 	_continue_label.add_theme_color_override("font_color", COLOR_GOLD)
@@ -196,7 +193,7 @@ func close_dialogue() -> void:
 
 func _show_current_line() -> void:
 	_body_label.text = _lines[_line_index]
-	_continue_label.text = "E   متابعة" if _line_index < _lines.size() - 1 else "E   إغلاق"
+	_continue_label.text = "E   CONTINUE" if _line_index < _lines.size() - 1 else "E   CLOSE"
 
 func _unhandled_input(event: InputEvent) -> void:
 	if dialogue_open and event.is_action_pressed("interact"):
