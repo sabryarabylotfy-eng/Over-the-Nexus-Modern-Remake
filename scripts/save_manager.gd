@@ -76,6 +76,7 @@ func save_game(slot_name: String = DEFAULT_SLOT) -> Error:
 			config.set_value("duel", "pending", duel.get("pending", {}))
 			config.set_value("duel", "results", duel.get("results", {}))
 			config.set_value("duel", "last_result", duel.get("last_result", {}))
+			config.set_value("duel", "history", duel.get("history", []))
 
 	var save_error := _write_slot_atomically(config, slot_name)
 	if save_error != OK:
@@ -193,6 +194,12 @@ func load_game(slot_name: String = DEFAULT_SLOT) -> Error:
 			return _set_error(ERR_FILE_CORRUPT, "The saved duel section '%s' is not a dictionary." % section_key)
 		if not (stored as Dictionary).is_empty():
 			duel[section_key] = (stored as Dictionary).duplicate(true)
+
+	var stored_history: Variant = config.get_value("duel", "history", [])
+	if typeof(stored_history) != TYPE_ARRAY or (stored_history as Array).size() > 100:
+		return _set_error(ERR_FILE_CORRUPT, "The saved duel history is malformed or too large.")
+	if not (stored_history as Array).is_empty():
+		duel["history"] = (stored_history as Array).duplicate(true)
 
 	# Every section has been validated, so the load can be applied as one step.
 	# Restore only durable progress. Scene-local state is intentionally untouched.
