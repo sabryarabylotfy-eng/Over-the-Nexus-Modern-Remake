@@ -136,6 +136,7 @@ static void test_classification_table(void) {
     /* Every type the three real duels in CI actually emit, classified. */
     const uint8_t public_types[] = {1, 5, 32, 40, 41, 60, 61, 63, 64, 65,
                                     70, 71, 72, 73, 74, 83, 91, 92, 94, 100,
+                                    101, 130, 131,
                                     110, 111, 112, 113, 114};
     for (unsigned i = 0; i < sizeof public_types; i++)
         assert(ocg_audience_classify(public_types[i]) == OCG_AUD_PUBLIC);
@@ -157,7 +158,7 @@ static void test_classification_table(void) {
         assert(ocg_audience_classify(addressed[i]) == OCG_AUD_ADDRESSED);
     /* Types never observed in play and never verified: refused, not passed. */
     const uint8_t unclassified[] = {0, 6, 8, 30, 34, 38, 42, 56,
-                                    80, 81, 93, 120, 130, 161, 162, 163,
+                                    80, 81, 93, 120, 161, 162, 163,
                                     164, 165, 170, 180, 190, 255};
     for (unsigned i = 0; i < sizeof unclassified; i++)
         assert(ocg_audience_classify(unclassified[i]) == OCG_AUD_REFUSE);
@@ -281,6 +282,91 @@ static void test_hint_event_is_addressed_and_other_hints_refuse(void) {
     const uint32_t bad_player = put_hint(in, 1, 2, 27u);
     vlen = 99;
     assert(ocg_duel_view_batch(in, bad_player, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+    assert(vlen == 0);
+}
+
+/* MSG_ADD_COUNTER (101): card.cpp:2247 writes u16 counter type, u8 controler,
+ * u8 location, u8 sequence, u16 count. card::add_counter only proceeds for an
+ * on-field face-up card (card.cpp:2282), so the frame names a card both seats
+ * can see. A frame naming any other zone is refused: the same fields would
+ * otherwise name a position inside a zone the receiving seat must not see. */
+static void test_add_counter_names_only_a_public_zone(void) {
+    uint8_t view[256]; uint32_t vlen = 0; uint8_t refused_type = 0;
+    uint8_t body[7];
+    memset(body, 0, sizeof body);
+    body[0] = 0x02; body[1] = 0x00;      /* counter type */
+    body[2] = 0;                          /* controler */
+    body[3] = 0x04;                       /* MZONE */
+    body[4] = 2;                          /* sequence */
+    body[5] = 1; body[6] = 0;             /* count */
+    const uint32_t counter = put_frame(in, 101, body, sizeof body);
+    for (uint8_t seat = 0; seat < 2; ++seat) {
+        assert(ocg_duel_view_batch(in, counter, seat, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+        assert(vlen == counter && view[4] == 101);
+    }
+    /* SZONE is the other zone a counter can legally name. */
+    body[3] = 0x08;
+    const uint32_t spell = put_frame(in, 101, body, sizeof body);
+    assert(ocg_duel_view_batch(in, spell, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == spell);
+
+    /* Every other zone is refused rather than shown: hand, deck, extra,
+       grave, removed, and a controler byte that is not a seat. */
+    const uint8_t hidden_zones[4] = {0x01, 0x02, 0x40, 0x20};
+    for (unsigned i = 0; i < sizeof hidden_zones; ++i) {
+        body[3] = hidden_zones[i];
+        const uint32_t frame = put_frame(in, 101, body, sizeof body);
+        vlen = 99; refused_type = 0;
+        assert(ocg_duel_view_batch(in, frame, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+        assert(vlen == 0 && refused_type == 101);
+    }
+    body[3] = 0x04;
+    body[2] = 2; /* not a seat */
+    const uint32_t bad_seat = put_frame(in, 101, body, sizeof body);
+    assert(ocg_duel_view_batch(in, bad_seat, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+    assert(vlen == 0);
+}
+
+/* MSG_TOSS_COIN (130) and MSG_TOSS_DICE (131): player, count, count results
+ * (operations.cpp:6034 and :6112). A result list is public; a malformed one is
+ * refused rather than shown. */
+static void test_coin_and_dice_results_are_public(void) {
+    uint8_t view[256]; uint32_t vlen = 0; uint8_t refused_type = 0;
+    const uint8_t coin_body[4] = {0, 2, 1, 0};
+    const uint32_t coin = put_frame(in, 130, coin_body, sizeof coin_body);
+    assert(ocg_duel_view_batch(in, coin, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == coin && view[4] == 130);
+
+    const uint8_t dice_body[4] = {1, 2, 6, 3};
+    const uint32_t dice = put_frame(in, 131, dice_body, sizeof dice_body);
+    assert(ocg_duel_view_batch(in, dice, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == dice && view[4] == 131);
+
+    /* A coin result that is not 0 or 1, a die result outside 1-6, a declared
+       count that disagrees with the frame, and a player byte that is not a
+       seat are all refused. */
+    const uint8_t bad_coin[4] = {0, 2, 1, 7};
+    const uint32_t f1 = put_frame(in, 130, bad_coin, sizeof bad_coin);
+    vlen = 99; refused_type = 0;
+    assert(ocg_duel_view_batch(in, f1, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+    assert(vlen == 0 && refused_type == 130);
+
+    const uint8_t bad_dice[3] = {0, 1, 7};
+    const uint32_t f2 = put_frame(in, 131, bad_dice, sizeof bad_dice);
+    vlen = 99;
+    assert(ocg_duel_view_batch(in, f2, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+    assert(vlen == 0 && refused_type == 131);
+
+    const uint8_t short_dice[3] = {0, 2, 6};
+    const uint32_t f3 = put_frame(in, 131, short_dice, sizeof short_dice);
+    vlen = 99;
+    assert(ocg_duel_view_batch(in, f3, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+    assert(vlen == 0);
+
+    const uint8_t bad_player[3] = {2, 1, 3};
+    const uint32_t f4 = put_frame(in, 131, bad_player, sizeof bad_player);
+    vlen = 99;
+    assert(ocg_duel_view_batch(in, f4, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
     assert(vlen == 0);
 }
 
@@ -1183,6 +1269,8 @@ int main(void) {
     test_strict_view_refuses_unclassified_types();
     test_strict_view_redacts_draw_and_move();
     test_hint_event_is_addressed_and_other_hints_refuse();
+    test_add_counter_names_only_a_public_zone();
+    test_coin_and_dice_results_are_public();
     test_ambiguous_hint_fails_closed_and_confirm_is_addressed();
     test_card_hint_dropped_for_every_opponent_location();
     test_prompt_reaches_only_the_asked_seat();

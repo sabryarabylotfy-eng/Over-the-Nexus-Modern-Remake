@@ -589,6 +589,34 @@ static int public_payload_ok(uint8_t type, const uint8_t *p, uint32_t frame_len)
         return frame_len == 6u && p[1] <= 1u && rd_u32(p + 2) != 0u;
     case 112:
         return frame_len == 1u;
+    case 101: { /* u16 counter type, u8 controler, u8 location, u8 sequence,
+                   u16 count. A counter can only be placed on a face-up field
+                   card (card.cpp:2282), so a frame naming any other location is
+                   refused rather than shown: the same field would otherwise
+                   name a position inside a zone this seat must not see. */
+        if (frame_len != 8u) return 0;
+        if (p[3] > 1u) return 0;
+        if (p[4] != 0x04u && p[4] != 0x08u) return 0; /* MZONE, SZONE */
+        return p[5] <= 4u;
+    }
+    case 130: { /* player, count, count coin results, each 0 or 1 */
+        if (frame_len < 3u) return 0;
+        if (p[1] > 1u) return 0;
+        const uint32_t count = p[2];
+        if ((uint64_t)frame_len != 3u + (uint64_t)count) return 0;
+        for (uint32_t i = 0; i < count; ++i)
+            if (p[3u + i] > 1u) return 0;
+        return 1;
+    }
+    case 131: { /* player, count, count die results, each 1-6 */
+        if (frame_len < 3u) return 0;
+        if (p[1] > 1u) return 0;
+        const uint32_t count = p[2];
+        if ((uint64_t)frame_len != 3u + (uint64_t)count) return 0;
+        for (uint32_t i = 0; i < count; ++i)
+            if (p[3u + i] < 1u || p[3u + i] > 6u) return 0;
+        return 1;
+    }
     case 64: /* code, loc_info; core sets the card face-up attack before writing */
         return frame_len == 15u && p[5] <= 1u && p[6] == 0x04u &&
                rd_u32(p + 7u) <= 6u && rd_u32(p + 11u) == 0x01u;
@@ -638,6 +666,13 @@ int ocg_audience_classify(uint8_t type) {
     case 92:  /* MSG_RECOVER: player + amount, operations.cpp Recover step 1 */
     case 94:  /* MSG_LPUPDATE: player + resulting LP, field.cpp SetLP/tag-swap */
     case 100: /* MSG_PAY_LPCOST: player + amount, operations.cpp PayLPCost */
+    case 101: /* MSG_ADD_COUNTER: counter type, loc_info, count - card.cpp:2247.
+                 card::add_counter only proceeds when is_can_add_counter found
+                 LOCATION_ONFIELD and POS_FACEUP (card.cpp:2282), so the named
+                 card is one both seats can already see. The shape check still
+                 refuses any other location rather than trusting that. */
+    case 130: /* MSG_TOSS_COIN: player, count, count results - operations.cpp:6034 */
+    case 131: /* MSG_TOSS_DICE: player, count, count results - operations.cpp:6112 */
     case 110: /* MSG_ATTACK: locations only */
     case 111: /* MSG_BATTLE: locations only */
     case 112: /* MSG_ATTACK_DISABLED: no payload */
