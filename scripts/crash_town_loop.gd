@@ -390,6 +390,19 @@ func restore_state(state: Dictionary) -> Dictionary:
 
 # ------------------------------------------------------------------ internals
 
+## Clears campaign-only state after the player confirms a fresh start.
+func reset_campaign_state() -> void:
+	pending_duel.clear()
+	duel_results.clear()
+	duel_history.clear()
+	last_result.clear()
+	last_refusal = ""
+	forced_seed = 0
+	_result_notice_shown = false
+	_town_anchor.clear()
+	_anchor_unapplied = false
+	_adopted = true
+
 func _adopt_loaded_state() -> void:
 	if _adopted:
 		return
