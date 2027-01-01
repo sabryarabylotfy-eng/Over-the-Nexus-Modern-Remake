@@ -1,7 +1,7 @@
-# Session Status: 2026-12-31
+# Session Status: 2027-01-01
 
 ## Repository and scope
-- Active repository: https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake (PUBLIC by owner decision, 2026-12-28). Verified main: `e885da4e1ceaedbc133aa64b049e26b050e80f72`.
+- Active repository: https://github.com/sabryarabylotfy-eng/Over-the-Nexus-Modern-Remake (PUBLIC by owner decision, 2026-12-28). Verified main: `2a7a6a2a13293703bab1a7f89e8663431177ea00`, the commit these claims were checked against; anything merged after it is not covered here.
 - Old `over-the-nexus-remake` remains read-only; never modify it.
 - Engine: Godot 4.8. Personal, offline, PC-first single-player fan remake.
 - No ripped card art/game assets, CDB binaries, Lua payloads, credentials, or QA captures in Git history/releases/artifacts.
@@ -12,12 +12,14 @@ The original 5D's story/world is the spine; expansion is controlled and classifi
 Seat identity invariant: seat 0 is always the human; seat 1 is always the AI/opponent. Coin toss only determines who starts.
 
 ## Where the project actually is
-The duel is real and playable on one seat. Pressing **Start Duel** on the Duel Field opens a genuine duel through the pinned OCG core, the board is projected from the player's own seat, and the prompt panel offers the engine's own legal actions, each bound to the prompt id the host issued. The redaction is intact in that path: the player's view never learns seat 1's hand or face-down identities, and the real-path test is proven to fail when a leak is injected.
+There are two ways into the same duel. From the pause menu: **Duel Field Preview**, then **Start Duel**. From the world: walk up to the street challenger in Crash Town, wait for the name tag, press E, and read the offer to the end. Both open a genuine duel through the pinned OCG core, the board is projected from the player's own seat, and the prompt panel offers the engine's own legal actions, each bound to the prompt id the host issued. The redaction is intact in that path: the player's view never learns seat 1's hand or face-down identities, and the real-path test is proven to fail when a leak is injected.
 
-Seat 1 plays too (#128): `scripts/duel_field.gd` drives it through the same `DuelController` the player uses, so the duel runs to a result. The opponent takes the first legal action in a fixed order and can only name an option its own prompt offered; it cannot fabricate a move. LP, turn, phase and the winner are read from the engine's own public notifications (`scripts/ocg_duel_status.gd`), and a finished duel keeps the final board and states the result.
+Seat 1 plays too (#128): `scripts/duel_field.gd` drives it through the same `DuelController` the player uses, so the duel runs to a result. The opponent takes the first legal action in a fixed order and can only name an option its own prompt offered; it cannot fabricate a move. Since #140 the two seats are also dealt different decks: the player's deck from the editor, the opponent's taken from the original game's legacy deck for that challenger, resolved in town before the duel is promised. LP, turn, phase and the winner are read from the engine's own public notifications (`scripts/ocg_duel_status.gd`), and a finished duel keeps the final board and states the result.
+
+The result returns to the town (#132): a win completes the quest, a loss leaves it open for a retry, and **Back to town** puts the player back where they stood when they accepted. A reload restores the position, the outcome and the completed quest, and an interrupted duel is offered again from the town with the same seed. A save that cannot be written refuses the duel before the field opens or keeps the result pending (#137), and a completed write is renamed into place from a verified temporary file so a half-written slot never replaces a good one (#139).
 
 ## What main contains now
-Each line was read on main at `e885da4`; the file named is where it can be checked.
+Each line was read on main at `2a7a6a2`; the file named is where it can be checked.
 
 - **Seat-only native surface**: PR #100 `adefc943`; Issue #83 closed. `OCGDuelSession.poll_seat()` / `answer()`; no raw `process()`, `respond()` or caller-selected `query_location(viewer,...)` in production GDScript (`native/ocg_gdextension/README.md`).
 - **Hidden-card redaction**: PR #109 `a90fd8a`, carrying #111's `SELECT_EFFECTYN` frame-bounds fix. Owner decision 2026-12-30: the addressed player sees its own Deck identities in `SELECT_SUM` (23) and `SELECT_UNSELECT_CARD` (26), and those same cards stay zeroed when the prompt is addressed to the other seat (`docs/duel/AUDIENCE_MATRIX.md`).
@@ -26,27 +28,32 @@ Each line was read on main at `e885da4`; the file named is where it can be check
 - **Main-project GDExtension load and real duels**: PRs #112 `0f64715`, #117 `050a3c3`, #122 `bd9e9e8`. CI loads the built extension in the main game project, plays one answered prompt per seat (`tests/ocgduel_real_duel_in_project.gd`), then plays full duels to `WIN player=` on seeds 11, 22 and 33 (`tests/ocgduel_full_duel_in_project.gd`).
 - **Live seat-safe field projection**: PR #118 `117db4b`: `scripts/ocg_field_projection.gd`, proven against a real `seat_query_location()` in `tests/ocg_field_projection_real.gd`, with a leak injection that makes that test fail.
 - **Start Duel and legal player choices**: PR #120 `eea6da5`: `scripts/duel_field.gd`, exercised by `tests/duel_field_live_smoke.gd` with real mouse input held across a poll.
+- **Opponent decisions, LP, phase and result**: PR #128 `f5a6940`: `scripts/duel_opponent.gd`, `scripts/ocg_duel_status.gd`, the turn/phase strip and the result banner, with `tests/duel_opponent_smoke.gd`, `tests/ocg_duel_status_smoke.gd` and `tests/ocgduel_opponent_duel_in_project.gd` in CI.
+- **Crash Town loop**: PR #132 `f2c407b`: `scripts/crash_town_loop.gd`, `scripts/town_return.gd`, `scripts/npc_interactable.gd`, save schema 2, and the entry, return and save suites; documented in `docs/CRASH_TOWN_LOOP.md`.
+- **Save durability and failure paths**: PR #137 `20b1509` (a failed save refuses the duel or keeps the result pending; a load applies nothing until every section validates) and PR #139 `3ae42564` (temporary file, read back, renamed into place; a failed write rolls back), with #142 `2a7a6a2` giving each write its own temporary file so two processes saving one slot cannot collide. `tests/crash_town_loop_save_safety_smoke.gd` and `tests/crash_town_loop_save_atomicity_smoke.gd` run as their own CI steps.
+- **The town itself**: PR #135 `bb4310f` rebuilt it to references measured from the original, #136 `c9e9c9f` placed it from the original's frames (`docs/crash_town_placement.md`), and #141 `14af79a` added the north-bank fronts, the cabin and mine, the broken canyon ridge and awnings that meet their walls; that PR changes `scripts/crash_town_dressing.gd` and `docs/crash_town_placement.md` only.
+- **Two decks per duel**: PR #140 `e783878b`: `scripts/duel_decks.gd`, `tests/crash_town_duel_decks_smoke.gd`, `tests/crash_town_duel_pair_real.gd`; the 40-card minimum applies to the player's deck only, by the owner's decision of 2027-01-01.
 - **Three fixes after an audit**: PR #123 `ff0ea6f` (the prompt panel is no longer rebuilt on every poll), PR #124 `56d131d` (extension CI path filters), PR #125 `e885da4` (the below-minimum test now covers the guard it names).
 
-CI on `e885da4`: 5/5 checks green: Import and headless smoke test, Build and load the extension, Export Windows demo, progress, actionlint.
+CI on `2a7a6a2`: the Godot validation job (all headless suites, the Crash Town, save and deck-resolution ones included) and actionlint are green; the Windows demo export was still running when this was written. The GDExtension job runs on pull requests that touch its paths, so it has no run on this commit; it last ran green on #140's head `fa045cfc2`.
 
-## What is missing, with the evidence that says so
-- **Opponent decisions.** `scripts/duel_opponent.gd` (#128). Deterministic policy over the engine's own options for seat 1, driven through the same controller as the player. Not a strong player: it develops the board, then attacks, then ends the phase.
-- **LP, turn, phase.** `scripts/ocg_duel_status.gd` (#128) computes LP from the engine's damage, recovery and cost deltas plus exact `MSG_LPUPDATE` values, starting from the host's documented 8000, and reads turn and phase from `MSG_NEW_TURN` and `MSG_NEW_PHASE`. The projection itself still carries no LP.
-- **Phase and turn.** Nothing in the live field. The phase row belongs to the presentation prototype (`scripts/duel_prototype.gd`).
-- **Result.** `DuelController` turns `MSG_WIN` into `STATE_ENDED`; the field shows the winner in a banner and keeps the final board. No mission return path yet.
-- **Prompt families.** The session decodes 10 and 11; the controller adds 12, 13, 14, 15, 16, 18 and 19. Anything else is fail-closed and ends the session (`docs/DUEL_CONTROLLER.md`).
-- **NPC/quest entry and return.** No NPC or quest starts a duel; the field is opened from the pause menu ("Duel Field Preview"). The mission seam lives only in draft PR #91 with a fake driver.
-- **Save and recovery.** `SaveManager` persists completed quest IDs only, schema 1 (`docs/SAVE_SYSTEM.md`). No duel state and no pending-duel recovery.
+## What is still open, with the evidence that says so
+- **Prompt families.** The session decodes 10 and 11; the controller adds 12, 13, 14, 15, 16, 18, 19, 20 and 26. Still refused: 8, 21-25, 132 and 140-143 (`UNVERIFIED_PROMPT_TYPES` in `scripts/duel_controller.gd`). Anything refused ends the session without a submission, and in town that leaves the duel pending rather than inventing an outcome.
+- **Quality of the opponent's play.** `scripts/duel_opponent.gd` takes the first legal action in a fixed preference order. It is deterministic and cannot fabricate a move, and it is not a strong player: no lookahead, no per-NPC personalities, no chain policy beyond the order.
+- **Mid-board resume.** The OCG engine keeps no state across a restart, so an interrupted duel is restarted from the town with the same seed and the interface says so (`docs/CRASH_TOWN_LOOP.md`). There is no resumption of a half-played board, and none is claimed.
+- **Deck legality.** No banlist and no effect text; the Deck Editor checks structure (40 to 60 main, no unknown cards, no tokens, at most three copies), not tournament legality.
+- **Copy-only legacy migration.** The legacy card pool and deck definitions are reference data in this repository, and the opponent already plays the original's decks from it (#140). The Phase 3 copy-only migration and the catalog over it are still ahead (`docs/ROADMAP.md`).
 - **Windows runtime in an exported build.** The extension cross-compiles for x86_64 (PR #80 `344b78d`) and registered on a real Windows machine on 2026-12-28, where it opened a duel, decoded a prompt and had a response accepted (`docs/verification/WINDOWS_RUNTIME_PROOF_2026-12-28.md`). A full duel, the exported game and any UI are not proven, and the Windows demo artifact carries no DLL.
-- **Generated town vs hand-built town.** The generator work is not on main: `scenes/world/` holds only `crash_town_prototype.tscn` and `test_npc.tscn`, and no generator script exists in `scripts/`. The comparison the owner asked for on 2026-12-30 has not been made on main.
+- **Graphical QA of the loop.** Open as ordinary work, waiting on real character models; it no longer holds any phase gate.
+- **Generated town vs hand-built town.** No generator exists on main (`scripts/`, `tools/` and `scenes/` were searched on `14af79a`) and no comparison has been made. Phase 1 was closed on the loop on 2027-01-01 with the comparison dropped, while the owner's 2026-12-30 message had named the comparison as a close condition. The two readings are recorded side by side in `docs/PROJECT_PROGRESS_DASHBOARD.md`; which one stands is the owner's call.
 
 ## Open pull requests
-All four are drafts and none of them belongs to this line of work:
-- **#108** `chatgpt/refresh-phase1-status-after-seat-controller`: docs refresh of `AGENTS.md`, the four agent briefs and six documents including this one. Written 2026-12-29 and now stale itself: it names #109 at `afdaeae`, #106 at `9f5b3c` and treats #112 as the last word. The three status documents in this PR supersede its versions of them.
-- **#91** `instinct/mission-duel-loop`: mission seam, challenge record and mission flow against a scripted driver, plus a pending-duel save marker. Not wired to the real controller or to an NPC.
+Three drafts, none of them part of this line of work:
+- **#91** `instinct/mission-duel-loop`: the mission seam (`scripts/duel_seam.gd`), a challenge record (`scripts/duel_challenge.gd`) and a mission flow (`scripts/mission_duel_flow.gd`) driven by `tests/fake_duel_driver.gd`, plus a pending-duel save marker. Its marker semantics were adopted by #132; the fake-driver seam is superseded and the loop on main runs on the real controller.
 - **#89** `chatgpt/correct-hint-audience-contract`: documentation only, stacked on #86.
 - **#86** `chatgpt/seat-privacy-contract`: documentation only: `docs/OCG_SEAT_PRIVACY_CONTRACT.md` and `docs/OCG_BRIDGE_EXPOSURE_AUDIT.md`.
+
+#108 (`chatgpt/refresh-phase1-status-after-seat-controller`) was closed unmerged on 2026-12-31. Its versions of the three status documents are superseded by this file, `docs/PROJECT_PROGRESS_DASHBOARD.md` and `docs/PROJECT_HANDOFF.md`.
 
 Closed without merging: #79 (main-project extension load path, superseded by #112/#122), #73 (raw-API controller donor), #110 (standalone duel effects layer).
 
@@ -60,11 +67,13 @@ Pinned revisions, unchanged:
 Full legacy data verification: 4,058 passcodes resolved; 3,827 script-marked cards have matching files; 231 no-script entries are Normal Monsters. File availability is not effect-execution coverage.
 
 ## Next execution order
-The owner's stated gate was "offline opponent AI only after the Deck Editor is merged and the field is engine-connected". Both conditions now hold on main (#104 merged; #118 and #120 on main), so:
-1. ~~Implement offline opponent decisions for seat 1~~ — done (#128). Remaining: make the play better than "first legal action", and add handlers for the prompt families still refused (21-25, 132, 140-143). Seat 0 stays human.
+The owner's stated gate was "offline opponent AI only after the Deck Editor is merged and the field is engine-connected". Both conditions hold on main (#104 merged; #118 and #120 on main), and the first item below landed as #128:
+1. ~~Implement offline opponent decisions for seat 1~~ — done (#128, #140). Remaining: make the play better than "first legal action", and add handlers for the prompt families still refused (8, 21-25, 132, 140-143). Seat 0 stays human.
 2. After the AI works: copy selected legacy card records and deck definitions from the old project, copy-only, keeping the old repository read-only.
-3. Complete the Crash Town NPC/quest → real duel → win/loss → return → save/reload/recovery loop, which also needs LP, phase and result projection.
+3. ~~Complete the Crash Town NPC/quest → real duel → win/loss → return → save/reload/recovery loop~~ — done (#132), hardened in #137 and #139.
 4. Prove Windows x86_64 extension runtime inside an exported build.
+
+The owner also asked on 2027-01-01 for the town's places to match the original. That is the work behind #136 and #141, and it continues as ordinary work rather than as a phase gate.
 
 ## Evidence rules
 Always distinguish exact-head code review, automated CI, native C harness, GDExtension load, graphical QA and end-to-end gameplay. A request is not a completion. Never claim transactional response acceptance because the pinned `OCG_DuelSetResponse` returns void. A test that cannot fail on the defect it names is not coverage.
