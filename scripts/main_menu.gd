@@ -174,41 +174,40 @@ func _build_character() -> void:
 	_refresh_character()
 
 func _refresh_character() -> void:
-	if _character_world == null: return
+	if _character_world == null:
+		return
 	for child in _character_world.get_children():
 		if child is AnimeCharacter:
 			child.queue_free()
 	var completed: Array = QuestManager.completed_quest_ids.duplicate()
 	var selected := active_id(completed)
-	var record: Dictionary = {}
+	var unlocked := unlocked_ids(completed)
+	var supporting_index := 0
 	for item in CAST:
-		if String(item.id) == selected:
-			record = item
-			break
-	var actor := CHARACTER_SCRIPT.new() as Node3D
-	actor.name = "Lead_" + selected
-	actor.set("jacket_color", record.jacket)
-	actor.set("accent_color", record.accent)
-	actor.set("hair_color", record.hair)
-	actor.set("eye_color", record.eyes)
-	actor.set("trim_color", Color("#e8e3d3"))
-	actor.set("pants_color", Color("#202638"))
-	actor.set("skin_color", Color("#efc7ad"))
-	actor.set("metal_color", Color("#f2c14e"))
-	actor.set("tip_color", record.accent)
-	actor.scale = Vector3.ONE * 1.62
-	_character_world.add_child(actor)
-	var cast_label := Label.new()
-	cast_label.name = "CurrentDuelist"
-	cast_label.text = String(record.name)
-	cast_label.position = Vector2(830,640)
-	cast_label.size = Vector2(400,32)
-	cast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cast_label.add_theme_font_size_override("font_size",17)
-	cast_label.add_theme_color_override("font_color",Color("#f7f1ff"))
-	cast_label.add_theme_color_override("font_outline_color",Color("#08152b"))
-	cast_label.add_theme_constant_override("outline_size",5)
-	add_child(cast_label)
+		var character_id := String(item.id)
+		if not unlocked.has(character_id):
+			continue
+		var is_lead := character_id == selected
+		var actor := CHARACTER_SCRIPT.new() as Node3D
+		actor.name = ("Lead_" if is_lead else "Ally_") + character_id
+		actor.set("jacket_color", item.jacket)
+		actor.set("accent_color", item.accent)
+		actor.set("hair_color", item.hair)
+		actor.set("eye_color", item.eyes)
+		actor.set("trim_color", Color("#e8e3d3"))
+		actor.set("pants_color", Color("#202638"))
+		actor.set("skin_color", Color("#efc7ad"))
+		actor.set("metal_color", Color("#f2c14e"))
+		actor.set("tip_color", item.accent)
+		if is_lead:
+			actor.scale = Vector3.ONE * 1.62
+			actor.position = Vector3.ZERO
+		else:
+			actor.scale = Vector3.ONE * 0.78
+			var side := -1.45 if supporting_index % 2 == 0 else 1.45
+			actor.position = Vector3(side, 0, -1.05 - 0.25 * supporting_index)
+			supporting_index += 1
+		_character_world.add_child(actor)
 
 func _build_footer() -> void:
 	var bar := ColorRect.new()
