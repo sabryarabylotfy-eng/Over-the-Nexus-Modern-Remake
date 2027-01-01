@@ -48,6 +48,23 @@ jobs:
           if grep -E '(ERROR|WARNING):' godot-main-menu-test.log; then exit 1; fi
           grep -F "MAIN MENU TESTS PASSED" godot-main-menu-test.log
 
+      - name: Capture main menu visual QA
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          xvfb-run -a godot --path . --script res://tests/main_menu_capture.gd
+          test -s artifacts/main-menu-preview.png
+
+      - name: Upload main menu visual QA
+        uses: actions/upload-artifact@v4
+        with:
+          name: main-menu-visual-qa
+          path: artifacts/main-menu-preview.png
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Functional exploration flow tests
         shell: bash
         run: |
