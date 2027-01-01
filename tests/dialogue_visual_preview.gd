@@ -13,10 +13,13 @@ func _capture() -> void:
 		return
 
 	root.size = Vector2i(1280, 720)
-	dialogue_manager.call("show_dialogue", "Yusei Fudo", [
+	# A typed array: show_dialogue takes Array[String], and an untyped literal
+	# reaching it through call() fails the engine's array type check.
+	var preview_lines: Array[String] = [
 		"We need to find the people behind these attacks.",
 		"Stay alert. Something feels wrong about this town."
-	])
+	]
+	dialogue_manager.call("show_dialogue", "Yusei Fudo", preview_lines)
 	await process_frame
 	await process_frame
 
