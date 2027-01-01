@@ -1,0 +1,12 @@
+# Crash Town: the low stone/concrete blocks that sit at the street edge.
+# Reference: R1 1:21, recorded in docs/crash_town_map.md - "Small low
+# stone/concrete blocks sit at the street edge near the camera." Origin sits on
+# the ground at the block's centre. The colour is the town's own stone, taken
+# between the water trough and the arcade plinth rather than off a photograph.
+
+concrete = (0.505, 0.468, 0.408)
+
+block = box(0.80, 0.46, 0.30, at=(0, 0, 0.15)) | mat("concrete", color=concrete, roughness=0.98) | flat()
+block = block | bevel(top_rim, 0.040)
+
+_scene = [block]

@@ -1,0 +1,15 @@
+# Crash Town: the wooden rail at the corner crate stack.
+# Reference: R1 1:26, recorded in docs/crash_town_placement.md - "A corner with
+# stacked wooden crates and a wooden rail." The frame records the rail's
+# presence but not its form; a plain two-post rail is the reading. Origin sits
+# on the ground at the rail's centre.
+
+post_wood = (0.404, 0.302, 0.196)
+rail_wood = (0.478, 0.361, 0.239)
+
+post_l = box(0.14, 0.14, 1.00, at=(-0.95, 0, 0.50)) | mat("post_wood", color=post_wood, roughness=0.95) | flat()
+post_r = box(0.14, 0.14, 1.00, at=(0.95, 0, 0.50)) | mat("post_wood", color=post_wood, roughness=0.95) | flat()
+rail_hi = box(2.10, 0.10, 0.14, at=(0, 0, 0.88)) | mat("rail_wood", color=rail_wood, roughness=0.95) | flat()
+rail_lo = box(2.10, 0.09, 0.10, at=(0, 0, 0.48)) | mat("rail_wood", color=rail_wood, roughness=0.95) | flat()
+
+_scene = [post_l, post_r, rail_hi, rail_lo]
