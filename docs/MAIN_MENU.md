@@ -1,25 +1,32 @@
 # Main Menu
 
-The title screen is `res://scenes/main_menu.tscn` and is the project's startup scene. New Game and Continue enter the existing Crash Town gameplay scene.
+The startup scene is `res://scenes/main_menu.tscn`. It uses a 1280×720 design canvas scaled uniformly and centred to preserve the 16:9 composition across window sizes.
 
-## Layout and navigation
+## Visual layout and navigation
 
-- The static Crash Town environment is an original SVG backdrop at `assets/menu/crash_town_menu_background.svg`.
-- Six native Godot buttons are arranged vertically on the left, with a gold selected action and blue secondary actions.
-- The game logo and the footer prompts are native UI, not part of the background.
-- The right-side character stage uses the project's `AnimeCharacter` model in a transparent SubViewport.
-- New Game, Continue, Duel Record, fullscreen settings, About, and Exit are wired to actions.
+- Crash Town background and the title treatment sit behind the menu canvas.
+- Six Arabic actions are arranged vertically on the left, with a gold selected state and blue secondary states.
+- The character preview is rendered from the project's existing `AnimeCharacter` model in a transparent SubViewport.
+- Keyboard arrows, Enter, mouse hover, and click update and activate the selected row.
+- The bottom strip retains the A/B guidance and the English tagline.
 
-## Story roster
+## Story cast
 
-Yusei is the opening lead. The active lead and supporting characters are driven only by the completed story quest IDs below:
+Yusei is the opening lead. Completed quest milestones unlock the later cast and determine the active lead:
 
 - `quest.story.jack_atlas_encounter`
 - `quest.story.akiza_izinski_encounter`
 - `quest.story.crow_hogan_encounter`
 
-The latest completed milestone becomes the lead; earlier unlocked characters remain visible as supporting cast members.
+Previously unlocked characters remain in the preview as supporting characters. The preview uses the project's procedural character model and palette variants; it does not claim to use the external portrait artwork from the supplied menu package.
 
-## Duel record
+## Actions
 
-Resolved duels are retained in `CrashTownLoop.duel_history`, including repeat attempts at the same duel ID, up to 100 entries. The history is included in the existing schema-2 save section. Older saves without a history field remain readable; when possible, the valid last result becomes the one-entry fallback.
+- New Game confirms before replacing an existing save, then resets campaign and town-loop state.
+- Continue restores the existing save and returns to Crash Town.
+- Duel Record reads the persisted `CrashTownLoop.duel_history` list.
+- Settings toggles fullscreen, About opens the project information, and Exit closes the game.
+
+## Validation
+
+Run `godot --headless --editor --path . --quit`, then `godot --headless --path . --script res://tests/main_menu_smoke.gd`. The CI workflow runs the same smoke test. A Godot-rendered screenshot still needs to be compared against the supplied visual reference before visual parity is signed off.
