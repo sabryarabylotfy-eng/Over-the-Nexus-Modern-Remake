@@ -7,6 +7,8 @@ extends CanvasLayer
 ## the player to finish does not act on someone else's close.
 signal dialogue_closed(completed: bool)
 
+const DIALOGUE_BOX_SCENE := preload("res://scenes/ui/dialogue_box.tscn")
+
 const COLOR_CYAN := Color("#18a8ff")
 const COLOR_CYAN_SOFT := Color("#65caff")
 const COLOR_GOLD := Color("#ffc52e")
@@ -16,10 +18,9 @@ var dialogue_open: bool = false
 var _lines: Array[String] = []
 var _line_index: int = 0
 
-var _panel: PanelContainer
+var _dialogue_box
 var _speaker_label: Label
 var _body_label: Label
-var _continue_label: Label
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
 
@@ -64,82 +65,16 @@ func _build_ui() -> void:
 	_prompt_label.add_theme_color_override("font_color", COLOR_TEXT)
 	_prompt_margin_add(prompt_margin, _prompt_label)
 
-	# Main dialogue window: deep navy glass, cyan frame, and a gold accent.
-	_panel = PanelContainer.new()
-	_panel.name = "DialoguePanel"
-	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_panel.anchor_top = 0.70
-	_panel.anchor_bottom = 0.975
-	_panel.offset_left = 58
-	_panel.offset_right = -58
-	_panel.add_theme_stylebox_override("panel", _make_panel_style(
-		Color(0.018, 0.045, 0.095, 0.97), COLOR_CYAN, 2, 12, 22
-	))
-	_panel.visible = false
-	root.add_child(_panel)
-
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 25)
-	margin.add_theme_constant_override("margin_right", 25)
-	margin.add_theme_constant_override("margin_top", 15)
-	margin.add_theme_constant_override("margin_bottom", 13)
-	_panel.add_child(margin)
-
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 9)
-	margin.add_child(column)
-
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 12)
-	column.add_child(header)
-
-	_speaker_label = Label.new()
-	_speaker_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_speaker_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_speaker_label.add_theme_font_size_override("font_size", 27)
-	_speaker_label.add_theme_color_override("font_color", COLOR_GOLD)
-	_speaker_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.75))
-	_speaker_label.add_theme_constant_override("outline_size", 3)
-	header.add_child(_speaker_label)
-
-	var dialogue_tag := Label.new()
-	dialogue_tag.text = "DIALOGUE"
-	dialogue_tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	dialogue_tag.add_theme_font_size_override("font_size", 16)
-	dialogue_tag.add_theme_color_override("font_color", COLOR_CYAN_SOFT)
-	header.add_child(dialogue_tag)
-
-	var accent := ColorRect.new()
-	accent.custom_minimum_size = Vector2(0, 2)
-	accent.color = Color(0.08, 0.55, 0.95, 0.9)
-	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(accent)
-
-	_body_label = Label.new()
-	_body_label.name = "DialogueText"
-	_body_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_body_label.custom_minimum_size = Vector2(0, 82)
-	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_body_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_body_label.add_theme_font_size_override("font_size", 23)
-	_body_label.add_theme_color_override("font_color", COLOR_TEXT)
-	_body_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.65))
-	_body_label.add_theme_constant_override("shadow_offset_x", 1)
-	_body_label.add_theme_constant_override("shadow_offset_y", 2)
-	column.add_child(_body_label)
-
-	var footer := HBoxContainer.new()
-	footer.alignment = BoxContainer.ALIGNMENT_END
-	column.add_child(footer)
-
-	_continue_label = Label.new()
-	_continue_label.text = "E   CONTINUE"
-	_continue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_continue_label.add_theme_font_size_override("font_size", 17)
-	_continue_label.add_theme_color_override("font_color", COLOR_GOLD)
-	footer.add_child(_continue_label)
+	# The panel is a scene of its own (scenes/ui/dialogue_box.tscn): the angular
+	# cyan frame, the gold name plate, the portrait slot, the tech emblem, the
+	# right-to-left body text with its character-by-character reveal, the
+	# breathing advance triangle and the hint bar all live there. This node owns
+	# the dialogue state and drives that scene; it does not draw the panel.
+	_dialogue_box = DIALOGUE_BOX_SCENE.instantiate()
+	root.add_child(_dialogue_box)
+	_dialogue_box.closed.connect(_on_box_closed)
+	_speaker_label = _dialogue_box.speaker_label()
+	_body_label = _dialogue_box.body_label()
 
 func _prompt_margin_add(parent: MarginContainer, child: Control) -> void:
 	parent.add_child(child)
@@ -166,7 +101,9 @@ func set_prompt(is_visible: bool) -> void:
 	if not dialogue_open:
 		_prompt_panel.visible = is_visible
 
-func show_dialogue(speaker: String, dialogue_lines: Array[String]) -> void:
+## `portrait` is optional: the box shows its own neutral placeholder when the
+## caller has no art yet, so a speaker can be added before its portrait exists.
+func show_dialogue(speaker: String, dialogue_lines: Array[String], portrait: Texture2D = null) -> void:
 	if dialogue_lines.is_empty():
 		return
 	# Copy, so close_dialogue() never clears the NPC's own lines.
@@ -174,9 +111,9 @@ func show_dialogue(speaker: String, dialogue_lines: Array[String]) -> void:
 	_line_index = 0
 	dialogue_open = true
 	_prompt_panel.visible = false
-	_panel.visible = true
+	_dialogue_box.present(speaker, _lines, portrait)
 	_speaker_label.text = speaker
-	_show_current_line()
+	_set_controls_hint_visible(false)
 
 func _on_quest_completed(_quest_id: String) -> void:
 	close_dialogue()
@@ -186,14 +123,28 @@ func close_dialogue() -> void:
 	dialogue_open = false
 	_lines.clear()
 	_line_index = 0
-	_panel.visible = false
+	if _dialogue_box != null:
+		_dialogue_box.hide_box()
 	_prompt_panel.visible = false
+	_set_controls_hint_visible(true)
 	if was_open:
 		dialogue_closed.emit(false)
 
 func _show_current_line() -> void:
-	_body_label.text = _lines[_line_index]
-	_continue_label.text = "E   CONTINUE" if _line_index < _lines.size() - 1 else "E   CLOSE"
+	_dialogue_box.show_line(_lines[_line_index])
+
+func _on_box_closed() -> void:
+	close_dialogue()
+
+## The movement hint sits exactly where the dialogue's hint bar does, and WASD
+## does not move the player while a dialogue is open, so it yields to the box.
+func _set_controls_hint_visible(is_visible: bool) -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	var hint := tree.root.find_child("ControlsHint", true, false)
+	if hint is CanvasItem:
+		(hint as CanvasItem).visible = is_visible
 
 func _unhandled_input(event: InputEvent) -> void:
 	if dialogue_open and event.is_action_pressed("interact"):
@@ -206,7 +157,7 @@ func advance_dialogue() -> void:
 	_line_index += 1
 	if _line_index >= _lines.size():
 		dialogue_open = false
-		_panel.visible = false
+		_dialogue_box.hide_box()
 		dialogue_closed.emit(true)
 		return
 	_show_current_line()
