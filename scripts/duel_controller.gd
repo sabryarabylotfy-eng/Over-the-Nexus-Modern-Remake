@@ -127,6 +127,9 @@ var _prompt: Dictionary = {}
 var _options: Array[Dictionary] = []
 var _option_index: Dictionary = {}
 var _events: Array = []
+## Every message type this seat has actually received, counted at read time.
+## Read-time counts are the only ones that separate families sharing a decoder.
+var message_type_counts: Dictionary = {}
 var _selection: Array[int] = []
 ## The order the player has built for a SORT_CHAIN/SORT_CARD prompt, as
 ## candidate indexes in the order they should end up in.
@@ -189,7 +192,13 @@ func poll() -> Dictionary:
 	if not bool(result.get("ok", false)):
 		_reset_prompt()
 		state = STATE_ERROR
-		message = "The seat session rejected the view: %s" % str(result.get("error", "unknown error"))
+		var detail := str(result.get("error", "unknown error"))
+		# The audience layer names the frame it refused. Without it a refusal is
+		# a number, and the frame that caused it cannot be told from the seat view.
+		var refused_type := int(result.get("refused_type", 0))
+		if refused_type != 0:
+			detail += " (refused frame type %d)" % refused_type
+		message = "The seat session rejected the view: %s" % detail
 		return ui_state()
 	if int(result.get("seat", -1)) != _seat:
 		_reset_prompt()
@@ -210,6 +219,9 @@ func poll() -> Dictionary:
 	var prompt_seen := false
 	for event in _events:
 		var message_type: int = int(event.get("type", -1))
+		# Count every message type where it is read, not where it is decoded: several
+		# families share one decoder, so a per-decoder count cannot tell them apart.
+		message_type_counts[message_type] = int(message_type_counts.get(message_type, 0)) + 1
 		var body_value: Variant = event.get("body", PackedByteArray())
 		var body: PackedByteArray = PackedByteArray()
 		if typeof(body_value) == TYPE_PACKED_BYTE_ARRAY:
