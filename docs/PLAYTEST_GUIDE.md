@@ -10,6 +10,16 @@
 
 The current build is an unsigned prototype. It is not a final release. The current artifact contains one `OverTheNexusDemo.exe`; project resources are embedded in that executable, so no separate `.pck` is required. The OCG native GDExtension DLL is not included, and the Windows artifact does not prove Windows OCG duel runtime support.
 
+## Start the game
+
+The demo opens on the title screen, not in the town (#153). Choose **بدء اللعبة**
+(New Game) to enter Crash Town. **متابعة اللعبة** (Continue) is dimmed until a
+save exists. **سجل المبارزات** (Duel Log) and **إعدادات اللعبة** (Settings) say
+plainly that they are not built in this version, and **حول اللعبة** (About) and
+**خروج** (Quit) do what they say. Up and Down move the selection, Enter or A
+accepts, Esc or B closes a panel; the mouse works too.
+
+
 ## Try the first mission
 
 1. Use **WASD** to move around Crash Town.

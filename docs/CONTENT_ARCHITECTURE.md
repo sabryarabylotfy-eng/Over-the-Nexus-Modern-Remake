@@ -12,7 +12,7 @@ This design does not claim that any illustrative records below are original-game
 ## Existing project seams (inspected on 2026-12-27)
 
 The current project already has:
-- `DialogueManager` autoload in `scripts/dialogue_manager.gd`, currently a shared UI that accepts a speaker and an array of plain strings.
+- `DialogueManager` autoload in `scripts/dialogue_manager.gd`, currently a shared UI that accepts a speaker, an array of plain strings and an optional portrait, and drives the panel scene `scenes/ui/dialogue_box.tscn` (`scripts/ui/dialogue_box.gd`); the panel draws the frame, the name plate, the portrait slot and the character-by-character reveal, and the autoload owns the dialogue state and the `dialogue_closed(completed)` signal.
 - `QuestManager` autoload in `scripts/quest_manager.gd`, currently tracks one active quest, its title/objective, and completed quest IDs.
 - `NPCInteractable` in `scripts/npc_interactable.gd`, now references only a stable NPC ID and resolves its name, dialogue, and quest through `ContentRegistry` and the localization catalog.
 - `QuestTrigger` in `scripts/quest_trigger.gd`, currently completes a quest when the player enters its area.

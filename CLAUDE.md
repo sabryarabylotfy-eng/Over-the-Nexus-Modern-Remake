@@ -10,19 +10,19 @@ Own focused GDScript/Godot/tests, data tooling, and explicitly assigned C++/GDEx
 
 Do not assume task receipt, current quota, or availability without a new report/commit.
 
-## Current work (2026-12-31)
-Verified main `e885da4`. The field is no longer preview-only: Start Duel opens a real duel, the board is a seat-safe projection of the player's own view, and the player acts through the engine's own prompt panel. What is missing is the opponent, and the duel stops at the first seat-1 decision saying so.
+## Current work (2027-01-02)
+Verified main `e46c2d1b50ca2d342c9a676a23cfe380095b9bf8`. The field is no longer preview-only, and it no longer stops at seat 1: Start Duel opens a real duel, the board is a seat-safe projection of the player's own view, the player acts through the engine's own prompt panel, and seat 1 is driven through the same controller (#128), so a duel plays to a result. The Crash Town loop, the save and its failure paths are on main as well (#132, #137, #139). Since #153 the game boots on a title screen, and since #154 the dialogue panel is a scene of its own with no audio and no portrait art yet.
 
-- The owner's order made the offline opponent AI conditional on the Deck Editor being merged and the field being engine-connected. Both are true on main, so that work is open now.
+- The offline opponent AI for seat 1 landed in #128 `f5a6940`; what is open there is the quality of its play and the prompt families that are still walls, not its existence.
 - Do not rebuild the controller, the projection, the prompt panel or the redaction. Read `docs/DUEL_CONTROLLER.md` and `docs/PROJECT_HANDOFF.md` before touching that path.
 - No rules or AI behaviour is implied by the display. The engine stays authoritative for legality and result.
 - The mission seam in draft PR #91 still uses a fake driver and is wired to neither the real controller nor an NPC.
 
 ## Next suitable implementation areas
 Follow the requested order:
-1. Implement or review the offline opponent decision layer for seat 1: choose only from the options the engine returns for that seat, bind every answer to the host's prompt id, and fail closed on any prompt family the controller cannot decode. Seat 0 remains the human. The editor and field gates this depended on are already satisfied on main.
+1. ~~Implement or review the offline opponent decision layer for seat 1~~: done in #128 `f5a6940`, choosing only from the options the engine returns for that seat, binding every answer to the host's prompt id, and failing closed on any family the controller cannot decode. Seat 0 remains the human. What is open is the quality of its play.
 2. After the AI works, copy selected legacy card records and deck definitions from the old repository into this new repository. Copy-only; never edit the old repository. Keep CDB binaries, Lua payloads, ripped art and protected game assets out of public history.
-3. Finish the campaign loop: NPC/quest entry into a real duel, win or loss, return to the world, save and pending-duel recovery. This also needs LP, phase and result projection, which the field does not have yet.
+3. ~~Finish the campaign loop: NPC/quest entry into a real duel, win or loss, return to the world, save and pending-duel recovery.~~ Done in #132, with the LP, phase and result projection from #128 and the failure paths from #137 and #139; the field has had that projection since #128. What remains is the graphical QA of that loop, which waits on real character models.
 4. Later, build a full legacy card browser and legality/banlist design from validated metadata and an agreed source/version.
 5. Continue original environment/UI polish with approved project art direction and source-derived prompt support.
 
