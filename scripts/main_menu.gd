@@ -30,10 +30,12 @@ static func unlocked_ids(completed: Array) -> PackedStringArray:
 
 static func active_id(completed: Array) -> String:
 	var active := "yusei"
-	for item in CAST:
-		var gate := String(item.quest)
-		if not gate.is_empty() and completed.has(gate):
-			active = String(item.id)
+	# Preserve the player's actual completion order; the most recently completed
+	# story milestone, not the fixed roster order, becomes the lead.
+	for completed_id in completed:
+		for item in CAST:
+			if not String(item.quest).is_empty() and String(item.quest) == String(completed_id):
+				active = String(item.id)
 	return active
 
 static func history_summary(history: Array) -> Dictionary:
