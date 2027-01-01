@@ -94,8 +94,14 @@ func save_game(slot_name: String = DEFAULT_SLOT) -> Error:
 ## failed write costs the attempt rather than the save.
 func _write_slot_atomically(config: ConfigFile, slot_name: String) -> Error:
 	var target_path := _slot_path(slot_name)
-	var temp_path := target_path + ".tmp"
-	# A leftover from a write that died before its rename is not a save.
+	# The temporary name carries the process id, so two processes saving the same
+	# slot at once do not share a file: each writes its own and renames it, and the
+	# last rename wins instead of one writer deleting the other's half-written temp.
+	# A single writer is unaffected - same directory, same write, same read-back,
+	# same rename. A temp left by a process that died before its rename is inert:
+	# it never ends in .cfg, so get_save_slots does not list it and no boot reads it.
+	var temp_path := "%s.%d.tmp" % [target_path, OS.get_process_id()]
+	# Our own leftover from a write that died in this process is not a save.
 	if FileAccess.file_exists(temp_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
 	var save_error := config.save(temp_path)
