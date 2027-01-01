@@ -68,7 +68,7 @@ the southern street at street level, or the game's own map art from the
 Spriters Resource "Backgrounds" or "Scenes" sheets for this title (still blocked
 by Cloudflare from here).
 
-## Where our town differs today
+## Where our town differed before this pass
 
 - Our main street is a continuous run of same-size blocks on one line. The
   original has an **arcade front on a raised plinth**, a **red brick two-storey
@@ -81,19 +81,36 @@ by Cloudflare from here).
   are **part of the street**: cacti planted along the fronts, crates and sacks
   outside shop doors, a chain fence on posts.
 
-## The fix, one street at a time
+## What is built now (entrance half of the main street)
 
-1. **Main street, entrance half.** Add the arcade front (plinth, steps, two
-   arched blue-glazed openings, columns), the red brick front behind it, the
-   "Red Sand" shop sign, the banner across the street at the entrance, and
-   plant cacti and crates along the fronts. Every one of these traces to a
-   timestamp in the table above.
-2. **Main street, north half.** Leave the building placement alone and say so:
-   no frame covers it in detail.
-3. **Cross street arms and southern street.** Leave them as they are. They stay
-   on the unverified list until a reference walks them.
+Built in `scripts/crash_town_dressing.gd`, on the two approach rows either side
+of the entrance stretch. Each item names the frame it comes from:
 
-One open question for the user, not for me to settle: the shop's board in the
-original reads "Red Sand". Reproducing that name in our town is a reference-
-derived label, not a ripped asset, but if he wants original names on the signs
-then the board should carry a new name instead.
+- **Arcade front**, east side: a raised plinth with three steps, two arched
+  blue-glazed openings with columns between them, and a beam across the top.
+  R1 1:28-1:29.
+- **Red brick front**, east side, next block in: brick colour over the plaster,
+  two rows of four small dark windows, a door, a string course at the top.
+  R1 1:28-1:29.
+- **"Red Sand" shop front**, west side, opposite the arcade: a board over the
+  door carrying the name the reference shows, plus stacked crates and green
+  sacks outside. R1 1:31-1:32. The name stays as the original has it.
+- **Banner across the street** at the entrance, reading WELCOME TO CRASH TOWN
+  on both faces, on two posts. R1 1:20-1:23.
+- **Street-level dressing**: saguaros planted along the fronts, a corner stack
+  of crates, a chain fence on wooden posts along one stretch of the main
+  street, and a green corrugated awning over one front. R1 1:17-1:36.
+
+The order of these along the walk is taken directly from the frames. Which side
+of the street each sits on is the reading that fits them: the arcade and the
+brick front appear together in the same shots, so they are adjacent, and the
+shop appears later in the walk on the other side of the player's view. That
+side assignment is the least certain part of this pass and is flagged here
+rather than presented as measured.
+
+## What is deliberately not changed
+
+- **Main street, north half.** Building placement untouched; no frame covers it
+  in detail.
+- **Cross street arms and the southern street.** Untouched, still unverified.
+- **The hideout.** Untouched by this pass.
