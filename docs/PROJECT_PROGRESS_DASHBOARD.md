@@ -13,19 +13,26 @@
 - No 3D monster models; Ace summons may use original 2D/card-led cinematics.
 - Repository is PUBLIC by owner decision (2026-12-28); public visibility does not license redistribution of protected assets.
 
-## Current phase: closed on the loop, with the second reading recorded
-**The project treats Phase 1 of 5 (Game Foundation) as closed**, on the playable loop: Crash Town NPC/quest -> real OCG duel -> win/loss -> return to the world -> save/reload/recovery. #132 `f2c407b` built it; #137 `20b1509` and #139 `3ae42564` hardened it, so a save that cannot be written refuses the duel or keeps the result pending, and a write that cannot finish leaves the previous good slot in place.
+## Current phase: the loop is done, Phase 1 is not closed
+**Phase 1 of 5 (Game Foundation) is not closed.** The loop it was measured on is done - Crash Town NPC/quest -> real OCG duel -> win/loss -> return to the world -> save/reload/recovery. #132 `f2c407b` built it; #137 `20b1509` and #139 `3ae42564` hardened it, so a save that cannot be written refuses the duel or keeps the result pending, and a write that cannot finish leaves the previous good slot in place.
 
-Two readings of the finish line are on record and they do not agree:
+What is outstanding is the condition the owner set, in his own words:
+- 2026-12-31 17:42 (message 317706548): make the town like the original game first.
+- 2027-01-01 03:15: the town comparison was worth doing, "of course, after".
+- 2027-01-01 03:16 (message 328864708): get the town right in terms of places like the original - and, in the same message, "is phase one finished like this?"
 
-- **The loop reading**, carried by this dashboard since 2026-12-28 and by `docs/ROADMAP.md`: the phase closes when the loop above is playable in the game.
-- **The comparison reading**, from the owner's message on 2026-12-30: wait for the town generator, then check whether the town it produces matches the hand-built one. `docs/ROADMAP.md` recorded it that day as a second close condition.
+So the phase closes when he judges the town to match the original. That judgement has not been given. Until it is, the phase is open, and no test, merge or dashboard can close it on his behalf.
 
-On 2027-01-01 the owner asked whether Phase 1 was finished, and the project closed it on the loop and dropped the comparison rather than running it. That is what `docs/ROADMAP.md`, `AGENTS.md` and this file now say. The two readings have not been reconciled in the owner's own words: the 2026-12-30 message names the comparison, and no later message withdraws it in as many words, so this document keeps both instead of only the one that was followed. If the comparison still governs, the phase is not closed, because no town generator exists on main (`scripts/`, `tools/` and `scenes/` were searched on `14af79a`) and no generated-versus-hand-built comparison has been made. Which reading stands is the owner's call, not this document's.
+Two readings are on record, and they are not equal:
 
-One Phase 1 item stays open as ordinary work rather than as a gate: graphical QA and polish of the exploration loop, which waits on real character models (see the art direction row below).
+- **The owner's condition**, above: the town matches the original, which is his judgement to make. It is the reading that governs, and it is awaiting him.
+- **The loop reading**, carried by this dashboard since 2026-12-28 and by `docs/ROADMAP.md`: the phase closes when the loop is playable. On 2027-01-01 the question "is phase one finished like this?" was read as approval to close the phase on that reading and to drop the comparison. A question is not an approval, and the comparison was called worth doing rather than withdrawn. This reading is recorded here because how it arose is worth remembering, not because it competes: it is superseded by the condition above.
 
-The formal phase recorded on main is **Phase 2 of 5 (Native Duel Engine and Player-Facing Duel UI)**. Its checklist in `docs/ROADMAP.md` is complete on main except the Windows exported build, so the next milestone is the owner's to name; this document does not invent one.
+`docs/ROADMAP.md` and `AGENTS.md` still carry the superseded reading and are the next thing to correct; this section is the accurate one.
+
+One Phase 1 item is open as ordinary work rather than as a gate: graphical QA and polish of the exploration loop, which waits on real character models (see the art direction row below).
+
+Because Phase 1 is open, the formal phase is **Phase 1 of 5**, not Phase 2. Phase 2's own checklist in `docs/ROADMAP.md` is complete on main except the Windows exported build, which is why the project has been working ahead of the phase line rather than across it.
 
 ## Latest verified baseline
 
