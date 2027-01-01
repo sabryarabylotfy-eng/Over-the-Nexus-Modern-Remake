@@ -18,14 +18,18 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_check(menu.get_node_or_null("MenuDesignCanvas") is Control, "Responsive design canvas is created")
+	_check(not QuestManager.visible, "Exploration HUD stays hidden on the title screen")
 	_check(menu.get_node_or_null("MenuDesignCanvas/MainMenuButtons") is VBoxContainer, "Menu button stack is created")
 	var options := menu.get_node_or_null("MenuDesignCanvas/MainMenuButtons") as VBoxContainer
 	_check(options != null and options.get_child_count() == 6, "All six menu actions exist")
 	_check(menu.get_node_or_null("MenuDesignCanvas/CharacterPreview/CharacterViewport") is SubViewport, "Character preview viewport exists")
-	var history_actions: Array[String] = []
 	menu.open_duel_history()
 	_check(menu.get_node_or_null("DuelHistoryOverlay/HistoryPanel") is PanelContainer, "Duel history overlay opens")
-	menu._close_overlay()
+	var back_event := InputEventAction.new()
+	back_event.action = "ui_cancel"
+	back_event.pressed = true
+	menu._unhandled_input(back_event)
+	_check(menu.get_node_or_null("DuelHistoryOverlay") == null, "Back closes duel history")
 	menu.queue_free()
 	await process_frame
 	if failures.is_empty():
