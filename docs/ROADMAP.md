@@ -3,9 +3,9 @@
 ## Vision
 A personal, independent, offline, PC-first Godot 4.8 remake inspired by *Yu-Gi-Oh! 5D's: Over the Nexus*. The original story/world remains the spine; expanded and optional content must be classified and must not contradict/block required progression. Duels use the authentic OCG engine behind a readable card-first UI. Monsters remain cards, not 3D models; Ace summons can receive original 2D/card-led cinematics.
 
-**Phase 1 of 5 — Game Foundation — is closed** (owner decision, 2027-01-01). It closed on the loop written here since 2026-12-28: the Crash Town NPC/quest → real duel → win/loss → return → save/reload loop is playable on main (#132) and hardened so a failed save cannot lose a result or open a duel a restart would forget (#137). A second reading, recorded on 2026-12-30 and treated here as a possible close condition - the generated town compared against the hand-built one - was **dropped rather than run**. It was never a gate and no comparison is owed.
+**Phase 1 of 5 — Game Foundation — is not closed.** The loop written here since 2026-12-28 is done: the Crash Town NPC/quest → real duel → win/loss → return → save/reload loop is playable on main (#132) and hardened so a failed save cannot lose a result or open a duel a restart would forget (#137, #139). The condition that closes the phase is the owner's judgement that the town matches the original, and that judgement has not been given.
 
-The formal phase is now **Phase 2 of 5 — Native Duel Engine and Player-Facing Duel UI**. Its checklist below is complete on main, so the next milestone is the owner's to name; this roadmap does not invent one. One Phase 1 item stays open as ordinary work, not as a gate: graphical QA and polish of the exploration loop, which waits on real character models.
+The formal phase is therefore **Phase 1 of 5**, not Phase 2. Phase 2's checklist below is complete on main except the Windows exported build, which is why the work has run ahead of the phase line. One Phase 1 item is open as ordinary work, not as a gate: graphical QA and polish of the exploration loop, which waits on real character models.
 
 This file is the phase plan. `docs/PROJECT_PROGRESS_DASHBOARD.md` carries the verified baseline row by row, and `docs/DEVELOPMENT_PLAN.md` is the original planning record, kept for history and superseded by this file.
 
