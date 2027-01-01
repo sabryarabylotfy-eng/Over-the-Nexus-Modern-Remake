@@ -11,6 +11,7 @@ func _run() -> void:
 	_check(MENU_SCRIPT.unlocked_ids([]).size() == 1, "Only the opening lead is unlocked")
 	var jack := ["quest.story.jack_atlas_encounter"]
 	_check(MENU_SCRIPT.active_id(jack) == "jack", "The active lead follows story progress")
+	_check(MENU_SCRIPT.active_id(["quest.story.akiza_izinski_encounter", "quest.story.jack_atlas_encounter"]) == "jack", "The most recently completed story milestone becomes the lead")
 	var summary := MENU_SCRIPT.history_summary([{"outcome":"win"}, {"outcome":"loss"}, {"outcome":"draw"}])
 	_check(summary.total == 3 and summary.wins == 1 and summary.losses == 1 and summary.draws == 1, "Duel history summary counts results")
 	var menu := MENU_SCENE.instantiate()
