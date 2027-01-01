@@ -192,7 +192,13 @@ func poll() -> Dictionary:
 	if not bool(result.get("ok", false)):
 		_reset_prompt()
 		state = STATE_ERROR
-		message = "The seat session rejected the view: %s" % str(result.get("error", "unknown error"))
+		var detail := str(result.get("error", "unknown error"))
+		# The audience layer names the frame it refused. Without it a refusal is
+		# a number, and the frame that caused it cannot be told from the seat view.
+		var refused_type := int(result.get("refused_type", 0))
+		if refused_type != 0:
+			detail += " (refused frame type %d)" % refused_type
+		message = "The seat session rejected the view: %s" % detail
 		return ui_state()
 	if int(result.get("seat", -1)) != _seat:
 		_reset_prompt()

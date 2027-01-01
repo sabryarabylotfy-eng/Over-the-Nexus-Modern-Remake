@@ -12,6 +12,20 @@
 #define OCG_MSG_DRAW 90
 #define OCG_HINT_EVENT 1
 #define OCG_HINT_SELECTMSG 3
+/* The three announce answers. Each is written by playerop.cpp at the end of its
+ * own processor, addressed to the player who answered, and each carries only
+ * the value that player had already been offered in its own prompt:
+ *   HINT_RACE (6): playerop.cpp AnnounceRace step 1 writes the chosen race mask.
+ *   HINT_ATTRIB (7): AnnounceAttribute step 1 writes the chosen attribute mask.
+ *   HINT_NUMBER (9): AnnounceNumber step 1 writes select_options[index], the
+ *     number the player picked out of the list the prompt showed them.
+ * None of the three can carry a card code, so routing one to the seat it names
+ * reveals nothing that seat did not just choose for itself. HINT_CODE (8) is the
+ * one that does carry a card code and stays refused. */
+#define OCG_HINT_RACE 6
+#define OCG_HINT_ATTRIB 7
+#define OCG_HINT_CODE 8
+#define OCG_HINT_NUMBER 9
 
 #define OCG_LOC_GRAVE 0x10u
 #define OCG_POS_FACEUP 0x1u
@@ -802,9 +816,17 @@ int ocg_duel_view_batch(const uint8_t *in, uint32_t in_len, int seat,
              *
              * Both appear in real duels: seeds 11, 22 and 33 emit only these
              * two subtypes, 11 bytes each. Refusing HINT_SELECTMSG stopped
-             * every real duel on its first one. */
+             * every real duel on its first one.
+             *
+             * HINT_RACE, HINT_ATTRIB and HINT_NUMBER are the announce answers
+             * and are routed for the same reason, to the seat they name and no
+             * other. Refusing them cost every duel that reached an announce
+             * prompt: the refusal aborts the whole batch, so the seat never saw
+             * the prompt it had already been sent. */
             if (frame_len != 11u) { if (refused_type) *refused_type = type; return OCG_AUDIENCE_MALFORMED; }
-            if (in[read + 5u] != OCG_HINT_EVENT && in[read + 5u] != OCG_HINT_SELECTMSG) {
+            if (in[read + 5u] != OCG_HINT_EVENT && in[read + 5u] != OCG_HINT_SELECTMSG &&
+                in[read + 5u] != OCG_HINT_RACE && in[read + 5u] != OCG_HINT_ATTRIB &&
+                in[read + 5u] != OCG_HINT_NUMBER) {
                 if (refused_type) *refused_type = type;
                 return OCG_AUDIENCE_REFUSED;
             }

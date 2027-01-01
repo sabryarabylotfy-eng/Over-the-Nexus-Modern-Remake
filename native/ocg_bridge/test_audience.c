@@ -252,6 +252,27 @@ static void test_hint_event_is_addressed_and_other_hints_refuse(void) {
     assert(ocg_duel_view_batch(in, selectmsg0, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
     assert(vlen == 0);
 
+    /* The announce answers: playerop.cpp writes each one to the player who
+     * answered, and each carries only the value that player chose from its own
+     * prompt - a race mask, an attribute mask, a number. They reach that seat
+     * and no other. */
+    const uint8_t announce_hints[3] = {6 /* HINT_RACE */, 7 /* HINT_ATTRIB */, 9 /* HINT_NUMBER */};
+    for (int i = 0; i < 3; ++i) {
+        const uint32_t frame = put_hint(in, announce_hints[i], 0, 0x1ull);
+        assert(ocg_duel_view_batch(in, frame, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+        assert(vlen == frame && view[5] == announce_hints[i] && view[6] == 0);
+        assert(ocg_duel_view_batch(in, frame, 1, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+        assert(vlen == 0);
+    }
+
+    /* HINT_CODE carries a card code, so it is refused rather than routed. */
+    {
+        const uint32_t code_hint = put_hint(in, 8 /* HINT_CODE */, 0, 89631139ull);
+        vlen = 99; refused_type = 0;
+        assert(ocg_duel_view_batch(in, code_hint, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_REFUSED);
+        assert(vlen == 0 && refused_type == 2);
+    }
+
     const uint32_t card_hint = put_hint(in, 10 /* HINT_CARD */, 0, 89631139ull);
     vlen = 99; refused_type = 0;
     assert(ocg_duel_view_batch(in, card_hint, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_REFUSED);
