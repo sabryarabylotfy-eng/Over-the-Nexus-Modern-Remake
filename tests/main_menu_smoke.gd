@@ -29,6 +29,7 @@ func _run() -> void:
 	back_event.action = "ui_cancel"
 	back_event.pressed = true
 	menu._unhandled_input(back_event)
+	await process_frame
 	_check(menu.get_node_or_null("DuelHistoryOverlay") == null, "Back closes duel history")
 	menu.queue_free()
 	await process_frame
