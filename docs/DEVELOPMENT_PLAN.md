@@ -1,6 +1,6 @@
 # Development plan and project vision
 
-> **Superseded (2027-01-01).** This is the original planning document, kept as a record of intent, not a statement of current state. Its "small Godot greybox prototype" framing and its Milestone 0-5 ordering have both been overtaken: most of the milestones below have landed, and Phase 1 closed on the Crash Town loop. `docs/ROADMAP.md` is the phase plan; `docs/PROJECT_PROGRESS_DASHBOARD.md` is the verified baseline and `docs/PROJECT_HANDOFF.md` is the current snapshot. Where this file and those disagree, they are right and this one is history.
+> **Superseded (2027-01-01).** This is the original planning document, kept as a record of intent, not a statement of current state. Its "small Godot greybox prototype" framing and its Milestone 0-5 ordering have both been overtaken: most of the milestones below have landed, and the Crash Town loop this plan pointed at is done while Phase 1 itself stays open, awaiting the owner's judgement that the town matches the original. `docs/ROADMAP.md` is the phase plan; `docs/PROJECT_PROGRESS_DASHBOARD.md` is the verified baseline and `docs/PROJECT_HANDOFF.md` is the current snapshot. Where this file and those disagree, they are right and this one is history.
 
 ## Product vision
 Create an independent, modern PC fan remake inspired by Yu-Gi-Oh! 5D's: Over the Nexus. Preserve the identity of the original adventure and card duels while modernizing exploration, presentation, interface, and usability.
