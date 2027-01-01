@@ -58,6 +58,7 @@ func _ready() -> void:
 	_build_backdrop()
 	_build_ui_root()
 	_build_logo()
+	_build_location_sign()
 	_build_buttons()
 	_build_character()
 	_build_footer()
@@ -123,6 +124,24 @@ func _logo_label(value: String, font_size: int, color: Color, outline: Color, ou
 	label.add_theme_constant_override("outline_size", outline_size)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
+func _build_location_sign() -> void:
+	# The SVG sign's text element is not consistently rasterized by every
+	# renderer, so keep its lettering as native UI above the sign artwork.
+	var sign_label := Label.new()
+	sign_label.name = "CrashTownSignLabel"
+	sign_label.text = "CRASH TOWN"
+	sign_label.position = Vector2(565, 315)
+	sign_label.size = Vector2(300, 55)
+	sign_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sign_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sign_label.add_theme_font_size_override("font_size", 34)
+	sign_label.add_theme_color_override("font_color", Color("#f4e5d2"))
+	sign_label.add_theme_color_override("font_outline_color", Color("#4b2b1c"))
+	sign_label.add_theme_constant_override("outline_size", 5)
+	sign_label.rotation = -0.025
+	sign_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_root.add_child(sign_label)
+
 func _build_buttons() -> void:
 	var stack := VBoxContainer.new()
 	stack.name = "MainMenuButtons"
@@ -214,10 +233,10 @@ func _build_character() -> void:
 	light.light_energy = 1.3
 	_character_world.add_child(light)
 	var camera := Camera3D.new()
-	camera.position = Vector3(0, 2.05, 7.2)
+	camera.position = Vector3(0, 2.15, 10.0)
 	camera.fov = 38
 	_character_world.add_child(camera)
-	camera.look_at(Vector3(0, 0.95, 0), Vector3.UP)
+	camera.look_at(Vector3(0, 1.0, 0), Vector3.UP)
 	camera.current = true
 	_refresh_character()
 func _refresh_character() -> void:
@@ -248,10 +267,10 @@ func _refresh_character() -> void:
 		actor.set("metal_color", Color("#f2c14e"))
 		actor.set("tip_color", item.accent)
 		if is_lead:
-			actor.scale = Vector3.ONE * 2.15
+			actor.scale = Vector3.ONE * 2.35
 			actor.position = Vector3.ZERO
 		else:
-			actor.scale = Vector3.ONE * 0.92
+			actor.scale = Vector3.ONE * 0.88
 			var side := -1.45 if supporting_index % 2 == 0 else 1.45
 			actor.position = Vector3(side, 0, -1.05 - 0.25 * supporting_index)
 			supporting_index += 1
@@ -270,15 +289,19 @@ func _build_footer() -> void:
 	top_line.size = Vector2(1280, 2)
 	top_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_child(top_line)
-	var controls := Label.new()
+	var controls := HBoxContainer.new()
 	controls.name = "ControllerHints"
-	controls.text = "🅰  تأكيد     🅱  عودة"
 	controls.position = Vector2(48, 665)
-	controls.size = Vector2(340, 34)
-	controls.add_theme_font_size_override("font_size", 21)
-	controls.add_theme_color_override("font_color", Color.WHITE)
-	controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	controls.size = Vector2(340, 40)
+	controls.add_theme_constant_override("separation", 8)
 	_ui_root.add_child(controls)
+	controls.add_child(_controller_badge("A", Color("#48d52e")))
+	controls.add_child(_footer_label("تأكيد"))
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(18, 1)
+	controls.add_child(gap)
+	controls.add_child(_controller_badge("B", Color("#e52f3a")))
+	controls.add_child(_footer_label("عودة"))
 	var tagline := Label.new()
 	tagline.name = "MenuTagline"
 	tagline.text = "Return to the Duel...\nand the journey continues..."
@@ -291,6 +314,34 @@ func _build_footer() -> void:
 	tagline.add_theme_constant_override("outline_size", 5)
 	tagline.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui_root.add_child(tagline)
+
+func _controller_badge(letter: String, fill: Color) -> Control:
+	var badge := PanelContainer.new()
+	badge.custom_minimum_size = Vector2(34, 34)
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.set_corner_radius_all(17)
+	style.set_border_width_all(2)
+	style.border_color = fill.lightened(0.22)
+	badge.add_theme_stylebox_override("panel", style)
+	var label := Label.new()
+	label.text = letter
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 21)
+	label.add_theme_color_override("font_color", Color.WHITE)
+	badge.add_child(label)
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return badge
+
+func _footer_label(value: String) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 22)
+	label.add_theme_color_override("font_color", Color.WHITE)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
 func _refresh_state() -> void:
 	var save_manager := get_node_or_null("/root/SaveManager")
 	var available := save_manager != null and bool(save_manager.call("has_save"))
