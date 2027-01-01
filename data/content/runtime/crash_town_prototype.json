@@ -97,5 +97,15 @@
     }
   ],
   "rewards": [],
-  "unlock_edges": []
+  "unlock_edges": [],
+  "duels": [
+    {
+      "id": "duel.crash_town_challenger",
+      "content_class": "optional",
+      "area_id": "area.crash_town_prototype",
+      "player_deck": "saved",
+      "opponent_deck": "rpg002_0_rd",
+      "rules": "ocg_standard"
+    }
+  ]
 }

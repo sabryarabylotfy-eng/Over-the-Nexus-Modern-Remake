@@ -11,7 +11,7 @@ const LOCALIZATION_PATH := "res://data/localization/en.json"
 const CONTENT_CLASSES := ["original_canon", "expanded_canon", "optional"]
 const QUEST_TYPES := ["main", "side"]
 const REWARD_TYPES := ["story_flag", "item", "currency", "cosmetic", "deck"]
-const RECORD_KINDS := ["areas", "npcs", "quests", "dialogues", "rewards", "unlock_edges"]
+const RECORD_KINDS := ["areas", "npcs", "quests", "dialogues", "rewards", "unlock_edges", "duels"]
 
 var last_errors: PackedStringArray = []
 var _localization: Dictionary = {}
@@ -21,7 +21,8 @@ var _records: Dictionary = {
 	"quests": {},
 	"dialogues": {},
 	"rewards": {},
-	"unlock_edges": {}
+	"unlock_edges": {},
+	"duels": {}
 }
 
 func _ready() -> void:
@@ -130,6 +131,12 @@ func get_reward(reward_id: String) -> Dictionary:
 func get_unlock_edge(edge_id: String) -> Dictionary:
 	return _get_record("unlock_edges", edge_id)
 
+## A duel record: which deck the player brings, which deck the opponent brings,
+## and the rules the two are played under. The duel id is what ties the two decks
+## to the pending duel and to its recorded result.
+func get_duel(duel_id: String) -> Dictionary:
+	return _get_record("duels", duel_id)
+
 func get_unlock_edges_from(area_id: String) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for edge in _records["unlock_edges"].values():
@@ -233,6 +240,9 @@ func _validate_references(staged: Dictionary) -> void:
 		var quest_id: Variant = npc.get("quest_id")
 		if quest_id != null and (typeof(quest_id) != TYPE_STRING or not quests.has(quest_id)):
 			last_errors.append("%s references a missing quest" % npc_id)
+		var duel_id: Variant = npc.get("duel_id")
+		if duel_id != null and (typeof(duel_id) != TYPE_STRING or not staged["duels"].has(duel_id)):
+			last_errors.append("%s references a missing duel" % npc_id)
 
 	for reward_id in rewards:
 		var reward: Dictionary = rewards[reward_id]
@@ -240,6 +250,19 @@ func _validate_references(staged: Dictionary) -> void:
 		if typeof(reward_type) != TYPE_STRING or not REWARD_TYPES.has(reward_type):
 			last_errors.append("%s has invalid reward_type" % reward_id)
 		_require_localization(reward_id, reward.get("label_key"), "label_key")
+
+	for duel_id in staged["duels"]:
+		var duel: Dictionary = staged["duels"][duel_id]
+		var duel_area: Variant = duel.get("area_id")
+		if duel_area != null and (typeof(duel_area) != TYPE_STRING or not areas.has(duel_area)):
+			last_errors.append("%s references a missing area" % duel_id)
+		# The two deck names and the rules are the whole of a duel record. A record
+		# that leaves one empty would resolve to a duel nobody can play, so it is
+		# refused at load rather than at the moment a player accepts the challenge.
+		for field in ["player_deck", "opponent_deck", "rules"]:
+			var field_value: Variant = duel.get(field)
+			if typeof(field_value) != TYPE_STRING or String(field_value).strip_edges().is_empty():
+				last_errors.append("%s needs a non-empty %s" % [duel_id, field])
 
 	for quest_id in quests:
 		var quest: Dictionary = quests[quest_id]

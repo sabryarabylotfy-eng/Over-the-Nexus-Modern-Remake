@@ -38,6 +38,9 @@ on:
       - "tests/crash_town_loop_entry_smoke.gd"
       - "tests/crash_town_loop_return_smoke.gd"
       - "tests/crash_town_loop_save_smoke.gd"
+      - "tests/crash_town_duel_pair_real.gd"
+      - "scripts/duel_decks.gd"
+      - "data/content/runtime/crash_town_prototype.json"
       - "addons/ocgduel/**"
       - "export_presets.cfg"
       - ".gitignore"
@@ -66,6 +69,9 @@ on:
       - "tests/crash_town_loop_entry_smoke.gd"
       - "tests/crash_town_loop_return_smoke.gd"
       - "tests/crash_town_loop_save_smoke.gd"
+      - "tests/crash_town_duel_pair_real.gd"
+      - "scripts/duel_decks.gd"
+      - "data/content/runtime/crash_town_prototype.json"
       - "tests/duel_controller_extension_smoke.gd"
       - "tests/ocgduel_extension_load_smoke.gd"
       - "tests/ocgduel_real_duel_in_project.gd"
@@ -544,6 +550,38 @@ jobs:
               echo "The Crash Town loop ${suite} test reported an engine error or warning."
               exit 1
             fi
+          done
+
+      # The player and the challenger are dealt different decks, and the duel still
+      # reaches a result. The earlier duel tests put one deck on both seats, so
+      # they cannot tell a two-deck duel from a one-deck duel.
+      - name: Prove the two seats are dealt different decks
+        run: |
+          set -euo pipefail
+          GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
+          for seed in 11 22 33; do
+            set +e
+            timeout 600 "$GODOT" --headless --path . --script res://tests/crash_town_duel_pair_real.gd -- --seed=$seed 2>&1 | tee "duel-pair-$seed.log"
+            PAIR_EXIT=${PIPESTATUS[0]}
+            set -e
+            echo "DUEL_PAIR seed=$seed EXIT=$PAIR_EXIT"
+            if grep -q '^SKIPPED:' "duel-pair-$seed.log"; then
+              echo "::error title=duel pair seed $seed::$(grep -m1 '^SKIPPED:' "duel-pair-$seed.log")"
+              exit 1
+            fi
+            if [ "$PAIR_EXIT" -ne 0 ]; then
+              echo "::error title=duel pair seed $seed::exit $PAIR_EXIT - $(tail -3 "duel-pair-$seed.log" | tr '\n' ' ')"
+              exit 1
+            fi
+            if grep -qE '^(SCRIPT )?ERROR:' "duel-pair-$seed.log"; then
+              echo "::error title=duel pair seed $seed::$(grep -m1 -E '^(SCRIPT )?ERROR:' "duel-pair-$seed.log")"
+              exit 1
+            fi
+            if ! grep -q "DUEL PAIR TESTS PASSED" "duel-pair-$seed.log"; then
+              echo "::error title=duel pair seed $seed::no terminal result - $(tail -3 "duel-pair-$seed.log" | tr '\n' ' ')"
+              exit 1
+            fi
+            grep -E "DECKS:|HANDS:|STATUS:|DUEL PAIR TESTS PASSED" "duel-pair-$seed.log"
           done
 
       - name: Diagnose extension import crash

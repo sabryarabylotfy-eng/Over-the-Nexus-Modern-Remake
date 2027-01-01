@@ -187,7 +187,15 @@ func _on_dialogue_closed(completed: bool) -> void:
 	var challenger: Node3D = _nearby_player
 	if challenger == null or not is_instance_valid(challenger):
 		return
-	CrashTownLoop.request_duel(_duel_id, content_npc_id, _duel_quest_id, challenger)
+	var requested: Dictionary = CrashTownLoop.request_duel(_duel_id, content_npc_id, _duel_quest_id, challenger)
+	if bool(requested.get("ok", false)):
+		return
+	# The town refused the duel, usually because a deck cannot be dealt. Say so in
+	# the NPC's own voice: a challenge that silently does nothing reads as a bug.
+	var speaker_key := String(ContentRegistry.get_npc(content_npc_id).get("display_name_key", ""))
+	var speaker := ContentRegistry.get_localized_text(speaker_key)
+	var reason := String(requested.get("error", "The duel could not be started."))
+	DialogueManager.show_dialogue(speaker, [reason])
 
 func _on_body_entered(body: Node3D) -> void:
 	if body is PlayerController:
