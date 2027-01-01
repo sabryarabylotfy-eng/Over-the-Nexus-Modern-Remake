@@ -248,7 +248,9 @@ def main() -> int:
             packed = res_path[6:] if res_path.startswith("res://") else res_path
             if packed not in entries:
                 failures.append(f"required .gdextension is not in the pack: {packed}")
-            if res_path not in extension_lines and packed not in extension_lines:
+            listed = {line[6:] if line.startswith("res://") else line
+                      for line in extension_lines}
+            if packed not in listed:
                 failures.append(
                     f"{res_path} is not in the exported extension list, so the "
                     "runtime will not try to load it"
