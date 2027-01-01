@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#0870e9"/><stop offset="1" stop-color="#83c9ff"/></linearGradient><linearGradient id="sand" x2="0" y2="1"><stop stop-color="#dfb78a"/><stop offset="1" stop-color="#936b54"/></linearGradient><linearGradient id="stone" x2="0" y2="1"><stop stop-color="#d8bd9c"/><stop offset="1" stop-color="#94775f"/></linearGradient></defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<g fill="#fff" opacity=".55"><path d="M0 80q35-42 75 0q50-60 100 0q40-30 80 8H0z"/><path d="M760 54q32-38 65 0q40-45 75 0q45-26 78 12H760z"/><path d="M1080 95q35-45 70 0q45-48 88 0q28-20 42 5H1080z"/></g>
+<g fill="#d9e6f4" stroke="#748eae" stroke-width="5"><path d="M640 360l22-280 24-60 24 60 22 280z"/><path d="M682 130h56v230h-56z" fill="#a9c4df"/><path d="M650 176q-70-40-120 10q45 42 120 24M714 176q70-40 120 10q-45 42-120 24" fill="none" stroke="#355e9b" stroke-width="9"/><path d="M650 245q-70-38-115 8q40 42 115 23M714 245q70-38 115 8q-40 42-115 23" fill="none" stroke="#355e9b" stroke-width="8"/></g>
+<g fill="url(#stone)" stroke="#866b58" stroke-width="4"><path d="M0 330V210l95-45 130 52v215H0z"/><path d="M210 390V240l95-55 145 60v170z"/><path d="M470 400V245l95-55 145 52v160z"/><path d="M960 400V190l125-60 195 55v245z"/><path d="M1080 300V110l80-45 120 30v205z"/></g>
+<g fill="#5b7185" stroke="#7e6655" stroke-width="4"><path d="M25 270h42v55H25zM100 270h42v55h-42zM250 290h45v58h-45zM345 290h45v58h-45zM510 285h42v55h-42zM595 285h42v55h-42zM1000 245h50v65h-50zM1110 245h50v65h-50zM1190 245h55v65h-55z"/></g>
+<path d="M0 460H1280V720H0z" fill="url(#sand)"/><path d="M450 720l115-235h175l145 235z" fill="#8c725f"/><path d="M580 720l50-230h90l70 230z" fill="#ad9074"/>
+<g fill="#c8a47f" stroke="#866b58" stroke-width="4"><path d="M470 530h320v24H470zM495 554h270v24H495zM520 578h220v24H520zM545 602h170v24H545zM570 626h120v24H570z"/></g>
+<g><path d="M520 352h385v18H520z" fill="#4c2c20"/><path d="M540 288h350v120H540z" fill="#805036" stroke="#3f281d" stroke-width="8"/><path d="M556 304h318v88H556z" fill="#9a6846" stroke="#d1a16c" stroke-width="5"/><text x="715" y="360" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="43" fill="#f2e5d3">CRASH TOWN</text></g>
+<g fill="#477b42"><circle cx="60" cy="455" r="45"/><circle cx="110" cy="470" r="32"/><circle cx="490" cy="465" r="34"/><circle cx="950" cy="470" r="42"/></g><g fill="#77513a"><path d="M45 465h12v65H45zM105 470h10v55h-10zM485 465h10v55h-10zM945 470h12v65h-12z"/></g>
+<path d="M0 665q280-40 540 0t740 0v55H0z" fill="#342c2b" opacity=".45"/>
+</svg>
