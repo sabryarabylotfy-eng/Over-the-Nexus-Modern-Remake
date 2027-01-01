@@ -1,0 +1,26 @@
+# Crash Town: the roadside "CRASH TOWN" board on two posts.
+# Reference: R1 1:20-1:23, recorded in docs/crash_town_placement.md - "a wooden
+# 'CRASH TOWN' board on two posts at the roadside", distinct from the white
+# WELCOME TO CRASH TOWN banner that spans the street. Origin sits on the ground
+# between the posts; the readable face looks down -Y (Godot +Z after export).
+# Colours are the town's own wood tones, read off scripts/crash_town_dressing.gd.
+
+board_wood = (0.545, 0.435, 0.310)
+post_wood = (0.404, 0.302, 0.196)
+
+# Two square posts, 2.05 m to the top of the board's upper edge.
+post_l = box(0.14, 0.14, 2.05, at=(-1.15, 0, 1.025)) | mat("post_wood", color=post_wood, roughness=0.95) | flat()
+post_r = box(0.14, 0.14, 2.05, at=(1.15, 0, 1.025)) | mat("post_wood", color=post_wood, roughness=0.95) | flat()
+
+# The board: three planks face-nailed to the posts, thin gaps between them so
+# it reads as boards rather than one slab.
+plank_a = box(0.86, 0.10, 0.86, at=(-0.88, -0.12, 1.55)) | mat("board_wood", color=board_wood, roughness=0.95) | flat()
+plank_b = box(0.86, 0.10, 0.86, at=(0, -0.12, 1.55)) | mat("board_wood", color=board_wood, roughness=0.95) | flat()
+plank_c = box(0.86, 0.10, 0.86, at=(0.88, -0.12, 1.55)) | mat("board_wood", color=board_wood, roughness=0.95) | flat()
+
+# Two battens behind the planks, across both posts, so the board is carried by
+# the posts rather than floating in front of them.
+batten_lo = box(2.30, 0.06, 0.10, at=(0, 0.035, 1.25)) | mat("post_wood", color=post_wood, roughness=0.95) | flat()
+batten_hi = box(2.30, 0.06, 0.10, at=(0, 0.035, 1.85)) | mat("post_wood", color=post_wood, roughness=0.95) | flat()
+
+_scene = [post_l, post_r, plank_a, plank_b, plank_c, batten_lo, batten_hi]

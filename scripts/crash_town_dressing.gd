@@ -50,6 +50,7 @@ func _ready() -> void:
 	_add_landmarks()
 	_add_street_level_dressing()
 	_add_street_props()
+	_add_reference_props()
 	_dress_hideout()
 	_add_mine_backdrop()
 	_add_desert_terrain()
@@ -857,3 +858,90 @@ func _add_street_level_dressing() -> void:
 
 	# The green corrugated awning is built with the cream front it belongs to,
 	# over that front's veranda, rather than standing loose in the street.
+
+# ------------------------------------------- the props the original town has
+
+## Three props the original town has that this one did not. They are built with
+## Sculta 0.6.0 as low-poly flat-shaded meshes, committed in
+## assets/models/crash_town_props/ beside the .sculta source that made them, and
+## placed here. Each is traced to a frame in docs/crash_town_placement.md and
+## argued in docs/crash_town_props.md; nothing here comes from a general idea of
+## what a desert town holds.
+const PROP_SIGNBOARD := "res://assets/models/crash_town_props/crash_town_signboard.glb"
+const PROP_STONE_BLOCK := "res://assets/models/crash_town_props/crash_town_stone_block.glb"
+const PROP_RAIL := "res://assets/models/crash_town_props/crash_town_rail.glb"
+
+## Places one imported prop. The meshes are modelled in metres with their origin
+## on the ground and their front on +Z, so a prop needs only a place, a turn and
+## a scale. A missing mesh is reported and leaves an empty node behind rather
+## than being skipped silently, so the prop test fails on it.
+func _prop(parent: Node3D, node_name: String, mesh_path: String, at: Vector3, turn: float = 0.0, scale_factor: float = 1.0) -> Node3D:
+	var item := Node3D.new()
+	item.name = node_name
+	item.position = at
+	item.rotation = Vector3(0, turn, 0)
+	item.scale = Vector3.ONE * scale_factor
+	parent.add_child(item)
+	var packed := load(mesh_path) as PackedScene
+	if packed == null:
+		push_error("Crash Town prop mesh is missing: " + mesh_path)
+		return item
+	item.add_child(packed.instantiate())
+	return item
+
+func _add_reference_props() -> void:
+	var props := Node3D.new()
+	props.name = "ReferenceProps"
+	add_child(props)
+	_add_entrance_board(props)
+	_add_street_edge_blocks(props)
+	_add_corner_rail(props)
+
+## The roadside "CRASH TOWN" board on two posts, at the south entrance.
+##
+## R1 1:20-1:23 records it beside the WELCOME TO CRASH TOWN banner as a separate
+## object - a wooden board on two posts at the roadside, seen from behind first
+## and then from the front - so the walk in meets the back of it and the words
+## face north into the street. This is a restoration: the board stood here as a
+## primitive "WelcomeSign" at (-4.9, 0, 19.4) and was deleted in c83b69b when the
+## banner went in, which left the reference's pair as one object. It comes back
+## as its own node, not folded into the banner, so the two stay separable.
+func _add_entrance_board(parent: Node3D) -> void:
+	var board := _prop(parent, "EntranceBoard", PROP_SIGNBOARD, Vector3(-2.05, 0.0, 22.65), PI)
+	# The words go on the board's north face, the one the street sees. The board
+	# is 2.64 m wide and 0.86 m tall, so 64 pt at this pixel size fills it.
+	var words := Label3D.new()
+	words.name = "BoardText"
+	words.text = "CRASH TOWN"
+	words.font_size = 64
+	words.pixel_size = 0.0060
+	words.outline_size = 10
+	words.modulate = Color(0.20, 0.17, 0.15)
+	words.position = Vector3(0, 1.55, 0.19)
+	board.add_child(words)
+
+## The low stone blocks at the street edge. R1 1:21 records them at the street
+## edge near the camera; they flank the entrance where the fronts end and the
+## street opens out, turned to lie along the edge, with small differences in
+## scale and angle so they do not read as one repeated object.
+func _add_street_edge_blocks(parent: Node3D) -> void:
+	var blocks := Node3D.new()
+	blocks.name = "StreetEdgeBlocks"
+	parent.add_child(blocks)
+	var spots := [
+		{"at": Vector3(-3.20, 0.0, 23.40), "turn": PI * 0.5 + 0.05, "scale": 1.00},
+		{"at": Vector3(-4.95, 0.0, 22.35), "turn": PI * 0.5 - 0.04, "scale": 0.94},
+		{"at": Vector3(3.15, 0.0, 22.15), "turn": PI * 0.5 + 0.03, "scale": 0.97},
+		{"at": Vector3(3.18, 0.0, 23.30), "turn": PI * 0.5 - 0.06, "scale": 1.00},
+	]
+	for i in range(spots.size()):
+		var spec: Dictionary = spots[i]
+		_prop(blocks, "StoneBlock_%d" % i, PROP_STONE_BLOCK, spec["at"], spec["turn"], spec["scale"])
+
+## The wooden rail at the corner crate stack. R1 1:26 records "a corner with
+## stacked wooden crates and a wooden rail": the crates are the CornerCrates
+## stack in _add_street_level_dressing, and this is the rail beside them. The
+## frame records the rail without describing its form, so a plain two-post rail
+## is the reading rather than a measured shape.
+func _add_corner_rail(parent: Node3D) -> void:
+	_prop(parent, "CornerRail", PROP_RAIL, Vector3(5.55, 0.0, 5.05), PI * 0.5)

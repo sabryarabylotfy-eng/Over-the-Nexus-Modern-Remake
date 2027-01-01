@@ -18,10 +18,14 @@ const CHASE_SHOTS := [
 	{"name": "05_hideout", "player": Vector3(0, 0.15, -18), "yaw": 0.0},
 	{"name": "07_arcade", "player": Vector3(0, 0.15, 10.3), "yaw": -1.5708},
 	{"name": "08_look_back", "player": Vector3(0, 0.15, 15.0), "yaw": 3.1416},
+	{"name": "09_entrance_out", "player": Vector3(0, 0.15, 20.6), "yaw": 3.1416},
 ]
 
 const FREE_SHOTS := [
 	{"name": "06_plan_check", "position": Vector3(26, 24, 26), "look_at": Vector3(0, 0, -4)},
+	{"name": "10_board_back", "position": Vector3(1.5, 2.4, 24.0), "look_at": Vector3(-3.3, 1.5, 22.7)},
+	{"name": "11_crate_corner", "position": Vector3(1.2, 1.9, 2.6), "look_at": Vector3(5.3, 0.6, 6.2)},
+	{"name": "12_street_edge", "position": Vector3(0, 2.6, 23.9), "look_at": Vector3(0, 0.3, 21.0)},
 ]
 
 func _initialize() -> void:

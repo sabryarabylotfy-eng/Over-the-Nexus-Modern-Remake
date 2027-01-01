@@ -102,6 +102,23 @@ of the entrance stretch. Each item names the frame it comes from:
   of crates, a chain fence on wooden posts along one stretch of the main
   street, and a green corrugated awning over one front. R1 1:17-1:36.
 
+### The street props, built with Sculta
+
+Three small objects from the same frames are now in the town as flat-shaded
+Sculta meshes, placed by `scripts/crash_town_dressing.gd` under `ReferenceProps`
+and argued in docs/crash_town_props.md:
+
+- **The roadside "CRASH TOWN" board on two posts**, R1 1:20-1:23, at the south
+  entrance, words on its north face so the walk in meets its back. This is a
+  **restoration**: the board stood here as a primitive `WelcomeSign` and commit
+  c83b69b deleted it when the banner went in, which left this document's pair of
+  entrance objects as one. It is its own node again, not part of the banner.
+- **The low stone/concrete blocks at the street edge**, R1 1:21, four of them
+  along both edges of the entrance where the front row ends.
+- **The wooden rail at the corner crate stack**, R1 1:26, beside the crates this
+  pass already built. The frame records the rail without describing it, so a
+  plain two-post rail is the reading.
+
 The order of these along the walk is taken directly from the frames. Which side
 of the street each sits on is the reading that fits them: the arcade and the
 brick front appear together in the same shots, so they are adjacent, and the

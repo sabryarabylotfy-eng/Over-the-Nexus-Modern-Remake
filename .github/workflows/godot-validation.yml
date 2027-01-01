@@ -124,6 +124,20 @@ jobs:
           fi
 
 
+      - name: Crash Town reference props tests
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/crash_town_props_smoke.gd 2>&1 | tee godot-crash-town-props-test.log
+          if grep -E '(ERROR|WARNING):' godot-crash-town-props-test.log; then
+            echo "Godot reported errors or warnings during the Crash Town props test."
+            exit 1
+          fi
+          if ! grep -F "CRASH TOWN PROPS TESTS PASSED" godot-crash-town-props-test.log; then
+            echo "The Crash Town props test did not reach its success marker."
+            exit 1
+          fi
+
       - name: OCG message stream framing tests
         shell: bash
         run: |
