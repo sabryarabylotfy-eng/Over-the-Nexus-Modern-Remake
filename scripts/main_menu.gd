@@ -218,13 +218,13 @@ func _refresh_character() -> void:
 func _build_footer() -> void:
 	var bar := ColorRect.new()
 	bar.name = "FooterBar"
-	bar.position = Vector2(0,680)
-	bar.size = Vector2(1280,40)
+	bar.position = Vector2(0,643)
+	bar.size = Vector2(1280,77)
 	bar.color = Color(0.015,0.025,0.06,0.78)
 	add_child(bar)
 	var controls := Label.new()
 	controls.text = "🅰  تأكيد     🅱  عودة"
-	controls.position = Vector2(48,683)
+	controls.position = Vector2(48,651)
 	controls.size = Vector2(340,30)
 	controls.add_theme_font_size_override("font_size",19)
 	controls.add_theme_color_override("font_color",Color.WHITE)
