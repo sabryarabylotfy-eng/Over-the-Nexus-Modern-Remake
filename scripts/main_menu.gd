@@ -49,6 +49,7 @@ static func history_summary(history: Array) -> Dictionary:
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	QuestManager.visible = false
 	_build_backdrop()
 	_build_ui_root()
 	_build_logo()
@@ -305,12 +306,14 @@ func _start_new_game() -> void:
 		return
 	QuestManager.reset()
 	CrashTownLoop.reset_campaign_state()
+	QuestManager.visible = true
 	_change_scene(GAME_SCENE)
 
 func _continue_game() -> void:
 	if not SaveManager.has_save(): return
 	if SaveManager.load_game() != OK: return
 	CrashTownLoop.restore_state(SaveManager.take_loaded_state())
+	QuestManager.visible = true
 	_change_scene(GAME_SCENE)
 
 func _settings() -> void:
