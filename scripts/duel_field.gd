@@ -657,8 +657,9 @@ func _show_result(text: String) -> void:
 	_result_label.visible = not text.is_empty()
 
 ## Which seat's view may drive the human prompt. A view that says its prompt
-## belongs to seat 1 never does: seat 1 has no decision layer, and showing its
-## prompt as the human's would hand the player a turn that is not theirs.
+## belongs to seat 1 never does: seat 1 is driven by DuelOpponent through the same
+## controller (#128), and showing its prompt as the human's would hand the player
+## a turn that is not theirs.
 static func human_prompt_view(views: Array) -> Dictionary:
 	if views.size() != 2:
 		return {}
