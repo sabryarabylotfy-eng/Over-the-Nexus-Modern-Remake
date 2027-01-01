@@ -172,7 +172,7 @@ func _build_character() -> void:
 	light.light_energy = 1.3
 	_character_world.add_child(light)
 	var camera := Camera3D.new()
-	camera.position = Vector3(0,2.05,8.2)
+	camera.position = Vector3(0,2.05,7.2)
 	camera.fov = 38
 	camera.look_at(Vector3(0,0.95,0),Vector3.UP)
 	camera.current = true
@@ -206,10 +206,10 @@ func _refresh_character() -> void:
 		actor.set("metal_color", Color("#f2c14e"))
 		actor.set("tip_color", item.accent)
 		if is_lead:
-			actor.scale = Vector3.ONE * 1.62
+			actor.scale = Vector3.ONE * 2.15
 			actor.position = Vector3.ZERO
 		else:
-			actor.scale = Vector3.ONE * 0.78
+			actor.scale = Vector3.ONE * 0.92
 			var side := -1.45 if supporting_index % 2 == 0 else 1.45
 			actor.position = Vector3(side, 0, -1.05 - 0.25 * supporting_index)
 			supporting_index += 1
