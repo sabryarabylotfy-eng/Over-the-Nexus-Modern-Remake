@@ -136,7 +136,7 @@ static void test_classification_table(void) {
     /* Every type the three real duels in CI actually emit, classified. */
     const uint8_t public_types[] = {1, 5, 32, 40, 41, 60, 61, 63, 64, 65,
                                     70, 71, 72, 73, 74, 83, 91, 92, 94, 100,
-                                    101, 130, 131,
+                                    101, 102, 130, 131,
                                     110, 111, 112, 113, 114};
     for (unsigned i = 0; i < sizeof public_types; i++)
         assert(ocg_audience_classify(public_types[i]) == OCG_AUD_PUBLIC);
@@ -304,6 +304,18 @@ static void test_add_counter_names_only_a_public_zone(void) {
         assert(ocg_duel_view_batch(in, counter, seat, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
         assert(vlen == counter && view[4] == 101);
     }
+    /* Removal names the same fields, and is held to the same rule. */
+    body[3] = 0x04;
+    const uint32_t removal = put_frame(in, 102, body, sizeof body);
+    assert(ocg_duel_view_batch(in, removal, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_OK);
+    assert(vlen == removal && view[4] == 102);
+    body[3] = 0x02; /* hand */
+    const uint32_t hidden_removal = put_frame(in, 102, body, sizeof body);
+    vlen = 99; refused_type = 0;
+    assert(ocg_duel_view_batch(in, hidden_removal, 0, view, sizeof view, &vlen, &refused_type) == OCG_AUDIENCE_MALFORMED);
+    assert(vlen == 0 && refused_type == 102);
+    body[3] = 0x04;
+
     /* SZONE is the other zone a counter can legally name. */
     body[3] = 0x08;
     const uint32_t spell = put_frame(in, 101, body, sizeof body);

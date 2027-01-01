@@ -599,6 +599,12 @@ static int public_payload_ok(uint8_t type, const uint8_t *p, uint32_t frame_len)
         if (p[4] != 0x04u && p[4] != 0x08u) return 0; /* MZONE, SZONE */
         return p[5] <= 4u;
     }
+    case 102: { /* same layout as 101, and the same field-zone rule */
+        if (frame_len != 8u) return 0;
+        if (p[3] > 1u) return 0;
+        if (p[4] != 0x04u && p[4] != 0x08u) return 0; /* MZONE, SZONE */
+        return p[5] <= 4u;
+    }
     case 130: { /* player, count, count coin results, each 0 or 1 */
         if (frame_len < 3u) return 0;
         if (p[1] > 1u) return 0;
@@ -671,6 +677,10 @@ int ocg_audience_classify(uint8_t type) {
                  LOCATION_ONFIELD and POS_FACEUP (card.cpp:2282), so the named
                  card is one both seats can already see. The shape check still
                  refuses any other location rather than trusting that. */
+    case 102: /* MSG_REMOVE_COUNTER: counter type, controler, location,
+                 sequence, count - card.cpp:1877 and :2030. Same fields as 101
+                 and the same rule: only a field zone is shown, because those
+                 fields would otherwise name a position inside a hidden zone. */
     case 130: /* MSG_TOSS_COIN: player, count, count results - operations.cpp:6034 */
     case 131: /* MSG_TOSS_DICE: player, count, count results - operations.cpp:6112 */
     case 110: /* MSG_ATTACK: locations only */
