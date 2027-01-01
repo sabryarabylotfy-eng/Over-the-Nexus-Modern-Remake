@@ -38,6 +38,7 @@ const AWNING_GREEN := Color(0.400, 0.478, 0.361)
 func _ready() -> void:
 	_dress_street_fronts()
 	_add_landmarks()
+	_add_street_level_dressing()
 	_add_street_props()
 	_dress_hideout()
 	_add_desert_terrain()
@@ -142,6 +143,12 @@ func _dress_front(container: Node3D, front: Dictionary, index: int) -> void:
 	front_node.rotation = Vector3(0, atan2(normal.x, normal.z), 0)
 	container.add_child(front_node)
 
+	# Three fronts in the entrance half carry what the reference walks past
+	# (R1 1:26-1:32): an arcade on a plinth, a red brick front, and a shop.
+	# They are built instead of the standard frontage, not on top of it.
+	if _entrance_front(front_node, front):
+		return
+
 	# Doorway: a dark, unglazed opening in the plaster, always present.
 	var door_width := minf(1.35, width * 0.42)
 	_box(front_node, "Doorway", Vector3(0, 1.15, 0.06), Vector3(door_width, 2.3, 0.14), DOOR_DARK)
@@ -194,28 +201,7 @@ func _add_landmarks() -> void:
 	landmarks.name = "Landmarks"
 	add_child(landmarks)
 
-	# The welcome sign at the south entrance, on the approach's west side.
-	var sign := Node3D.new()
-	sign.name = "WelcomeSign"
-	sign.position = Vector3(-4.9, 0, 19.4)
-	sign.rotation = Vector3(0, PI, 0)
-	landmarks.add_child(sign)
-	_box(sign, "PostWest", Vector3(-1.35, 1.05, 0), Vector3(0.14, 2.1, 0.14), WOOD_POST)
-	_box(sign, "PostEast", Vector3(1.35, 1.05, 0), Vector3(0.14, 2.1, 0.14), WOOD_POST)
-	_box(sign, "Board", Vector3(0, 1.55, 0), Vector3(3.0, 0.95, 0.10), Color(0.545, 0.435, 0.310))
-	var sign_text := Label3D.new()
-	sign_text.name = "SignText"
-	sign_text.text = "WELCOME TO\nCRASH TOWN"
-	sign_text.font_size = 72
-	sign_text.pixel_size = 0.0042
-	sign_text.outline_size = 12
-	sign_text.modulate = Color(0.94, 0.88, 0.72)
-	sign_text.outline_modulate = Color(0.10, 0.08, 0.06)
-	sign_text.position = Vector3(0, 1.58, 0.07)
-	sign.add_child(sign_text)
-
 	# Saguaro beside the sign, the town's most recognisable silhouette.
-	_add_saguaro(landmarks, Vector3(-7.2, 0, 20.6), 1.0)
 	_add_saguaro(landmarks, Vector3(-6.1, 0, -19.2), 0.85)
 
 	# The savepoint: a faceted crystal hovering clear of the ground, point to
@@ -453,3 +439,209 @@ func _add_desert_terrain() -> void:
 		brush.position = Vector3(-20.0 + float(i) * 4.4, 0.29, 18.0 - float(i % 3) * 9.0)
 		brush.material_override = _material(Color(0.478, 0.435, 0.310), 1.0)
 		terrain.add_child(brush)
+
+# --------------------------------------------------- the entrance half (R1)
+
+## Which street face, if any, is one of the three fronts the reference shows in
+## the entrance half of the main street. Order along the walk is from R1
+## 1:28-1:32; the side each sits on is the reading that fits those frames.
+func _entrance_front(front_node: Node3D, front: Dictionary) -> bool:
+	var face: Vector3 = front["face"]
+	var width: float = front["width"]
+	if absf(absf(face.x) - APPROACH_FACE) > 0.01:
+		return false
+	if face.z > 13.8 and face.z < 16.2 and face.x > 0.0:
+		_build_brick_front(front_node, width)
+		return true
+	if face.z > 9.0 and face.z < 11.8:
+		if face.x > 0.0:
+			_build_arcade_front(front_node, width)
+		else:
+			_build_shop_front(front_node, width)
+		return true
+	return false
+
+## The arcade: a raised plinth with steps up to it, two arched openings filled
+## with blue diamond-pane glazing, columns between them, and a beam across the
+## top. R1 1:28-1:29.
+func _build_arcade_front(front_node: Node3D, width: float) -> void:
+	var stone := Color(0.878, 0.855, 0.800)
+	var plinth_width := width - 0.30
+	_box(front_node, "ArcadePlinth", Vector3(0, 0.28, 0.85), Vector3(plinth_width, 0.56, 1.70), stone)
+	for i in range(3):
+		_box(front_node, "ArcadeStep_%d" % i, Vector3(0, 0.20 - 0.12 * float(i), 1.78 + 0.30 * float(i)),
+			Vector3(1.9, 0.14, 0.32), stone)
+	for side in [-1.0, 1.0]:
+		_build_arcade_bay(front_node, 0.95 * float(side))
+		_cylinder(front_node, "ArcadeColumn", Vector3(1.72 * float(side), 1.62, 0.62), 0.15, 2.55, stone)
+		_cylinder(front_node, "ArcadeCapital", Vector3(1.72 * float(side), 2.92, 0.62), 0.22, 0.20, stone)
+	_box(front_node, "ArcadeBeam", Vector3(0, 3.10, 0.20), Vector3(width - 0.15, 0.26, 0.34), A_CREAM)
+
+## One arched opening: blue glazing filling the whole arch, a stone ring around
+## it, and diamond panes across the glass. The arch head is built from thin
+## courses whose width follows a semicircle, so the silhouette is a real arch
+## rather than a stepped block.
+func _build_arcade_bay(front_node: Node3D, bay_x: float) -> void:
+	var glaze := Color(0.204, 0.400, 0.612)
+	var stone := Color(0.878, 0.855, 0.800)
+	var muntin := Color(0.118, 0.176, 0.259)
+	var sill_y := 0.84
+	var spring_y := 2.16
+	var radius := 0.50
+	var outer := 0.64
+	# Glass below the springline, inside its stone jambs.
+	var body_height := spring_y - sill_y
+	_box(front_node, "GlazeBody", Vector3(bay_x, (sill_y + spring_y) * 0.5, 0.03), Vector3(radius * 2.0, body_height, 0.06), glaze, 0.15)
+	for side in [-1.0, 1.0]:
+		_box(front_node, "ArchJamb", Vector3(bay_x + (radius + 0.07) * side, (sill_y + spring_y) * 0.5, 0.06),
+			Vector3(0.15, body_height, 0.10), stone)
+	# The arch head: courses following the semicircle, with the stone ring beside
+	# each course.
+	var courses := 10
+	for i in range(courses):
+		var y0 := spring_y + radius * float(i) / float(courses)
+		var y1 := spring_y + radius * float(i + 1) / float(courses)
+		var mid_y := (y0 + y1) * 0.5
+		var dy := mid_y - spring_y
+		var half := sqrt(maxf(0.0, radius * radius - dy * dy))
+		var course_h := (y1 - y0) + 0.004
+		if half > 0.02:
+			_box(front_node, "ArchGlass_%d" % i, Vector3(bay_x, mid_y, 0.03), Vector3(half * 2.0, course_h, 0.06), glaze, 0.15)
+		for side in [-1.0, 1.0]:
+			var ring := outer - half
+			if ring > 0.02:
+				_box(front_node, "ArchRing_%d_%d" % [i, int(side)], Vector3(bay_x + (half + ring * 0.5) * side, mid_y, 0.06),
+					Vector3(ring, course_h, 0.10), stone)
+	_box(front_node, "ArchSill", Vector3(bay_x, sill_y - 0.08, 0.09), Vector3(radius * 2.0 + 0.34, 0.16, 0.22), stone)
+	# Diamond panes across the glass.
+	for i in range(3):
+		var offset := -0.30 + 0.30 * float(i)
+		_box(front_node, "MuntinA_%d" % i, Vector3(bay_x + offset, 1.50, 0.055), Vector3(0.045, 0.90, 0.03), muntin).rotation = Vector3(0, 0, 0.785)
+		_box(front_node, "MuntinB_%d" % i, Vector3(bay_x + offset, 1.50, 0.055), Vector3(0.045, 0.90, 0.03), muntin).rotation = Vector3(0, 0, -0.785)
+	_box(front_node, "MuntinVert", Vector3(bay_x, 1.50, 0.055), Vector3(0.05, 1.20, 0.03), muntin)
+	_box(front_node, "MuntinHorz", Vector3(bay_x, 1.50, 0.055), Vector3(0.96, 0.05, 0.03), muntin)
+
+## The red brick front: two rows of small dark windows, a door, brick colour
+## over the plaster. R1 1:28-1:29.
+func _build_brick_front(front_node: Node3D, width: float) -> void:
+	var brick := Color(0.549, 0.278, 0.216)
+	_box(front_node, "BrickFace", Vector3(0, 1.95, 0.04), Vector3(width - 0.12, 3.60, 0.08), brick)
+	_box(front_node, "BrickDoor", Vector3(0, 1.05, 0.10), Vector3(1.05, 2.10, 0.10), DOOR_DARK)
+	for row in range(2):
+		var window_y := 2.30 + 0.85 * float(row)
+		for i in range(4):
+			var offset := -1.35 + 0.90 * float(i)
+			_box(front_node, "BrickWindow", Vector3(offset, window_y, 0.10), Vector3(0.34, 0.46, 0.10), DOOR_DARK)
+	_box(front_node, "BrickCourse", Vector3(0, 3.86, 0.10), Vector3(width - 0.12, 0.14, 0.14), Color(0.420, 0.205, 0.165))
+
+## The shop front: a board over the door and its goods outside. The board keeps
+## the name the reference frame shows. R1 1:31-1:32.
+func _build_shop_front(front_node: Node3D, width: float) -> void:
+	var door_width := minf(1.35, width * 0.42)
+	_box(front_node, "Doorway", Vector3(0, 1.15, 0.06), Vector3(door_width, 2.3, 0.14), DOOR_DARK)
+	_box(front_node, "DoorHead", Vector3(0, 2.36, 0.10), Vector3(door_width + 0.3, 0.16, 0.20), WOOD_POST)
+	for side in [-1.0, 1.0]:
+		_box(front_node, "Window", Vector3(1.35 * side, 2.05, 0.07), Vector3(0.46, 1.45, 0.12), WINDOW_GLAZE, 0.15)
+	# The board itself: sized and placed now, so only its text changes later.
+	_box(front_node, "ShopBoard", Vector3(0, 2.92, 0.14), Vector3(1.85, 0.48, 0.10), Color(0.878, 0.855, 0.800))
+	var shop_text := Label3D.new()
+	shop_text.name = "ShopBoardText"
+	shop_text.text = "Red Sand"
+	shop_text.font_size = 64
+	shop_text.pixel_size = 0.0048
+	shop_text.outline_size = 10
+	shop_text.modulate = Color(0.35, 0.13, 0.10)
+	shop_text.position = Vector3(0, 2.92, 0.21)
+	front_node.add_child(shop_text)
+	var crate := Color(0.365, 0.271, 0.173)
+	_box(front_node, "ShopCrateA", Vector3(1.05, 0.32, 1.05), Vector3(0.62, 0.62, 0.62), crate)
+	_box(front_node, "ShopCrateB", Vector3(1.45, 0.86, 1.05), Vector3(0.52, 0.52, 0.52), crate)
+	_box(front_node, "ShopCrateC", Vector3(0.62, 0.30, 1.30), Vector3(0.56, 0.56, 0.56), crate)
+	for i in range(2):
+		var sack := MeshInstance3D.new()
+		sack.name = "ShopSack_%d" % i
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.30
+		mesh.height = 0.52
+		mesh.radial_segments = 8
+		mesh.rings = 4
+		sack.mesh = mesh
+		sack.position = Vector3(-1.05 - 0.62 * float(i), 0.26, 1.15)
+		sack.scale = Vector3(1.0, 0.9, 1.15)
+		sack.material_override = _material(Color(0.361, 0.435, 0.361), 1.0)
+		front_node.add_child(sack)
+
+# ------------------------------------------------ street-level dressing (R1)
+
+## Cacti, crates, sacks, a chain fence and the corrugated awning stand in the
+## street itself in the reference, not beside it. R1 1:17-1:36.
+func _add_street_level_dressing() -> void:
+	var street := Node3D.new()
+	street.name = "StreetLevelDressing"
+	add_child(street)
+
+	# The banner across the street at the entrance. R1 1:20-1:23.
+	for side in [-1.0, 1.0]:
+		_box(street, "BannerPost", Vector3(3.35 * side, 1.85, 19.40), Vector3(0.18, 3.7, 0.18), WOOD_POST)
+	var banner := _box(street, "Banner", Vector3(0, 3.05, 19.40), Vector3(6.9, 0.95, 0.06), Color(0.925, 0.910, 0.855))
+	var banner_text := Label3D.new()
+	banner_text.name = "BannerText"
+	banner_text.text = "WELCOME TO\nCRASH TOWN"
+	banner_text.font_size = 56
+	banner_text.pixel_size = 0.0060
+	banner_text.outline_size = 8
+	banner_text.modulate = Color(0.20, 0.17, 0.15)
+	banner_text.position = Vector3(0, 0, 0.06)
+	banner.add_child(banner_text)
+	# The same words on the other face, so the banner reads from inside the town
+	# as well as from the road in.
+	var banner_back := Label3D.new()
+	banner_back.name = "BannerTextBack"
+	banner_back.text = "WELCOME TO\nCRASH TOWN"
+	banner_back.font_size = 56
+	banner_back.pixel_size = 0.0060
+	banner_back.outline_size = 8
+	banner_back.modulate = Color(0.20, 0.17, 0.15)
+	banner_back.position = Vector3(0, 0, -0.06)
+	banner_back.rotation = Vector3(0, PI, 0)
+	banner.add_child(banner_back)
+
+	# Cacti planted along the fronts.
+	_add_saguaro(street, Vector3(3.05, 0, 13.2), 0.95)
+	_add_saguaro(street, Vector3(-3.05, 0, 18.2), 0.85)
+	_add_saguaro(street, Vector3(5.55, 0, -3.4), 0.9)
+	_add_saguaro(street, Vector3(-5.55, 0, -11.2), 1.0)
+	_add_saguaro(street, Vector3(8.20, 0, 4.6), 0.8)
+
+	# Stacked crates at a corner, and the green sacks beside them. R1 1:26.
+	var crates := Node3D.new()
+	crates.name = "CornerCrates"
+	crates.position = Vector3(5.30, 0, 6.60)
+	street.add_child(crates)
+	var crate := Color(0.365, 0.271, 0.173)
+	_box(crates, "CrateA", Vector3(0, 0.34, 0), Vector3(0.68, 0.68, 0.68), crate)
+	_box(crates, "CrateB", Vector3(0, 0.94, 0.06), Vector3(0.56, 0.56, 0.56), crate)
+	_box(crates, "CrateC", Vector3(0.72, 0.30, 0.10), Vector3(0.60, 0.60, 0.60), crate)
+	_box(crates, "CrateD", Vector3(0.74, 0.86, 0.10), Vector3(0.48, 0.48, 0.48), crate)
+
+	# A chain fence on wooden posts along one stretch of the main street.
+	var fence := Node3D.new()
+	fence.name = "ChainFence"
+	street.add_child(fence)
+	for i in range(4):
+		var z := -8.0 - 2.1 * float(i)
+		_box(fence, "Post_%d" % i, Vector3(-5.55, 0.52, z), Vector3(0.14, 1.05, 0.14), WOOD_POST)
+		if i < 3:
+			_box(fence, "ChainHi_%d" % i, Vector3(-5.55, 0.88, z - 1.05), Vector3(0.05, 0.05, 2.1), Color(0.30, 0.30, 0.32))
+			_box(fence, "ChainLo_%d" % i, Vector3(-5.55, 0.52, z - 1.05), Vector3(0.05, 0.05, 2.1), Color(0.30, 0.30, 0.32))
+
+	# The green corrugated awning over one front on the main street's east side.
+	var awning := Node3D.new()
+	awning.name = "CorrugatedAwning"
+	awning.position = Vector3(5.30, 0, -14.0)
+	street.add_child(awning)
+	_box(awning, "Sheet", Vector3(0, 2.72, 0), Vector3(2.9, 0.08, 1.25), AWNING_GREEN)
+	for i in range(9):
+		_box(awning, "Rib_%d" % i, Vector3(-1.30 + 0.32 * float(i), 2.79, 0), Vector3(0.07, 0.09, 1.25), Color(0.325, 0.400, 0.290))
+	for side in [-1.0, 1.0]:
+		_box(awning, "Bracket", Vector3(1.42 * side, 2.30, 0.55), Vector3(0.08, 0.95, 0.08), WOOD_POST)

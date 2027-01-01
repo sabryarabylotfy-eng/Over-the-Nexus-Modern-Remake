@@ -11,11 +11,13 @@ extends SceneTree
 ##     --resolution 1280x720 --script res://tools/capture_town_shots.gd
 
 const CHASE_SHOTS := [
-	{"name": "01_entrance", "player": Vector3(0, 0.15, 16), "yaw": 0.0},
+	{"name": "01_entrance", "player": Vector3(0, 0.15, 14), "yaw": 0.0},
 	{"name": "02_crossroads", "player": Vector3(0, 0.15, 4), "yaw": 0.0},
 	{"name": "03_street_north", "player": Vector3(0, 0.15, -8), "yaw": 0.0},
 	{"name": "04_cross_west", "player": Vector3(0, 0.15, 4), "yaw": 1.5708},
 	{"name": "05_hideout", "player": Vector3(0, 0.15, -18), "yaw": 0.0},
+	{"name": "07_arcade", "player": Vector3(0, 0.15, 10.3), "yaw": -1.5708},
+	{"name": "08_look_back", "player": Vector3(0, 0.15, 15.0), "yaw": 3.1416},
 ]
 
 const FREE_SHOTS := [
