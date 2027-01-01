@@ -461,8 +461,9 @@ func _entrance_front(front_node: Node3D, front: Dictionary) -> bool:
 		return true
 	return false
 
-## The arcade: a raised plinth with steps up to it, two arched blue-glazed
-## openings, columns between them, and a beam across the top. R1 1:28-1:29.
+## The arcade: a raised plinth with steps up to it, two arched openings filled
+## with blue diamond-pane glazing, columns between them, and a beam across the
+## top. R1 1:28-1:29.
 func _build_arcade_front(front_node: Node3D, width: float) -> void:
 	var stone := Color(0.878, 0.855, 0.800)
 	var plinth_width := width - 0.30
@@ -471,15 +472,54 @@ func _build_arcade_front(front_node: Node3D, width: float) -> void:
 		_box(front_node, "ArcadeStep_%d" % i, Vector3(0, 0.20 - 0.12 * float(i), 1.78 + 0.30 * float(i)),
 			Vector3(1.9, 0.14, 0.32), stone)
 	for side in [-1.0, 1.0]:
-		var bay := 0.95 * float(side)
-		_box(front_node, "ArcadeGlaze", Vector3(bay, 1.95, 0.03), Vector3(0.92, 1.55, 0.06), WINDOW_GLAZE, 0.15)
-		_box(front_node, "ArcadeOpening", Vector3(bay, 1.55, 0.07), Vector3(1.02, 1.20, 0.10), DOOR_DARK)
-		_box(front_node, "ArcadeArchL", Vector3(bay - 0.34, 2.42, 0.07), Vector3(0.30, 0.30, 0.10), DOOR_DARK).rotation = Vector3(0, 0, 0.78)
-		_box(front_node, "ArcadeArchR", Vector3(bay + 0.34, 2.42, 0.07), Vector3(0.30, 0.30, 0.10), DOOR_DARK).rotation = Vector3(0, 0, -0.78)
-		_box(front_node, "ArcadeArchTop", Vector3(bay, 2.62, 0.07), Vector3(0.86, 0.22, 0.10), DOOR_DARK)
-		_cylinder(front_node, "ArcadeColumn", Vector3(1.72 * side, 1.62, 0.62), 0.15, 2.55, stone)
-		_cylinder(front_node, "ArcadeCapital", Vector3(1.72 * side, 2.92, 0.62), 0.22, 0.20, stone)
+		_build_arcade_bay(front_node, 0.95 * float(side))
+		_cylinder(front_node, "ArcadeColumn", Vector3(1.72 * float(side), 1.62, 0.62), 0.15, 2.55, stone)
+		_cylinder(front_node, "ArcadeCapital", Vector3(1.72 * float(side), 2.92, 0.62), 0.22, 0.20, stone)
 	_box(front_node, "ArcadeBeam", Vector3(0, 3.10, 0.20), Vector3(width - 0.15, 0.26, 0.34), A_CREAM)
+
+## One arched opening: blue glazing filling the whole arch, a stone ring around
+## it, and diamond panes across the glass. The arch head is built from thin
+## courses whose width follows a semicircle, so the silhouette is a real arch
+## rather than a stepped block.
+func _build_arcade_bay(front_node: Node3D, bay_x: float) -> void:
+	var glaze := Color(0.204, 0.400, 0.612)
+	var stone := Color(0.878, 0.855, 0.800)
+	var muntin := Color(0.118, 0.176, 0.259)
+	var sill_y := 0.84
+	var spring_y := 2.16
+	var radius := 0.50
+	var outer := 0.64
+	# Glass below the springline, inside its stone jambs.
+	var body_height := spring_y - sill_y
+	_box(front_node, "GlazeBody", Vector3(bay_x, (sill_y + spring_y) * 0.5, 0.03), Vector3(radius * 2.0, body_height, 0.06), glaze, 0.15)
+	for side in [-1.0, 1.0]:
+		_box(front_node, "ArchJamb", Vector3(bay_x + (radius + 0.07) * side, (sill_y + spring_y) * 0.5, 0.06),
+			Vector3(0.15, body_height, 0.10), stone)
+	# The arch head: courses following the semicircle, with the stone ring beside
+	# each course.
+	var courses := 10
+	for i in range(courses):
+		var y0 := spring_y + radius * float(i) / float(courses)
+		var y1 := spring_y + radius * float(i + 1) / float(courses)
+		var mid_y := (y0 + y1) * 0.5
+		var dy := mid_y - spring_y
+		var half := sqrt(maxf(0.0, radius * radius - dy * dy))
+		var course_h := (y1 - y0) + 0.004
+		if half > 0.02:
+			_box(front_node, "ArchGlass_%d" % i, Vector3(bay_x, mid_y, 0.03), Vector3(half * 2.0, course_h, 0.06), glaze, 0.15)
+		for side in [-1.0, 1.0]:
+			var ring := outer - half
+			if ring > 0.02:
+				_box(front_node, "ArchRing_%d_%d" % [i, int(side)], Vector3(bay_x + (half + ring * 0.5) * side, mid_y, 0.06),
+					Vector3(ring, course_h, 0.10), stone)
+	_box(front_node, "ArchSill", Vector3(bay_x, sill_y - 0.08, 0.09), Vector3(radius * 2.0 + 0.34, 0.16, 0.22), stone)
+	# Diamond panes across the glass.
+	for i in range(3):
+		var offset := -0.30 + 0.30 * float(i)
+		_box(front_node, "MuntinA_%d" % i, Vector3(bay_x + offset, 1.50, 0.055), Vector3(0.045, 0.90, 0.03), muntin).rotation = Vector3(0, 0, 0.785)
+		_box(front_node, "MuntinB_%d" % i, Vector3(bay_x + offset, 1.50, 0.055), Vector3(0.045, 0.90, 0.03), muntin).rotation = Vector3(0, 0, -0.785)
+	_box(front_node, "MuntinVert", Vector3(bay_x, 1.50, 0.055), Vector3(0.05, 1.20, 0.03), muntin)
+	_box(front_node, "MuntinHorz", Vector3(bay_x, 1.50, 0.055), Vector3(0.96, 0.05, 0.03), muntin)
 
 ## The red brick front: two rows of small dark windows, a door, brick colour
 ## over the plaster. R1 1:28-1:29.
