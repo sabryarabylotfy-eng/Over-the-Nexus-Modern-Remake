@@ -7,7 +7,7 @@ A personal, independent, offline, PC-first Godot 4.8 remake inspired by *Yu-Gi-O
 
 The formal phase is therefore **Phase 1 of 5**, not Phase 2. Phase 2's checklist below is complete on main except the Windows exported build, which is why the work has run ahead of the phase line. One Phase 1 item is open as ordinary work, not as a gate: graphical QA and polish of the exploration loop, which waits on real character models.
 
-This file is the phase plan. `docs/PROJECT_PROGRESS_DASHBOARD.md` carries the verified baseline row by row, and `docs/DEVELOPMENT_PLAN.md` is the original planning record, kept for history and superseded by this file.
+This file is the phase plan. `docs/PROJECT_PROGRESS_DASHBOARD.md` carries the verified baseline row by row, and `docs/DEVELOPMENT_PLAN.md` is the original planning record, kept for history and superseded by this file. The claims here were checked against main `77b0edfa30b401e9c0e8ea32b39a1f17d3cc727f` on 2027-01-01; anything merged after that commit is not covered, so re-read the tree before relying on a checklist item.
 
 ## Phase 1 — Game Foundation
 - [x] Godot 4.8 project foundation, third-person controller/camera, Crash Town greybox, garage landmark, and world boundaries.
@@ -21,6 +21,7 @@ This file is the phase plan. `docs/PROJECT_PROGRESS_DASHBOARD.md` carries the ve
 - [x] Complete Crash Town mission-to-duel-to-return-and-save loop with real engine actions and win/loss (#132 `f2c407b`; the opponent layer #128, LP/phase/result projection #128, the return path and save schema 2, and #137's failure paths so a save that cannot be written refuses the duel or keeps the result pending).
 - [ ] Graphical QA and polish the full exploration loop; maintain approved art direction.
   - Approved: direction A ("Denim Duelist"), chosen by the owner on 2026-12-28 (Telegram message 8162867175) from `docs/art/art-direction-sheet.png` and recorded in `docs/art/CHARACTER_DIRECTION_A.md`. Styled stand-ins and the town palette are merged (#98 `ffebf6d`) and the anime-style character landed in #107 `4c69226`. Real character models are still ahead, so the item stays open.
+  - The town's own look moved on 2027-01-01 without closing this item, because it waits on the character models rather than on the environment: #147 `cd21e14` restored the entrance "CRASH TOWN" board and added the street-edge stone blocks and the corner rail the frames show (`docs/crash_town_props.md`), and #148 `77b0edf` replaced the tiled ground with a world-space sand shader with real relief, added two CPU dust systems, and rebuilt the light as a low west-north-west dusk sun with a sky, a sun disc, warm fog and one shadowless fill (`docs/crash_town_environment.md`).
 
 ## Phase 2 — Native Duel Engine and Player-Facing Duel UI
 - [x] Pin Project Ignis ocgcore, CardScripts, BabelCDB, and godot-cpp revisions.

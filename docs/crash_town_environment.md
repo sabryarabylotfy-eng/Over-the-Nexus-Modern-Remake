@@ -23,7 +23,7 @@ only sun, so every view of the town is at that angle. Shadows run 2.8x object
 height, which is what puts the long shadows across the street.
 
 A second directional light, `SkyFill`, is a shadowless cool fill from the
-opposite side at 0.32 energy. It exists so the shadowed half of the street still
+opposite side at 0.28 energy. It exists so the shadowed half of the street still
 has shape: with a single low sun the street's own buildings shadow all of it, and
 an ambient term alone leaves the ground flat and unreadable.
 
