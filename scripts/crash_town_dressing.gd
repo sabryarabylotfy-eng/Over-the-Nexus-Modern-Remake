@@ -35,12 +35,23 @@ const DOOR_DARK := Color(0.086, 0.075, 0.070)
 const WINDOW_GLAZE := Color(0.361, 0.522, 0.639)
 const AWNING_GREEN := Color(0.400, 0.478, 0.361)
 
+## The main street's fronts, read off the Spriters "Backgrounds" sheet (street
+## tile) and the walk-in frames R1 1:24-1:33: pale cream plaster, a green-painted
+## front, red-brown fronts, and yellow-cream fronts under maroon awnings.
+const PLASTER_CREAM := Color(0.902, 0.878, 0.808)
+const PLASTER_GREEN := Color(0.286, 0.365, 0.290)
+const PLASTER_REDBROWN := Color(0.588, 0.310, 0.239)
+const PLASTER_YELLOW := Color(0.867, 0.800, 0.596)
+const PARAPET_DARK := Color(0.161, 0.145, 0.129)
+const MAROON_AWNING := Color(0.376, 0.161, 0.153)
+
 func _ready() -> void:
 	_dress_street_fronts()
 	_add_landmarks()
 	_add_street_level_dressing()
 	_add_street_props()
 	_dress_hideout()
+	_add_mine_backdrop()
 	_add_desert_terrain()
 
 # ------------------------------------------------------------------ materials
@@ -148,6 +159,10 @@ func _dress_front(container: Node3D, front: Dictionary, index: int) -> void:
 	# They are built instead of the standard frontage, not on top of it.
 	if _entrance_front(front_node, front):
 		return
+	# The main street north of the crossroads carries one front per block, side
+	# by side, as the sheet and the walk-in frames show them.
+	if _main_street_front(front_node, front):
+		return
 
 	# Doorway: a dark, unglazed opening in the plaster, always present.
 	var door_width := minf(1.35, width * 0.42)
@@ -193,6 +208,108 @@ func _dress_front(container: Node3D, front: Dictionary, index: int) -> void:
 	for i in range(slats):
 		var offset := -deck_width * 0.5 + deck_width * (float(i) + 0.5) / float(slats)
 		_box(front_node, "Slat_%d" % i, Vector3(offset, 0.77, 1.40), Vector3(0.055, 0.5, 0.055), WOOD_RAIL)
+
+# ------------------------------------------------ the main street's fronts
+
+## Which main-street block this is, counting north from the crossroads, and
+## whether the reference gives it a front of its own. The order along the walk is
+## the sheet's street tile and R1 1:24-1:33: on the west side the cream veranda
+## box first, then the green front, then red-brown fronts; the east side is a run
+## of yellow-cream fronts under maroon awnings with crates against the wall.
+func _main_street_front(front_node: Node3D, front: Dictionary) -> bool:
+	var face: Vector3 = front["face"]
+	var width: float = front["width"]
+	if absf(absf(face.x) - MAIN_STREET_FACE) > 0.01:
+		return false
+	if face.z > -4.5 or face.z < -18.5:
+		return false
+	var north_rank := int(round((-face.z - 5.75) / 3.5))
+	if face.x < 0.0:
+		if north_rank <= 0:
+			_build_cream_veranda_front(front_node, width)
+		elif north_rank == 1:
+			_build_green_front(front_node, width)
+		else:
+			_build_red_brown_front(front_node, width)
+		return true
+	_build_yellow_front(front_node, width, north_rank <= 1)
+	return true
+
+## A raised wooden veranda standing proud of the wall on the dirt: deck, fascia,
+## three steps down to the street, square posts and a slat railing between them.
+func _add_raised_veranda(front_node: Node3D, width: float) -> void:
+	var deck_width := minf(width - 0.35, 3.4)
+	_box(front_node, "VerandaDeck", Vector3(0, 0.36, 0.82), Vector3(deck_width, 0.22, 1.55), WOOD_DECK)
+	_box(front_node, "VerandaFascia", Vector3(0, 0.28, 1.54), Vector3(deck_width, 0.28, 0.10), WOOD_POST)
+	for i in range(3):
+		var step_out := 0.72 + 0.26 * float(i + 1)
+		var step_y := 0.30 - 0.11 * float(i)
+		_box(front_node, "Step_%d" % i, Vector3(0, step_y, step_out), Vector3(1.25, 0.14, 0.30), WOOD_POST)
+	var post_span := deck_width * 0.5 - 0.10
+	for side in [-1.0, 1.0]:
+		_box(front_node, "VerandaPost", Vector3(post_span * side, 1.55, 1.42), Vector3(0.16, 2.4, 0.16), WOOD_POST)
+	_box(front_node, "VerandaBeam", Vector3(0, 2.62, 1.42), Vector3(deck_width, 0.16, 0.14), WOOD_POST)
+	_box(front_node, "RailingTop", Vector3(0, 1.02, 1.40), Vector3(deck_width, 0.10, 0.09), WOOD_RAIL)
+	_box(front_node, "RailingBase", Vector3(0, 0.52, 1.40), Vector3(deck_width, 0.07, 0.09), WOOD_RAIL)
+	var slats := int(deck_width / 0.24)
+	for i in range(slats):
+		var offset := -deck_width * 0.5 + deck_width * (float(i) + 0.5) / float(slats)
+		_box(front_node, "Slat_%d" % i, Vector3(offset, 0.77, 1.40), Vector3(0.055, 0.5, 0.055), WOOD_RAIL)
+
+## A corrugated sheet awning on square posts: the green one over the cream box,
+## its ribs running out from the wall.
+func _add_corrugated_awning(front_node: Node3D, width: float, color: Color) -> void:
+	var span := minf(width - 0.2, 3.4)
+	_box(front_node, "AwningSheet", Vector3(0, 2.78, 0.70), Vector3(span, 0.08, 1.30), color)
+	var ribs := int(span / 0.30)
+	for i in range(ribs):
+		var offset := -span * 0.5 + span * (float(i) + 0.5) / float(ribs)
+		_box(front_node, "AwningRib_%d" % i, Vector3(offset, 2.84, 0.70), Vector3(0.07, 0.08, 1.30), color.darkened(0.22))
+
+## The cream plaster box: flat roof under a thin dark parapet, one tall dark
+## unglazed window, the green corrugated awning over the raised veranda.
+func _build_cream_veranda_front(front_node: Node3D, width: float) -> void:
+	_box(front_node, "PlasterFace", Vector3(0, 1.85, 0.04), Vector3(width - 0.12, 3.70, 0.08), PLASTER_CREAM)
+	_box(front_node, "ParapetTrim", Vector3(0, 3.74, 0.10), Vector3(width - 0.06, 0.14, 0.18), PARAPET_DARK)
+	_box(front_node, "TallWindow", Vector3(0, 2.00, 0.09), Vector3(0.60, 1.55, 0.10), DOOR_DARK)
+	_box(front_node, "WindowSill", Vector3(0, 1.16, 0.12), Vector3(0.84, 0.12, 0.22), WOOD_POST)
+	_add_raised_veranda(front_node, width)
+	_add_corrugated_awning(front_node, width, AWNING_GREEN)
+
+## The green-painted front with its awning.
+func _build_green_front(front_node: Node3D, width: float) -> void:
+	_box(front_node, "PlasterFace", Vector3(0, 1.85, 0.04), Vector3(width - 0.12, 3.70, 0.08), PLASTER_GREEN)
+	_box(front_node, "ParapetTrim", Vector3(0, 3.74, 0.10), Vector3(width - 0.06, 0.14, 0.18), PARAPET_DARK)
+	_box(front_node, "Doorway", Vector3(0, 1.15, 0.08), Vector3(1.25, 2.30, 0.12), DOOR_DARK)
+	var span := minf(width - 0.30, 2.9)
+	_box(front_node, "Awning", Vector3(0, 2.66, 0.58), Vector3(span, 0.09, 1.10), AWNING_GREEN)
+	_box(front_node, "AwningFascia", Vector3(0, 2.55, 1.10), Vector3(span, 0.20, 0.07), A_CREAM)
+
+## The red-brown fronts with dark awnings.
+func _build_red_brown_front(front_node: Node3D, width: float) -> void:
+	_box(front_node, "PlasterFace", Vector3(0, 1.85, 0.04), Vector3(width - 0.12, 3.70, 0.08), PLASTER_REDBROWN)
+	_box(front_node, "ParapetTrim", Vector3(0, 3.74, 0.10), Vector3(width - 0.06, 0.14, 0.18), PARAPET_DARK)
+	_box(front_node, "Doorway", Vector3(0, 1.15, 0.08), Vector3(1.25, 2.30, 0.12), DOOR_DARK)
+	_box(front_node, "Window", Vector3(1.20, 2.05, 0.09), Vector3(0.46, 1.30, 0.10), DOOR_DARK)
+	var span := minf(width - 0.30, 2.6)
+	_box(front_node, "Awning", Vector3(0, 2.62, 0.52), Vector3(span, 0.08, 1.00), Color(0.208, 0.184, 0.165))
+	_box(front_node, "AwningFascia", Vector3(0, 2.52, 1.00), Vector3(span, 0.18, 0.07), Color(0.302, 0.267, 0.227))
+
+## The yellow-cream fronts under a maroon awning, with crates stacked against
+## the wall on the nearest two.
+func _build_yellow_front(front_node: Node3D, width: float, with_crates: bool) -> void:
+	_box(front_node, "PlasterFace", Vector3(0, 1.85, 0.04), Vector3(width - 0.12, 3.70, 0.08), PLASTER_YELLOW)
+	_box(front_node, "ParapetTrim", Vector3(0, 3.74, 0.10), Vector3(width - 0.06, 0.14, 0.18), PARAPET_DARK)
+	_box(front_node, "Doorway", Vector3(0, 1.15, 0.08), Vector3(1.25, 2.30, 0.12), DOOR_DARK)
+	for side in [-1.0, 1.0]:
+		_box(front_node, "Window", Vector3(1.25 * side, 2.10, 0.09), Vector3(0.44, 1.20, 0.10), WINDOW_GLAZE, 0.15)
+	var span := minf(width - 0.25, 2.9)
+	_box(front_node, "Awning", Vector3(0, 2.68, 0.56), Vector3(span, 0.09, 1.15), MAROON_AWNING)
+	_box(front_node, "AwningFascia", Vector3(0, 2.57, 1.10), Vector3(span, 0.18, 0.07), A_CREAM)
+	if with_crates:
+		var crate := Color(0.365, 0.271, 0.173)
+		_box(front_node, "WallCrateA", Vector3(1.05, 0.34, 0.78), Vector3(0.66, 0.68, 0.62), crate)
+		_box(front_node, "WallCrateB", Vector3(1.10, 0.94, 0.78), Vector3(0.54, 0.54, 0.52), crate)
 
 # ----------------------------------------------------------------- landmarks
 
@@ -306,8 +423,82 @@ func _dress_hideout() -> void:
 	for side in [-1.0, 1.0]:
 		_box(dressing, "GatePost", Vector3(3.05 * side, 1.30, -18.10), Vector3(0.24, 2.6, 0.24), WOOD_POST)
 	_box(dressing, "GateBeam", Vector3(0, 2.55, -18.10), Vector3(6.5, 0.26, 0.28), WOOD_POST)
+	# Vertical plank cladding on the three faces the street sees, so the hideout
+	# reads as the plank cabin the sheet's cabin tile shows rather than a box.
+	# The doorway stays open, and the planks run down to the dirt.
+	var plank := Color(0.443, 0.400, 0.341)
+	var plank_dark := Color(0.376, 0.337, 0.286)
+	var plank_width := 0.26
+	var front_planks := int(8.0 / plank_width)
+	for i in range(front_planks):
+		var x := -4.0 + plank_width * (float(i) + 0.5)
+		if absf(x) < 0.85:
+			continue
+		_box(dressing, "FrontPlank_%d" % i, Vector3(x, 1.70, -19.57),
+			Vector3(plank_width - 0.02, 3.36, 0.07), plank if i % 2 == 0 else plank_dark)
+	for side in [-1.0, 1.0]:
+		var side_planks := int(3.6 / plank_width)
+		for i in range(side_planks):
+			var z := -23.2 + plank_width * (float(i) + 0.5)
+			_box(dressing, "SidePlank_%d_%d" % [int(side), i], Vector3(3.98 * side, 1.70, z),
+				Vector3(0.07, 3.36, plank_width - 0.02), plank if i % 2 == 0 else plank_dark)
+	# The red-brown dirt outcrop the cabin is dug into, rising behind it.
+	var earth := Color(0.451, 0.290, 0.208)
+	var earth_dark := Color(0.361, 0.224, 0.161)
+	var outcrop := [
+		{"pos": Vector3(-5.4, 1.5, -25.2), "size": Vector3(5.2, 3.0, 3.4)},
+		{"pos": Vector3(0.4, 2.1, -25.8), "size": Vector3(6.0, 4.2, 3.6)},
+		{"pos": Vector3(3.4, 1.7, -25.0), "size": Vector3(4.2, 3.4, 3.2)},
+		{"pos": Vector3(-2.2, 2.9, -26.6), "size": Vector3(4.4, 2.6, 2.6)},
+		{"pos": Vector3(3.2, 3.1, -26.8), "size": Vector3(4.0, 2.4, 2.4)},
+	]
+	for i in range(outcrop.size()):
+		var spec: Dictionary = outcrop[i]
+		_box(dressing, "Outcrop_%d" % i, spec["pos"], spec["size"], earth if i % 2 == 0 else earth_dark)
 	_add_saguaro(dressing, Vector3(-6.4, 0, -20.4), 0.9)
 	_cylinder(dressing, "Shrub", Vector3(1.9, 0.35, -18.6), 0.42, 0.7, Color(0.322, 0.400, 0.278))
+
+# --------------------------------------------------------------- the mine
+
+## The mine the town works, closing the north end behind the hideout: a red-brown
+## eroded rock wall, a dark round tunnel mouth at its foot, the dirt path to it
+## and the rock ledges flanking it. Sheet "Backgrounds" canyon tile. It sits
+## beyond the north boundary, so it is backdrop only and blocks nothing.
+func _add_mine_backdrop() -> void:
+	var mine := Node3D.new()
+	mine.name = "MineBackdrop"
+	add_child(mine)
+	var rock := Color(0.478, 0.302, 0.216)
+	var rock_dark := Color(0.376, 0.235, 0.169)
+	var rock_light := Color(0.545, 0.361, 0.259)
+	# Courses of different widths, rising high enough to show over the cabin and
+	# the outcrop from the street, so the face reads as cut earth, not a slab.
+	var courses := [
+		{"y": 1.1, "size": Vector3(52.0, 2.2, 4.4)},
+		{"y": 3.4, "size": Vector3(47.0, 2.4, 4.0)},
+		{"y": 5.8, "size": Vector3(40.0, 2.2, 3.6)},
+		{"y": 8.0, "size": Vector3(31.0, 2.0, 3.2)},
+		{"y": 9.8, "size": Vector3(21.0, 1.6, 2.8)},
+	]
+	for i in range(courses.size()):
+		var spec: Dictionary = courses[i]
+		var size_3d: Vector3 = spec["size"]
+		_box(mine, "MineWall_%d" % i, Vector3(0.0, float(spec["y"]), -29.8 + 0.5 * float(i)),
+			size_3d, rock if i % 2 == 0 else rock_dark)
+	# The tunnel mouth: a dark round opening at the foot of the wall, with a ring
+	# of paler rock around it. It sits east of the cabin, clear of the outcrop.
+	var mouth := _cylinder(mine, "MineMouth", Vector3(7.6, 1.55, -27.3), 1.55, 0.6, DOOR_DARK, -1.0, 16)
+	mouth.rotation = Vector3(PI * 0.5, 0, 0)
+	var ring := _cylinder(mine, "MineMouthRing", Vector3(7.6, 1.55, -27.5), 1.85, 0.5, rock_light, -1.0, 16)
+	ring.rotation = Vector3(PI * 0.5, 0, 0)
+	# Rock ledges stepping down to the path.
+	for i in range(3):
+		var ledge := _box(mine, "MineLedge_%d" % i,
+			Vector3(3.4 + 1.7 * float(i), 0.7 + 0.5 * float(i), -26.6 - 0.5 * float(i)),
+			Vector3(2.6, 1.1, 2.2), rock_dark if i % 2 == 0 else rock)
+		ledge.rotation = Vector3(0, 0.25 * float(i), 0.12)
+	# The dirt path from the yard's north gate up to the mouth.
+	_box(mine, "MinePath", Vector3(7.6, 0.03, -25.2), Vector3(2.8, 0.06, 5.4), Color(0.545, 0.463, 0.349))
 
 # -------------------------------------------------------------------- desert
 
@@ -635,13 +826,5 @@ func _add_street_level_dressing() -> void:
 			_box(fence, "ChainHi_%d" % i, Vector3(-5.55, 0.88, z - 1.05), Vector3(0.05, 0.05, 2.1), Color(0.30, 0.30, 0.32))
 			_box(fence, "ChainLo_%d" % i, Vector3(-5.55, 0.52, z - 1.05), Vector3(0.05, 0.05, 2.1), Color(0.30, 0.30, 0.32))
 
-	# The green corrugated awning over one front on the main street's east side.
-	var awning := Node3D.new()
-	awning.name = "CorrugatedAwning"
-	awning.position = Vector3(5.30, 0, -14.0)
-	street.add_child(awning)
-	_box(awning, "Sheet", Vector3(0, 2.72, 0), Vector3(2.9, 0.08, 1.25), AWNING_GREEN)
-	for i in range(9):
-		_box(awning, "Rib_%d" % i, Vector3(-1.30 + 0.32 * float(i), 2.79, 0), Vector3(0.07, 0.09, 1.25), Color(0.325, 0.400, 0.290))
-	for side in [-1.0, 1.0]:
-		_box(awning, "Bracket", Vector3(1.42 * side, 2.30, 0.55), Vector3(0.08, 0.95, 0.08), WOOD_POST)
+	# The green corrugated awning is built with the cream front it belongs to,
+	# over that front's veranda, rather than standing loose in the street.

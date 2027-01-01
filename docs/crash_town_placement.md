@@ -115,3 +115,28 @@ rather than presented as measured.
   in detail.
 - **Cross street arms and the southern street.** Untouched, still unverified.
 - **The hideout.** Untouched by this pass.
+
+## The reference pass of Jan 1: what each change traces to
+
+The hunt found one real reference for the town's fronts and its buildings: the
+Spriters Resource "Backgrounds" sheet for this title (asset 213169, a grid of the
+game's own background renders), whose Crash Town tiles are the street from eye
+level, a bar interior, a canyon road with a tunnel mouth, and a plank cabin in a
+fenced yard. The full-game TAS at `archive.org/details/yugioh5dsworldchampionship2011overthenexus-tas-garan`
+supplies the walk-in frames. Nothing from either is copied into the repository;
+both are read as reference only.
+
+| Change | Reference |
+| --- | --- |
+| Cream plaster box, thin dark parapet, one tall dark unglazed window, green corrugated awning on square posts over a raised veranda with slat railing | Backgrounds street tile; TAS 1:24-1:27, left side walking north |
+| Green-painted front with its awning | Backgrounds street tile; TAS 1:26-1:27 |
+| Red-brown fronts with dark awnings | Backgrounds street tile; TAS 1:30-1:33 |
+| Yellow-cream fronts under a maroon awning, crates stacked against the wall | Backgrounds street tile; TAS 1:24-1:33, right side walking north |
+| Hideout as a plank cabin: vertical plank walls, one large dark doorway, three-tread plank stair, split-rail fence, saguaro, red-brown dirt outcrop behind | Backgrounds cabin tile; the walkthroughs call the hideout a wooden cabin north of the crossroads |
+| Mine backdrop: red-brown eroded rock wall, dark round tunnel mouth at its foot, dirt path, rock ledges | Backgrounds canyon tile |
+
+Still unmeasured, and therefore left exactly as they were: the cross-street arms
+both ways, the southern approach beyond the entrance sign, the north half between
+the crossroads and the hideout, and the hideout's position relative to the
+crossroads. No reference found shows an arm from eye level, so no arm placement
+is traced to anything and none was changed.
