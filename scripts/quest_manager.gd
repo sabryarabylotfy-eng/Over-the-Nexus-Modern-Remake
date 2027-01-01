@@ -47,6 +47,7 @@ func _build_hud() -> void:
 	column.add_child(_objective_label)
 
 	var controls_hint := Label.new()
+	controls_hint.name = "ControlsHint"
 	controls_hint.text = "WASD  MOVE     E  INTERACT     ESC  PAUSE"
 	controls_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	controls_hint.offset_left = 24
