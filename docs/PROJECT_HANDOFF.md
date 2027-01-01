@@ -1,6 +1,6 @@
 # Project Handoff: Over-the-Nexus Modern Remake
-Last updated: 2026-12-31
-Verified main: `e885da4e1ceaedbc133aa64b049e26b050e80f72` (5/5 CI checks green on that commit)
+Last updated: 2027-01-01
+Verified main: `20b1509f7228dfc8ad3f19740e9551a2dd7cec4b` (Godot validation, GDExtension and Workflow lint all green on that commit)
 
 > Read this snapshot first. It was read off the tree, not carried forward: every claim below names the file, test or CI job that holds it. Older notes are historical and must not override this section.
 
@@ -31,6 +31,7 @@ Reached from the pause menu ("Duel Field Preview"), not from an NPC. Requires a 
 - **PRs #112** `0f64715`, **#117** `050a3c3`, **#122** `bd9e9e8`. The real-duel proof moved into the main game project. CI loads the built extension there, answers one prompt per seat (`tests/ocgduel_real_duel_in_project.gd`), and plays full duels to `WIN player=` on seeds 11, 22 and 33 (`tests/ocgduel_full_duel_in_project.gd`).
 - **PR #118** `117db4b`. The live seat-safe field projection: `scripts/ocg_field_projection.gd`, proven against a real `seat_query_location()` in `tests/ocg_field_projection_real.gd`, with an injected leak that makes the test fail.
 - **PR #120** `eea6da5`. Start Duel, legal player choices and the live field smoke (`tests/duel_field_live_smoke.gd`), which presses a button with real mouse input held across a poll.
+- **PR #128** `f5a6940`, **#129** `624821c`, **#130** `b4c4cc3`, **#131** `4c100aa`, **#132** `f2c407b`, **#133** `c954bb6`, **#134** `7ecb036`, **#135** `bb4310f`, **#136** `c9e9c9f`, **#137** `20b1509`. Opponent decisions on seat 1, the determinism proof, bounded CI steps, the Crash Town loop and its save schema 2, isolated test saves, the town rebuilt and placed from measured references, and the save failure paths with a 24-check suite that is red on the previous commit.
 - **PR #123** `ff0ea6f`, **#124** `56d131d`, **#125** `e885da4`. The prompt panel is rebuilt only when its fingerprint changes; the extension CI runs when the field scene or the location decoder changes; the below-minimum test now asserts the internal guard's own reason and fails when the guard is removed.
 
 ### 3.3 OCG architecture and pinned revisions
@@ -75,15 +76,16 @@ godot --headless --path . --script res://tests/duel_field_live_smoke.gd
 ```
 Each of those prints a success marker the workflow greps for. `docs/PLAYTEST_GUIDE.md` covers the Windows demo artifact, which is the exploration slice only and cannot start a live duel.
 
-## 7. Phase-one finish line: two definitions, unresolved
-- `docs/ROADMAP.md`: Phase 1 ends when the full Crash Town NPC/quest → real OCG duel → win/loss → return to world → save/reload/recovery loop is playable in the actual game.
-- The owner's instruction of 2026-12-30 (Telegram, 12:01 EET): wait for the town generator, then check whether the generated town matches the hand-built one. The coordinator reads that comparison as the phase's close condition; the owner's message asks for the comparison and does not itself name the gate.
+## 7. Phase one is closed (owner decision, 2027-01-01)
+Phase 1 ended on the loop: Crash Town NPC/quest → real OCG duel → win/loss → return to the world → save/reload/recovery, playable in the actual game. #132 `f2c407b` built it; #137 `20b1509` hardened the failure paths so a save that cannot be written refuses the duel or keeps the result pending instead of losing it, and a load applies nothing until every section validates. The town the loop runs in was rebuilt to measured references in #135 `bb4310f` and placed from the original's frames in #136 `c9e9c9f`.
 
-They are different finish lines, and this document does not choose between them. The choice is the owner's. Either way, items 4 and 3 above are still open, so Phase 1 is not finished under either reading.
+The other reading that used to be recorded here - the generated town compared against the hand-built one - was **dropped rather than run**. It was never a gate and no comparison is owed.
+
+Graphical QA and polish of the exploration loop remain open as ordinary work, waiting on real character models; they no longer hold the phase. The formal phase is now Phase 2 of 5, whose own checklist is complete on main, so the next milestone is the owner's to name.
 
 ## 8. Next actions
 The owner's order gated the offline opponent AI on "Deck Editor merged and the field engine-connected". Both are true, and the first item below landed as #128:
 1. ~~Offline opponent decisions for seat 1~~ — done (#128): `scripts/duel_opponent.gd`, choosing only from the options the engine returns for that seat. Seat 0 stays human. What remains is quality of play, not existence.
 2. After the AI works, copy selected legacy card records and deck definitions from the old repository, copy-only; never modify the old repository.
-3. Complete the NPC/quest → duel → win/loss → return → save/reload loop, which also requires LP, phase and result projection.
+3. ~~Complete the NPC/quest → duel → win/loss → return → save/reload loop~~ — done (#132), hardened in #137.
 4. Prove Windows x86_64 extension runtime inside an exported build, separately from the demo export.
