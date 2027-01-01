@@ -99,9 +99,16 @@ func _add_option_button(option: Dictionary, expected_prompt_id: int) -> void:
 	var button := Button.new()
 	var entry: Dictionary = option.get("entry", {})
 	var label := str(option.get("kind", "action"))
+	if entry.has("label"):
+		# A named value (a race, an attribute, a hand, a number) reads better
+		# than its bit or index, and the controller has already decided which
+		# names this prompt may show.
+		label = str(entry["label"])
 	if entry.has("code"):
 		label += "  |  card %d" % int(entry["code"])
-	if int(option.get("index", 0)) > 0:
+	if entry.has("counter"):
+		label += "  |  %d counter(s)" % int(entry["counter"])
+	if not entry.has("label") and int(option.get("index", 0)) > 0:
 		label += "  |  #%d" % int(option["index"])
 	button.text = label
 	button.custom_minimum_size = Vector2(0, 40)

@@ -65,6 +65,30 @@ func _run() -> void:
 	_expect(ids.has("idle:summon:0") and ids.has("idle:to_battle:0"), "buttons carry the controller's option ids")
 	_expect(ui.option_button_prompt_ids() == [501, 501], "each UI button captures the prompt_id it was rendered for")
 
+	# A named option (a race, an attribute, a number) renders the name the
+	# controller published, not its raw kind, bit value or index.
+	ui.render({
+		"state": "awaiting_choice",
+		"message": "A verified announce_race prompt is awaiting a choice from player 0.",
+		"player": 0,
+		"seat": 0,
+		"prompt_id": 503,
+		"prompt_kind": "announce_race",
+		"awaiting_player_input": true,
+		"engine_actions_available": true,
+		"options": [
+			{"id": "announce_race:dragon", "kind": "race", "action_type": -1, "index": 8192, "entry": {"label": "dragon", "value": 8192}},
+			{"id": "announce_number:1", "kind": "number", "action_type": -1, "index": 1, "entry": {"label": "5", "value": 5}},
+		],
+	})
+	await process_frame
+	var labels: Array = []
+	for child in ui.get_node("Margin/Column/OptionsBox").get_children():
+		labels.append(str(child.text))
+	_expect(labels.has("dragon"), "a named option renders its name")
+	_expect(not labels.has("race  |  #8192"), "a named option does not fall back to its kind and bit value")
+	_expect(labels.has("5"), "a number option renders the value the engine offered")
+
 	# Keep a reference to a button rendered for prompt 501, then redraw the
 	# UI for prompt 502. A delayed press must still submit its captured old ID.
 	var fake_controller := FakeController.new()

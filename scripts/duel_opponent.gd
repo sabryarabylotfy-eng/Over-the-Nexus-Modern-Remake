@@ -13,7 +13,9 @@ class_name DuelOpponent
 ## hidden state between prompts: a replay of the same duel makes the same moves.
 ##
 ## Prompt families it declines instead of guessing:
-##   - a prompt kind this class has no rule for (counter, sum, sort, announce),
+##   - a card-name announcement (ANNOUNCE_CARD), which needs the core's own card
+##     database to answer and is refused by the controller before it gets here,
+##   - a prompt kind this class has no rule for,
 ##   - a prompt whose min/max cannot be satisfied by the cards it offered.
 ## Declining returns ok=false with a reason the field turns into a clean stop.
 
@@ -31,6 +33,10 @@ const POSITION_PREFERENCE := ["faceup_attack", "faceup_defense", "facedown_defen
 func decide(view: Dictionary) -> Dictionary:
 	if str(view.get("state", "")) != "awaiting_choice":
 		return _refuse("No prompt is awaiting a choice.")
+	if str(view.get("prompt_kind", "")) == "announce_card":
+		# Checked before the empty-option guard so the reason names the family
+		# instead of reporting a prompt with nothing in it.
+		return _refuse("The engine asks for a card name; this opponent has no card database to answer it with.")
 	var options: Array = []
 	for option in view.get("options", []):
 		if option is Dictionary and not str(option.get("id", "")).is_empty():
@@ -63,6 +69,18 @@ func decide(view: Dictionary) -> Dictionary:
 			decision = _preferred(options, PLACE_PREFERENCE)
 		"position":
 			decision = _preferred(options, POSITION_PREFERENCE)
+		"sort":
+			decision = _sort(options)
+		"select_counter":
+			decision = _select_counter(options, view)
+		"select_sum":
+			decision = _select_sum(options, view)
+		"announce_race", "announce_attrib":
+			decision = _announce(options)
+		"announce_number":
+			decision = _first_of_kind(options, "number")
+		"rps":
+			decision = _first_of_kind(options, "hand")
 		_:
 			return _refuse("No opponent policy for the %s prompt family." % ("unknown" if kind.is_empty() else kind))
 	if not bool(decision.get("ok", false)):
@@ -99,7 +117,7 @@ func take_turn(controller: Object, max_steps: int = 16) -> Dictionary:
 
 ## The preference order, as one readable line, for reports and the field's log.
 static func policy_sentence() -> String:
-	return "The opponent takes the first legal action in this order: normal summon, special summon, set a monster, set a spell or trap, activate an effect, then battle, then end the phase; in battle it attacks with the first legal attacker; it declines optional effects and passes on a chain unless the chain is forced."
+	return "The opponent takes the first legal action in this order: normal summon, special summon, set a monster, set a spell or trap, activate an effect, then battle, then end the phase; in battle it attacks with the first legal attacker; it declines optional effects and passes on a chain unless the chain is forced; it keeps the engine's own order on a sort, fills counters lowest card first, picks the lowest codes that satisfy a card sum, declares the lowest offered race, attribute or number, and plays rock first."
 
 # ---------------------------------------------------------------- prompt rules
 
@@ -218,6 +236,75 @@ func _select_unselect(options: Array) -> Dictionary:
 	return {"ok": false, "reason": "The refinement offered no card to add, none to drop, no finish and no cancel."}
 
 # ---------------------------------------------------------------- helpers
+
+## A sort asks for an order and always accepts "keep the engine's order"
+## (playerop.cpp:876), so the opponent never reorders anything: it submits an
+## order it built, or keeps the one it was handed.
+func _sort(options: Array) -> Dictionary:
+	for option in options:
+		if str(option.get("kind", "")) == "submit":
+			return {"ok": true, "option_id": str(option["id"]), "reason": "Submits the order it built."}
+	for option in options:
+		if str(option.get("kind", "")) == "keep":
+			return {"ok": true, "option_id": str(option["id"]), "reason": "Keeps the engine's own order."}
+	return {"ok": false, "reason": "The sort prompt offered neither a finished order nor a keep option."}
+
+## Counters have to sum to the requested count, so the opponent fills the
+## lowest-indexed card with room until the total is met.
+func _select_counter(options: Array, view: Dictionary) -> Dictionary:
+	var flags: Dictionary = view.get("flags", {})
+	var needed := int(flags.get("count", 0))
+	var placed := int(flags.get("placed", 0))
+	if placed >= needed:
+		for option in options:
+			if str(option.get("kind", "")) == "submit":
+				return {"ok": true, "option_id": str(option["id"]), "reason": "Submits %d of the %d counters." % [placed, needed]}
+	var best := _lowest_index_of_kind(options, "add")
+	if best.is_empty():
+		return {"ok": false, "reason": "The counter prompt offered no card with room for another counter."}
+	return {"ok": true, "option_id": str(best["id"]), "reason": "Places a counter on the lowest-indexed card with room."}
+
+## A card sum is only accepted when the engine's own equation holds, and the
+## controller offers a submit exactly when it does, so the opponent adds the
+## lowest-code unselected card until that submit appears.
+func _select_sum(options: Array, view: Dictionary) -> Dictionary:
+	for option in options:
+		if str(option.get("kind", "")) == "submit":
+			return {"ok": true, "option_id": str(option["id"]), "reason": "Submits a set the engine's sum rule accepts."}
+	var candidates: Array = []
+	for option in options:
+		if str(option.get("kind", "")) == "card":
+			candidates.append(option)
+	var next := _lowest_unselected(candidates, view.get("selection", []))
+	if next.is_empty():
+		return {"ok": false, "reason": "No card the engine offered can still be added to this sum."}
+	return {"ok": true, "option_id": str(next["id"]), "reason": "Adds the lowest-code unselected card to the sum."}
+
+## A race or attribute declaration submits once the requested count is chosen,
+## and otherwise takes the lowest offered bit.
+func _announce(options: Array) -> Dictionary:
+	for option in options:
+		if str(option.get("kind", "")) == "submit":
+			return {"ok": true, "option_id": str(option["id"]), "reason": "Submits the declared value."}
+	var best := {}
+	for option in options:
+		var kind := str(option.get("kind", ""))
+		if kind != "race" and kind != "attrib":
+			continue
+		if best.is_empty() or int(option.get("index", 0)) < int(best.get("index", 0)):
+			best = option
+	if best.is_empty():
+		return {"ok": false, "reason": "The announcement prompt offered no value."}
+	return {"ok": true, "option_id": str(best["id"]), "reason": "Declares the lowest offered value."}
+
+func _lowest_index_of_kind(options: Array, kind_name: String) -> Dictionary:
+	var best := {}
+	for option in options:
+		if str(option.get("kind", "")) != kind_name:
+			continue
+		if best.is_empty() or int(option.get("index", 0)) < int(best.get("index", 0)):
+			best = option
+	return best
 
 func _lowest_of_kind(options: Array, kind_name: String) -> Dictionary:
 	var best := {}

@@ -70,3 +70,51 @@ is zero, because that loop never terminates; treat an unread batch as lost at
 the next process call; do not assume a batch holds exactly one message. The
 native wrapper copies the bytes before the next core call invalidates the
 buffer.
+
+## Verified prompt families added for #148 follow-up (21, 22, 23, 24, 25, 132, 140, 141, 143)
+
+Every row below was read from the pinned core
+(`edo9300/ygopro-core@e09e644dc833a73aec384355e7d2bc9187c4d329`), writer and
+reader both, and implemented in `scripts/duel_controller.gd`. `loc_info` is 10
+bytes on the wire (`duel.cpp:167` writes it field by field), not `sizeof`.
+
+| Type | Writer | Body after the type byte | Answer the core reads |
+|---|---|---|---|
+| 21 `SORT_CHAIN` | `playerop.cpp:887` | `u8 player`, `u32 count`, then `count` x (`u32 code`, `u8 controller`, `u32 location`, `u32 sequence`) | one `int8` per candidate: the candidate's **new position**, or a single `-1` for "do not sort" |
+| 25 `SORT_CARD` | `playerop.cpp:887` (same function, `is_chain` false) | identical to 21 | identical to 21 |
+| 22 `SELECT_COUNTER` | `playerop.cpp:741` | `u8 player`, `u16 counter type`, `u16 count`, `u32 candidates`, then `candidates` x (`u32 code`, `u8 controller`, `u8 location`, `u8 sequence`, `u16 amount`) | one `int16` per candidate: at most that card's amount, summing exactly to `count` |
+| 23 `SELECT_SUM` | `playerop.cpp:796` | `u8 player`, `u8 mode` (0 when max != 0, 1 when max == 0), `u32 acc`, `u32 min`, `u32 max` (raised to min before writing), mandatory list, selectable list; each list is `u32 count` + `count` x (`u32 code`, `loc_info`, `u32 sum param`) | the standard card response (`int32 0`, `u32 count`, `u32 index` per pick) indexing the **selectable** list only |
+| 24 `SELECT_DISFIELD` | `playerop.cpp:562`, same function as 18 | `u8 player`, `u8 count`, `u32 zone mask` | `count` triples of (`u8 player`, `u8 location`, `u8 sequence`), none of them a bit already in the mask |
+| 132 `ROCK_PAPER_SCISSORS` | `playerop.cpp:1134-1160` | `u8 player` only; sent twice per toss, once per seat | `int32` 1, 2 or 3 |
+| 140 `ANNOUNCE_RACE` | `playerop.cpp:926` | `u8 player`, `u8 count`, `u64 available` | `u64` mask: exactly `count` bits, none outside `available` |
+| 141 `ANNOUNCE_ATTRIB` | `playerop.cpp:961` | `u8 player`, `u8 count`, `u32 available` | `u32` mask, same rule |
+| 143 `ANNOUNCE_NUMBER` | `playerop.cpp:1102` | `u8 player`, `u8 count`, then `count` x `u64` value | `int32` **index** into the offered values, not the value |
+
+Two of these are traps worth naming.
+
+**The sort answer is a position map, not an order list.** `processor.cpp:5074`
+does `tc[returns[i]] = core.select_cards[i]` for the deck sort, and
+`processor.cpp:3992-3993` stores `sort_map[chain] = returns[i]` as that chain's
+rank. The reader (`playerop.cpp:870-880`) only checks that the bytes are a
+permutation of `0..count-1`, so the reversed reading is accepted silently and
+reorders the wrong way with no `MSG_RETRY`. For candidates A, B, C answered "C
+first, then A, then B" the bytes are `[1, 2, 0]`.
+
+**`SELECT_DISFIELD` has no layout of its own.** It shares the writer and the
+reader with `SELECT_PLACE`, so the shape and answer rules are the placement
+rules. Only the meaning differs: the mask holds the zones already used or
+disabled (`processor.cpp:4572-4580` builds it as the used mask with every other
+bit set), so the player is switching zones off as a cost.
+
+`MSG_REQUEST_DECK` (8) is defined in `ocgapi_constants.h:214` and has **no
+writer** anywhere in the pinned revision. Decks enter the core before the duel
+starts through `OCG_DuelNewCard` (`ocgapi.cpp:62`), which the bridge calls as
+`ocg_duel_add_deck`. A type 8 frame is not a core prompt, and it stays refused.
+
+`ANNOUNCE_CARD` (142) is decoded and refused with its own message.
+`playerop.cpp:1078` writes `u8 player`, `u8 count`, then `count` x `u64` opcode;
+a valid answer is an `int32` card code that satisfies `is_declarable()`
+(`playerop.cpp:980`) over the core's own card database. That database is not in
+this repository and the evaluator is not ported, so no answer is submitted. A
+guessed code is not refused by the core either: it produces `MSG_RETRY` and the
+same prompt again, which is a silent loop rather than a named wall.

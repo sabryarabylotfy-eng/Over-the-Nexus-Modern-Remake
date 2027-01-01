@@ -19,15 +19,25 @@ const MSG_WIN := 5
 ## core revision. 10 and 11 arrive decoded through OCGDuelSession; the rest are
 ## decoded here from the session's raw message events.
 const VERIFIED_PROMPT_TYPES := [10, 11]
-const VERIFIED_EXTRA_PROMPT_TYPES := [12, 13, 14, 15, 16, 18, 19, 20, 26]
-
-## Message types the pinned core waits on a response for. Any of these that is
-## not in VERIFIED_PROMPT_TYPES becomes STATE_UNSUPPORTED, and no response is
-## submitted for it.
-const UNVERIFIED_PROMPT_TYPES := [
-	8, 21, 22, 23, 24, 25,
-	132, 140, 141, 142, 143,
+const VERIFIED_EXTRA_PROMPT_TYPES := [
+	12, 13, 14, 15, 16, 18, 19, 20, 24, 26,
+	21, 22, 23, 25, 132, 140, 141, 142, 143,
 ]
+
+## Message types the pinned core waits on a response for, which this controller
+## decodes but cannot answer. 142 (MSG_ANNOUNCE_CARD) asks the player to name a
+## card: playerop.cpp:1078 writes the constraint program and playerop.cpp:980
+## is_declarable() accepts only a card code that satisfies it against the core's
+## own card database. That database is not in this project and the evaluator is
+## not ported, so the prompt is named and refused rather than guessed at.
+const UNANSWERABLE_PROMPT_TYPES := [142]
+
+## Message types with no writer in the pinned core, so no layout can be
+## established for them. 8 (MSG_REQUEST_DECK) is defined in
+## ocgapi_constants.h:214 and emitted nowhere in that revision: decks are added
+## before the duel starts through OCG_DuelNewCard (ocgapi.cpp:62), which the
+## bridge calls as ocg_duel_add_deck. A type 8 frame is not a core prompt.
+const UNVERIFIED_PROMPT_TYPES := [8]
 
 ## Non-interactive messages from the pinned ocgapi_constants.h. They are kept in
 ## the event log and never turned into an action.
@@ -69,6 +79,40 @@ const POSITION_NAMES := {
 	0x8: "facedown_defense",
 }
 
+## Race and attribute bits from the pinned ocgapi_constants.h. RACE_YOKAI is
+## 0x4000000000000000 in that revision, so a race mask is read and written 64
+## bits wide; an attribute mask is 32.
+const RACE_NAMES := {
+	0x1: "warrior", 0x2: "spellcaster", 0x4: "fairy", 0x8: "fiend",
+	0x10: "zombie", 0x20: "machine", 0x40: "aqua", 0x80: "pyro",
+	0x100: "rock", 0x200: "winged_beast", 0x400: "plant", 0x800: "insect",
+	0x1000: "thunder", 0x2000: "dragon", 0x4000: "beast",
+	0x8000: "beast_warrior", 0x10000: "dinosaur", 0x20000: "fish",
+	0x40000: "sea_serpent", 0x80000: "reptile", 0x100000: "psychic",
+	0x200000: "divine", 0x400000: "creator_god", 0x800000: "wyrm",
+	0x1000000: "cyberse", 0x2000000: "illusion", 0x4000000: "cyborg",
+	0x8000000: "magical_knight", 0x10000000: "high_dragon",
+	0x20000000: "omega_psychic", 0x40000000: "celestial_warrior",
+	0x80000000: "galaxy", 0x4000000000000000: "yokai",
+}
+const ATTRIBUTE_NAMES := {
+	0x1: "earth", 0x2: "water", 0x4: "fire", 0x8: "wind",
+	0x10: "light", 0x20: "dark", 0x40: "divine",
+}
+## MSG_ROCK_PAPER_SCISSORS hands. The core writes no names for them: its toss at
+## playerop.cpp:1167 is decided by 1 beating 2, 2 beating 3 and 3 beating 1,
+## which is the standard cycle only as 1 = rock, 2 = scissors, 3 = paper.
+const RPS_HANDS := {1: "rock", 2: "scissors", 3: "paper"}
+## Entry widths read off the pinned writers: SORT_CHAIN/SORT_CARD write code u32,
+## controller u8, location u32 and sequence u32 (playerop.cpp:895, 13 bytes),
+## SELECT_COUNTER writes code u32, controller u8, location u8, sequence u8 and
+## the counter amount u16 (playerop.cpp:749, 9 bytes), and SELECT_SUM writes
+## code u32, loc_info (10 bytes) and the sum parameter u32 (playerop.cpp:812,
+## 18 bytes).
+const SORT_ENTRY_WIDTH := 13
+const COUNTER_ENTRY_WIDTH := 9
+const SUM_ENTRY_WIDTH := 18
+
 var state := STATE_UNAVAILABLE
 var message := ""
 
@@ -84,6 +128,13 @@ var _options: Array[Dictionary] = []
 var _option_index: Dictionary = {}
 var _events: Array = []
 var _selection: Array[int] = []
+## The order the player has built for a SORT_CHAIN/SORT_CARD prompt, as
+## candidate indexes in the order they should end up in.
+var _sort_order: Array[int] = []
+## Counters placed on each SELECT_COUNTER candidate, in candidate order.
+var _counter_allocation: Array[int] = []
+## Bits chosen so far for an ANNOUNCE_RACE or ANNOUNCE_ATTRIB prompt.
+var _announce_selection: Array[int] = []
 ## Every answer this seat submitted, in order, as "prompt_id:hex". The
 ## determinism test compares these across two runs of one seed; the field never
 ## reads it, and nothing here depends on it.
@@ -202,32 +253,7 @@ func poll() -> Dictionary:
 				return ui_state()
 			if not _accept_prompt(decoded, batch_prompt_id, batch_is_retry):
 				return ui_state()
-			if str(decoded.get("kind", "")) == "select_card":
-				var select_minimum := int(decoded.get("min", 0))
-				var select_maximum := int(decoded.get("max", 0))
-				var select_candidates: Array = decoded.get("cards", [])
-				if select_maximum < 1 or select_minimum > select_maximum or select_minimum > select_candidates.size():
-					_options.clear()
-					_option_index.clear()
-					state = STATE_UNSUPPORTED
-					message = "The engine sent an unsatisfiable card-selection range (%d to %d) for %d candidates." % [select_minimum, select_maximum, select_candidates.size()]
-					return ui_state()
-			if str(decoded.get("kind", "")) == "select_tribute":
-				# min is the total release value the summon needs, not a card count.
-				var tribute_minimum := int(decoded.get("min", 0))
-				var tribute_maximum := int(decoded.get("max", 0))
-				var tribute_candidates: Array = decoded.get("cards", [])
-				if tribute_maximum < 1 or tribute_minimum < 0 or tribute_candidates.is_empty():
-					_options.clear()
-					_option_index.clear()
-					state = STATE_UNSUPPORTED
-					message = "The engine sent an unsatisfiable tribute range (%d release for at most %d card(s)) for %d candidates." % [tribute_minimum, tribute_maximum, tribute_candidates.size()]
-					return ui_state()
-			if str(decoded.get("kind", "")) == "place" and int(decoded.get("count", 0)) != 1:
-				_options.clear()
-				_option_index.clear()
-				state = STATE_UNSUPPORTED
-				message = "The engine requested %d placements; this controller supports one placement only." % int(decoded.get("count", 0))
+			if not _validate_decoded_prompt(decoded):
 				return ui_state()
 			prompt_seen = true
 			continue
@@ -292,6 +318,96 @@ func _accept_prompt(prompt: Dictionary, prompt_id: int, is_retry: bool) -> bool:
 	_set_prompt(prompt)
 	return true
 
+## Per-family satisfiability, checked once the prompt is accepted and before
+## any option is offered. Each refusal names its own reason: a prompt whose
+## numbers cannot be satisfied would otherwise either offer an answer the engine
+## rejects or offer nothing at all, and both look the same to a player.
+func _validate_decoded_prompt(prompt: Dictionary) -> bool:
+	var kind := str(prompt.get("kind", ""))
+	if kind == "announce_card":
+		# playerop.cpp:1078 writes a constraint program, not a list of cards.
+		# A valid answer is a card code that passes is_declarable()
+		# (playerop.cpp:980) against the core's own card database, which this
+		# project does not have at runtime. Naming the prompt and refusing it is
+		# the only honest option; a plausible code would be silently retried.
+		_options.clear()
+		_option_index.clear()
+		state = STATE_UNSUPPORTED
+		message = "Seat %d was asked to declare a card name (%d constraint opcode(s)). A valid answer is a card code that satisfies the core's declarability program over its own card database, which this controller cannot evaluate, so no response was submitted." % [_seat, (prompt.get("opcodes", []) as Array).size()]
+		return false
+	if kind == "select_card":
+		var select_minimum := int(prompt.get("min", 0))
+		var select_maximum := int(prompt.get("max", 0))
+		var select_candidates: Array = prompt.get("cards", [])
+		if select_maximum < 1 or select_minimum > select_maximum or select_minimum > select_candidates.size():
+			_options.clear()
+			_option_index.clear()
+			state = STATE_UNSUPPORTED
+			message = "The engine sent an unsatisfiable card-selection range (%d to %d) for %d candidates." % [select_minimum, select_maximum, select_candidates.size()]
+			return false
+	if kind == "select_tribute":
+		# min is the total release value the summon needs, not a card count.
+		var tribute_minimum := int(prompt.get("min", 0))
+		var tribute_maximum := int(prompt.get("max", 0))
+		var tribute_candidates: Array = prompt.get("cards", [])
+		if tribute_maximum < 1 or tribute_minimum < 0 or tribute_candidates.is_empty():
+			_options.clear()
+			_option_index.clear()
+			state = STATE_UNSUPPORTED
+			message = "The engine sent an unsatisfiable tribute range (%d release for at most %d card(s)) for %d candidates." % [tribute_minimum, tribute_maximum, tribute_candidates.size()]
+			return false
+	if kind == "place" and int(prompt.get("count", 0)) != 1:
+		_options.clear()
+		_option_index.clear()
+		state = STATE_UNSUPPORTED
+		message = "The engine requested %d placements; this controller supports one placement only." % int(prompt.get("count", 0))
+		return false
+	if kind == "sort":
+		if (prompt.get("entries", []) as Array).is_empty():
+			_options.clear()
+			_option_index.clear()
+			state = STATE_UNSUPPORTED
+			message = "The engine asked for an order but listed no cards to order."
+			return false
+	if kind == "select_counter":
+		# The core requires the placed counters to sum to exactly count and no
+		# card to exceed what it holds (playerop.cpp:769-782). A seat view can
+		# hide an opponent card's amount, so the visible total is the ceiling.
+		var counter_needed := int(prompt.get("count", 0))
+		var counter_capacity := _counter_capacity_total(prompt)
+		if counter_needed < 1 or counter_capacity < counter_needed:
+			_options.clear()
+			_option_index.clear()
+			state = STATE_UNSUPPORTED
+			message = "The engine asked for %d counter(s) but the cards it showed this seat hold %d." % [counter_needed, counter_capacity]
+			return false
+	if kind == "select_sum":
+		var sum_minimum := int(prompt.get("min", 0))
+		var sum_maximum := int(prompt.get("max", 0))
+		if int(prompt.get("mode", 0)) == 0 and (sum_maximum < 1 or sum_minimum > sum_maximum):
+			_options.clear()
+			_option_index.clear()
+			state = STATE_UNSUPPORTED
+			message = "The engine sent an unsatisfiable card-sum range (%d to %d cards)." % [sum_minimum, sum_maximum]
+			return false
+	if kind == "announce_race" or kind == "announce_attrib":
+		var announced := int(prompt.get("count", 0))
+		var offered := _popcount(int(prompt.get("available", 0)))
+		if announced < 1 or offered < announced:
+			_options.clear()
+			_option_index.clear()
+			state = STATE_UNSUPPORTED
+			message = "The engine asked for %d declaration(s) out of %d the mask offers." % [announced, offered]
+			return false
+	if kind == "announce_number":
+		if (prompt.get("values", []) as Array).is_empty():
+			_options.clear()
+			_option_index.clear()
+			state = STATE_UNSUPPORTED
+			message = "The engine asked for a number but offered none."
+			return false
+	return true
+
 func _unsupported_prompt_owner_matches(message_type: int, body: Variant, prompt_id: int, is_retry: bool) -> bool:
 	if typeof(body) != TYPE_PACKED_BYTE_ARRAY or body.is_empty():
 		_reset_prompt()
@@ -344,6 +460,14 @@ func _visible_entry(value: Variant) -> Dictionary:
 		safe["direct_attackable"] = int(value["direct_attackable"])
 	if value.has("release"):
 		safe["release"] = int(value["release"])
+	if value.has("counter"):
+		safe["counter"] = int(value["counter"])
+	if value.has("sum_param"):
+		safe["sum_param"] = int(value["sum_param"])
+	if value.has("label"):
+		safe["label"] = str(value["label"])
+	if value.has("value"):
+		safe["value"] = int(value["value"])
 	return safe
 
 func _visible_options() -> Array[Dictionary]:
@@ -363,13 +487,19 @@ func _visible_prompt() -> Dictionary:
 		"kind": str(_prompt.get("kind", "")),
 		"player": int(_prompt.get("player", -1)),
 	}
-	for key in ["min", "max", "cancelable", "multi", "forced", "spe_count", "count", "mask", "description", "to_battle", "to_end", "can_shuffle", "to_main2"]:
+	for key in ["min", "max", "cancelable", "multi", "forced", "spe_count", "count", "mask", "description", "to_battle", "to_end", "can_shuffle", "to_main2", "sort_kind", "countertype", "acc", "mode", "disables", "available"]:
 		if _prompt.has(key):
 			var value: Variant = _prompt[key]
 			visible[key] = value.duplicate(true) if value is Dictionary or value is Array else value
 	if _prompt.has("select"):
 		visible["select"] = _visible_codes(_prompt["select"])
 		visible["unselect"] = _visible_codes(_prompt.get("unselect", []))
+	if _prompt.has("entries"):
+		visible["entries"] = _visible_codes(_prompt["entries"])
+	if _prompt.has("must"):
+		visible["must"] = _visible_sum_entries(_prompt["must"])
+	if _prompt.has("values"):
+		visible["values"] = (_prompt["values"] as Array).duplicate()
 	if _prompt.has("cards"):
 		var visible_cards: Array[Dictionary] = []
 		for candidate in _prompt.cards:
@@ -383,6 +513,13 @@ func _visible_prompt() -> Dictionary:
 					# A tribute candidate also carries the release value the
 					# summon is counting, which the choice depends on.
 					visible_cards.append({"code": raw_entry.decode_u32(0), "release": int(raw_entry[10])})
+				elif raw_entry.size() == COUNTER_ENTRY_WIDTH:
+					# A counter candidate carries how many of that counter it
+					# already holds, which is what caps the placement.
+					visible_cards.append({"code": raw_entry.decode_u32(0), "counter": int(raw_entry.decode_u16(7))})
+				elif raw_entry.size() == SUM_ENTRY_WIDTH:
+					# A sum candidate carries the parameter the engine totals.
+					visible_cards.append({"code": raw_entry.decode_u32(0), "sum_param": raw_entry.decode_s32(14)})
 		visible["cards"] = visible_cards
 	return visible
 
@@ -429,6 +566,23 @@ func choose(option_id: String, expected_prompt_id: int) -> Dictionary:
 			return _toggle_selection(int(option["index"]))
 		if str(option.get("kind", "")) == "submit":
 			return _submit_tribute_selection()
+	if prompt_kind == "sort":
+		if str(option.get("kind", "")) == "next":
+			return _advance_sort_order(int(option["index"]))
+		if str(option.get("kind", "")) == "submit":
+			return _submit_sort_order()
+	if prompt_kind == "select_counter":
+		if str(option.get("kind", "")) == "add":
+			return _add_counter(int(option["index"]))
+		if str(option.get("kind", "")) == "submit":
+			return _submit_counters()
+	if prompt_kind == "select_sum":
+		if str(option.get("kind", "")) == "card":
+			return _toggle_sum_card(int(option["index"]))
+		if str(option.get("kind", "")) == "submit":
+			return _submit_sum_selection()
+	if (prompt_kind == "announce_race" or prompt_kind == "announce_attrib") and not option.has("response_bytes"):
+		return _toggle_announce(int(option.get("index", 0)))
 	var encoded: Dictionary
 	if prompt_kind == "idle":
 		encoded = _session.encode_idle_choice(_prompt, int(option["action_type"]), int(option["index"]))
@@ -528,6 +682,18 @@ func _add_submit_selection_option(prefix: String = "select_card") -> void:
 	}
 	_options.append(option)
 	_option_index[str(option["id"])] = option
+
+## The visible half of a sum prompt's mandatory list: identity and parameter,
+## no locations. Mandatory cards are already counted by the engine and are not
+## answerable, so they are shown for context only.
+func _visible_sum_entries(entries: Variant) -> Array[Dictionary]:
+	var visible: Array[Dictionary] = []
+	if typeof(entries) != TYPE_ARRAY:
+		return visible
+	for entry in entries:
+		if entry is PackedByteArray and (entry as PackedByteArray).size() == SUM_ENTRY_WIDTH:
+			visible.append({"code": (entry as PackedByteArray).decode_u32(0), "sum_param": (entry as PackedByteArray).decode_s32(14)})
+	return visible
 
 ## The visible half of a card list: identity only. Source ordering, sequence and
 ## position stay out of the UI, as they do for a card selection.
@@ -831,6 +997,23 @@ func _set_prompt(prompt: Dictionary) -> void:
 		var offered: Array = _prompt.get("positions", [])
 		for position_value in offered:
 			_add_raw_option(str(POSITION_NAMES.get(int(position_value), "position_%d" % int(position_value))), int(position_value), PackedByteArray())
+	elif str(_prompt.get("kind", "")) == "sort":
+		_sort_order.clear()
+		_refresh_sort_options()
+	elif str(_prompt.get("kind", "")) == "select_counter":
+		_counter_allocation.clear()
+		for _i in range((_prompt.get("cards", []) as Array).size()):
+			_counter_allocation.append(0)
+		_refresh_select_counter_options()
+	elif str(_prompt.get("kind", "")) == "select_sum":
+		_refresh_select_sum_options()
+	elif str(_prompt.get("kind", "")) == "announce_race" or str(_prompt.get("kind", "")) == "announce_attrib":
+		_announce_selection.clear()
+		_refresh_announce_options(str(_prompt.get("kind", "")), int(_prompt.get("available", 0)))
+	elif str(_prompt.get("kind", "")) == "announce_number":
+		_refresh_announce_number_options()
+	elif str(_prompt.get("kind", "")) == "rps":
+		_refresh_rps_options()
 	message = "A verified %s prompt is awaiting a choice from player %d." % [str(_prompt.get("kind", "")), int(_prompt.get("player", -1))]
 
 func _add_cancel_option() -> void:
@@ -934,8 +1117,28 @@ func _decode_extra_prompt(message_type: int, body: PackedByteArray) -> Dictionar
 			return _decode_select_option(body)
 		18:
 			return _decode_select_place(body)
+		24:
+			return _decode_select_disfield(body)
 		19:
 			return _decode_select_position(body)
+		21:
+			return _decode_sort(body, 21)
+		25:
+			return _decode_sort(body, 25)
+		22:
+			return _decode_select_counter(body)
+		23:
+			return _decode_select_sum(body)
+		132:
+			return _decode_rps(body)
+		140:
+			return _decode_announce_race(body)
+		141:
+			return _decode_announce_attrib(body)
+		142:
+			return _decode_announce_card(body)
+		143:
+			return _decode_announce_number(body)
 	return {}
 
 func _decode_select_card(body: PackedByteArray) -> Dictionary:
@@ -1156,6 +1359,615 @@ func _decode_select_position(body: PackedByteArray) -> Dictionary:
 		"positions": offered,
 	}
 
+func _decode_sort(body: PackedByteArray, message_type: int) -> Dictionary:
+	# playerop.cpp:887 writes one layout for both SORT_CHAIN (21) and SORT_CARD
+	# (25): player u8, count u32, then count entries of code u32, controller u8,
+	# location u32 and sequence u32. The type decides what is being ordered, not
+	# how the frame is shaped.
+	if body.size() < 5 or int(body[0]) > 1:
+		return {}
+	var count := body.decode_u32(1)
+	if count == 0 or count > 4096 or 5 + count * SORT_ENTRY_WIDTH != body.size():
+		return {}
+	var entries: Array[PackedByteArray] = []
+	for index in range(count):
+		var start := 5 + index * SORT_ENTRY_WIDTH
+		entries.append(body.slice(start, start + SORT_ENTRY_WIDTH))
+	return {
+		"player": int(body[0]),
+		"kind": "sort",
+		"sort_kind": "chain" if message_type == 21 else "card",
+		"entries": entries,
+	}
+
+func _decode_select_counter(body: PackedByteArray) -> Dictionary:
+	# playerop.cpp:741: player u8, counter type u16, count u16, candidate count
+	# u32, then 10-byte entries of code u32, controller u8, location u8,
+	# sequence u8 and the amount of that counter the card holds u16.
+	if body.size() < 9 or int(body[0]) > 1:
+		return {}
+	var needed := body.decode_u16(3)
+	var candidates := body.decode_u32(5)
+	if candidates == 0 or candidates > 4096 or 9 + candidates * COUNTER_ENTRY_WIDTH != body.size():
+		return {}
+	var entries: Array[Dictionary] = []
+	for index in range(candidates):
+		var start := 9 + index * COUNTER_ENTRY_WIDTH
+		entries.append({"entry": body.slice(start, start + COUNTER_ENTRY_WIDTH), "response_index": index})
+	return {
+		"player": int(body[0]),
+		"kind": "select_counter",
+		"countertype": body.decode_u16(1),
+		"count": needed,
+		"cards": entries,
+	}
+
+## A u32 count followed by that many 18-byte sum entries: code u32, loc_info 10
+## and the sum parameter u32.
+func _read_sum_list(body: PackedByteArray, cursor: int) -> Dictionary:
+	if cursor + 4 > body.size():
+		return {"ok": false}
+	var count := body.decode_u32(cursor)
+	cursor += 4
+	if count > 4096 or cursor + count * SUM_ENTRY_WIDTH > body.size():
+		return {"ok": false}
+	var items: Array[PackedByteArray] = []
+	for index in range(count):
+		var start := cursor + index * SUM_ENTRY_WIDTH
+		items.append(body.slice(start, start + SUM_ENTRY_WIDTH))
+	return {"ok": true, "items": items, "next": cursor + count * SUM_ENTRY_WIDTH}
+
+func _decode_select_sum(body: PackedByteArray) -> Dictionary:
+	# playerop.cpp:796: player u8, a mode byte (0 when max is non-zero, 1 when
+	# max is zero), acc u32, min u32, max u32 already raised to min, the mandatory
+	# list, then the selectable list. Only the selectable list is answerable.
+	if body.size() < 14 or int(body[0]) > 1 or int(body[1]) > 1:
+		return {}
+	var acc := body.decode_u32(2)
+	var minimum := body.decode_u32(6)
+	var maximum := body.decode_u32(10)
+	var mandatory := _read_sum_list(body, 14)
+	if not bool(mandatory.get("ok", false)):
+		return {}
+	var selectable := _read_sum_list(body, int(mandatory["next"]))
+	if not bool(selectable.get("ok", false)):
+		return {}
+	if int(selectable["next"]) != body.size():
+		return {}
+	var selectable_entries: Array = selectable["items"]
+	if selectable_entries.is_empty():
+		return {}
+	var cards: Array[Dictionary] = []
+	for index in range(selectable_entries.size()):
+		cards.append({"entry": selectable_entries[index], "response_index": index})
+	return {
+		"player": int(body[0]),
+		"kind": "select_sum",
+		"mode": int(body[1]),
+		"acc": acc,
+		"min": minimum,
+		"max": maximum,
+		"must": mandatory["items"],
+		"cards": cards,
+	}
+
+func _decode_select_disfield(body: PackedByteArray) -> Dictionary:
+	# MSG_SELECT_DISFIELD (24) has no writer of its own: playerop.cpp:562 writes
+	# it, or MSG_SELECT_PLACE (18), from the same function, and one reader
+	# (playerop.cpp:595-620) serves both. So the shape and the answer rules are
+	# the placement rules. What differs is what the player is being told: the
+	# mask holds the zones already used or disabled (processor.cpp:4572-4580)
+	# and the player is choosing zones to switch off as a cost.
+	var decoded := _decode_select_place(body)
+	if decoded.is_empty():
+		return {}
+	decoded["disables"] = true
+	return decoded
+
+func _decode_rps(body: PackedByteArray) -> Dictionary:
+	# playerop.cpp:1134: the body is one byte, the player who must answer.
+	if body.size() != 1 or int(body[0]) > 1:
+		return {}
+	return {"player": int(body[0]), "kind": "rps"}
+
+func _decode_announce_race(body: PackedByteArray) -> Dictionary:
+	# playerop.cpp:926: player u8, count u8, available u64.
+	if body.size() != 10 or int(body[0]) > 1:
+		return {}
+	var count := int(body[1])
+	if count < 1 or count > 64:
+		return {}
+	return {
+		"player": int(body[0]),
+		"kind": "announce_race",
+		"count": count,
+		"available": body.decode_u64(2),
+	}
+
+func _decode_announce_attrib(body: PackedByteArray) -> Dictionary:
+	# playerop.cpp:961: player u8, count u8, available u32.
+	if body.size() != 6 or int(body[0]) > 1:
+		return {}
+	var count := int(body[1])
+	if count < 1 or count > 32:
+		return {}
+	return {
+		"player": int(body[0]),
+		"kind": "announce_attrib",
+		"count": count,
+		"available": body.decode_u32(2),
+	}
+
+func _decode_announce_card(body: PackedByteArray) -> Dictionary:
+	# playerop.cpp:1078: player u8, count u8, then count u64 opcodes. Decoded so
+	# the engine's question can be named, and refused by
+	# _validate_decoded_prompt because a valid answer needs the core's own card
+	# database and its declarability program.
+	if body.size() < 2 or int(body[0]) > 1:
+		return {}
+	var count := int(body[1])
+	if count == 0 or 2 + count * 8 != body.size():
+		return {}
+	var opcodes: Array[int] = []
+	for index in range(count):
+		opcodes.append(body.decode_u64(2 + index * 8))
+	return {"player": int(body[0]), "kind": "announce_card", "opcodes": opcodes}
+
+func _decode_announce_number(body: PackedByteArray) -> Dictionary:
+	# playerop.cpp:1102: player u8, count u8, then count u64 values. The answer
+	# is the int32 index into that list, not the value.
+	if body.size() < 2 or int(body[0]) > 1:
+		return {}
+	var count := int(body[1])
+	if count == 0 or 2 + count * 8 != body.size():
+		return {}
+	var values: Array[int] = []
+	for index in range(count):
+		values.append(body.decode_u64(2 + index * 8))
+	return {"player": int(body[0]), "kind": "announce_number", "values": values}
+
+# ---------------------------------------------------------------- sort prompts
+
+## SORT_CHAIN (21) and SORT_CARD (25) share one writer (playerop.cpp:887) and
+## one reader.
+##
+## The answer is NOT "the new order as a list of indexes". The core reads
+## returns[i] as the new POSITION of candidate i, in the candidate order it
+## wrote: processor.cpp:5074 does `tc[returns[i]] = core.select_cards[i]` for the
+## deck sort, and processor.cpp:3992-3993 stores `sort_map[chain] = returns[i]`
+## as that chain's rank. The reader only checks that the answer is a permutation
+## of 0..count-1 (playerop.cpp:870-880), so the reversed reading is accepted
+## silently and reorders the wrong way, with no MSG_RETRY to show for it. That
+## is why the encoder below maps each candidate to its chosen position instead
+## of sending the order itself.
+func _refresh_sort_options() -> void:
+	_options.clear()
+	_option_index.clear()
+	var entries: Array = _prompt.get("entries", [])
+	for index in range(entries.size()):
+		if _sort_order.has(index):
+			continue
+		var raw: Variant = entries[index]
+		if not raw is PackedByteArray or (raw as PackedByteArray).size() != SORT_ENTRY_WIDTH:
+			continue
+		var option := {
+			"id": "sort:next:%d" % index,
+			"kind": "next",
+			"action_type": -1,
+			"index": index,
+			"entry": {"code": (raw as PackedByteArray).decode_u32(0)},
+			"selected": false,
+		}
+		_options.append(option)
+		_option_index[str(option["id"])] = option
+	if not entries.is_empty() and _sort_order.size() == entries.size():
+		_add_submit_selection_option("sort")
+	# A single -1 byte is accepted at any point as "keep this order"
+	# (playerop.cpp:876). It is the answer that is always legal.
+	var keep := PackedByteArray()
+	keep.resize(1)
+	keep.encode_s8(0, -1)
+	var keep_option := {
+		"id": "sort:keep",
+		"kind": "keep",
+		"action_type": -1,
+		"index": -1,
+		"entry": {},
+		"response_bytes": keep,
+	}
+	_options.append(keep_option)
+	_option_index["sort:keep"] = keep_option
+
+func _advance_sort_order(candidate_index: int) -> Dictionary:
+	var entries: Array = _prompt.get("entries", [])
+	if candidate_index < 0 or candidate_index >= entries.size():
+		return _choice_failure("That card is not one of the cards the engine asked to order.")
+	if _sort_order.has(candidate_index):
+		return _choice_failure("That card is already placed in the order.")
+	_sort_order.append(candidate_index)
+	_refresh_sort_options()
+	message = "Placed %d of %d cards. Pick the next one, or keep the engine's own order." % [_sort_order.size(), entries.size()]
+	return {
+		"ok": true,
+		"toggled": true,
+		"submitted": false,
+		"seat": _seat,
+		"prompt_id": _prompt_id,
+		"selected": _sort_order.duplicate(),
+		"option": {},
+		"error": "",
+	}
+
+func _submit_sort_order() -> Dictionary:
+	var entries: Array = _prompt.get("entries", [])
+	if entries.is_empty() or _sort_order.size() != entries.size():
+		return _choice_failure("The order is not complete: %d of %d cards placed." % [_sort_order.size(), entries.size()])
+	var response := PackedByteArray()
+	response.resize(entries.size())
+	for candidate_index in range(entries.size()):
+		var position := _sort_order.find(candidate_index)
+		if position < 0 or position > 127:
+			return _choice_failure("The order does not name every card exactly once.")
+		response.encode_s8(candidate_index, position)
+	var submitted := {"id": "sort:submit", "kind": "submit", "indices": _sort_order.duplicate()}
+	return _submit_response(response, submitted, "sort:submit")
+
+# ------------------------------------------------------------- counter prompts
+
+## SELECT_COUNTER (22). playerop.cpp:741 writes player, counter type, count,
+## the candidate count, then 10-byte entries. The answer is one int16 per
+## candidate, in candidate order, each no more than that card holds and summing
+## to exactly count (playerop.cpp:769-782).
+func _counter_capacity_total(prompt: Dictionary) -> int:
+	var total := 0
+	for candidate in prompt.get("cards", []):
+		if candidate is Dictionary:
+			var entry: Variant = candidate.get("entry", null)
+			if entry is PackedByteArray and (entry as PackedByteArray).size() == COUNTER_ENTRY_WIDTH:
+				total += int((entry as PackedByteArray).decode_u16(7))
+	return total
+
+func _counter_total() -> int:
+	var total := 0
+	for placed in _counter_allocation:
+		total += int(placed)
+	return total
+
+func _refresh_select_counter_options() -> void:
+	_options.clear()
+	_option_index.clear()
+	var cards: Array = _prompt.get("cards", [])
+	for index in range(cards.size()):
+		var candidate: Variant = cards[index]
+		if not candidate is Dictionary:
+			continue
+		var entry: Variant = candidate.get("entry", null)
+		if not entry is PackedByteArray or (entry as PackedByteArray).size() != COUNTER_ENTRY_WIDTH:
+			continue
+		var capacity := int((entry as PackedByteArray).decode_u16(7))
+		var placed := int(_counter_allocation[index]) if index < _counter_allocation.size() else 0
+		if placed >= capacity:
+			continue
+		var option := {
+			"id": "select_counter:add:%d" % index,
+			"kind": "add",
+			"action_type": -1,
+			"index": index,
+			"entry": {"code": (entry as PackedByteArray).decode_u32(0), "counter": capacity, "placed": placed},
+			"selected": placed > 0,
+		}
+		_options.append(option)
+		_option_index[str(option["id"])] = option
+	if _counter_total() >= int(_prompt.get("count", 0)):
+		_add_submit_selection_option("select_counter")
+
+func _add_counter(candidate_index: int) -> Dictionary:
+	var cards: Array = _prompt.get("cards", [])
+	if candidate_index < 0 or candidate_index >= cards.size() or candidate_index >= _counter_allocation.size():
+		return _choice_failure("That card is not one of the counter candidates.")
+	var candidate: Variant = cards[candidate_index]
+	if not candidate is Dictionary:
+		return _choice_failure("That counter candidate is malformed.")
+	var entry: Variant = candidate.get("entry", null)
+	if not entry is PackedByteArray or (entry as PackedByteArray).size() != COUNTER_ENTRY_WIDTH:
+		return _choice_failure("That candidate has no readable counter amount.")
+	var capacity := int((entry as PackedByteArray).decode_u16(7))
+	if _counter_allocation[candidate_index] >= capacity:
+		return _choice_failure("That card already holds all the counters it can take.")
+	var needed := int(_prompt.get("count", 0))
+	if _counter_total() >= needed:
+		return _choice_failure("All %d counters the engine asked for are already placed." % needed)
+	_counter_allocation[candidate_index] += 1
+	_refresh_select_counter_options()
+	message = "Placed %d of the %d counters the engine asked for." % [_counter_total(), needed]
+	return {
+		"ok": true,
+		"toggled": true,
+		"submitted": false,
+		"seat": _seat,
+		"prompt_id": _prompt_id,
+		"selected": _counter_allocation.duplicate(),
+		"option": {},
+		"error": "",
+	}
+
+## Reachable only through the submit option, which
+## _refresh_select_counter_options offers only once the placed total equals the
+## requested count, so the total is already known to be exact here.
+func _submit_counters() -> Dictionary:
+	var cards: Array = _prompt.get("cards", [])
+	var response := PackedByteArray()
+	response.resize(cards.size() * 2)
+	for index in range(cards.size()):
+		var placed := int(_counter_allocation[index]) if index < _counter_allocation.size() else 0
+		response.encode_s16(index * 2, placed)
+	var submitted := {"id": "select_counter:submit", "kind": "submit", "indices": _counter_allocation.duplicate()}
+	return _submit_response(response, submitted, "select_counter:submit")
+
+# ----------------------------------------------------------------- sum prompts
+
+## SELECT_SUM (23). playerop.cpp:796 writes player, a mode byte (0 when max is
+## non-zero, 1 when max is zero), acc, min, max (already raised to min), the
+## mandatory list and the selectable list. Only the selectable list is
+## answerable; the mandatory cards are already counted. The answer is the
+## ordinary card response indexing the selectable list.
+##
+## The core then re-checks the arithmetic (playerop.cpp:815-845) and answers a
+## wrong set with MSG_RETRY, so the controller mirrors both checks before it
+## offers a submit: an answer the engine will reject is not an option.
+func _sum_param_of(entry: Variant) -> int:
+	if not entry is PackedByteArray or (entry as PackedByteArray).size() != SUM_ENTRY_WIDTH:
+		return 0
+	return (entry as PackedByteArray).decode_s32(14)
+
+func _refresh_select_sum_options() -> void:
+	_options.clear()
+	_option_index.clear()
+	var cards: Array = _prompt.get("cards", [])
+	for index in range(cards.size()):
+		var candidate: Variant = cards[index]
+		if not candidate is Dictionary:
+			continue
+		var entry: Variant = candidate.get("entry", null)
+		if not entry is PackedByteArray or (entry as PackedByteArray).size() != SUM_ENTRY_WIDTH:
+			continue
+		var option := {
+			"id": "select_sum:card:%d" % index,
+			"kind": "card",
+			"action_type": -1,
+			"index": index,
+			"entry": {"code": (entry as PackedByteArray).decode_u32(0), "sum_param": (entry as PackedByteArray).decode_s32(14)},
+			"selected": _selection.has(index),
+		}
+		_options.append(option)
+		_option_index[str(option["id"])] = option
+	if _sum_selection_is_valid():
+		_add_submit_selection_option("select_sum")
+
+func _toggle_sum_card(candidate_index: int) -> Dictionary:
+	var cards: Array = _prompt.get("cards", [])
+	if candidate_index < 0 or candidate_index >= cards.size():
+		return _choice_failure("That card is not one of the cards the engine offered for this sum.")
+	var existing := _selection.find(candidate_index)
+	if existing == -1:
+		_selection.append(candidate_index)
+	else:
+		_selection.remove_at(existing)
+	_refresh_select_sum_options()
+	message = "Selected %d card(s). Submit when the total is the one the engine asked for." % _selection.size()
+	return {
+		"ok": true,
+		"toggled": true,
+		"submitted": false,
+		"seat": _seat,
+		"prompt_id": _prompt_id,
+		"selected": _selection.duplicate(),
+		"option": {},
+		"error": "",
+	}
+
+func _sum_selection_is_valid() -> bool:
+	var cards: Array = _prompt.get("cards", [])
+	var mode := int(_prompt.get("mode", 0))
+	var acc := int(_prompt.get("acc", 0))
+	var params: Array[int] = []
+	for entry in _prompt.get("must", []):
+		params.append(_sum_param_of(entry))
+	for display_index in _selection:
+		if display_index < 0 or display_index >= cards.size():
+			return false
+		params.append(_sum_param_of((cards[display_index] as Dictionary).get("entry", null)))
+	if mode == 0:
+		var minimum := int(_prompt.get("min", 0))
+		var maximum := int(_prompt.get("max", 0))
+		if _selection.size() < minimum or _selection.size() > maximum:
+			return false
+		return _select_sum_check(params, 0, acc)
+	# max == 0: the core accepts a set whose smallest reading stays under acc and
+	# whose largest reading reaches it (playerop.cpp:832-845).
+	if params.is_empty():
+		return false
+	var smallest_total := 0
+	var largest_total := 0
+	var least := 0x7fffffff
+	for op in params:
+		var low := op & 0xffff
+		var high := op >> 16
+		var chosen_low := high if (high != 0 and high < low) else low
+		smallest_total += chosen_low
+		largest_total += high if high > low else low
+		if chosen_low < least:
+			least = chosen_low
+	return not (largest_total < acc or smallest_total - least >= acc)
+
+## playerop.cpp:790 select_sum_check1, one recursive step at a time: every card
+## in the list contributes one of its two 16-bit values, and the total has to
+## land exactly on acc.
+func _select_sum_check(params: Array[int], index: int, acc: int) -> bool:
+	if acc == 0 or index >= params.size():
+		return false
+	var low := params[index] & 0xffff
+	var high := params[index] >> 16
+	if index == params.size() - 1:
+		return acc == low or acc == high
+	if acc > low and _select_sum_check(params, index + 1, acc - low):
+		return true
+	if high > 0 and acc > high and _select_sum_check(params, index + 1, acc - high):
+		return true
+	return false
+
+## Reachable only through the submit option, which _refresh_select_sum_options
+## offers only when _sum_selection_is_valid() holds.
+func _submit_sum_selection() -> Dictionary:
+	var built := _build_selection_response()
+	if not bool(built.get("ok", false)):
+		return _choice_failure(str(built.get("error", "the card-sum response could not be built")))
+	var submitted := {"id": "select_sum:submit", "kind": "submit", "indices": _selection.duplicate()}
+	return _submit_response(built.get("response", PackedByteArray()), submitted, "select_sum:submit")
+
+# ------------------------------------------------------------ announce prompts
+
+## ANNOUNCE_RACE (140) and ANNOUNCE_ATTRIB (141). playerop.cpp:926 writes
+## player, count and a 64-bit race mask; playerop.cpp:961 writes player, count
+## and a 32-bit attribute mask. The answer is a mask with exactly count bits set
+## and no bit outside the offered mask (playerop.cpp:934-941, :969-976).
+func _mask_bits(mask: int) -> Array[int]:
+	var bits: Array[int] = []
+	var bit := 1
+	while bit > 0:
+		if mask & bit:
+			bits.append(bit)
+		bit <<= 1
+	return bits
+
+func _popcount(value: int) -> int:
+	var count := 0
+	var bit := 1
+	while bit > 0:
+		if value & bit:
+			count += 1
+		bit <<= 1
+	if value < 0:
+		count += 1
+	return count
+
+func _mask_response(kind_name: String, mask: int) -> PackedByteArray:
+	var response := PackedByteArray()
+	if kind_name == "announce_race":
+		response.resize(8)
+		response.encode_u64(0, mask)
+	else:
+		response.resize(4)
+		response.encode_u32(0, mask)
+	return response
+
+func _announce_mask_of_selection() -> int:
+	var mask := 0
+	for bit in _announce_selection:
+		mask |= int(bit)
+	return mask
+
+func _refresh_announce_options(kind_name: String, available: int) -> void:
+	_options.clear()
+	_option_index.clear()
+	var names: Dictionary = RACE_NAMES if kind_name == "announce_race" else ATTRIBUTE_NAMES
+	var needed := int(_prompt.get("count", 1))
+	for bit in _mask_bits(available):
+		if _announce_selection.has(bit):
+			continue
+		var label := str(names.get(bit, "0x%x" % bit))
+		var option := {
+			"id": "%s:%s" % [kind_name, label],
+			"kind": "race" if kind_name == "announce_race" else "attrib",
+			"action_type": -1,
+			"index": bit,
+			"entry": {"label": label, "value": bit},
+			"selected": false,
+		}
+		if needed == 1:
+			# One declaration is the whole answer: no second click.
+			option["response_bytes"] = _mask_response(kind_name, bit)
+		_options.append(option)
+		_option_index[str(option["id"])] = option
+	if needed > 1 and _announce_selection.size() == needed:
+		var submit := {
+			"id": "%s:submit" % kind_name,
+			"kind": "submit",
+			"action_type": -1,
+			"index": -1,
+			"entry": {},
+			"response_bytes": _mask_response(kind_name, _announce_mask_of_selection()),
+		}
+		_options.append(submit)
+		_option_index[str(submit["id"])] = submit
+
+func _toggle_announce(bit: int) -> Dictionary:
+	var kind_name := str(_prompt.get("kind", ""))
+	var needed := int(_prompt.get("count", 1))
+	if not (int(_prompt.get("available", 0)) & bit):
+		return _choice_failure("That value is not in the mask the engine offered.")
+	if _announce_selection.has(bit):
+		_announce_selection.erase(bit)
+	else:
+		if _announce_selection.size() >= needed:
+			return _choice_failure("The engine asked for exactly %d declaration(s); that many are already chosen." % needed)
+		_announce_selection.append(bit)
+	_refresh_announce_options(kind_name, int(_prompt.get("available", 0)))
+	message = "Declared %d of %d." % [_announce_selection.size(), needed]
+	return {
+		"ok": true,
+		"toggled": true,
+		"submitted": false,
+		"seat": _seat,
+		"prompt_id": _prompt_id,
+		"selected": _announce_selection.duplicate(),
+		"option": {},
+		"error": "",
+	}
+
+## ANNOUNCE_NUMBER (143). playerop.cpp:1102 writes player, count and count
+## u64 values; the answer is the int32 INDEX into that list, not the value
+## (playerop.cpp:1114-1120).
+func _refresh_announce_number_options() -> void:
+	_options.clear()
+	_option_index.clear()
+	var values: Array = _prompt.get("values", [])
+	for index in range(values.size()):
+		var response := PackedByteArray()
+		response.resize(4)
+		response.encode_s32(0, index)
+		var option := {
+			"id": "announce_number:%d" % index,
+			"kind": "number",
+			"action_type": -1,
+			"index": index,
+			"entry": {"label": str(int(values[index])), "value": int(values[index])},
+			"response_bytes": response,
+		}
+		_options.append(option)
+		_option_index[str(option["id"])] = option
+
+## ROCK_PAPER_SCISSORS (132). playerop.cpp:1134 writes one byte, the player who
+## must answer, and the toss is repeated for the other seat. The answer is an
+## int32 of 1, 2 or 3; anything else is MSG_RETRY (playerop.cpp:1145-1152).
+func _refresh_rps_options() -> void:
+	_options.clear()
+	_option_index.clear()
+	for hand in [1, 2, 3]:
+		var response := PackedByteArray()
+		response.resize(4)
+		response.encode_s32(0, hand)
+		var option := {
+			"id": "rps:%s" % str(RPS_HANDS[hand]),
+			"kind": "hand",
+			"action_type": -1,
+			"index": hand,
+			"entry": {"label": str(RPS_HANDS[hand]), "value": hand},
+			"response_bytes": response,
+		}
+		_options.append(option)
+		_option_index[str(option["id"])] = option
+
 func _encode_int32_response(value: int) -> Dictionary:
 	var response := PackedByteArray()
 	response.resize(4)
@@ -1183,7 +1995,24 @@ func _flags() -> Dictionary:
 			"finishable": bool(_prompt.get("finishable", false)),
 		}
 	if str(_prompt.get("kind", "")) == "place":
-		return {"count": int(_prompt.get("count", 0)), "mask": int(_prompt.get("mask", 0))}
+		return {"count": int(_prompt.get("count", 0)), "mask": int(_prompt.get("mask", 0)), "disables": bool(_prompt.get("disables", false))}
+	if str(_prompt.get("kind", "")) == "sort":
+		return {"count": (_prompt.get("entries", []) as Array).size(), "placed": _sort_order.size(), "sort_kind": str(_prompt.get("sort_kind", ""))}
+	if str(_prompt.get("kind", "")) == "select_counter":
+		return {"count": int(_prompt.get("count", 0)), "placed": _counter_total(), "countertype": int(_prompt.get("countertype", 0))}
+	if str(_prompt.get("kind", "")) == "select_sum":
+		return {
+			"min": int(_prompt.get("min", 0)),
+			"max": int(_prompt.get("max", 0)),
+			"acc": int(_prompt.get("acc", 0)),
+			"mode": int(_prompt.get("mode", 0)),
+		}
+	if str(_prompt.get("kind", "")) == "announce_race" or str(_prompt.get("kind", "")) == "announce_attrib":
+		return {"count": int(_prompt.get("count", 0)), "available": int(_prompt.get("available", 0))}
+	if str(_prompt.get("kind", "")) == "announce_number":
+		return {"count": (_prompt.get("values", []) as Array).size()}
+	if str(_prompt.get("kind", "")) == "rps":
+		return {}
 	if str(_prompt.get("kind", "")) == "chain":
 		return {
 			"forced": bool(_prompt.get("forced", false)),
@@ -1199,6 +2028,9 @@ func _reset_prompt() -> void:
 	_options.clear()
 	_option_index.clear()
 	_selection.clear()
+	_sort_order.clear()
+	_counter_allocation.clear()
+	_announce_selection.clear()
 	_prompt_id = 0
 	_is_retry = false
 

@@ -261,6 +261,81 @@ func _run_selection_checks() -> void:
 	], {"min": 2, "max": 2, "cancelable": false}, 41, [1])
 	_expect(str(opponent.decide(tribute_after).get("option_id", "")) == "select_tribute:submit", "a tribute selection submits once the release total is met")
 
+# ------------------------------------------------- engine prompt families
+
+## The families the controller now decodes. A decoder that works and an opponent
+## that still declines by name is the same stall with a better message, so each
+## one gets a rule here and is checked against it.
+func _run_engine_family_checks() -> void:
+	var opponent = Opponent.new()
+
+	var sort_prompt := _view("sort", [
+		_option("sort:next:0", "next", 111, 0),
+		_option("sort:next:1", "next", 222, 1),
+		_option("sort:keep", "keep"),
+	], {"count": 2, "placed": 0, "sort_kind": "chain"})
+	_expect(str(opponent.decide(sort_prompt).get("option_id", "")) == "sort:keep", "a sort prompt keeps the engine's own order")
+
+	var sort_ready := _view("sort", [
+		_option("sort:keep", "keep"),
+		_option("sort:submit", "submit"),
+	], {"count": 2, "placed": 2, "sort_kind": "card"})
+	_expect(str(opponent.decide(sort_ready).get("option_id", "")) == "sort:submit", "a finished order is submitted")
+
+	var counter := _view("select_counter", [
+		_option("select_counter:add:1", "add", 222, 1),
+		_option("select_counter:add:0", "add", 111, 0),
+	], {"count": 2, "placed": 0})
+	_expect(str(opponent.decide(counter).get("option_id", "")) == "select_counter:add:0", "a counter prompt fills the lowest-indexed card first")
+
+	var counter_ready := _view("select_counter", [
+		_option("select_counter:add:1", "add", 222, 1),
+		_option("select_counter:submit", "submit"),
+	], {"count": 2, "placed": 2})
+	_expect(str(opponent.decide(counter_ready).get("option_id", "")) == "select_counter:submit", "a counter split that adds up is submitted")
+
+	var sum_prompt := _view("select_sum", [
+		_option("select_sum:card:0", "card", 333, 0),
+		_option("select_sum:card:1", "card", 111, 1),
+	], {"min": 1, "max": 2, "acc": 5, "mode": 0})
+	_expect(str(opponent.decide(sum_prompt).get("option_id", "")) == "select_sum:card:1", "a card sum adds the lowest card code first")
+
+	var sum_ready := _view("select_sum", [
+		_option("select_sum:card:0", "card", 333, 0),
+		_option("select_sum:submit", "submit"),
+	], {"min": 1, "max": 2, "acc": 5, "mode": 0}, 41, [1])
+	_expect(str(opponent.decide(sum_ready).get("option_id", "")) == "select_sum:submit", "a card sum the engine accepts is submitted")
+
+	var race := _view("announce_race", [
+		_option("announce_race:dragon", "race", 0, 0x2000),
+		_option("announce_race:warrior", "race", 0, 0x1),
+	], {"count": 1, "available": 0x2001})
+	_expect(str(opponent.decide(race).get("option_id", "")) == "announce_race:warrior", "a race declaration takes the lowest bit")
+
+	var attrib := _view("announce_attrib", [
+		_option("announce_attrib:dark", "attrib", 0, 0x20),
+		_option("announce_attrib:earth", "attrib", 0, 0x1),
+	], {"count": 1, "available": 0x21})
+	_expect(str(opponent.decide(attrib).get("option_id", "")) == "announce_attrib:earth", "an attribute declaration takes the lowest bit")
+
+	var number := _view("announce_number", [
+		_option("announce_number:0", "number", 0, 0),
+		_option("announce_number:1", "number", 0, 1),
+	], {"count": 2})
+	_expect(str(opponent.decide(number).get("option_id", "")) == "announce_number:0", "a number declaration takes the first offered value")
+
+	var rps := _view("rps", [
+		_option("rps:rock", "hand", 0, 1),
+		_option("rps:scissors", "hand", 0, 2),
+		_option("rps:paper", "hand", 0, 3),
+	])
+	_expect(str(opponent.decide(rps).get("option_id", "")) == "rps:rock", "rock-paper-scissors plays the first hand, deterministically")
+
+	var announce_card := _view("announce_card", [], {}, 47)
+	var card_decision: Dictionary = opponent.decide(announce_card)
+	_expect(not bool(card_decision.get("ok", true)), "a card-name announcement is refused rather than guessed")
+	_expect(str(card_decision.get("reason", "")).find("card name") != -1, "the refusal says it is about a card name")
+
 # ---------------------------------------------------------------- refusals
 
 func _run_refusal_checks() -> void:
@@ -340,6 +415,7 @@ func _run() -> void:
 	_run_self_checks()
 	_run_preference_checks()
 	_run_selection_checks()
+	_run_engine_family_checks()
 	_run_refusal_checks()
 	_run_turn_checks()
 	if failures > 0:
