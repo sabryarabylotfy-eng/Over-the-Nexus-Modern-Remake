@@ -48,8 +48,14 @@ func _ready() -> void:
 	_build_backdrop()
 	_build_logo()
 	_build_buttons()
-	_build_character()
 	_build_footer()
+	# SaveManager and CrashTownLoop restore the campaign through deferred startup
+	# callbacks. Build the roster only after those callbacks have had a frame.
+	call_deferred("_finish_startup")
+
+func _finish_startup() -> void:
+	await get_tree().process_frame
+	_build_character()
 	_refresh_state()
 	_buttons["new"].grab_focus()
 
