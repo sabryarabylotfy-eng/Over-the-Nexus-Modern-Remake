@@ -81,12 +81,6 @@ func _apply_layout() -> void:
 	var factor := minf(viewport_size.x / 1280.0, viewport_size.y / 720.0)
 	_ui_root.scale = Vector2.ONE * factor
 	_ui_root.position = (viewport_size - Vector2(1280, 720) * factor) * 0.5
-func _finish_startup() -> void:
-	await get_tree().process_frame
-	_build_character()
-	_refresh_state()
-	_buttons["new"].grab_focus()
-
 func _build_backdrop() -> void:
 	var bg := TextureRect.new()
 	bg.name = "CrashTownBackdrop"
@@ -183,27 +177,6 @@ func _add_button(parent: VBoxContainer, key: String, glyph: String, caption: Str
 	parent.add_child(row)
 	_buttons[key] = row
 	_button_keys.append(key)
-func _add_button(parent: VBoxContainer, key: String, caption: String, primary: bool, action: Callable) -> void:
-	var button := Button.new()
-	button.name = "Menu_" + key
-	button.text = caption
-	button.custom_minimum_size = Vector2(355,52)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.focus_mode = Control.FOCUS_ALL
-	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	button.add_theme_font_size_override("font_size",25)
-	button.add_theme_color_override("font_color",Color("#f3f8ff"))
-	button.add_theme_color_override("font_hover_color",Color.WHITE)
-	var blue := _button_style(Color("#061c3d"),Color("#00a9ff"),2)
-	var gold := _button_style(Color("#3a2400"),Color("#ffbd19"),4)
-	button.add_theme_stylebox_override("normal",gold if primary else blue)
-	button.add_theme_stylebox_override("hover",gold)
-	button.add_theme_stylebox_override("pressed",gold)
-	button.add_theme_stylebox_override("focus",gold)
-	button.pressed.connect(action)
-	parent.add_child(button)
-	_buttons[key] = button
-
 func _build_character() -> void:
 	var container := SubViewportContainer.new()
 	container.name = "CharacterPreview"
