@@ -443,6 +443,22 @@ jobs:
             grep -E "STATUS:|PLAY:|REDACTION:|OPPONENT DUEL PASSED" "opponent-duel-$seed.log"
           done
 
+      - name: Probe each prompt family with a deck built to reach it
+        # Not a pass/fail gate: the probe reports which message types a real
+        # duel actually asked for, and which families a deck could not reach.
+        # A family that is never asked for is a finding, not a failure.
+        run: |
+          set -euo pipefail
+          GODOT="./Godot_v${GODOT_VERSION}_linux.x86_64"
+          for deck in base counter announce_number announce_race sort_chain; do
+            for seed in 11 22 33; do
+              set +e
+              timeout 600 "$GODOT" --headless --path . --script res://tests/ocgduel_prompt_family_probe.gd -- --deck=$deck --seed=$seed 2>&1 | tee "probe-$deck-$seed.log"
+              set -e
+              grep -E "^PROBE " "probe-$deck-$seed.log" || true
+            done
+          done
+
       - name: Prove one seed plays one duel
         run: |
           set -euo pipefail
