@@ -106,12 +106,12 @@ func _run() -> void:
 	# ---- 1. The save is written elsewhere and renamed into place ---------------
 	loop.set("pending_duel", _pending(4242))
 	_check(save_manager.call("save_game", "main") == OK, "a save with a pending duel is written")
-	_check(not FileAccess.file_exists(_isolated_path("main.cfg.tmp")), "a completed save leaves no temporary file behind")
+	_check(not FileAccess.file_exists(_isolated_path("main.cfg.%d.tmp" % OS.get_process_id())), "a completed save leaves no temporary file behind")
 	_check(_saved_seed(_isolated_path("main.cfg")) == 4242, "the saved file holds the pending duel's seed")
 
 	# The write cannot complete because the temporary path is occupied by a
 	# directory. The save that was already there has to survive it untouched.
-	var temp_path := _isolated_path("main.cfg.tmp")
+	var temp_path := _isolated_path("main.cfg.%d.tmp" % OS.get_process_id())
 	var bytes_before := FileAccess.get_file_as_bytes(_isolated_path("main.cfg"))
 	DirAccess.make_dir_recursive_absolute(temp_path)
 	loop.set("pending_duel", _pending(7777))
