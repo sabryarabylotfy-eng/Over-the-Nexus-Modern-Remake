@@ -266,6 +266,20 @@ func _add_corrugated_awning(front_node: Node3D, width: float, color: Color) -> v
 		var offset := -span * 0.5 + span * (float(i) + 0.5) / float(ribs)
 		_box(front_node, "AwningRib_%d" % i, Vector3(offset, 2.84, 0.70), Vector3(0.07, 0.08, 1.30), color.darkened(0.22))
 
+## An awning that belongs to its wall: a plate on the plaster, a sheet tipping
+## down towards the street, a deep fascia at its outer edge and brackets under
+## it. The sheet's maroon awnings sit like this over the yellow-cream fronts.
+func _add_sloped_awning(front_node: Node3D, width: float, color: Color, fascia: Color) -> void:
+	var span := minf(width - 0.25, 2.9)
+	_box(front_node, "AwningPlate", Vector3(0, 3.00, 0.10), Vector3(span, 0.14, 0.18), fascia)
+	var sheet := _box(front_node, "AwningSheet", Vector3(0, 2.86, 0.62), Vector3(span, 0.16, 1.30), color)
+	sheet.rotation = Vector3(0.16, 0, 0)
+	_box(front_node, "AwningFascia", Vector3(0, 2.72, 1.24), Vector3(span, 0.30, 0.10), fascia)
+	for side in [-1.0, 1.0]:
+		var bracket := _box(front_node, "AwningBracket", Vector3(span * 0.42 * side, 2.58, 0.60),
+			Vector3(0.10, 0.10, 1.10), WOOD_POST)
+		bracket.rotation = Vector3(-0.28, 0, 0)
+
 ## The cream plaster box: flat roof under a thin dark parapet, one tall dark
 ## unglazed window, the green corrugated awning over the raised veranda.
 func _build_cream_veranda_front(front_node: Node3D, width: float) -> void:
@@ -281,9 +295,7 @@ func _build_green_front(front_node: Node3D, width: float) -> void:
 	_box(front_node, "PlasterFace", Vector3(0, 1.85, 0.04), Vector3(width - 0.12, 3.70, 0.08), PLASTER_GREEN)
 	_box(front_node, "ParapetTrim", Vector3(0, 3.74, 0.10), Vector3(width - 0.06, 0.14, 0.18), PARAPET_DARK)
 	_box(front_node, "Doorway", Vector3(0, 1.15, 0.08), Vector3(1.25, 2.30, 0.12), DOOR_DARK)
-	var span := minf(width - 0.30, 2.9)
-	_box(front_node, "Awning", Vector3(0, 2.66, 0.58), Vector3(span, 0.09, 1.10), AWNING_GREEN)
-	_box(front_node, "AwningFascia", Vector3(0, 2.55, 1.10), Vector3(span, 0.20, 0.07), A_CREAM)
+	_add_sloped_awning(front_node, width, AWNING_GREEN, A_CREAM)
 
 ## The red-brown fronts with dark awnings.
 func _build_red_brown_front(front_node: Node3D, width: float) -> void:
@@ -291,9 +303,7 @@ func _build_red_brown_front(front_node: Node3D, width: float) -> void:
 	_box(front_node, "ParapetTrim", Vector3(0, 3.74, 0.10), Vector3(width - 0.06, 0.14, 0.18), PARAPET_DARK)
 	_box(front_node, "Doorway", Vector3(0, 1.15, 0.08), Vector3(1.25, 2.30, 0.12), DOOR_DARK)
 	_box(front_node, "Window", Vector3(1.20, 2.05, 0.09), Vector3(0.46, 1.30, 0.10), DOOR_DARK)
-	var span := minf(width - 0.30, 2.6)
-	_box(front_node, "Awning", Vector3(0, 2.62, 0.52), Vector3(span, 0.08, 1.00), Color(0.208, 0.184, 0.165))
-	_box(front_node, "AwningFascia", Vector3(0, 2.52, 1.00), Vector3(span, 0.18, 0.07), Color(0.302, 0.267, 0.227))
+	_add_sloped_awning(front_node, width, Color(0.208, 0.184, 0.165), Color(0.302, 0.267, 0.227))
 
 ## The yellow-cream fronts under a maroon awning, with crates stacked against
 ## the wall on the nearest two.
@@ -303,9 +313,7 @@ func _build_yellow_front(front_node: Node3D, width: float, with_crates: bool) ->
 	_box(front_node, "Doorway", Vector3(0, 1.15, 0.08), Vector3(1.25, 2.30, 0.12), DOOR_DARK)
 	for side in [-1.0, 1.0]:
 		_box(front_node, "Window", Vector3(1.25 * side, 2.10, 0.09), Vector3(0.44, 1.20, 0.10), WINDOW_GLAZE, 0.15)
-	var span := minf(width - 0.25, 2.9)
-	_box(front_node, "Awning", Vector3(0, 2.68, 0.56), Vector3(span, 0.09, 1.15), MAROON_AWNING)
-	_box(front_node, "AwningFascia", Vector3(0, 2.57, 1.10), Vector3(span, 0.18, 0.07), A_CREAM)
+	_add_sloped_awning(front_node, width, MAROON_AWNING, A_CREAM)
 	if with_crates:
 		var crate := Color(0.365, 0.271, 0.173)
 		_box(front_node, "WallCrateA", Vector3(1.05, 0.34, 0.78), Vector3(0.66, 0.68, 0.62), crate)
@@ -471,32 +479,53 @@ func _add_mine_backdrop() -> void:
 	var rock := Color(0.478, 0.302, 0.216)
 	var rock_dark := Color(0.376, 0.235, 0.169)
 	var rock_light := Color(0.545, 0.361, 0.259)
-	# Courses of different widths, rising high enough to show over the cabin and
-	# the outcrop from the street, so the face reads as cut earth, not a slab.
-	var courses := [
-		{"y": 1.1, "size": Vector3(52.0, 2.2, 4.4)},
-		{"y": 3.4, "size": Vector3(47.0, 2.4, 4.0)},
-		{"y": 5.8, "size": Vector3(40.0, 2.2, 3.6)},
-		{"y": 8.0, "size": Vector3(31.0, 2.0, 3.2)},
-		{"y": 9.8, "size": Vector3(21.0, 1.6, 2.8)},
+	# The mass is wider at the base than at the top and set back, so the town
+	# sits against a bank rather than in front of a wall.
+	var mass := [
+		{"pos": Vector3(0.0, 2.0, -31.5), "size": Vector3(58.0, 4.0, 8.0)},
+		{"pos": Vector3(-6.0, 5.2, -32.0), "size": Vector3(40.0, 3.0, 6.4)},
+		{"pos": Vector3(7.0, 7.6, -32.4), "size": Vector3(26.0, 2.4, 5.0)},
 	]
-	for i in range(courses.size()):
-		var spec: Dictionary = courses[i]
-		var size_3d: Vector3 = spec["size"]
-		_box(mine, "MineWall_%d" % i, Vector3(0.0, float(spec["y"]), -29.8 + 0.5 * float(i)),
-			size_3d, rock if i % 2 == 0 else rock_dark)
-	# The tunnel mouth: a dark round opening at the foot of the wall, with a ring
-	# of paler rock around it. It sits east of the cabin, clear of the outcrop.
+	for i in range(mass.size()):
+		var spec: Dictionary = mass[i]
+		_box(mine, "MineMass_%d" % i, spec["pos"], spec["size"], rock if i % 2 == 0 else rock_dark)
+	# The ridge: columns of different heights and depths along the run, so the
+	# top edge breaks instead of running straight across the sky.
+	var ridge := [9.5, 12.5, 10.0, 13.5, 9.0, 11.5, 14.0, 10.5, 12.0, 8.5, 11.0, 13.0, 9.5, 12.5, 10.0, 11.5, 8.0]
+	for i in range(ridge.size()):
+		var x := -25.6 + 3.2 * float(i)
+		var h := float(ridge[i])
+		var depth := 4.4 + 0.6 * float(i % 3)
+		_box(mine, "MineRidge_%d" % i, Vector3(x, h * 0.5, -31.0 - 0.4 * float(i % 4)),
+			Vector3(3.4, h, depth), rock_dark if i % 2 == 0 else rock)
+	# A wider, lower row behind the ridge, so the sky between the peaks reads as
+	# rock behind them rather than as gaps.
+	var back := [7.0, 8.5, 6.5, 9.0, 7.5, 8.0, 9.5, 7.0, 8.5, 6.5, 8.0, 9.0, 7.5, 8.5, 7.0]
+	for i in range(back.size()):
+		var x := -24.0 + 3.6 * float(i)
+		var h := float(back[i])
+		_box(mine, "MineBack_%d" % i, Vector3(x, h * 0.5, -34.6), Vector3(4.2, h, 4.0),
+			rock if i % 2 == 0 else rock_dark)
+	# Ledges stepping down in front of the ridge, each a different width and
+	# height, so the face is broken ground rather than a plane.
+	var ledges := [
+		{"pos": Vector3(-17.0, 1.0, -27.6), "size": Vector3(7.0, 2.0, 3.2)},
+		{"pos": Vector3(-9.5, 1.5, -28.2), "size": Vector3(5.0, 3.0, 3.0)},
+		{"pos": Vector3(-2.0, 0.9, -27.2), "size": Vector3(6.0, 1.8, 2.8)},
+		{"pos": Vector3(2.6, 1.4, -28.0), "size": Vector3(4.0, 2.8, 2.6)},
+		{"pos": Vector3(11.5, 1.1, -27.4), "size": Vector3(6.5, 2.2, 3.0)},
+		{"pos": Vector3(18.0, 1.6, -28.4), "size": Vector3(5.0, 3.2, 3.0)},
+	]
+	for i in range(ledges.size()):
+		var spec: Dictionary = ledges[i]
+		var ledge := _box(mine, "MineLedge_%d" % i, spec["pos"], spec["size"], rock_light if i % 2 == 0 else rock)
+		ledge.rotation = Vector3(0, 0.10 * float(i % 3 - 1), 0.06 * float(i % 2))
+	# The tunnel mouth: a dark round opening at the foot of the bank, with a ring
+	# of paler rock around it, east of the cabin and clear of the outcrop.
 	var mouth := _cylinder(mine, "MineMouth", Vector3(7.6, 1.55, -27.3), 1.55, 0.6, DOOR_DARK, -1.0, 16)
 	mouth.rotation = Vector3(PI * 0.5, 0, 0)
 	var ring := _cylinder(mine, "MineMouthRing", Vector3(7.6, 1.55, -27.5), 1.85, 0.5, rock_light, -1.0, 16)
 	ring.rotation = Vector3(PI * 0.5, 0, 0)
-	# Rock ledges stepping down to the path.
-	for i in range(3):
-		var ledge := _box(mine, "MineLedge_%d" % i,
-			Vector3(3.4 + 1.7 * float(i), 0.7 + 0.5 * float(i), -26.6 - 0.5 * float(i)),
-			Vector3(2.6, 1.1, 2.2), rock_dark if i % 2 == 0 else rock)
-		ledge.rotation = Vector3(0, 0.25 * float(i), 0.12)
 	# The dirt path from the yard's north gate up to the mouth.
 	_box(mine, "MinePath", Vector3(7.6, 0.03, -25.2), Vector3(2.8, 0.06, 5.4), Color(0.545, 0.463, 0.349))
 

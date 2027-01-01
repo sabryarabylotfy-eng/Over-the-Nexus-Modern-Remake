@@ -135,8 +135,10 @@ both are read as reference only.
 | Hideout as a plank cabin: vertical plank walls, one large dark doorway, three-tread plank stair, split-rail fence, saguaro, red-brown dirt outcrop behind | Backgrounds cabin tile; the walkthroughs call the hideout a wooden cabin north of the crossroads |
 | Mine backdrop: red-brown eroded rock wall, dark round tunnel mouth at its foot, dirt path, rock ledges | Backgrounds canyon tile |
 
-Still unmeasured, and therefore left exactly as they were: the cross-street arms
-both ways, the southern approach beyond the entrance sign, the north half between
-the crossroads and the hideout, and the hideout's position relative to the
-crossroads. No reference found shows an arm from eye level, so no arm placement
-is traced to anything and none was changed.
+Deliberately left as they were, and named here so the omission is on the record
+rather than hidden: the cross-street arms both ways, the southern approach beyond
+the entrance sign, the north half between the crossroads and the hideout, and the
+hideout's position relative to the crossroads. The reference work closes here. One
+sheet covers the fronts, the cabin and the canyon, and it shows no arm from eye
+level; the one host that might have walked them is still rate-limited. No arm
+placement is traced to anything, so none was changed.
