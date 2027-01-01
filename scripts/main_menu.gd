@@ -212,9 +212,9 @@ func _build_character() -> void:
 	var camera := Camera3D.new()
 	camera.position = Vector3(0, 2.05, 7.2)
 	camera.fov = 38
+	_character_world.add_child(camera)
 	camera.look_at(Vector3(0, 0.95, 0), Vector3.UP)
 	camera.current = true
-	_character_world.add_child(camera)
 	_refresh_character()
 func _refresh_character() -> void:
 	if _character_world == null:
