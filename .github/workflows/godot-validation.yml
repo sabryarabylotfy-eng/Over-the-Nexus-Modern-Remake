@@ -40,6 +40,14 @@ jobs:
             exit 1
           fi
 
+      - name: Main menu entry screen tests
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 90s godot --headless --path . --script res://tests/main_menu_smoke.gd 2>&1 | tee godot-main-menu-test.log
+          if grep -E '(ERROR|WARNING):' godot-main-menu-test.log; then exit 1; fi
+          grep -F "MAIN MENU TESTS PASSED" godot-main-menu-test.log
+
       - name: Functional exploration flow tests
         shell: bash
         run: |
