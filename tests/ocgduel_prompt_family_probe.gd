@@ -32,9 +32,12 @@ const DECKS := {
 		"target": 0,
 		"cards": [46986414,46986414,46986414,46986414,46986414, 55144522,55144522,55144522, 83764718,83764718, 26202165,26202165,26202165, 54652250,54652250, 89631139,89631139,89631139,89631139,89631139, 46986414,46986414,46986414,46986414,46986414, 55144522,55144522, 26202165,26202165,26202165, 54652250,54652250,54652250, 89631139,89631139,89631139, 46986414,46986414,46986414, 55144522,55144522,55144522],
 	},
-	# 22 SELECT_COUNTER: Breaker places a Spell Counter on itself when it is
-	# normal summoned, then offers to remove it to destroy a Spell/Trap.
-	"counter": {"target": 22, "cards": [71413901,71413901,71413901]},
+	# 22 SELECT_COUNTER is only asked when the removal can pick between more
+	# than one card: playerop.cpp:738 answers a single candidate without a prompt
+	# (returns.set(count) and no message). Breaker puts a Spell Counter on itself
+	# and Disenchanter removes one from anywhere on the field, so two Breakers
+	# plus a Disenchanter is the shape that asks the question.
+	"counter": {"target": 22, "cards": [71413901,71413901,71413901,76137614,76137614,76137614]},
 	# 143 ANNOUNCE_NUMBER: Card Trooper announces 1-3, Sixth Sense announces 1-6.
 	"announce_number": {"target": 143, "cards": [85087012,85087012,85087012,3280747,3280747,3280747]},
 	# 140 ANNOUNCE_RACE: DNA Surgery and The Hunter with 7 Weapons both declare a Type.
