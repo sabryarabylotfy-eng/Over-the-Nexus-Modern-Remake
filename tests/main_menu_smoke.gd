@@ -161,6 +161,12 @@ func _run() -> void:
 	save_manager.call("delete_save", SLOT)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://saves/test_main_menu"))
 	print("MAIN MENU TESTS PASSED: the menu boots as the entry screen, Continue reflects the save on disk, the placeholder items open honest panels, New Game opens Crash Town fresh, and Continue restores the save.")
+	# Leave an empty tree before quitting. Quitting with Crash Town still loaded
+	# leaves the scene's nodes and one of its resources alive at exit, which the
+	# workflow's (ERROR|WARNING): gate reads as a failure even though every
+	# assertion passed.
+	await _close_town()
+	await process_frame
 	quit(0)
 
 
