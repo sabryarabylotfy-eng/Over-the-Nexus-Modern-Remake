@@ -332,6 +332,21 @@ jobs:
             OCGDuelDuelProof-windows.zip
           if-no-files-found: warn
 
+      - name: Upload the Windows DLLs
+        # The export job runs on a clean checkout and takes only these three
+        # DLLs, so what it exports is the project plus the engine and nothing
+        # that happened to be lying in this workspace (the core checkout, the
+        # godot-cpp checkout, the downloaded Godot zip).
+        uses: actions/upload-artifact@v4
+        with:
+          name: ocgduel-windows-dlls
+          path: |
+            core/bin/x64/release/ocgcore.dll
+            native/ocg_bridge/libocgbridge.dll
+            native/ocg_gdextension/project/bin/libocgduel.dll
+            native/ocg_gdextension/project/bin/ocgduel.dll
+          if-no-files-found: error
+
       - name: Record what was and was not proven
         if: always()
         run: |
@@ -339,3 +354,88 @@ jobs:
           echo "A green run proves the chain compiles and links for Windows x86_64, and"
           echo "that the DLL registers under wine here. It does not prove the DLL loads"
           echo "in a real Windows Godot build; only a Windows machine can show that."
+          echo "The export-demo job below is what puts the DLLs into an exported game."
+
+  export-demo:
+    name: Export the Windows demo with the duel engine
+    # A clean checkout plus the built DLLs, nothing else. This is the build the
+    # project has never produced: the extension inside the exported game rather
+    # than inside a proof harness. What it cannot show is a duel being played,
+    # because nothing here runs a Windows binary.
+    runs-on: ubuntu-latest
+    needs: cross-compile
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Fetch the built Windows DLLs
+        uses: actions/download-artifact@v4
+        with:
+          name: ocgduel-windows-dlls
+          path: dlls
+
+      - name: Install Godot 4.8 and export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.8.0
+          use-dotnet: false
+          include-templates: true
+
+      - name: Stage the extension, the card table and the scripts
+        # Fetches the pinned card data itself and verifies the cards.cdb sha1,
+        # stages the DLLs, resolves the MinGW runtime DLLs and proves the import
+        # closure before anything is exported.
+        run: |
+          set -euo pipefail
+          EXT=$(find dlls -name 'libocgduel.dll' -o -name 'ocgduel.dll' | head -1)
+          BRIDGE=$(find dlls -name 'libocgbridge.dll' | head -1)
+          CORE=$(find dlls -name 'ocgcore.dll' | head -1)
+          echo "extension: $EXT"
+          echo "bridge:    $BRIDGE"
+          echo "core:      $CORE"
+          tools/stage_duel_runtime.sh --platform windows \
+            --extension-dll "$EXT" \
+            --bridge-dll "$BRIDGE" \
+            --core-dll "$CORE"
+
+      - name: Export the Windows demo with the duel engine
+        # Preflights every runtime file, imports the project so the descriptor is
+        # in extension_list.cfg, asserts the packed file table carries it, copies
+        # the card data beside the executable and checks the import closure of
+        # everything shipped.
+        run: |
+          set -euo pipefail
+          GODOT_BIN=godot tools/export_windows_with_duel.sh --clean --zip 2>&1 \
+            | tee build-manifest.txt
+          test -s build/windows/OverTheNexusDemo.exe
+          test -s build/OverTheNexusDemo-windows.zip
+
+      - name: Upload the build manifest
+        # Small, and carries no card data: the file list and sizes of the build
+        # that was produced, so a green run leaves evidence either way.
+        uses: actions/upload-artifact@v4
+        with:
+          name: ocgduel-windows-build-manifest
+          path: build-manifest.txt
+          if-no-files-found: error
+
+      - name: Upload the duel-capable Windows build
+        # Gated on purpose: a build with duels carries the card table and the Lua
+        # scripts beside the executable, and this repository does not
+        # redistribute those. Set the repository variable
+        # SHIP_DUEL_CARD_DATA=true to publish it.
+        if: vars.SHIP_DUEL_CARD_DATA == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: over-the-nexus-windows-duel-build
+          path: build/OverTheNexusDemo-windows.zip
+          if-no-files-found: error
+
+      - name: Record what this build does and does not prove
+        if: always()
+        run: |
+          echo "The exported game carries the extension, the bridge, the core and the"
+          echo "card data, and every file beside the executable resolves on Windows."
+          echo "That is asserted from the packed file table and the PE import tables."
+          echo "It is not a duel being played: run OverTheNexusDemo.exe on Windows,"
+          echo "open the duel field and press Start. The screen must read LIVE OCG DUEL."
