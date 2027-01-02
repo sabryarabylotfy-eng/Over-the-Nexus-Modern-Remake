@@ -61,12 +61,12 @@ line  function      store         base          off  size end      limit      le
 533   redact t=26   memset        entry         6    4    10       14         loop increment line 530                  ok (4 spare)
 535   redact t=26   wr_u32        entry         0    4    4        14         loop increment line 530                  ok (10 spare)
 536   redact t=26   memset        entry         10   4    14       14         loop increment line 530                  exact
-814   strict view   wr_u32        swap_payload  1    4    5        29         guard line 789                           ok (24 spare)
-817   strict view   wr_u32        swap_payload  15   4    19       29         guard line 789                           ok (10 spare)
-832   strict view   wr_u32 loop   out+write     10   4    4000010  4000010    count equation line 828 count=1000000 (+4 prefix) exact
-916   strict view   wr_u32 loop   payload       6    4    8000002  8000006    count equation line 914 count=1000000    ok (4 spare)
-944   strict view   wr_u32        payload       1    4    5        10         guard line 924                           ok (5 spare)
-965   strict view   wr_u32        payload       1    4    5        15         guard line 947                           ok (10 spare)
-981   strict view   wr_u32        payload       1    4    5        29         guard line 980                           ok (24 spare)
+815   strict view   wr_u32        swap_payload  1    4    5        29         guard line 790                           ok (24 spare)
+818   strict view   wr_u32        swap_payload  15   4    19       29         guard line 790                           ok (10 spare)
+833   strict view   wr_u32 loop   out+write     10   4    4000010  4000010    count equation line 829 count=1000000 (+4 prefix) exact
+917   strict view   wr_u32 loop   payload       6    4    8000002  8000006    count equation line 915 count=1000000    ok (4 spare)
+945   strict view   wr_u32        payload       1    4    5        10         guard line 925                           ok (5 spare)
+966   strict view   wr_u32        payload       1    4    5        15         guard line 948                           ok (10 spare)
+982   strict view   wr_u32        payload       1    4    5        29         guard line 981                           ok (24 spare)
 
 stores audited: 53   not clean: 0
