@@ -136,3 +136,16 @@ jobs:
           for seed in 11 22 33; do
             ./native/ocg_bridge/test_bridge "$seed"
           done
+
+      - name: Play the Trap Hole duel through the strict view
+        env:
+          OCG_CARDS_BIN: ${{ github.workspace }}/cards.bin
+          OCG_SCRIPTS_DIR: ${{ github.workspace }}/scripts
+        run: |
+          set -euo pipefail
+          # The player seat sets Trap Hole from hand and activates it on the
+          # opponent's summon; every batch goes through the strict per-seat
+          # view. The player's Axe of Despair puts MSG_EQUIP (93) in the stream,
+          # which the filter refused before #163, so a regression there fails
+          # here instead of showing up as a dead seat in play.
+          ./native/ocg_bridge/test_trap_play 11
