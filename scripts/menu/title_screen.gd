@@ -4,15 +4,17 @@ extends Control
 ## The menu owns its layout, art and input; it emits menu_action(id) and keeps no
 ## game state. This host answers those actions: New Game starts a fresh run in
 ## Crash Town, Continue loads the saved game (and is disabled when no save
-## exists), Duel Log, Settings and About open an honest panel, and Quit exits.
+## exists), Duel Log and About open an honest panel, Settings opens the language
+## panel, and Quit exits.
+##
+## Every word on this screen comes from the localization catalog in the language
+## the player chose, and the panels lay themselves out right to left for Arabic.
 
 const TOWN_SCENE := "res://scenes/main.tscn"
 const ARABIC_BOLD := "res://assets/fonts/Tajawal-Bold.ttf"
 const ARABIC_MEDIUM := "res://assets/fonts/Tajawal-Medium.ttf"
+const SETTINGS_PANEL := preload("res://scripts/menu/settings_panel.gd")
 const SAVE_SLOT := "main"
-
-const ABOUT_AR := "نسخة غير رسمية من صنع المعجبين، مستوحاة من Yu-Gi-Oh! 5D's: Over the Nexus."
-const ABOUT_EN := "Over the Nexus - Modern Remake\nGodot 4.8 · Offline · PC"
 
 @onready var _menu: Control = $MainMenu
 
@@ -20,14 +22,23 @@ var _overlay: Control
 var _panel: PanelContainer
 var _panel_title: Label
 var _panel_body: Label
-var _panel_note: Label
+var _panel_hint: Label
 var _panel_open := false
+## The catalog keys behind the panel on screen, so a language switch can redraw
+## it in place instead of leaving a panel in the language it was opened in.
+var _panel_title_key := ""
+var _panel_body_key := ""
+var _panel_args: Array = []
+var _settings_panel: Control
 
 
 func _ready() -> void:
 	_menu.menu_action.connect(_on_menu_action)
 	_build_panel()
+	_build_settings_panel()
+	Settings.language_changed.connect(_on_language_changed)
 	_refresh_continue()
+	_apply_language()
 
 
 func _refresh_continue() -> void:
@@ -43,15 +54,15 @@ func _on_menu_action(id: String) -> void:
 		"continue":
 			_continue_game()
 		"duel_log":
-			_show_panel("سجل المبارزات", "سجل المبارزات غير مبني بعد في هذا الإصدار.", "Duel history is not built in this version yet.")
+			_show_panel("ui.panel.duel_log.title", "ui.panel.duel_log.body")
 		"settings":
-			_show_panel("إعدادات اللعبة", "شاشة الإعدادات غير مبنية بعد في هذا الإصدار.", "Settings are not built in this version yet.")
+			_settings_panel.call("open")
 		"about":
-			_show_panel("حول اللعبة", ABOUT_AR, ABOUT_EN)
+			_show_panel("ui.panel.about.title", "ui.panel.about.body")
 		"quit":
 			get_tree().quit()
 		_:
-			_show_panel("إجراء غير معروف", "هذا الإجراء غير معروف.", "Unknown menu action: %s" % id)
+			_show_panel("ui.panel.unknown.title", "ui.panel.unknown.body", [id])
 
 
 func _start_new_game() -> void:
@@ -76,7 +87,11 @@ func _continue_game() -> void:
 		return
 	var load_error: int = int(save_manager.call("load_game", SAVE_SLOT))
 	if load_error != OK:
-		_show_panel("متابعة اللعبة", "تعذر تحميل الحفظ.", "The save could not be loaded: %s" % String(save_manager.get("last_error")))
+		_show_panel(
+			"ui.panel.continue.title",
+			"ui.panel.continue.body",
+			[String(save_manager.get("last_error"))]
+		)
 		return
 	var loaded: Dictionary = save_manager.call("take_loaded_state")
 	var loop := get_node_or_null("/root/CrashTownLoop")
@@ -134,45 +149,66 @@ func _build_panel() -> void:
 	_panel_title.add_theme_font_override("font", _font(ARABIC_BOLD))
 	_panel_title.add_theme_font_size_override("font_size", 32)
 	_panel_title.add_theme_color_override("font_color", Color(0.98, 0.80, 0.34))
-	_panel_title.text_direction = Control.TEXT_DIRECTION_RTL
-	_panel_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	column.add_child(_panel_title)
 
 	_panel_body = Label.new()
 	_panel_body.add_theme_font_override("font", _font(ARABIC_MEDIUM))
 	_panel_body.add_theme_font_size_override("font_size", 23)
 	_panel_body.add_theme_color_override("font_color", Color(0.92, 0.95, 0.98))
-	_panel_body.text_direction = Control.TEXT_DIRECTION_RTL
-	_panel_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_panel_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_panel_body)
 
-	_panel_note = Label.new()
-	_panel_note.add_theme_font_override("font", _font(ARABIC_MEDIUM))
-	_panel_note.add_theme_font_size_override("font_size", 20)
-	_panel_note.add_theme_color_override("font_color", Color(0.78, 0.86, 0.96))
-	_panel_note.text_direction = Control.TEXT_DIRECTION_LTR
-	_panel_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_panel_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_panel_note)
-
-	var hint := Label.new()
-	hint.text = "اضغط A أو B أو ESC للإغلاق"
-	hint.add_theme_font_override("font", _font(ARABIC_MEDIUM))
-	hint.add_theme_font_size_override("font_size", 18)
-	hint.add_theme_color_override("font_color", Color(0.62, 0.74, 0.88))
-	hint.text_direction = Control.TEXT_DIRECTION_RTL
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	column.add_child(hint)
+	_panel_hint = Label.new()
+	_panel_hint.add_theme_font_override("font", _font(ARABIC_MEDIUM))
+	_panel_hint.add_theme_font_size_override("font_size", 18)
+	_panel_hint.add_theme_color_override("font_color", Color(0.62, 0.74, 0.88))
+	column.add_child(_panel_hint)
 
 
-func _show_panel(title: String, body: String, note: String) -> void:
-	_panel_title.text = title
-	_panel_body.text = body
-	_panel_note.text = note
-	_panel_note.visible = not note.is_empty()
+func _build_settings_panel() -> void:
+	_settings_panel = SETTINGS_PANEL.new()
+	_settings_panel.name = "SettingsPanel"
+	add_child(_settings_panel)
+	_settings_panel.language_chosen.connect(_on_language_chosen)
+
+
+func _on_language_chosen(code: String) -> void:
+	# Settings writes the choice down and reports it back; every screen, this one
+	# included, redraws from that one signal.
+	Settings.set_language(code)
+
+
+func _on_language_changed(_language: String) -> void:
+	_apply_language()
+
+
+func _apply_language() -> void:
+	if _panel_hint != null:
+		_panel_hint.text = ContentRegistry.get_localized_text("ui.panel.close_hint")
+		_panel_hint.text_direction = Settings.text_direction()
+		_panel_hint.horizontal_alignment = Settings.text_alignment()
+	for label in [_panel_title, _panel_body]:
+		label.text_direction = Settings.text_direction()
+		label.horizontal_alignment = Settings.text_alignment()
+	if _panel_open:
+		_refresh_panel_text()
+
+
+func _show_panel(title_key: String, body_key: String, args: Array = []) -> void:
+	_panel_title_key = title_key
+	_panel_body_key = body_key
+	_panel_args = args
+	_refresh_panel_text()
 	_overlay.visible = true
 	_panel_open = true
+
+
+func _refresh_panel_text() -> void:
+	_panel_title.text = ContentRegistry.get_localized_text(_panel_title_key)
+	var body := ContentRegistry.get_localized_text(_panel_body_key)
+	if not _panel_args.is_empty() and body.contains("%s"):
+		body = body % _panel_args[0]
+	_panel_body.text = body
 
 
 func _close_panel() -> void:
@@ -181,6 +217,10 @@ func _close_panel() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	# The settings panel owns the keyboard while it is open, and it marks what it
+	# handles; this host must not close it as if it were a text panel.
+	if _settings_panel != null and bool(_settings_panel.call("is_open")):
+		return
 	if not _panel_open:
 		return
 	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_accept"):

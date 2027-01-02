@@ -8,14 +8,19 @@ var active_quest_title: String = ""
 var active_objective: String = ""
 var completed_quest_ids: Array[String] = []
 
+const ARABIC_MEDIUM := "res://assets/fonts/Tajawal-Medium.ttf"
+
 var _objective_panel: PanelContainer
 var _title_label: Label
 var _objective_label: Label
+var _controls_hint: Label
 var _completion_notice_generation: int = 0
 
 func _ready() -> void:
 	layer = 15
 	_build_hud()
+	Settings.language_changed.connect(_on_language_changed)
+	_apply_language()
 
 func _build_hud() -> void:
 	var root := Control.new()
@@ -48,7 +53,7 @@ func _build_hud() -> void:
 
 	var controls_hint := Label.new()
 	controls_hint.name = "ControlsHint"
-	controls_hint.text = "WASD  MOVE     E  INTERACT     ESC  PAUSE"
+	controls_hint.text = ""
 	controls_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	controls_hint.offset_left = 24
 	controls_hint.offset_top = -42
@@ -61,6 +66,44 @@ func _build_hud() -> void:
 	controls_hint.add_theme_constant_override("outline_size", 4)
 	controls_hint.modulate = Color(0.97, 0.97, 1.0, 1.0)
 	root.add_child(controls_hint)
+	_controls_hint = controls_hint
+
+
+## The movement hint and the objective panel are read by the player, so both
+## follow the interface language: the words come from the catalog and the hint
+## moves to the corner the language starts from.
+func _apply_language() -> void:
+	if _controls_hint == null:
+		return
+	_controls_hint.text = ContentRegistry.get_localized_text("ui.hud.controls")
+	_controls_hint.text_direction = Settings.text_direction()
+	_controls_hint.horizontal_alignment = Settings.text_alignment()
+	if Settings.is_rtl():
+		_controls_hint.add_theme_font_override("font", load(ARABIC_MEDIUM))
+		_controls_hint.anchor_left = 1.0
+		_controls_hint.anchor_right = 1.0
+		_controls_hint.offset_left = -440.0
+		_controls_hint.offset_right = -24.0
+	else:
+		_controls_hint.remove_theme_font_override("font")
+		_controls_hint.anchor_left = 0.0
+		_controls_hint.anchor_right = 0.0
+		_controls_hint.offset_left = 24.0
+		_controls_hint.offset_right = 440.0
+	_title_label.text_direction = Settings.text_direction()
+	_title_label.horizontal_alignment = Settings.text_alignment()
+	_objective_label.text_direction = Settings.text_direction()
+	_objective_label.horizontal_alignment = Settings.text_alignment()
+	if Settings.is_rtl():
+		_title_label.add_theme_font_override("font", load(ARABIC_MEDIUM))
+		_objective_label.add_theme_font_override("font", load(ARABIC_MEDIUM))
+	else:
+		_title_label.remove_theme_font_override("font")
+		_objective_label.remove_theme_font_override("font")
+
+
+func _on_language_changed(_language: String) -> void:
+	_apply_language()
 
 func can_start_quest(quest_id: String) -> bool:
 	if quest_id.is_empty() or completed_quest_ids.has(quest_id):
