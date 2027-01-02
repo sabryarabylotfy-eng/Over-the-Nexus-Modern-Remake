@@ -2,13 +2,13 @@
 
 ## Get the Windows build
 
-1. Open the repository's **Actions** tab.
-2. Open the latest successful **Godot validation** run.
-3. Under **Artifacts**, download `over-the-nexus-windows-demo`.
-4. Extract the downloaded artifact.
-5. Run `OverTheNexusDemo.exe`.
+The current build is in the shared Drive folder OverTheNexus: OverTheNexusDemo-windows.zip split into part0, part1 and part2, with README-join-the-parts.txt beside them. Join the parts in order, unzip the result into a folder of its own, and run OverTheNexusDemo.exe from inside that folder:
 
-The current build is an unsigned prototype. It is not a final release. The current artifact contains one `OverTheNexusDemo.exe`; project resources are embedded in that executable, so no separate `.pck` is required. The OCG native GDExtension DLL is not included, and the Windows artifact does not prove Windows OCG duel runtime support.
+    copy /b OverTheNexusDemo-windows.zip.part0+OverTheNexusDemo-windows.zip.part1+OverTheNexusDemo-windows.zip.part2 OverTheNexusDemo-windows.zip
+
+Nothing else needs installing. The build is an unsigned prototype, so Windows will warn about an unknown publisher; that is expected.
+
+The build carries the OCG duel engine (libocgduel.dll, libocgbridge.dll, ocgcore.dll) and the pinned card table and scripts (ocg/cards.bin, ocg/scripts/). Those files and ocg/ must stay in the same folder as the executable. Duels in this build run on the real engine.
 
 ## Start the game
 
@@ -32,6 +32,8 @@ launch. Nothing else is in the settings panel yet.
 4. Follow the marked road toward the building labeled **OLD GARAGE**.
 5. Enter the glowing objective marker to complete the mission.
 6. Confirm that the objective marker disappears and the completion message remains visible.
+
+When the street challenger's dialogue reaches its end, the duel starts on the duel field with both decks dealt. Read the engine's prompt, pick an action, and confirm the next prompt comes back.
 
 ## Check the pause menu
 
