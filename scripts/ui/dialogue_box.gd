@@ -20,7 +20,10 @@ signal finished
 signal closed
 
 ## The reference frame is laid out against a 1280x720 screen; every measurement
-## below is in those units and scaled to the control's actual size.
+## below is in those units and scaled to the control's actual size. In a
+## right-to-left language the whole frame mirrors: the portrait and the name
+## plate change sides, the body text starts from the right, and the hint bar
+## swaps its two prompts and their keys.
 const DESIGN := Vector2(1280.0, 720.0)
 
 const RIM_CORE := Color(0.494, 0.910, 1.0)
@@ -44,8 +47,10 @@ const BADGE_FILL := Color(0.035, 0.075, 0.180, 0.98)
 @export var chars_per_second := 55.0
 ## Close the box when the player presses cancel (Esc).
 @export var close_on_cancel := true
-@export var advance_label := "متابعة"
-@export var close_label := "إغلاق"
+## Hint-bar words. Empty means the localization catalog decides, which is what a
+## host that does not override them gets; set_prompts() overrides them for good.
+@export var advance_label := ""
+@export var close_label := ""
 
 var _lines: Array[String] = []
 var _index: int = 0
@@ -53,6 +58,9 @@ var _reveal: float = 1.0
 var _revealing: bool = false
 var _pulse_t: float = 0.0
 var _is_open: bool = false
+## True while the interface language reads right to left.
+var _rtl: bool = false
+var _prompts_overridden: bool = false
 
 var _portrait: TextureRect
 var _speaker_label: Label
@@ -67,6 +75,7 @@ func _ready() -> void:
 	_bind_nodes()
 	_apply_fonts()
 	resized.connect(_layout)
+	refresh_locale()
 	_layout()
 	hide_box()
 
@@ -159,7 +168,24 @@ func clear_portrait() -> void:
 func set_prompts(advance_text: String, close_text: String) -> void:
 	advance_label = advance_text
 	close_label = close_text
+	_prompts_overridden = true
 	_refresh_prompts()
+	_layout()
+
+
+## Re-read the hint words and the reading direction from the interface language.
+## The host calls this when Settings reports a language change; the box also does
+## it once at startup.
+func refresh_locale() -> void:
+	_rtl = Settings.is_rtl()
+	if not _prompts_overridden:
+		advance_label = ContentRegistry.get_localized_text("ui.dialogue.advance")
+		close_label = ContentRegistry.get_localized_text("ui.dialogue.close")
+	_refresh_prompts()
+	if _body != null:
+		_apply_direction(_body.text)
+	if _speaker_label != null:
+		_apply_direction_to(_speaker_label, _speaker_label.text)
 	_layout()
 
 ## Move to the next line. Returns true when the box has run out of lines and
@@ -227,15 +253,16 @@ func _input(event: InputEvent) -> void:
 
 # --- Text direction -------------------------------------------------------
 
-## Arabic lines are right aligned and read right to left; Latin lines stay left
-## aligned so the English content this project already ships still reads.
+## A line that carries Arabic reads right to left, and so does every line while
+## the interface language is Arabic - a Latin name inside an Arabic line belongs
+## to a right-to-left paragraph. Everything else stays left aligned.
 func _apply_direction(text: String) -> void:
 	_apply_direction_to(_body, text)
 
 func _apply_direction_to(label: Label, text: String) -> void:
 	if label == null:
 		return
-	if _has_arabic(text):
+	if _rtl or _has_arabic(text):
 		label.text_direction = Control.TEXT_DIRECTION_RTL
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	else:
@@ -258,10 +285,12 @@ func _has_arabic(text: String) -> bool:
 func _refresh_prompts() -> void:
 	if _hint_a != null:
 		_hint_a.text = advance_label
-		_hint_a.text_direction = Control.TEXT_DIRECTION_RTL
+		_hint_a.text_direction = Settings.text_direction()
+		_hint_a.horizontal_alignment = Settings.text_alignment()
 	if _hint_b != null:
 		_hint_b.text = close_label
-		_hint_b.text_direction = Control.TEXT_DIRECTION_RTL
+		_hint_b.text_direction = Settings.text_direction()
+		_hint_b.horizontal_alignment = Settings.text_alignment()
 
 # --- Layout ---------------------------------------------------------------
 
@@ -282,17 +311,32 @@ func _metrics() -> Dictionary:
 		Vector2(maxf(panel.size.x - 248.0 * s - 104.0 * s, 10.0), panel_h - 28.0 * s)
 	)
 	var portrait_h := 330.0 * s
+	var emblem_center := Vector2(panel.position.x + 96.0 * s, panel.position.y + 86.0 * s)
+	var triangle_center := Vector2(panel.end.x - 58.0 * s, panel.position.y + 136.0 * s)
+	var portrait := Rect2(Vector2(0.0, panel.position.y - portrait_h), Vector2(340.0 * s, portrait_h))
+	if _rtl:
+		# Mirror every part that is not centred on the panel: the plate, the body
+		# column, the portrait and the two emblems change sides.
+		plate = _mirror_rect(plate)
+		body = _mirror_rect(body)
+		portrait = _mirror_rect(portrait)
+		emblem_center = Vector2(size.x - emblem_center.x, emblem_center.y)
+		triangle_center = Vector2(size.x - triangle_center.x, triangle_center.y)
 	return {
 		"scale": s,
 		"panel": panel,
 		"plate": plate,
 		"hint": hint,
 		"body": body,
-		"emblem_center": Vector2(panel.position.x + 96.0 * s, panel.position.y + 86.0 * s),
+		"emblem_center": emblem_center,
 		"emblem_radius": 74.0 * s,
-		"triangle_center": Vector2(panel.end.x - 58.0 * s, panel.position.y + 136.0 * s),
-		"portrait": Rect2(Vector2(0.0, panel.position.y - portrait_h), Vector2(340.0 * s, portrait_h)),
+		"triangle_center": triangle_center,
+		"portrait": portrait,
 	}
+
+## The same rectangle, reflected across the control's vertical centre line.
+func _mirror_rect(rect: Rect2) -> Rect2:
+	return Rect2(Vector2(size.x - rect.end.x, rect.position.y), rect.size)
 
 func _layout() -> void:
 	if _body == null:
@@ -332,13 +376,26 @@ func _layout() -> void:
 	var first_half := 0.0
 	var second_half := badge_r * 0.7
 
+	var advance_rect := Rect2(
+		Vector2(first_badge.x + first_half + badge_r + 9.0 * s, hint.position.y),
+		Vector2(maxf(divider_x - first_badge.x - first_half - badge_r - 22.0 * s, 10.0), hint.size.y)
+	)
+	var close_rect := Rect2(
+		Vector2(second_badge.x + second_half + badge_r + 9.0 * s, hint.position.y),
+		Vector2(maxf(hint.end.x - second_badge.x - second_half - badge_r - 18.0 * s, 10.0), hint.size.y)
+	)
+	if _rtl:
+		first_badge.x = size.x - first_badge.x
+		second_badge.x = size.x - second_badge.x
+		advance_rect = _mirror_rect(advance_rect)
+		close_rect = _mirror_rect(close_rect)
 	_place_key(_key_a, first_badge, badge_r, s)
 	_place_key(_key_b, second_badge, badge_r, s)
-	_hint_a.position = Vector2(first_badge.x + first_half + badge_r + 9.0 * s, hint.position.y)
-	_hint_a.size = Vector2(maxf(divider_x - first_badge.x - first_half - badge_r - 22.0 * s, 10.0), hint.size.y)
+	_hint_a.position = advance_rect.position
+	_hint_a.size = advance_rect.size
 	_hint_a.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_hint_b.position = Vector2(second_badge.x + second_half + badge_r + 9.0 * s, hint.position.y)
-	_hint_b.size = Vector2(maxf(hint.end.x - second_badge.x - second_half - badge_r - 18.0 * s, 10.0), hint.size.y)
+	_hint_b.position = close_rect.position
+	_hint_b.size = close_rect.size
 	_hint_b.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	for label in [_hint_a, _hint_b]:
 		if label != null:
@@ -427,17 +484,21 @@ func _draw_panel(rect: Rect2, s: float) -> void:
 	draw_polyline(_closed(_chamfer(rect.grow(-10.0 * s), cut - 10.0 * s)), Color(RIM.r, RIM.g, RIM.b, 0.30), 1.0 * s, true)
 	# Bright rim.
 	draw_polyline(_closed(outer), RIM_CORE, 2.4 * s, true)
-	# Left bracket: the reference carries a bright vertical tab on the left edge.
-	var left_x := rect.position.x + 1.5 * s
-	draw_line(Vector2(left_x, rect.position.y + 46.0 * s), Vector2(left_x, rect.end.y - 46.0 * s), Color(RIM_CORE.r, RIM_CORE.g, RIM_CORE.b, 0.85), 3.0 * s, true)
-	draw_line(Vector2(left_x + 12.0 * s, rect.position.y + 22.0 * s), Vector2(left_x + 12.0 * s, rect.position.y + 46.0 * s), Color(RIM.r, RIM.g, RIM.b, 0.7), 2.0 * s, true)
-	# Stepped bars on the bottom edge near the right corner.
+	# Bracket: the reference carries a bright vertical tab on the leading edge,
+	# which is the left one until the interface reads right to left.
+	var edge_x := (rect.end.x - 1.5 * s) if _rtl else (rect.position.x + 1.5 * s)
+	var edge_in := (edge_x - 12.0 * s) if _rtl else (edge_x + 12.0 * s)
+	draw_line(Vector2(edge_x, rect.position.y + 46.0 * s), Vector2(edge_x, rect.end.y - 46.0 * s), Color(RIM_CORE.r, RIM_CORE.g, RIM_CORE.b, 0.85), 3.0 * s, true)
+	draw_line(Vector2(edge_in, rect.position.y + 22.0 * s), Vector2(edge_in, rect.position.y + 46.0 * s), Color(RIM.r, RIM.g, RIM.b, 0.7), 2.0 * s, true)
+	# Stepped bars on the bottom edge near the trailing corner.
+	var bars_end := (rect.position.x + 60.0 * s) if _rtl else (rect.end.x - 60.0 * s)
+	var bars_dir := 1.0 if _rtl else -1.0
 	for step in 2:
 		var bar_w := (46.0 - step * 14.0) * s
 		var bar_y := rect.end.y - (6.0 + step * 4.0) * s
 		draw_line(
-			Vector2(rect.end.x - 60.0 * s - bar_w, bar_y),
-			Vector2(rect.end.x - 60.0 * s, bar_y),
+			Vector2(bars_end + bars_dir * bar_w, bar_y),
+			Vector2(bars_end, bar_y),
 			Color(RIM_CORE.r, RIM_CORE.g, RIM_CORE.b, 0.55 - 0.15 * step),
 			2.0 * s,
 			true
@@ -491,10 +552,15 @@ func _draw_hint_bar(rect: Rect2, s: float) -> void:
 	var badge_r := 14.0 * s
 	var keys := [rect.position.x + 62.0 * s, rect.position.x + 240.0 * s]
 	for index in keys.size():
-		var center := Vector2(keys[index], rect.position.y + rect.size.y * 0.5)
+		var center_x: float = keys[index]
+		if _rtl:
+			center_x = size.x - center_x
+		var center := Vector2(center_x, rect.position.y + rect.size.y * 0.5)
 		var half_w := 0.0 if index == 0 else badge_r * 0.7
 		_draw_key_badge(center, badge_r, half_w, s)
 	var divider_x := rect.position.x + 196.0 * s
+	if _rtl:
+		divider_x = size.x - divider_x
 	draw_line(
 		Vector2(divider_x, rect.position.y + 9.0 * s),
 		Vector2(divider_x, rect.end.y - 9.0 * s),

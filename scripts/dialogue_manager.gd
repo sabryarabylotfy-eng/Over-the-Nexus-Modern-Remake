@@ -28,6 +28,8 @@ func _ready() -> void:
 	layer = 20
 	_build_ui()
 	QuestManager.quest_completed.connect(_on_quest_completed)
+	Settings.language_changed.connect(_on_language_changed)
+	_apply_language()
 
 func _build_ui() -> void:
 	var root := Control.new()
@@ -58,7 +60,7 @@ func _build_ui() -> void:
 	_prompt_panel.add_child(prompt_margin)
 
 	_prompt_label = Label.new()
-	_prompt_label.text = "E   TALK"
+	_prompt_label.text = ""
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_prompt_label.add_theme_font_size_override("font_size", 21)
@@ -78,6 +80,19 @@ func _build_ui() -> void:
 
 func _prompt_margin_add(parent: MarginContainer, child: Control) -> void:
 	parent.add_child(child)
+
+## The interaction prompt is a player-facing word, so it follows the interface
+## language like every other label.
+func _apply_language() -> void:
+	if _prompt_label != null:
+		_prompt_label.text = ContentRegistry.get_localized_text("ui.hud.talk")
+		_prompt_label.text_direction = Settings.text_direction()
+
+
+func _on_language_changed(_language: String) -> void:
+	_apply_language()
+	if _dialogue_box != null and _dialogue_box.has_method("refresh_locale"):
+		_dialogue_box.call("refresh_locale")
 
 func _make_panel_style(
 	background: Color,

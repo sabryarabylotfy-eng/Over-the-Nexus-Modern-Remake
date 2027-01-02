@@ -1,20 +1,37 @@
 extends Node
 ## Read-only runtime index for validated story-content packages.
 ## Runtime validation mirrors tools/content_validate.py and localization is
-## resolved from data/localization/en.json; scenes contain no story prose.
+## resolved from the catalogs in data/localization; scenes contain no story prose.
+##
+## English is the source of truth: every content key has to resolve in en.json,
+## and a language the player picks from the settings screen only has to cover
+## that catalog. A key missing from the selected catalog falls back to English,
+## so a partial translation shows English words rather than a blank line.
 
 signal content_loaded(record_count: int)
 signal content_load_failed(errors: PackedStringArray)
+## Emitted when the interface language changes, so every screen that shows text
+## can re-read its strings and its text direction.
+signal locale_changed(locale: String)
 
 const CONTENT_DIRECTORY := "res://data/content/runtime"
-const LOCALIZATION_PATH := "res://data/localization/en.json"
+const LOCALIZATION_DIRECTORY := "res://data/localization"
+## The catalog every content key must resolve in.
+const SOURCE_LOCALE := "en"
+## The languages this build ships, in the order the settings screen offers them.
+const LOCALES := ["en", "ar"]
+const DEFAULT_LOCALE := "en"
 const CONTENT_CLASSES := ["original_canon", "expanded_canon", "optional"]
 const QUEST_TYPES := ["main", "side"]
 const REWARD_TYPES := ["story_flag", "item", "currency", "cosmetic", "deck"]
 const RECORD_KINDS := ["areas", "npcs", "quests", "dialogues", "rewards", "unlock_edges", "duels"]
 
 var last_errors: PackedStringArray = []
-var _localization: Dictionary = {}
+## The interface language in use. Settings owns the player's choice; this node
+## only resolves text against it.
+var locale: String = DEFAULT_LOCALE
+## locale code -> {key: text}
+var _catalogs: Dictionary = {}
 var _records: Dictionary = {
 	"areas": {},
 	"npcs": {},
@@ -28,12 +45,25 @@ var _records: Dictionary = {
 func _ready() -> void:
 	if not load_from_directory(CONTENT_DIRECTORY):
 		push_error("ContentRegistry failed to load runtime content: " + "; ".join(last_errors))
+		return
+	_adopt_settings_locale()
+
+## The player's language is stored by Settings, which cannot apply it before the
+## catalogs exist. Adopting it here is what makes a restart open in the language
+## the player chose.
+func _adopt_settings_locale() -> void:
+	var settings := get_node_or_null("/root/Settings")
+	if settings == null:
+		return
+	var stored: Variant = settings.get("language")
+	if typeof(stored) == TYPE_STRING and not String(stored).is_empty():
+		set_locale(String(stored))
 
 ## Load localization and all JSON packages atomically. Empty or invalid
 ## directories fail loudly; previously loaded records remain untouched.
 func load_from_directory(directory_path: String = CONTENT_DIRECTORY) -> bool:
 	last_errors.clear()
-	if not _load_localization(LOCALIZATION_PATH):
+	if not _load_catalogs():
 		return _fail(last_errors)
 
 	if DirAccess.open(directory_path) == null:
@@ -107,11 +137,42 @@ func load_from_directory(directory_path: String = CONTENT_DIRECTORY) -> bool:
 	content_loaded.emit(count)
 	return true
 
+## Resolve a key against the selected language, then against English. A key no
+## catalog carries resolves to an empty string, which callers treat as missing
+## content rather than as a blank line on screen.
 func get_localized_text(localization_key: String) -> String:
-	return String(_localization.get(localization_key, ""))
+	var value: Variant = _catalog(locale).get(localization_key, null)
+	if typeof(value) == TYPE_STRING:
+		return String(value)
+	value = _catalog(SOURCE_LOCALE).get(localization_key, null)
+	return String(value) if typeof(value) == TYPE_STRING else ""
 
 func has_localization_key(localization_key: String) -> bool:
-	return _localization.has(localization_key)
+	return _catalog(locale).has(localization_key) or _catalog(SOURCE_LOCALE).has(localization_key)
+
+## The languages whose catalogs loaded, in shipped order. The settings screen
+## offers exactly these, so a language with no catalog can never be chosen.
+func available_locales() -> PackedStringArray:
+	var codes := PackedStringArray()
+	for code in LOCALES:
+		if _catalogs.has(code):
+			codes.append(String(code))
+	return codes
+
+## Switch the language. Returns false for a language this build does not ship,
+## so a settings file naming one cannot leave the game without text.
+func set_locale(code: String) -> bool:
+	if not _catalogs.has(code):
+		return false
+	if locale == code:
+		return true
+	locale = code
+	locale_changed.emit(locale)
+	return true
+
+func _catalog(code: String) -> Dictionary:
+	var catalog: Variant = _catalogs.get(code, {})
+	return catalog if catalog is Dictionary else {}
 
 func get_area(area_id: String) -> Dictionary:
 	return _get_record("areas", area_id)
@@ -171,7 +232,30 @@ func _get_record(kind: String, record_id: String) -> Dictionary:
 		return {}
 	return _records[kind][record_id].duplicate(true)
 
-func _load_localization(path: String) -> bool:
+## Load every shipped catalog. English has to be there; a missing translation is
+## not an error, because the source catalog already covers every key.
+func _load_catalogs() -> bool:
+	var staged: Dictionary = {}
+	for code in LOCALES:
+		var path := "%s/%s.json" % [LOCALIZATION_DIRECTORY, code]
+		if not FileAccess.file_exists(path):
+			if code == SOURCE_LOCALE:
+				last_errors.append("Cannot open localization catalog: %s" % path)
+				return false
+			continue
+		var catalog: Dictionary = {}
+		if not _read_catalog(path, catalog):
+			return false
+		staged[code] = catalog
+	if not staged.has(SOURCE_LOCALE):
+		last_errors.append("Cannot open localization catalog: %s/%s.json" % [LOCALIZATION_DIRECTORY, SOURCE_LOCALE])
+		return false
+	_catalogs = staged
+	if not _catalogs.has(locale):
+		locale = DEFAULT_LOCALE
+	return true
+
+func _read_catalog(path: String, into: Dictionary) -> bool:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		last_errors.append("Cannot open localization catalog: %s" % path)
@@ -180,14 +264,12 @@ func _load_localization(path: String) -> bool:
 	if not parsed is Dictionary or parsed.is_empty():
 		last_errors.append("%s: localization root must be a non-empty object" % path)
 		return false
-	var staged: Dictionary = {}
 	for key in parsed:
 		var value: Variant = parsed[key]
 		if typeof(key) != TYPE_STRING or String(key).is_empty() or typeof(value) != TYPE_STRING or String(value).is_empty():
 			last_errors.append("%s: localization entries require non-empty string keys and values" % path)
 			return false
-		staged[String(key)] = String(value)
-	_localization = staged
+		into[String(key)] = String(value)
 	return true
 
 func _collect_json_files(directory_path: String, output: PackedStringArray) -> void:
@@ -209,7 +291,7 @@ func _valid_id(value: String) -> bool:
 func _require_localization(owner_id: String, key: Variant, field_name: String) -> void:
 	if typeof(key) != TYPE_STRING or String(key).is_empty():
 		last_errors.append("%s is missing %s" % [owner_id, field_name])
-	elif not _localization.has(String(key)):
+	elif not _catalog(SOURCE_LOCALE).has(String(key)):
 		last_errors.append("%s references missing localization key '%s'" % [owner_id, key])
 
 func _validate_references(staged: Dictionary) -> void:

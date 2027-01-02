@@ -12,12 +12,16 @@ The current build is an unsigned prototype. It is not a final release. The curre
 
 ## Start the game
 
-The demo opens on the title screen, not in the town (#153). Choose **بدء اللعبة**
-(New Game) to enter Crash Town. **متابعة اللعبة** (Continue) is dimmed until a
-save exists. **سجل المبارزات** (Duel Log) and **إعدادات اللعبة** (Settings) say
-plainly that they are not built in this version, and **حول اللعبة** (About) and
-**خروج** (Quit) do what they say. Up and Down move the selection, Enter or A
-accepts, Esc or B closes a panel; the mouse works too.
+The demo opens on the title screen, not in the town (#153), in English. Choose
+**New Game** to enter Crash Town. **Continue** is dimmed until a save exists.
+**Duel Log** says plainly that duel history is not built in this version, and
+**About** and **Quit** do what they say. Up and Down move the selection, Enter or
+A accepts, Esc or B closes a panel; the mouse works too.
+
+**Settings** opens the language panel. It lists **English** and **العربية**;
+picking العربية turns the whole interface right to left — the menu moves to the
+right edge and the dialogue box mirrors — and the choice is kept for the next
+launch. Nothing else is in the settings panel yet.
 
 
 ## Try the first mission

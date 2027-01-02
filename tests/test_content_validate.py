@@ -4,7 +4,7 @@ import unittest
 import tempfile
 from pathlib import Path
 
-from tools.content_validate import validate_package, validate_path
+from tools.content_validate import validate_catalog_parity, validate_package, validate_path
 
 FIXTURE = Path(__file__).parents[1] / "data/content/examples/crash_town_slice.json"
 
@@ -102,6 +102,42 @@ class ContentValidationTests(unittest.TestCase):
         first = copy.deepcopy(package["dialogues"][0]["nodes"][0]["choices"][0])
         package["dialogues"][0]["nodes"][0]["choices"].append(first)
         self.assertTrue(any("duplicate choice id" in e for e in validate_package(package)))
+
+    def test_shipped_catalogs_carry_the_same_keys(self):
+        localization = Path(__file__).parents[1] / "data/localization"
+        catalogs = sorted(p for p in localization.glob("*.json") if p.name != "en.json")
+        self.assertTrue(catalogs, "no second localization catalog is shipped")
+        self.assertEqual([], validate_catalog_parity(localization / "en.json", catalogs))
+
+    def test_catalog_missing_a_key_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "en.json"
+            other = root / "xx.json"
+            source.write_text(json.dumps({"a.one": "One", "a.two": "Two"}), encoding="utf-8")
+            other.write_text(json.dumps({"a.one": "Un"}), encoding="utf-8")
+            errors = validate_catalog_parity(source, [other])
+            self.assertTrue(any("missing key 'a.two'" in e for e in errors))
+
+    def test_catalog_with_an_extra_key_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "en.json"
+            other = root / "xx.json"
+            source.write_text(json.dumps({"a.one": "One"}), encoding="utf-8")
+            other.write_text(json.dumps({"a.one": "Un", "a.two": "Deux"}), encoding="utf-8")
+            errors = validate_catalog_parity(source, [other])
+            self.assertTrue(any("'a.two' is not in" in e for e in errors))
+
+    def test_catalog_with_an_empty_value_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "en.json"
+            other = root / "xx.json"
+            source.write_text(json.dumps({"a.one": "One"}), encoding="utf-8")
+            other.write_text(json.dumps({"a.one": "   "}), encoding="utf-8")
+            errors = validate_catalog_parity(source, [other])
+            self.assertTrue(any("non-empty string" in e for e in errors))
 
     def test_dialogue_targets_must_exist(self):
         package = copy.deepcopy(self.valid)

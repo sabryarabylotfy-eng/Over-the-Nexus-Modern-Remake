@@ -302,13 +302,6 @@ jobs:
 
           # The pinned duel data lives under ocg/, never under res://scripts:
           # res://scripts is the GDScript folder in the main project.
-          mkdir -p ocg
-          cp native/ocg_gdextension/project/cards.bin ocg/cards.bin
-          rm -f ocg/scripts
-          ln -s "$RUNNER_TEMP/cardscripts" ocg/scripts
-          echo "cards.bin: $(ls -l ocg/cards.bin)"
-          echo "scripts:   $(readlink -f ocg/scripts)"
-
           # A real import pass, as in the nested harness: the registry is
           # written by Godot, not by this script, so this job proves that the
           # main project imports with the built library present and that the
@@ -316,26 +309,71 @@ jobs:
           # the comment on the harness import applies here too; the registry
           # check below is the assertion that matters.
           rm -rf .godot
-          set +e
-          "$GODOT" --headless --path . --import 2>&1 | tee main-project-import.log
-          IMPORT_EXIT=${PIPESTATUS[0]}
-          set -e
-          echo "IMPORT EXIT=$IMPORT_EXIT"
+          # Two passes, because one pass is not enough on this runner: the
+          # editor loads the project theme before the import queue runs, and the
+          # theme's font fails to load, which leaves those fonts out of the
+          # reimport batch (the log listed Tajawal-Regular in the scan actions and
+          # then never reimported it). The second pass sees the .godot the first
+          # one wrote, so the theme loads and every asset lands. The assertion
+          # below is what decides whether this worked.
+          for pass_no in 1 2; do
+            set +e
+            "$GODOT" --headless --path . --import 2>&1 | tee "main-project-import-$pass_no.log"
+            IMPORT_EXIT=${PIPESTATUS[0]}
+            set -e
+            echo "IMPORT PASS $pass_no EXIT=$IMPORT_EXIT"
+          done
+          cp "main-project-import-$pass_no.log" main-project-import.log
           cat .godot/extension_list.cfg
           grep -qx 'res://addons/ocgduel/ocgduel.gdextension' .godot/extension_list.cfg
-          # A clean import may not report an error. The known 134 abort on Godot
-          # 4.8 Linux is allowed, because it happens after the registry is
-          # written; in that case the errors are printed for the record instead
-          # of failing the step, and the load smoke below is what proves the
-          # extension really works.
+          # An ERROR line in the import log is not a pass/fail signal here. On a
+          # cold .godot the editor loads the project theme before the import
+          # queue runs, so the theme font always reports "Cannot open file
+          # ...fontdata" once, and that says nothing about whether the import
+          # finished. The known 134 abort on Godot 4.8 Linux is the same kind of
+          # noise. Both are printed for the record; the import-output assertion
+          # below is what actually decides.
           if grep -qE '^ERROR:' main-project-import.log; then
+            echo "the final import pass reported these errors (for the record):"
             grep -E '^ERROR:' main-project-import.log | head -10
-            if [ "$IMPORT_EXIT" -eq 0 ]; then
-              echo "the main-project import exited 0 but reported errors."
-              exit 1
-            fi
-            echo "import reported errors and exited $IMPORT_EXIT (known abort); continuing to the load smoke."
           fi
+
+          # An import that exits 0 can still leave resources unimported, and the
+          # load smoke then fails somewhere far from the cause: on this runner
+          # the import reported DONE and exited 0 while the font .fontdata files
+          # were never written. Assert the outputs before anything downstream
+          # runs, so a load smoke can never start on an unfinished import.
+          unimported=0
+          while IFS= read -r imp; do
+            dest=$(sed -n 's/^path="res:\/\/\(.*\)"$/\1/p' "$imp" | head -1)
+            if [ -z "$dest" ]; then
+              echo "no remap path in $imp"
+              unimported=$((unimported + 1))
+              continue
+            fi
+            if [ ! -f "$dest" ]; then
+              echo "not imported: $imp -> $dest"
+              unimported=$((unimported + 1))
+            fi
+          done < <(find assets scenes -name '*.import' 2>/dev/null)
+          if [ "$unimported" -ne 0 ]; then
+            echo "the import pass left $unimported resource(s) unimported."
+            exit 1
+          fi
+          echo "import outputs present for every .import file under assets/ and scenes/"
+
+          # The pinned duel data lives under ocg/, never under res://scripts:
+          # res://scripts is the GDScript folder in the main project. It goes in
+          # AFTER the import pass: pointing res://ocg/scripts at the 23k-file
+          # cardscript tree before the import makes Godot crawl that tree, which
+          # is what left resources unimported above. The smoke needs the data;
+          # the import does not.
+          mkdir -p ocg
+          cp native/ocg_gdextension/project/cards.bin ocg/cards.bin
+          rm -f ocg/scripts
+          ln -s "$RUNNER_TEMP/cardscripts" ocg/scripts
+          echo "cards.bin: $(ls -l ocg/cards.bin)"
+          echo "scripts:   $(readlink -f ocg/scripts)"
 
           # The smoke proves this project opened the engine and native seat host.
           set +e

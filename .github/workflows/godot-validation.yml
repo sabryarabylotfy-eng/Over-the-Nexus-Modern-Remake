@@ -48,6 +48,17 @@ jobs:
           if grep -E '(ERROR|WARNING):' godot-main-menu-test.log; then exit 1; fi
           grep -F "MAIN MENU TESTS PASSED" godot-main-menu-test.log
 
+      # The interface language: English by default, Arabic from the settings
+      # panel, the choice persisted, and the layout mirrored rather than only
+      # the words swapped.
+      - name: Interface language tests
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 120s godot --headless --path . --script res://tests/language_settings_smoke.gd 2>&1 | tee godot-language-test.log
+          if grep -E '(ERROR|WARNING):' godot-language-test.log; then exit 1; fi
+          grep -F "LANGUAGE SETTINGS TESTS PASSED" godot-language-test.log
+
       - name: Functional exploration flow tests
         shell: bash
         run: |
