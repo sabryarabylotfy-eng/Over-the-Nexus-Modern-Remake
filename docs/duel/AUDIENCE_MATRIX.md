@@ -401,3 +401,24 @@ Exact validation now covers all addressed types: `MSG_SELECT_BATTLECMD`,
 `MSG_SELECT_COUNTER`, `MSG_SELECT_SUM`, `MSG_SELECT_DISFIELD`, `MSG_SORT_CARD`,
 `MSG_SELECT_UNSELECT_CARD`, `MSG_CONFIRM_CARDS`, and `MSG_ANNOUNCE_RACE`,
 `MSG_ANNOUNCE_ATTRIB`, `MSG_ANNOUNCE_CARD`, `MSG_ANNOUNCE_NUMBER`.
+
+## Deliberately unreached types
+
+Four classified types are not reached by any deck this build ships. They are
+closed on the writer, with unit tests and the red proofs recorded in the PRs
+that added them, and their in-play demonstration is a deliberate stopping
+point rather than an open gap. The reason is the same for each: producing the
+frame needs a seat that plays one specific card line, which proves nothing
+about the decks a player is dealt.
+
+| Type | Name | Class | Why nothing reaches it | What would |
+|---|---|---|---|---|
+| 96 | MSG_CARD_TARGET | PUBLIC, field zones only | Written only by `Card.SetCardTarget` (`libcard.cpp:1021-1025`), the Lua API that creates a card relation. Ordinary targeting goes through `Duel.SelectTarget` and writes MSG_SELECT_CARD (15), which is classified. A trap activation therefore never emits 96 - Trap Hole destroys without a relation. | A deck whose card scripts call `Card.SetCardTarget` (union and relation cards). |
+| 132 | MSG_ROCK_PAPER_SCISSORS | PUBLIC, 2-byte frame; addressed prompt | No card in the pool and no deck carries the scripts that emit it. | A card whose script starts the hand game. |
+| 133 | MSG_HAND_RES | PUBLIC, 2-byte frame; notification, never answered | Same as 132: nothing in this build emits it. | The same card as 132, at the moment the result is written. |
+| 21 | MSG_SORT_CHAIN | ADDRESSED | Every deck tried plays to a result without it: the prompt only exists when the turn player controls two or more triggers that resolve in the same window, and the seat policies used here never keep that board. | Two Sangan controlled by the turn player, with a Dark Hole resolving under that player, so both triggers are that seat's to order. |
+| 22 | MSG_SELECT_COUNTER | ADDRESSED | `playerop.cpp:738` answers a lone candidate without writing a message, so the frame only exists when the removal can choose between two or more cards carrying the counter at resolve time. Breaker-only and Breaker-plus-Dishenchanter decks both complete without asking. | A counter removal with two or more candidates at resolve time, for example two Breakers carrying Spell Counters plus a Disenchanter whose effect is actually activated. |
+
+If a shipped deck ever produces one of these, the strict view already accepts
+it and the seat already answers it; `native/ocg_bridge/test_audience.c` and
+`test_seat.c` are where a regression in either would show.
