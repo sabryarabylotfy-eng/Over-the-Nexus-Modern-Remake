@@ -59,6 +59,16 @@ jobs:
           if grep -E '(ERROR|WARNING):' godot-duelist-reachability-test.log; then exit 1; fi
           grep -F "DUELIST REACHABILITY TESTS PASSED" godot-duelist-reachability-test.log
 
+      # Card art is Konami's and is never shipped, so a build has to find it in a
+      # folder the player filled: user://cardart/, then beside the executable.
+      - name: Card art lookup tests
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 120s godot --headless --path . --script res://tests/card_art_lookup_smoke.gd 2>&1 | tee godot-card-art-test.log
+          if grep -E '(ERROR|WARNING):' godot-card-art-test.log; then exit 1; fi
+          grep -F "CARD ART LOOKUP TESTS PASSED" godot-card-art-test.log
+
       # The interface language: English by default, Arabic from the settings
       # panel, the choice persisted, and the layout mirrored rather than only
       # the words swapped.
