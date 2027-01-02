@@ -12,7 +12,7 @@ The remake remains a personal, independent fan project for private enjoyment and
 
 The game opens on a title screen, and the first exploration slice sits behind it:
 
-- A title screen with New Game, Continue, Duel Log, Settings, About and Quit; Continue is dimmed until a save exists, and Duel Log and Settings say they are not built (`docs/MAIN_MENU.md`).
+- A title screen with New Game, Continue, Duel Log, Settings, About and Quit; Continue is dimmed until a save exists, and Duel Log says duel history is not built (`docs/MAIN_MENU.md`). Settings holds the interface language: the game opens in English and switches to Arabic, right to left, with the choice kept between launches.
 - A dialogue panel of its own (`scenes/ui/dialogue_box.tscn`), with a gold name plate, a portrait slot and body text that types itself in. It has no advance sound and no portrait art yet.
 - Third-person placeholder character with a follow camera.
 - WASD movement and collision against the town buildings and outer boundaries.
