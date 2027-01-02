@@ -10,7 +10,7 @@ static int is_prompt_type(uint8_t type) {
     switch (type) {
     case 10: case 11: case 12: case 13: case 14: case 15: case 16: case 18:
     case 19: case 20: case 21: case 22: case 23: case 24: case 25: case 26:
-    case 140: case 141: case 142: case 143:
+    case 132: case 140: case 141: case 142: case 143:
         return 1;
     default:
         return 0;
