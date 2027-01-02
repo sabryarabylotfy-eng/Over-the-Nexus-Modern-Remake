@@ -48,6 +48,17 @@ jobs:
           if grep -E '(ERROR|WARNING):' godot-main-menu-test.log; then exit 1; fi
           grep -F "MAIN MENU TESTS PASSED" godot-main-menu-test.log
 
+      # #135 moved the Street Challenger and nothing checked he was still
+      # reachable; a demo where he cannot be talked to has no duel in it by the
+      # route a player takes.
+      - name: NPC reachability tests
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 120s godot --headless --path . --script res://tests/duelist_reachability_smoke.gd 2>&1 | tee godot-duelist-reachability-test.log
+          if grep -E '(ERROR|WARNING):' godot-duelist-reachability-test.log; then exit 1; fi
+          grep -F "DUELIST REACHABILITY TESTS PASSED" godot-duelist-reachability-test.log
+
       # The interface language: English by default, Arabic from the settings
       # panel, the choice persisted, and the layout mirrored rather than only
       # the words swapped.
