@@ -262,6 +262,7 @@ func outcome_for(duel_id: String) -> String:
 ## Back to town from the field. A duel that is still running stays pending, which
 ## is the state a save can record and the town can offer again.
 func return_to_town() -> void:
+	QuestManager.set_hud_enabled(true)
 	_change_scene(TOWN_SCENE)
 
 # ------------------------------------------------------------------ the position
