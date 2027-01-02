@@ -640,7 +640,8 @@ static int public_payload_ok(uint8_t type, const uint8_t *p, uint32_t frame_len)
 int ocg_audience_classify(uint8_t type) {
     switch (type) {
     /* --- redacted per seat ------------------------------------------------ */
-    case OCG_MSG_HINT: /* only HINT_EVENT is seat-addressed */
+    case OCG_MSG_HINT: /* routed by subtype: HINT_EVENT, HINT_SELECTMSG and the
+                          three announce answers; HINT_CODE and the rest refuse */
         return OCG_AUD_HINT;
     case 90: /* MSG_DRAW: operations.cpp:482 writes each drawn code */
         return OCG_AUD_DRAW;

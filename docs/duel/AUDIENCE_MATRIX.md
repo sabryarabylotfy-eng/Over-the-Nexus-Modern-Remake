@@ -105,7 +105,6 @@ Every type not listed above is REFUSE by default. That is the whole point of
 later, or one nobody has read the writer for, cannot pass.
 
 Types that the core defines and this slice has **not** verified are refused, because `ocg_audience_classify` falls through to REFUSE for anything the switch does not name. On main the switch classifies the types in the table above plus 101, 102, 130 and 131 (added in #156 `7eecb5a`), redacts 53, 54 and 160 by location and 2 and 33 per seat or hand, and refuses the rest. Two of the refused ones are worth naming because other documents talk about them: 8 `MSG_REQUEST_DECK` has no writer in the pinned core at all, and 132 `MSG_ROCK_PAPER_SCISSORS` is an interactive prompt the duel controller decodes and can answer, but the view refuses the frame before the controller ever sees it, so a duel that reaches the toss stops at the audience filter.
-163, 164, 165, 170, 180, 190.
 
 ## Hidden identities inside addressed selection prompts
 
