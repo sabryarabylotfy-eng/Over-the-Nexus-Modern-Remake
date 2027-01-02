@@ -16,6 +16,15 @@ var _objective_label: Label
 var _controls_hint: Label
 var _completion_notice_generation: int = 0
 
+## The HUD belongs to the town. The title screen, and anything else that is not
+## the town, hides the layer so its controls hint cannot draw over the menu's own
+## badges - they share the bottom-left corner. The town turns it back on when it
+## opens, and the language path keeps working either way because _apply_language
+## only rewrites the text, never the visibility.
+func set_hud_enabled(on: bool) -> void:
+	visible = on
+
+
 func _ready() -> void:
 	layer = 15
 	_build_hud()

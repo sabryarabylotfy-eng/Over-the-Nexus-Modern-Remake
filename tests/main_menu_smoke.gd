@@ -57,6 +57,15 @@ func _run() -> void:
 		return
 	print("PASS: Continue is disabled when no save exists")
 
+	# The town HUD is an autoload and shares the bottom-left corner with the
+	# menu's A/B badges, so it must be off while the menu is up. This is the
+	# defect a player saw first: "WASD MOVE / E INTERACT / ESC PAUSE" drawn over
+	# "A Confirm" and "B Back".
+	if bool(quest_manager.get("visible")):
+		_fail("the town HUD is visible on the title screen")
+		return
+	print("PASS: the town HUD is hidden on the title screen")
+
 	# Navigation skips the disabled row: down from New Game lands on Duel Log.
 	await _send_action("ui_down")
 	await _send_action("ui_up")
@@ -114,6 +123,11 @@ func _run() -> void:
 		_fail("Crash Town opened without a Player")
 		return
 	print("PASS: New Game opens Crash Town with a fresh run")
+	# ...and the HUD is back on, or the hint a player needs in the town is gone.
+	if not bool(quest_manager.get("visible")):
+		_fail("the town HUD is hidden in Crash Town")
+		return
+	print("PASS: the town HUD is visible in Crash Town")
 
 	# ------------------------------------------------------- save present
 	save_manager.call("delete_save", SLOT)

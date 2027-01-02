@@ -33,6 +33,9 @@ var _settings_panel: Control
 
 
 func _ready() -> void:
+	# The town HUD is an autoload, so it exists on this screen too; hide it before
+	# anything is drawn, or its controls hint lands on the menu's A/B badges.
+	QuestManager.set_hud_enabled(false)
 	_menu.menu_action.connect(_on_menu_action)
 	_build_panel()
 	_build_settings_panel()
@@ -101,6 +104,7 @@ func _continue_game() -> void:
 
 
 func _enter_town() -> void:
+	QuestManager.set_hud_enabled(true)
 	get_tree().change_scene_to_file(TOWN_SCENE)
 
 
