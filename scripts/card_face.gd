@@ -6,7 +6,12 @@ signal picked(card: Dictionary)
 signal alternate(card: Dictionary)
 signal hovered(card: Dictionary)
 
-const IMAGE_DIR := "res://assets/local_legacy/cards/"
+## Where card art is looked for, in order. res:// only exists in the editor and
+## inside the exported pack, and the art is Konami's so we do not ship it; a build
+## therefore reads it from a folder the player filled: user://cardart/ first, then
+## a cardart/ folder beside the executable. The res:// path stays last so the
+## editor and any pack that does carry art keep working.
+const ART_DIRS := ["user://cardart/", "res://assets/local_legacy/cards/"]
 static var _textures: Dictionary = {}
 
 var card: Dictionary = {}
@@ -43,10 +48,24 @@ static func frame_color(data: Dictionary) -> Color:
 	if type & 0x20: return Color("c0702e")
 	return Color("c9a24a")
 
+## The path of a card's picture, or "" when there is none. Everything here is a
+## plain filesystem path because a file the player put on their machine is not a
+## res:// resource and cannot be loaded as one.
+static func art_path(id: int) -> String:
+	var file := "%d.jpg" % id
+	for dir in ART_DIRS:
+		var candidate: String = dir + file
+		if FileAccess.file_exists(candidate):
+			return ProjectSettings.globalize_path(candidate) if candidate.begins_with("res://") else candidate
+	var beside := OS.get_executable_path().get_base_dir().path_join("cardart").path_join(file)
+	if FileAccess.file_exists(beside):
+		return beside
+	return ""
+
 static func _texture(id: int) -> Texture2D:
 	if not _textures.has(id):
-		var path := IMAGE_DIR + "%d.jpg" % id
-		var image: Image = Image.load_from_file(ProjectSettings.globalize_path(path)) if FileAccess.file_exists(path) else null
+		var path := art_path(id)
+		var image: Image = Image.load_from_file(path) if not path.is_empty() else null
 		_textures[id] = ImageTexture.create_from_image(image) if image != null else null
 	return _textures[id]
 
