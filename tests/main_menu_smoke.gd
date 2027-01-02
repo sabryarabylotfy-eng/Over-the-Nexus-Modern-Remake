@@ -6,6 +6,7 @@ extends SceneTree
 const TITLE_SCENE := "res://scenes/menu/title_screen.tscn"
 const TOWN_SCENE := "res://scenes/main.tscn"
 const SLOT := "main"
+const SETTINGS_PATH := "user://saves/test_main_menu_settings/settings.cfg"
 
 var _failed := false
 
@@ -22,9 +23,17 @@ func _run() -> void:
 	var save_manager: Node = root.get_node_or_null("SaveManager")
 	var quest_manager: Node = root.get_node_or_null("QuestManager")
 	var loop: Node = root.get_node_or_null("CrashTownLoop")
+	var settings: Node = root.get_node_or_null("Settings")
 	if save_manager == null or quest_manager == null or loop == null:
 		_fail("SaveManager, QuestManager or CrashTownLoop is missing")
 		return
+	if settings == null:
+		_fail("Settings is missing")
+		return
+	# The menu's words come from the interface language, so this test pins it to
+	# English and keeps its own settings file away from the player's.
+	settings.set("config_path_override", SETTINGS_PATH)
+	settings.call("set_language", "en")
 	save_manager.set("automatic_saves_enabled", false)
 	save_manager.set("save_directory_override", "user://saves/test_main_menu")
 	save_manager.call("delete_save", SLOT)
@@ -80,13 +89,9 @@ func _run() -> void:
 	if overlay == null or not overlay.visible:
 		_fail("Duel Log did not open a panel")
 		return
-	var note: Label = screen.get("_panel_note")
 	var body: Label = screen.get("_panel_body")
-	if note == null or note.text.find("not built") < 0:
-		_fail("the Duel Log panel does not say it is not built")
-		return
-	if body == null or body.text.find("غير مبني") < 0:
-		_fail("the Duel Log panel has no Arabic explanation")
+	if body == null or body.text.find("not built") < 0:
+		_fail("the Duel Log panel does not say it is not built in English")
 		return
 	await _send_action("ui_cancel")
 	if overlay.visible:
@@ -160,6 +165,8 @@ func _run() -> void:
 	# ------------------------------------------------------- quit
 	save_manager.call("delete_save", SLOT)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://saves/test_main_menu"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SETTINGS_PATH))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://saves/test_main_menu_settings"))
 	print("MAIN MENU TESTS PASSED: the menu boots as the entry screen, Continue reflects the save on disk, the placeholder items open honest panels, New Game opens Crash Town fresh, and Continue restores the save.")
 	# Leave an empty tree before quitting. Quitting with Crash Town still loaded
 	# leaves the scene's nodes and one of its resources alive at exit, which the

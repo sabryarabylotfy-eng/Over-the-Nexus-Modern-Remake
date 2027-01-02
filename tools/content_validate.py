@@ -240,7 +240,43 @@ def validate_package(package: Any, source: str = "<memory>", localization_keys: 
     return errors
 
 
-def validate_path(root: Path, localization_path: Path = Path("data/localization/en.json")) -> list[str]:
+SOURCE_CATALOG = Path("data/localization/en.json")
+
+
+def validate_catalog_parity(source_path: Path, catalog_paths: list[Path]) -> list[str]:
+    """Every key the source catalog defines must exist in every other catalog.
+
+    A key missing from one language is a line that reads in the other, which is
+    the half-translated interface this check exists to stop. A key that only one
+    language has is the same mistake from the other side.
+    """
+    errors: list[str] = []
+    try:
+        source = json.loads(source_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return [f"{source_path}: cannot read localization catalog: {exc}"]
+    if not isinstance(source, dict) or not source:
+        return [f"{source_path}: localization root must be a non-empty object"]
+    for path in catalog_paths:
+        try:
+            catalog = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            errors.append(f"{path}: cannot read localization catalog: {exc}")
+            continue
+        if not isinstance(catalog, dict) or not catalog:
+            errors.append(f"{path}: localization root must be a non-empty object")
+            continue
+        for key in sorted(k for k in source if k not in catalog):
+            errors.append(f"{path}: missing key '{key}' that {source_path} defines")
+        for key in sorted(k for k in catalog if k not in source):
+            errors.append(f"{path}: key '{key}' is not in {source_path}")
+        for key, value in catalog.items():
+            if not isinstance(value, str) or not value.strip():
+                errors.append(f"{path}: '{key}' must be a non-empty string")
+    return errors
+
+
+def validate_path(root: Path, localization_path: Path = SOURCE_CATALOG) -> list[str]:
     errors: list[str] = []
     files = sorted(root.rglob("*.json")) if root.is_dir() else [root]
     if not files:
@@ -292,6 +328,13 @@ def main() -> int:
     parser.add_argument("path", nargs="?", type=Path, default=Path("data/content"))
     args = parser.parse_args()
     errors = validate_path(args.path)
+    localization_directory = SOURCE_CATALOG.parent
+    if localization_directory.is_dir():
+        catalogs = sorted(
+            path for path in localization_directory.glob("*.json")
+            if path.name != SOURCE_CATALOG.name
+        )
+        errors.extend(validate_catalog_parity(SOURCE_CATALOG, catalogs))
     if errors:
         print("\n".join(errors), file=sys.stderr)
         return 1
