@@ -46,6 +46,16 @@ func _run() -> void:
 	_settings.set("config_path_override", TEST_CONFIG)
 	_settings.call("set_language", "en")
 
+	# The stored choice is read while the registry is still starting up, so the
+	# language list has to survive the registry having nothing to say yet.
+	var saved_catalogs: Dictionary = _registry.get("_catalogs")
+	_registry.set("_catalogs", {})
+	var shipped: Array = _settings.call("available_languages")
+	_registry.set("_catalogs", saved_catalogs)
+	if not _check(shipped == ["en", "ar"], "the shipped languages were not found before the catalogs loaded: %s" % str(shipped)):
+		return
+	print("PASS: both languages are known before the registry loads its catalogs")
+
 	# ---------------------------------------------------------- fresh install
 	_check(String(_settings.get("language")) == "en", "a fresh install did not start in English")
 	_check(String(_registry.get("locale")) == "en", "ContentRegistry did not resolve English")

@@ -18,6 +18,7 @@ const LANGUAGE_KEY := "language"
 const DEFAULT_LANGUAGE := "en"
 ## Languages written right to left. The interface mirrors its layout for these.
 const RTL_LANGUAGES := ["ar"]
+const LOCALIZATION_DIRECTORY := "res://data/localization"
 
 ## Where the choice is written. A test points this at its own file so it cannot
 ## read the player's setting or leave one behind.
@@ -74,6 +75,13 @@ func is_supported_language(code: String) -> bool:
 	return available_languages().has(code)
 
 ## The languages the game can show, taken from the catalogs that actually loaded.
+##
+## This is asked before the registry has loaded its catalogs: Settings is the
+## first autoload, and it has to decide whether the stored choice is a language
+## this build ships while the registry is still starting up. So when the registry
+## has nothing to say, the catalog files on disk answer instead - a language is
+## shipped when its file is there - and the stored choice is not thrown away on
+## every launch.
 func available_languages() -> Array[String]:
 	var result: Array[String] = []
 	var registry := get_node_or_null("/root/ContentRegistry")
@@ -81,8 +89,26 @@ func available_languages() -> Array[String]:
 		for code in registry.call("available_locales"):
 			result.append(String(code))
 	if result.is_empty():
+		result = _shipped_languages()
+	if result.is_empty():
 		result.append(DEFAULT_LANGUAGE)
 	return result
+
+
+func _shipped_languages() -> Array[String]:
+	var codes: Array[String] = []
+	var directory := DirAccess.open(LOCALIZATION_DIRECTORY)
+	if directory == null:
+		return codes
+	for file_name in directory.get_files():
+		if file_name.ends_with(".json"):
+			codes.append(file_name.trim_suffix(".json"))
+	codes.sort()
+	# English is the source catalog, so it leads the list the settings panel shows.
+	if codes.has(DEFAULT_LANGUAGE):
+		codes.erase(DEFAULT_LANGUAGE)
+		codes.insert(0, DEFAULT_LANGUAGE)
+	return codes
 
 ## True when the interface reads right to left.
 func is_rtl() -> bool:
