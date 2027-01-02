@@ -61,9 +61,13 @@ These are the types that actually appeared in the three real duels CI plays
 | 72 | MSG_CHAIN_SOLVING | PUBLIC | index only |
 | 73 | MSG_CHAIN_SOLVED | PUBLIC | index only |
 | 74 | MSG_CHAIN_END | PUBLIC | no payload |
+| 75 | MSG_CHAIN_NEGATED | PUBLIC | one `u8` chain count (`operations.cpp:37`); the core clamps it to 1..chain size before writing |
+| 76 | MSG_CHAIN_DISABLED | PUBLIC | one `u8` chain count (`operations.cpp:59`, `processor.cpp:4176`) |
 | 83 | MSG_BECOME_TARGET | PUBLIC | locations only |
 | 90 | MSG_DRAW | **REDACTED** | codes kept for the drawing seat, zeroed for the other; count and positions kept |
 | 91 | MSG_DAMAGE | PUBLIC | `u8 player`, `u32 amount` (`operations.cpp:603`) |
+| 93 | MSG_EQUIP | PUBLIC | two `loc_info` frames (`card.cpp:1557-1559`); both cards are on the field, so any other location is refused rather than shown |
+| 96 | MSG_CARD_TARGET | PUBLIC | two `loc_info` frames (`card.cpp:2351-2352`), same field-zone rule |
 | 110 | MSG_ATTACK | PUBLIC | locations only |
 | 111 | MSG_BATTLE | PUBLIC | locations only |
 | 113 | MSG_DAMAGE_STEP_START | PUBLIC | no codes |
@@ -306,8 +310,12 @@ The strict view checks the type-inclusive frame length before copying any allowl
 | 72 CHAIN_SOLVING | `processor.cpp:4113` | 2 |
 | 73 CHAIN_SOLVED | `processor.cpp:4279` | 2 |
 | 74 CHAIN_END | `processor.cpp:4339` | 1 |
+| 75 CHAIN_NEGATED | `operations.cpp:37` | 2 |
+| 76 CHAIN_DISABLED | `operations.cpp:59`, `processor.cpp:4176` | 2 |
 | 83 BECOME_TARGET | `operations.cpp:93` | (5 + 10n) |
 | 91 DAMAGE | `operations.cpp:603` | 6 |
+| 93 EQUIP | `card.cpp:1557-1559` | 21 |
+| 96 CARD_TARGET | `card.cpp:2351-2352` | 21 |
 | 110 ATTACK | `processor.cpp:2118`, `:2886` | 21 |
 | 111 BATTLE | `processor.cpp:2444` | 39 |
 | 113 DAMAGE_STEP_START | `processor.cpp:2296` | 1 |

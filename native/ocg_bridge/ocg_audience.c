@@ -632,6 +632,26 @@ static int public_payload_ok(uint8_t type, const uint8_t *p, uint32_t frame_len)
         return frame_len == 21u && p[1] <= 1u && p[11] <= 1u;
     case 111:
         return frame_len == 39u && p[1] <= 1u && p[20] <= 1u;
+    case 75: case 76: {
+        /* MSG_CHAIN_NEGATED (operations.cpp:37) and MSG_CHAIN_DISABLED
+           (operations.cpp:59, processor.cpp:4176) write one u8 chain count and
+           nothing else. Both writers clamp the count into [1, chain size]
+           before writing it, so 0 is not a frame this core can produce. */
+        return frame_len == 2u && p[1] >= 1u;
+    }
+    case 93: case 96: {
+        /* MSG_EQUIP (card.cpp:1557-1559) and MSG_CARD_TARGET
+           (card.cpp:2351-2352) each write two loc_infos: controller, location,
+           u32 sequence, u32 position, twice. The core writes these for cards
+           that are on the field, so a frame naming hand, deck or grave would
+           hand the other seat a position it must not see; refuse it instead of
+           showing it. Same field-zone rule as MSG_ADD_COUNTER. */
+        if (frame_len != 21u) return 0;
+        if (p[1] > 1u || p[11] > 1u) return 0;
+        if ((p[2] != 0x04u && p[2] != 0x08u) || (p[12] != 0x04u && p[12] != 0x08u)) return 0;
+        if (rd_u32(p + 3) > 4u || rd_u32(p + 13) > 4u) return 0;
+        return 1;
+    }
     default:
         return 0;
     }
@@ -683,6 +703,11 @@ int ocg_audience_classify(uint8_t type) {
                  fields would otherwise name a position inside a hidden zone. */
     case 130: /* MSG_TOSS_COIN: player, count, count results - operations.cpp:6034 */
     case 131: /* MSG_TOSS_DICE: player, count, count results - operations.cpp:6112 */
+    case 75:  /* MSG_CHAIN_NEGATED: one u8 chain count - operations.cpp:37 */
+    case 76:  /* MSG_CHAIN_DISABLED: one u8 chain count - operations.cpp:59,
+                 processor.cpp:4176 */
+    case 93:  /* MSG_EQUIP: two loc_infos - card.cpp:1557-1559 */
+    case 96:  /* MSG_CARD_TARGET: two loc_infos - card.cpp:2351-2352 */
     case 110: /* MSG_ATTACK: locations only */
     case 111: /* MSG_BATTLE: locations only */
     case 112: /* MSG_ATTACK_DISABLED: no payload */
