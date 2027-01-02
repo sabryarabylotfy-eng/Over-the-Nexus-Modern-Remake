@@ -166,6 +166,12 @@ func _run() -> void:
 	# workflow's (ERROR|WARNING): gate reads as a failure even though every
 	# assertion passed.
 	await _close_town()
+	# And every other child the test added to the root, not just the last scene:
+	# the title screens and the panels they opened are separate instances, and
+	# leaving any of them behind holds a resource alive at exit.
+	for child in root.get_children():
+		child.free()
+	await process_frame
 	await process_frame
 	quit(0)
 
