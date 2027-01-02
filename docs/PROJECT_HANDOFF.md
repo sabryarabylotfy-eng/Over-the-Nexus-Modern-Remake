@@ -100,7 +100,7 @@ Graphical QA and polish of the exploration loop remain open as ordinary work, wa
 
 ## 8. Next actions
 The owner's order gated the offline opponent AI on "Deck Editor merged and the field engine-connected". Both are true, and the first item below landed as #128:
-1. ~~Offline opponent decisions for seat 1~~ — done (#128): `scripts/duel_opponent.gd`, choosing only from the options the engine returns for that seat. Seat 0 stays human. What remains is quality of play, and the prompt families that are still walls: 8 and 142 refused by design, 132 refused by the audience filter, and 21 and 22 decoded but not yet reached.
+1. ~~Offline opponent decisions for seat 1~~ — done (#128): `scripts/duel_opponent.gd`, choosing only from the options the engine returns for that seat. Seat 0 stays human. What remains is quality of play, and the prompt families that are still walls: 8 and 142 refused by design, 132 refused by the audience filter, and 21 and 22 decoded but not yet reached. 23 `MSG_SELECT_SUM` is not reached either, and looks unreachable with this card pool: no pinned script calls `SelectSum`, which is how #156 put it - unreachable with this pool, not covered.
 2. After the AI works, copy selected legacy card records and deck definitions from the old repository, copy-only; never modify the old repository.
 3. ~~Complete the NPC/quest → duel → win/loss → return → save/reload loop~~ — done (#132), hardened in #137 and #139.
 4. Prove Windows x86_64 extension runtime inside an exported build, separately from the demo export.

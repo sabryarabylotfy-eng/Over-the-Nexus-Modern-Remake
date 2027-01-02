@@ -29,8 +29,6 @@ The game opens on a title screen, and the first exploration slice sits behind it
 - **WASD** — move
 - **E** — talk to the nearby resident and advance dialogue
 - **ESC** — pause or resume, or close the dialogue and the title screen's panels
-- **E** — talk to the nearby resident and advance dialogue
-- **ESC** — pause or resume
 
 ## Open the project in Godot
 

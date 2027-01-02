@@ -497,6 +497,18 @@ jobs:
             done
           done
 
+      - name: Upload the prompt family probe logs
+        # The probe's output is the only evidence for which prompt families a
+        # real duel actually asks for, and a job log needs admin rights to read.
+        # Upload the per-deck, per-seed logs so anyone can check the claim that
+        # 21 and 22 are not reached.
+        uses: actions/upload-artifact@v4
+        with:
+          name: prompt-family-probe-logs
+          path: probe-*.log
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Prove one seed plays one duel
         run: |
           set -euo pipefail

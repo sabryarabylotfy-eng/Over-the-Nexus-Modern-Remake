@@ -74,7 +74,7 @@ Full legacy data verification: 4,058 passcodes resolved; 3,827 script-marked car
 
 ## Next execution order
 The owner's stated gate was "offline opponent AI only after the Deck Editor is merged and the field is engine-connected". Both conditions hold on main (#104 merged; #118 and #120 on main), and the first item below landed as #128:
-1. ~~Implement offline opponent decisions for seat 1~~ — done (#128, #140). Remaining: make the play better than "first legal action", and deal with the families that are still walls: 8 and 142 are refused by design, 132 is decoded but the audience filter refuses the frame, and 21 and 22 are decoded but not yet reached by the family probe. Seat 0 stays human.
+1. ~~Implement offline opponent decisions for seat 1~~ — done (#128, #140). Remaining: make the play better than "first legal action", and deal with the families that are still walls: 8 and 142 are refused by design, 132 is decoded but the audience filter refuses the frame, and 21 and 22 are decoded but not yet reached by the family probe; 23 `MSG_SELECT_SUM` is not reached either and looks unreachable with this card pool, since no pinned script calls `SelectSum`. Seat 0 stays human.
 2. After the AI works: copy selected legacy card records and deck definitions from the old project, copy-only, keeping the old repository read-only.
 3. ~~Complete the Crash Town NPC/quest → real duel → win/loss → return → save/reload/recovery loop~~ — done (#132), hardened in #137 and #139.
 4. Prove Windows x86_64 extension runtime inside an exported build.
