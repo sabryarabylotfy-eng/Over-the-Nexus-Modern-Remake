@@ -135,8 +135,8 @@ static void test_unknown_types_are_counted(void) {
 static void test_classification_table(void) {
     /* Every type the three real duels in CI actually emit, classified. */
     const uint8_t public_types[] = {1, 5, 32, 40, 41, 60, 61, 63, 64, 65,
-                                    70, 71, 72, 73, 74, 83, 91, 92, 94, 100,
-                                    101, 102, 130, 131,
+                                    70, 71, 72, 73, 74, 75, 76, 83, 91, 92,
+                                    93, 94, 96, 100, 101, 102, 130, 131,
                                     110, 111, 112, 113, 114};
     for (unsigned i = 0; i < sizeof public_types; i++)
         assert(ocg_audience_classify(public_types[i]) == OCG_AUD_PUBLIC);
@@ -158,7 +158,7 @@ static void test_classification_table(void) {
         assert(ocg_audience_classify(addressed[i]) == OCG_AUD_ADDRESSED);
     /* Types never observed in play and never verified: refused, not passed. */
     const uint8_t unclassified[] = {0, 6, 8, 30, 34, 38, 42, 56,
-                                    80, 81, 93, 120, 161, 162, 163,
+                                    80, 81, 120, 161, 162, 163,
                                     164, 165, 170, 180, 190, 255};
     for (unsigned i = 0; i < sizeof unclassified; i++)
         assert(ocg_audience_classify(unclassified[i]) == OCG_AUD_REFUSE);
@@ -1272,6 +1272,59 @@ static void test_own_deck_identity_is_shown_to_its_owner_only(void) {
     assert(rd(view + 45u) == 0u && rd(view + 59u) == 0u);
 }
 
+/* MSG_EQUIP (93) and MSG_CARD_TARGET (96) carry two loc_infos and name only
+ * field positions; MSG_CHAIN_NEGATED (75) and MSG_CHAIN_DISABLED (76) carry one
+ * u8 chain count. Anything outside those shapes is refused, so a frame that
+ * named a hand, deck or grave position never reaches a seat. */
+static void test_card_target_equip_and_chain_counts(void) {
+    uint8_t view[256]; uint32_t vlen = 0; uint8_t refused = 0;
+    uint8_t body[20];
+    memset(body, 0, sizeof body);
+    body[0] = 0; body[1] = 0x04;   /* seat 0, MZONE */
+    body[10] = 1; body[11] = 0x08; /* seat 1, SZONE */
+
+    for (unsigned i = 0; i < 2; ++i) {
+        const uint8_t type = i ? 96u : 93u;
+        assert(ocg_duel_view_batch(in, put_frame(in, type, body, 20), 0,
+                                   view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+        assert(ocg_duel_view_batch(in, put_frame(in, type, body, 20), 1,
+                                   view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+        /* A hidden zone in either loc_info is refused, not shown. */
+        body[1] = 0x02;
+        vlen = 99;
+        assert(ocg_duel_view_batch(in, put_frame(in, type, body, 20), 0,
+                                   view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+        assert(vlen == 0);
+        body[1] = 0x04;
+        body[11] = 0x01;
+        assert(ocg_duel_view_batch(in, put_frame(in, type, body, 20), 1,
+                                   view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+        body[11] = 0x08;
+        /* A sequence outside the five field zones, and a wrong frame length. */
+        wr(body + 2, 5);
+        assert(ocg_duel_view_batch(in, put_frame(in, type, body, 20), 0,
+                                   view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+        wr(body + 2, 0);
+        assert(ocg_duel_view_batch(in, put_frame(in, type, body, 19), 0,
+                                   view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    }
+
+    uint8_t count[2] = {3, 0};
+    assert(ocg_duel_view_batch(in, put_frame(in, 75, count, 1), 0,
+                               view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 76, count, 1), 1,
+                               view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    /* The core clamps the count into [1, chain size] before writing it. */
+    count[0] = 0;
+    assert(ocg_duel_view_batch(in, put_frame(in, 75, count, 1), 0,
+                               view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    assert(ocg_duel_view_batch(in, put_frame(in, 76, count, 1), 0,
+                               view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    count[0] = 1;
+    assert(ocg_duel_view_batch(in, put_frame(in, 75, count, 2), 0,
+                               view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+}
+
 int main(void) {
     test_draw_redacted_for_the_other_seat();
     test_move_visibility();
@@ -1302,6 +1355,7 @@ int main(void) {
     test_swap_redacts_each_hidden_identity_independently();
     test_own_deck_identity_is_shown_to_its_owner_only();
     test_lp_and_flip_messages_are_exact_public_frames();
+    test_card_target_equip_and_chain_counts();
     printf("AUDIENCE TESTS PASSED\n");
     return 0;
 }
