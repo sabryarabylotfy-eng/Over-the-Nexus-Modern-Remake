@@ -1,6 +1,7 @@
 @echo off
 rem Card art for the Crash Town demo: double-click this file. Needs nothing
 rem installed (Windows 10 1803 and later ship curl) and writes cardart\ beside it.
+rem card_ids.txt is the demo decks; card_ids_full.txt is every card in the pool.
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 set "DEST=%~dp0cardart"
@@ -24,7 +25,8 @@ for /f "usebackq delims=" %%I in ("%LIST%") do (
       echo   !ID!: download failed
     ) else (
       set /a fetched+=1
-      echo   !fetched!: !ID!
+      set /a mark=fetched%%25
+      if !mark!==0 echo   !fetched! downloaded so far
     )
   )
 )
