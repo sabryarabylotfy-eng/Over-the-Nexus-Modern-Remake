@@ -137,6 +137,7 @@ static void test_classification_table(void) {
     const uint8_t public_types[] = {1, 5, 32, 40, 41, 60, 61, 63, 64, 65,
                                     70, 71, 72, 73, 74, 75, 76, 83, 91, 92,
                                     93, 94, 96, 100, 101, 102, 130, 131,
+                                    132, 133,
                                     110, 111, 112, 113, 114};
     for (unsigned i = 0; i < sizeof public_types; i++)
         assert(ocg_audience_classify(public_types[i]) == OCG_AUD_PUBLIC);
@@ -1325,6 +1326,34 @@ static void test_card_target_equip_and_chain_counts(void) {
                                view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
 }
 
+/* MSG_ROCK_PAPER_SCISSORS (132) is a 2-byte frame whose only payload byte is a
+ * flag the core writes as 0 or 1 (playerop.cpp:1118 and :1125); MSG_HAND_RES
+ * (133) is a 2-byte frame carrying the packed result (playerop.cpp:1132). */
+static void test_rock_paper_scissors_and_hand_result(void) {
+    uint8_t view[256]; uint32_t vlen = 0; uint8_t refused = 0;
+    uint8_t flag[2] = {0, 0};
+    for (uint8_t f = 0; f <= 1; ++f) {
+        flag[0] = f;
+        assert(ocg_duel_view_batch(in, put_frame(in, 132, flag, 1), 0,
+                                   view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+        assert(ocg_duel_view_batch(in, put_frame(in, 132, flag, 1), 1,
+                                   view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    }
+    flag[0] = 2;
+    assert(ocg_duel_view_batch(in, put_frame(in, 132, flag, 1), 0,
+                               view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    flag[0] = 0;
+    assert(ocg_duel_view_batch(in, put_frame(in, 132, flag, 2), 0,
+                               view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+    uint8_t res[1] = {0x09};
+    assert(ocg_duel_view_batch(in, put_frame(in, 133, res, 1), 0,
+                               view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 133, res, 1), 1,
+                               view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_OK);
+    assert(ocg_duel_view_batch(in, put_frame(in, 133, res, 2), 0,
+                               view, sizeof view, &vlen, &refused) == OCG_AUDIENCE_MALFORMED);
+}
+
 int main(void) {
     test_draw_redacted_for_the_other_seat();
     test_move_visibility();
@@ -1356,6 +1385,7 @@ int main(void) {
     test_own_deck_identity_is_shown_to_its_owner_only();
     test_lp_and_flip_messages_are_exact_public_frames();
     test_card_target_equip_and_chain_counts();
+    test_rock_paper_scissors_and_hand_result();
     printf("AUDIENCE TESTS PASSED\n");
     return 0;
 }

@@ -132,6 +132,19 @@ static void test_answer_shape_is_checked_before_consuming(void) {
     assert(ocg_seat_check_answer_shape(&host, 0, pid, &one_byte, 1) == OCG_SEAT_BAD_ARGUMENT);
     assert(ocg_seat_check_answer_shape(&host, 0, pid, one_place, sizeof one_place) == OCG_SEAT_OK);
 
+    /* Rock-paper-scissors (132): the core retries anything outside 1..3
+     * (playerop.cpp:1114-1121), so the shape check refuses it here rather than
+     * letting the seat spend a retry in silence. */
+    uint8_t rps_body[1] = {0};
+    pid = install_test_prompt(&host, 0, 132, rps_body, sizeof rps_body);
+    const int32_t rps_ok[1] = {2};
+    const int32_t rps_low[1] = {0};
+    const int32_t rps_high[1] = {4};
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, rps_low, 4) == OCG_SEAT_BAD_ARGUMENT);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, rps_high, 4) == OCG_SEAT_BAD_ARGUMENT);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, &one_byte, 1) == OCG_SEAT_BAD_ARGUMENT);
+    assert(ocg_seat_check_answer_shape(&host, 0, pid, rps_ok, 4) == OCG_SEAT_OK);
+
     ocg_seat_host empty;
     assert(ocg_seat_open(&empty, 12) == OCG_SEAT_OK);
     assert(ocg_seat_check_answer_shape(&empty, 0, 1, &one_byte, 1) == OCG_SEAT_NO_PROMPT);

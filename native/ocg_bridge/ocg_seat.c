@@ -285,6 +285,13 @@ int ocg_seat_check_answer_shape(const ocg_seat_host *host, int seat,
             ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
     }
 
+    case 132: { /* rock-paper-scissors: i32 in 1..3, or the core retries
+                   (playerop.cpp:1114-1121). */
+        if (len != 4u) return OCG_SEAT_BAD_ARGUMENT;
+        const int32_t value = seat_read_i32((const uint8_t *)data);
+        return (value >= 1 && value <= 3) ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;
+    }
+
     case 15: case 20: case 23:
         return seat_answer_select_cards(frame, type, data, len)
             ? OCG_SEAT_OK : OCG_SEAT_BAD_ARGUMENT;

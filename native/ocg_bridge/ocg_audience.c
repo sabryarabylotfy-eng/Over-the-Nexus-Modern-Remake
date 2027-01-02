@@ -632,6 +632,13 @@ static int public_payload_ok(uint8_t type, const uint8_t *p, uint32_t frame_len)
         return frame_len == 21u && p[1] <= 1u && p[11] <= 1u;
     case 111:
         return frame_len == 39u && p[1] <= 1u && p[20] <= 1u;
+    case 132: /* MSG_ROCK_PAPER_SCISSORS: one u8 flag, 0 on the first ask and 1
+                  when the core asks again after a draw - playerop.cpp:1118,
+                  :1125 */
+        return frame_len == 2u && p[1] <= 1u;
+    case 133: /* MSG_HAND_RES: one u8 packed result, hand0 | hand1 << 2 -
+                  playerop.cpp:1132. A result, not a prompt: no answer. */
+        return frame_len == 2u;
     case 75: case 76: {
         /* MSG_CHAIN_NEGATED (operations.cpp:37) and MSG_CHAIN_DISABLED
            (operations.cpp:59, processor.cpp:4176) write one u8 chain count and
@@ -704,6 +711,8 @@ int ocg_audience_classify(uint8_t type) {
                  fields would otherwise name a position inside a hidden zone. */
     case 130: /* MSG_TOSS_COIN: player, count, count results - operations.cpp:6034 */
     case 131: /* MSG_TOSS_DICE: player, count, count results - operations.cpp:6112 */
+    case 132: /* MSG_ROCK_PAPER_SCISSORS: u8 flag only - playerop.cpp:1118 */
+    case 133: /* MSG_HAND_RES: u8 packed result - playerop.cpp:1132 */
     case 75:  /* MSG_CHAIN_NEGATED: one u8 chain count - operations.cpp:37 */
     case 76:  /* MSG_CHAIN_DISABLED: one u8 chain count - operations.cpp:59,
                  processor.cpp:4176 */
