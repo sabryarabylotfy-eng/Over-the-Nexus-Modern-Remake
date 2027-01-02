@@ -6,6 +6,13 @@ config/name="Over the Nexus - Modern Remake"
 run/main_scene="res://scenes/menu/title_screen.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
+[gui]
+
+; One interface font for both languages. Tajawal covers Latin and Arabic, so a
+; control that takes the default theme font - a button, a text field, a name tag
+; in the world - still has the glyphs the interface language needs.
+theme/custom_font="res://assets/fonts/Tajawal-Regular.ttf"
+
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720
@@ -17,10 +24,11 @@ renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.035, 0.055, 0.09, 1)
 
 [autoload]
+Settings="*res://scripts/settings.gd"
+ContentRegistry="*res://scripts/content_registry.gd"
 DialogueManager="*res://scripts/dialogue_manager.gd"
 QuestManager="*res://scripts/quest_manager.gd"
 SaveManager="*res://scripts/save_manager.gd"
-ContentRegistry="*res://scripts/content_registry.gd"
 CrashTownLoop="*res://scripts/crash_town_loop.gd"
 
 [input]
