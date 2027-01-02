@@ -131,7 +131,9 @@ func _make_row(code: String) -> PanelContainer:
 func _panel_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.045, 0.09, 0.19, 0.98)
-	style.border_color = Color(0.98, 0.76, 0.27)
+	# The panel edge is a deeper gold than the selected row's, so the two do not
+	# read as the same border competing for attention.
+	style.border_color = Color(0.69, 0.51, 0.16)
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(14)
 	style.content_margin_left = 34

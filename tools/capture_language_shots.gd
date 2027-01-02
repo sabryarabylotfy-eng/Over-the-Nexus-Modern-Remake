@@ -57,6 +57,7 @@ func _capture_title(code: String, size: Vector2i) -> void:
 	current_scene = screen
 	await _settle()
 	_set_hud_visible(false)
+	_hide_prompt()
 	await _shoot("%s_title_%dx%d.png" % [code, size.x, size.y])
 	await _close(screen)
 
@@ -67,6 +68,7 @@ func _capture_settings(code: String, size: Vector2i) -> void:
 	current_scene = screen
 	await _settle()
 	_set_hud_visible(false)
+	_hide_prompt()
 	screen.call("_on_menu_action", "settings")
 	await _settle()
 	await _shoot("%s_settings_%dx%d.png" % [code, size.x, size.y])
@@ -81,6 +83,7 @@ func _capture_dialogue(code: String, size: Vector2i) -> void:
 	var lines: Array[String] = []
 	for key in LINE_KEYS:
 		lines.append(_text(key))
+	_hide_prompt()
 	manager.call("show_dialogue", _text(SPEAKER_KEY), lines)
 	await _settle()
 	# A finished reveal shows the whole line and the advance triangle.
@@ -111,6 +114,10 @@ func _capture_town(code: String) -> void:
 			tag.visible = true
 	await _settle()
 	await _shoot("%s_town_1280x720.png" % code)
+	# The prompt belongs to the DialogueManager autoload, not to the town scene,
+	# so freeing the town would leave it on screen for every later capture.
+	if manager != null:
+		manager.call("set_prompt", false)
 	await _close(town)
 
 
@@ -119,6 +126,7 @@ func _capture_pause(code: String) -> void:
 	root.add_child(town)
 	current_scene = town
 	await _settle()
+	_hide_prompt()
 	var pause: Node = load(PAUSE_SCRIPT).new()
 	town.add_child(pause)
 	await _settle()
@@ -133,6 +141,12 @@ func _capture_pause(code: String) -> void:
 ## The exploration HUD hint belongs to the town, not to the menu or the dialogue
 ## box, so it is hidden while those are captured and shown again for the pause
 ## panel, where it is part of the screen.
+func _hide_prompt() -> void:
+	var manager: Node = root.get_node_or_null("DialogueManager")
+	if manager != null:
+		manager.call("set_prompt", false)
+
+
 func _set_hud_visible(is_visible: bool) -> void:
 	var hint := root.find_child("ControlsHint", true, false)
 	if hint is CanvasItem:
